@@ -883,4 +883,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "At most 20 user ids": "สูงสุด 20 ไอดีผู้ใช้",
   "It waited on": "งานที่มันรอ",
   "So far on this task": "ที่ผ่านมาของงานนี้",
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.":
+    "สิ่งที่ต้องทำ จะส่งตั๋วแต่ละใบให้เอเจนต์ที่ว่างคนถัดไปโดยยังไม่มีใครอ่าน ไม่มีการตรวจแพ็กเกจและไม่มีเพดานต่อวัน ไม่ว่าสวิตช์ด้านล่างจะตั้งไว้อย่างไร",
 };

@@ -1712,6 +1712,9 @@ Incidents), the intake is off and has no timer.
   to bring in (JQL)" is a field of three lines, up to 1,000 characters, saved when it loses focus,
   with the hint that the tickets it matches become lobby tasks, each once, and that imported
   tickets should be left out of it. "Imported tasks go to" is Backlog or To do (`intakeLands`).
+  With Backlog chosen its hint is "Backlog holds a ticket until you start it."; with To do chosen
+  it is a warning, in the warning colour: "To do hands each ticket to the next idle agent unread,
+  with no plan check and no daily cap, whatever the switch below says."
   The switch "Let the gate start imported tasks" (`intakeAutoStart`) warns that a ticket's text
   reaches an agent without you reading it; "Comment the result on the ticket"
   (`intakeWriteBack`) warns that everyone who can read the ticket reads the comment. The intake
@@ -1746,7 +1749,11 @@ Do"`). A run that comes due while one is still going is skipped. An answer over 
   `source`. It is held in the **Backlog** unless `intakeLands` is `todo`; Backlog is the default so
   that the owner reads a ticket before an agent does. The auto-start gate leaves held imported
   tasks alone unless `intakeAutoStart` is on: with it on, a ticket is started without the owner
-  reading it, so leave it off unless only people you trust can write tickets. An agent handed it reads `The office
+  reading it, so leave it off unless only people you trust can write tickets. To do goes past all
+  of that: a ticket that lands there is never held, so the next idle agent is handed it unread,
+  the gate is not asked (no plan check, no At once, no Per day), and `intakeAutoStart` has
+  nothing to say about it, on or off. Choose it only when everyone who can write a ticket the JQL
+  or the search matches is someone you would let prompt your agents. An agent handed it reads `The office
 assigned you lobby task p12 from Jira PROJ-12.`. `office_read` names the ticket where it names
   the user for a task of yours, `p12 task open, from Jira PROJ-12: ...`, on the lobby and on the
   holder's room copy alike (the copy keeps no source: its line is read through its lobby task).

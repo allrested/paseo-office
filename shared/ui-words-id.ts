@@ -915,4 +915,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "At most 20 user ids": "Maksimal 20 ID pengguna",
   "It waited on": "Yang ditunggunya",
   "So far on this task": "Sejauh ini pada tugas ini",
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.":
+    "Akan dikerjakan menyerahkan tiap tiket ke agen menganggur berikutnya tanpa dibaca, tanpa pemeriksaan paket dan tanpa batas harian, apa pun kata sakelar di bawah.",
 };

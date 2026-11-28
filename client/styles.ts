@@ -102,6 +102,7 @@ export interface OfficeStyles {
   headerFieldWide: ViewStyle;
   /** A line under a field that says what it is for. */
   fieldHint: TextStyle;
+  fieldWarning: TextStyle;
   control: ViewStyle;
   controlDisabled: ViewStyle;
   controlLabel: TextStyle;
@@ -897,6 +898,7 @@ export function useOfficeStyles(
       headerField: { flexGrow: 1, flexBasis: 240, gap: 4 },
       headerFieldWide: { flexBasis: "100%", gap: 4 },
       fieldHint: { ...small, color: colors.foregroundMuted },
+      fieldWarning: { ...small, color: colors.statusWarning },
       control,
       controlDisabled: { ...control, opacity: 0.5 },
       controlLabel: { ...base, color: colors.foregroundMuted },

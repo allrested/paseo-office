@@ -910,4 +910,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "At most 20 user ids": "Tối đa 20 ID người dùng",
   "It waited on": "Những việc nó đã chờ",
   "So far on this task": "Đến giờ ở việc này",
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.":
+    "Cần làm giao từng ticket cho agent rảnh kế tiếp khi chưa ai đọc, không kiểm tra gói và không có giới hạn mỗi ngày, bất kể công tắc bên dưới đang đặt thế nào.",
 };
