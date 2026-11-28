@@ -60,6 +60,21 @@ function descriptionText(description: unknown): string {
   return documentText(description);
 }
 
+/** A ticket's link on the site the office is connected to. */
+function ticketUrl(env: JiraEnv, key: string): string {
+  return `${env.baseUrl}/browse/${key}`;
+}
+
+/** An address as two of them are compared: its host in lower case, no slash at its end. */
+function address(url: string): string | null {
+  try {
+    const { protocol, host, pathname, search } = new URL(url);
+    return `${protocol}//${host.toLowerCase()}${pathname.replace(/\/+$/, "")}${search}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The tickets the owner's JQL matches, read 20 a page until 20 are not `seen` or 5 pages were
  * read: tickets already imported do not use up a run. The JQL is sent as written: the office adds
@@ -71,7 +86,7 @@ export async function readJiraIssues(
   env: JiraEnv,
   jql: string,
   fetchFn: typeof fetch = fetch,
-  seen: (key: string) => boolean = () => false,
+  seen: (key: string, url: string) => boolean = () => false,
 ): Promise<IntakeRead> {
   const tracker = jiraTracker(env, fetchFn);
   const issues: IntakeIssue[] = [];
@@ -100,13 +115,14 @@ export async function readJiraIssues(
         continue;
       }
       const { key, fields } = parsed.data;
+      const url = ticketUrl(env, key);
       issues.push({
         key,
-        url: `${env.baseUrl}/browse/${key}`,
+        url,
         title: ticketTitle(fields.summary ?? ""),
         body: ticketBody(descriptionText(fields.description)),
       });
-      if (!seen(key)) unseen += 1;
+      if (!seen(key, url)) unseen += 1;
       if (unseen >= INTAKE_READ_MAX) break;
     }
     // Jira can hand out a token with an empty page, or the same token again: following it would
@@ -156,6 +172,17 @@ export function createJiraSource(ports: {
     kind: "jira",
     configured: () => ports.env() !== null && ports.jql().trim() !== "",
     read: async (seen) => readJiraIssues(signIn(), ports.jql(), fetchFn, seen),
-    comment: async (key, text) => commentOnJira(signIn(), key, text, fetchFn),
+    comment: async (key, text, url) => {
+      const env = signIn();
+      // A key names a ticket only on its site. The task keeps the link it was imported with: when
+      // the connection has moved to another site since, that site's ticket of the key is not it.
+      const posted = address(url);
+      if (posted === null || posted !== address(ticketUrl(env, key))) {
+        throw new TrackerProblem("this ticket is on another Jira site: not commented", {
+          final: true,
+        });
+      }
+      await commentOnJira(env, key, text, fetchFn);
+    },
   };
 }

@@ -249,8 +249,62 @@ test("the Jira source is set up only with a sign-in and a JQL that is not blank"
   expect(new URL(String(fetchFn.mock.calls[0]?.[0])).searchParams.get("jql")).toBe(
     " project = OPS ",
   );
-  await source.comment?.("OPS-1", "Done");
+  await source.comment?.("OPS-1", "Done", `${ENV.baseUrl}/browse/OPS-1`);
   expect(String(fetchFn.mock.calls[1]?.[0])).toBe(`${ENV.baseUrl}/rest/api/3/issue/OPS-1/comment`);
+});
+
+test("the Jira source comments only on a ticket of the site it is connected to now", async () => {
+  let env = { ...ENV };
+  const fetchFn = fakeFetch({ id: "1" }, 201);
+  const source = createJiraSource({ env: () => env, jql: () => "project = OPS", fetchFn });
+  // The same site, whatever the host's case or a slash at the end.
+  await source.comment?.("OPS-7", "Done", `${ENV.baseUrl}/browse/OPS-7`);
+  await source.comment?.("OPS-7", "Done", "https://ACME.Atlassian.example/browse/OPS-7/");
+  expect(fetchFn).toHaveBeenCalledTimes(2);
+  // The owner connected another site: its OPS-7 is another ticket, and is never written to.
+  env = { ...ENV, baseUrl: "https://other.atlassian.example" };
+  const refused = await source
+    .comment?.("OPS-7", "Done", `${ENV.baseUrl}/browse/OPS-7`)
+    .catch((error: unknown) => error);
+  expect(refused).toBeInstanceOf(TrackerProblem);
+  expect((refused as TrackerProblem).message).toBe(
+    "this ticket is on another Jira site: not commented",
+  );
+  expect((refused as TrackerProblem).final).toBe(true);
+  expect(fetchFn).toHaveBeenCalledTimes(2);
+  // Another key's link, another path, another scheme, or no link at all is not this ticket either.
+  for (const url of [
+    "https://other.atlassian.example/browse/OPS-8",
+    "https://other.atlassian.example/jira/browse/OPS-7",
+    "http://other.atlassian.example/browse/OPS-7",
+    "https://other.atlassian.example.evil.test/browse/OPS-7",
+    "not a link",
+    "",
+  ]) {
+    const error = await source.comment?.("OPS-7", "Done", url).catch((thrown: unknown) => thrown);
+    expect((error as TrackerProblem).message, url).toBe(
+      "this ticket is on another Jira site: not commented",
+    );
+  }
+  expect(fetchFn).toHaveBeenCalledTimes(2);
+  await source.comment?.("OPS-7", "Done", "https://other.atlassian.example/browse/OPS-7");
+  expect(fetchFn).toHaveBeenCalledTimes(3);
+  expect(String(fetchFn.mock.calls[2]?.[0])).toBe(
+    "https://other.atlassian.example/rest/api/3/issue/OPS-7/comment",
+  );
+});
+
+test("the reader asks whether a ticket is seen by its key and its link, which names its site", async () => {
+  const fetchFn = fakeFetch({ issues: [issue("OPS-1", "One"), issue("OPS-2", "Two")] });
+  const asked: [string, string][] = [];
+  await readJiraIssues(ENV, "project = OPS", fetchFn, (key, url) => {
+    asked.push([key, url]);
+    return false;
+  });
+  expect(asked).toEqual([
+    ["OPS-1", `${ENV.baseUrl}/browse/OPS-1`],
+    ["OPS-2", `${ENV.baseUrl}/browse/OPS-2`],
+  ]);
 });
 
 /** A fake fetch that answers each search with the next of `pages`. */

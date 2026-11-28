@@ -2624,7 +2624,7 @@ test("with a JQL and a Jira sign-in the intake's timer is kept, and run now post
   expect(new URL(String(fetchFn.mock.calls[0]?.[0])).searchParams.get("jql")).toBe("project = OPS");
   expect(intakeKept.value).toEqual({
     version: 1,
-    seen: { "jira:OPS-7": "2026-11-11T09:00:00.000Z" },
+    seen: { "jira:acme.atlassian.example:OPS-7": "2026-11-11T09:00:00.000Z" },
   });
   const office = openOffice(recorded, context);
   await settle();

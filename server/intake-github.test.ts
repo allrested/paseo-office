@@ -270,7 +270,7 @@ test("a comment that gh refused is a problem, a timeout is marked as one", async
 test("the source's comment goes through the same runner", async () => {
   const { run, calls } = fakeGh(() => ok({}));
   const source = createGithubSource({ repos: () => ["acme/web"], search: () => SEARCH, run });
-  await source.comment?.("acme/web#2", "hello");
+  await source.comment?.("acme/web#2", "hello", "https://github.com/acme/web/issues/2");
   expect(calls[0]?.slice(0, 3)).toEqual(["issue", "comment", "2"]);
 });
 
@@ -341,10 +341,13 @@ test("a comment on a repository no longer in the settings is refused with a fixe
   const { run, calls } = fakeGh(() => ok({}));
   let repos = ["Acme/Web"];
   const source = createGithubSource({ repos: () => repos, search: () => SEARCH, run });
-  await source.comment?.("acme/web#2", "hello");
+  await source.comment?.("acme/web#2", "hello", "https://github.com/acme/web/issues/2");
   expect(calls[0]).toEqual(["issue", "comment", "2", "--repo", "Acme/Web", "--body", "hello"]);
   repos = ["acme/api"];
-  const error = await problemOf(source.comment?.("acme/web#2", "hello") ?? Promise.resolve());
+  const error = await problemOf(
+    source.comment?.("acme/web#2", "hello", "https://github.com/acme/web/issues/2") ??
+      Promise.resolve(),
+  );
   expect(error.message).toBe("acme/web is no longer read: not commented");
   expect(error.final).toBe(true);
   expect(calls).toHaveLength(1);

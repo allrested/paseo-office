@@ -1759,6 +1759,11 @@ PROJ-12: PROJ-12 Checkout fails (held: the rest shows once it is started)`. The 
   the newest 5,000 tickets posted. The task is posted first and recorded after, so a crash between
   the two leaves it on the board, where the next run finds it. A task the owner deletes does not
   come back. A ticket moved to another project gets a new key, and is imported again under it. A
+  Jira key is one ticket only on its site, so the site counts too: the board check compares the
+  host of the task's link, and the file names a Jira ticket `jira:<host>:<KEY>`
+  (`jira:acme.atlassian.net:PROJ-12`). After you connect another Jira site, its `PROJ-12` is
+  another ticket and is imported as its own task. A file written before the site was part of the
+  name (`jira:PROJ-12`) is still honoured: such a ticket counts as seen on the site read now. A
   seen file that cannot be read posts nothing until it can (the state says so):
   the office never imports on bad data. Deleting the file on purpose brings back every ticket the
   JQL still matches that is not on a board.
@@ -1772,7 +1777,11 @@ PROJ-12: PROJ-12 Checkout fails (held: the rest shows once it is started)`. The 
   next run; after that its problem stays in the state and it is not tried again (after a daemon
   restart it may be tried twice more). A comment that timed out is not tried again, since Jira may
   have taken it; the state says "the comment may not have arrived". A task reopened and done again
-  comments again. The comment is the task's result as its agent wrote it, and everyone who can read
+  comments again. The comment goes only to the ticket the task came from: the task's link must
+  be `<the Jira address now>/browse/<key>` (the host compared without case, a slash at the end
+  ignored). When the Jira connection has moved to another site since the ticket was imported,
+  nothing is sent to that site's ticket of the same key, it is not tried again, and the state says
+  "Unable to comment on PROJ-12: this ticket is on another Jira site: not commented". The comment is the task's result as its agent wrote it, and everyone who can read
   the ticket reads it: with write back on, a ticket's author can ask for something in the ticket's
   text and read the answer on the ticket.
 - **The ticket's words are other people's.** Anyone who can write the ticket writes the task, and

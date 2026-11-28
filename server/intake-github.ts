@@ -116,7 +116,7 @@ export async function readGithubIssues(
   repos: readonly string[],
   search: string,
   run: RunGh,
-  seen: (key: string) => boolean = () => false,
+  seen: (key: string, url: string) => boolean = () => false,
 ): Promise<IntakeRead & { problems: string[] }> {
   const issues: IntakeIssue[] = [];
   const problems: string[] = [];
@@ -171,7 +171,7 @@ export async function readGithubIssues(
     }
     issues.push(...mine);
     // No paging: when the 20 it reads are all imported, nothing newer is ever reached.
-    if (mine.length === INTAKE_READ_MAX && mine.every((issue) => seen(issue.key))) {
+    if (mine.length === INTAKE_READ_MAX && mine.every((issue) => seen(issue.key, issue.url))) {
       problems.push(
         `${repo}: the first ${INTAKE_READ_MAX} matches are already imported: narrow the search`,
       );
