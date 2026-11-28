@@ -881,4 +881,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ปิด: ต้องมีโทเค็น แชต และไอดีผู้ใช้อย่างน้อยหนึ่งรายการ",
   "On.": "เปิดอยู่",
   "At most 20 user ids": "สูงสุด 20 ไอดีผู้ใช้",
+  "It waited on": "งานที่มันรอ",
+  "So far on this task": "ที่ผ่านมาของงานนี้",
 };

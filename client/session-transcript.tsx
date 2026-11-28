@@ -3,7 +3,7 @@ import { memo, useCallback, useContext, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./text.js";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
-import { readLobbyAssignment } from "../shared/lobby-assignment.js";
+import { readLobbyAssignment, type LobbyAssignment } from "../shared/lobby-assignment.js";
 import { APP_FRAME_SANDBOX, appPage } from "../shared/app-page.js";
 import { GenuiBlock, GenuiSessionContext } from "./genui-card.js";
 import { splitUiBlocks, type UiPiece } from "../shared/ui-blocks.js";
@@ -161,12 +161,33 @@ function Reply({
   );
 }
 
+/** One of the office's blocks under an assignment's text: other people's words, under its heading. */
+function AssignmentBlock({
+  heading,
+  text,
+  styles,
+}: {
+  heading: string;
+  text: string;
+  styles: OfficeStyles;
+}) {
+  const s = styles.transcript;
+  return (
+    <View style={s.block}>
+      <Text style={s.stepTitle}>{heading}</Text>
+      <Text selectable style={s.text}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 function Assignment({
   task,
   original,
   styles,
 }: {
-  task: { id: string; body: string; kind: "lobby" | "duty" };
+  task: LobbyAssignment;
   original: string;
   styles: OfficeStyles;
 }) {
@@ -195,6 +216,12 @@ function Assignment({
       <Text selectable style={s.text}>
         {task.body}
       </Text>
+      {task.waited !== undefined && (
+        <AssignmentBlock heading="It waited on" text={task.waited} styles={styles} />
+      )}
+      {task.soFar !== undefined && (
+        <AssignmentBlock heading="So far on this task" text={task.soFar} styles={styles} />
+      )}
       {expanded && (
         <View style={s.raw}>
           <Text selectable style={s.code}>

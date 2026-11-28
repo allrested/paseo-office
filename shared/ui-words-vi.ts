@@ -908,4 +908,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Tắt: cần token, một cuộc trò chuyện và ít nhất một ID người dùng.",
   "On.": "Đang bật.",
   "At most 20 user ids": "Tối đa 20 ID người dùng",
+  "It waited on": "Những việc nó đã chờ",
+  "So far on this task": "Đến giờ ở việc này",
 };

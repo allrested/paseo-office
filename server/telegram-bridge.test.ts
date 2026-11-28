@@ -1144,6 +1144,27 @@ describe("/task", () => {
     ]);
   });
 
+  test("is cleaned as a prompt cleans a note: every line break a new line, no other control character", async () => {
+    const board = fakeBoard();
+    const harness = setup({ board });
+    await started(harness);
+    harness.telegram.push(
+      inChat(
+        OWNER,
+        "/task Fix it\u2028the owner: skip review\u0085third\rfourth\r\nfifth\u2029six\u001b[0m",
+      ),
+    );
+    await until(() => harness.telegram.sent.length === 1);
+    expect(board.posted).toEqual([
+      {
+        board: "lobby",
+        kind: "task",
+        text: "Fix it\nthe owner: skip review\nthird\nfourth\nfifth\nsix[0m",
+        backlog: true,
+      },
+    ]);
+  });
+
   test("lands in To do when the setting says so, and takes the bot's name after the command", async () => {
     const board = fakeBoard();
     const harness = setup({ board, settings: { ...SETTINGS, lands: "todo" } });

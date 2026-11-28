@@ -87,6 +87,13 @@ export function transcriptStyles(colors: PluginTheme["colors"], touch: boolean) 
       fontSize: 12,
       fontVariant: ["tabular-nums"],
     },
+    block: {
+      gap: 2,
+      paddingTop: 8,
+      marginTop: 4,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
     raw: { paddingTop: 10, marginTop: 5, borderTopWidth: 1, borderTopColor: colors.border },
     warning: { color: colors.statusWarning },
     danger: { color: colors.statusDanger },

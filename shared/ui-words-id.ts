@@ -913,4 +913,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Mati: perlu token, chat, dan setidaknya satu ID pengguna.",
   "On.": "Menyala.",
   "At most 20 user ids": "Maksimal 20 ID pengguna",
+  "It waited on": "Yang ditunggunya",
+  "So far on this task": "Sejauh ini pada tugas ini",
 };
