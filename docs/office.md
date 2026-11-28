@@ -1747,8 +1747,13 @@ Do"`). A run that comes due while one is still going is skipped. An answer over 
   that the owner reads a ticket before an agent does. The auto-start gate leaves held imported
   tasks alone unless `intakeAutoStart` is on: with it on, a ticket is started without the owner
   reading it, so leave it off unless only people you trust can write tickets. An agent handed it reads `The office
-assigned you lobby task p12 from Jira PROJ-12.`, and `office_read` shows the task as
-  `p12 task open (backlog) [Jira PROJ-12], from the user: ...`. A reopen keeps the source.
+assigned you lobby task p12 from Jira PROJ-12.`. `office_read` names the ticket where it names
+  the user for a task of yours, `p12 task open, from Jira PROJ-12: ...`, on the lobby and on the
+  holder's room copy alike (the copy keeps no source: its line is read through its lobby task).
+  While the task is held, an agent reads its first line only: `p12 task open (backlog), from Jira
+PROJ-12: PROJ-12 Checkout fails (held: the rest shows once it is started)`. The body shows once
+  you start the task, so no agent reads a ticket before you could; a held task that is no ticket's
+  reads in full. A reopen keeps the source.
 - **Once only.** A ticket is posted once. Before posting, the office looks for a post with the
   same source on any board, done or not, then in `<PASEO_HOME>/office/intake.json`, which keeps
   the newest 5,000 tickets posted. The task is posted first and recorded after, so a crash between
