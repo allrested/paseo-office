@@ -2488,6 +2488,98 @@ describe("hand-over", () => {
     });
   });
 
+  test("the owner's reopen of an open task handed over gives it back: the mark goes; an agent's reopen never does", async () => {
+    const posts = [lobbyTask(1, { notProvider: "claude" }), lobbyTask(2)];
+    const { service, store } = await harness(file(posts), { providerOf });
+    // An agent of another provider, or of none known: an open task nobody holds is not changed.
+    for (const actor of ["b", "d"]) {
+      expect(await service.update({ id: "p1", action: "reopen", actor })).toMatchObject({
+        ok: true,
+        post: { seq: 1, state: "open", notProvider: "claude" },
+      });
+    }
+    expect(store.saved).toHaveLength(0);
+    const given = await service.update({ id: "p1", action: "reopen", actor: "user" });
+    expect(given.ok && given.post).toMatchObject({ id: "p1", state: "open" });
+    expect(given.ok && given.post).not.toHaveProperty("notProvider");
+    expect(store.saved).toHaveLength(1);
+    // Alice, on the provider it had left, is handed it again.
+    const seq = given.ok ? given.post.seq : 0;
+    expect(seq).toBeGreaterThan(1);
+    expect(await service.claimLobbyTask("p1", "a", seq)).toMatchObject({ claimedBy: "a" });
+    // An open task with no mark is as it was after the owner's reopen: nothing is saved.
+    expect(await service.update({ id: "p2", action: "reopen", actor: "user" })).toMatchObject({
+      ok: true,
+      post: { seq: 2 },
+    });
+    expect(store.saved).toHaveLength(2);
+  });
+
+  test("a task done through its room copy loses the mark and the hold, as one done on the lobby does", async () => {
+    // Bob took it after the hand-over; a file from before a claim cleared the hold still has it.
+    const pair = (seq: number) => [
+      lobbyTask(seq, {
+        state: "claimed",
+        claimedBy: "b",
+        notProvider: "claude",
+        backlog: true,
+        link: `p${seq + 1}`,
+      }),
+      taskOn(seq + 1, { board: "w2", state: "claimed", claimedBy: "b", link: `p${seq}` }),
+    ];
+    const { service } = await harness(file([...pair(1), ...pair(3)]), { providerOf }, roomOf);
+    // Through the copy, by its holder.
+    expect(
+      await service.update({ id: "p2", action: "done", actor: "b", note: "Done." }),
+    ).toMatchObject({ ok: true, post: { id: "p2", state: "done" } });
+    expect(find(service, "p1")).toMatchObject({ state: "done", result: "Done." });
+    expect(find(service, "p1")).not.toHaveProperty("notProvider");
+    expect(find(service, "p1")).not.toHaveProperty("backlog");
+    // On the lobby task itself, as before.
+    await service.update({ id: "p3", action: "done", actor: "user" });
+    for (const id of ["p3", "p4"]) {
+      expect(find(service, id)).toMatchObject({ state: "done" });
+      expect(find(service, id)).not.toHaveProperty("notProvider");
+      expect(find(service, id)).not.toHaveProperty("backlog");
+    }
+  });
+
+  test("an agent of the provider a task left cannot reopen it from under its new holder; the holder and the owner can", async () => {
+    const posts = [
+      lobbyTask(1, { notProvider: "claude", state: "claimed", claimedBy: "b", link: "p2" }),
+      taskOn(2, { board: "w2", state: "claimed", claimedBy: "b", link: "p1" }),
+      lobbyTask(3, { notProvider: "claude" }),
+      lobbyTask(4, { notProvider: "claude", state: "claimed", claimedBy: "a" }),
+      lobbyTask(5, { notProvider: "claude", state: "done", claimedBy: "b" }),
+    ];
+    const { service, store } = await harness(file(posts), { providerOf }, roomOf);
+    // The start gave Alice's claim its copy: nothing is saved after it by a refusal.
+    const saves = store.saved.length;
+    const refused = (id: string) => ({
+      ok: false,
+      error: `Unable to reopen ${id}: it was handed over from claude`,
+    });
+    // Alice, on Claude: the lobby task, its copy, an open one and a done one.
+    for (const id of ["p1", "p2", "p3", "p5"])
+      expect(await service.update({ id, action: "reopen", actor: "a" })).toEqual(refused(id));
+    expect(store.saved).toHaveLength(saves);
+    expect(find(service, "p1")).toMatchObject({ state: "claimed", claimedBy: "b" });
+    // The holder is never refused, whatever its provider; an agent of another provider, an agent
+    // of none known, and the owner reopen as before.
+    expect(await service.update({ id: "p4", action: "reopen", actor: "a" })).toMatchObject({
+      ok: true,
+      post: { state: "open", notProvider: "claude" },
+    });
+    expect(await service.update({ id: "p5", action: "reopen", actor: "d" })).toMatchObject({
+      ok: true,
+      post: { state: "open" },
+    });
+    expect(await service.update({ id: "p2", action: "reopen", actor: "b" })).toMatchObject({
+      ok: true,
+      post: { id: "p1", state: "open", notProvider: "claude" },
+    });
+  });
+
   test("an agent of the provider a task left cannot finish or block it either; its holder and the owner can", async () => {
     const posts = [
       lobbyTask(1, { notProvider: "claude" }),

@@ -2117,6 +2117,96 @@ test("when a plan runs out and every other provider is out too, nothing is hande
   await office.stop();
 });
 
+test("when a plan runs out a task is handed over only if an agent that could take that task is there", async () => {
+  const held = (seq: number, fields: Partial<Post> = {}) =>
+    stored(seq, { state: "claimed", claimedBy: "a", claimedAt: CLAIMED, ...fields });
+  const posts = [
+    // For PR-DEV, Cleo's team; for QA-PR, where nobody on another provider sits.
+    held(1, { team: "t1" }),
+    held(2, { team: "t2" }),
+    held(3),
+    // A team that left the roster: the task is anyone's.
+    held(4, { team: "gone" }),
+    // Cleo wrote this one, and no agent is handed its own task.
+    held(5, { author: "c" }),
+  ];
+  const { build, targets, seats, out } = setup(boardsOf(posts));
+  const office = build({ providerOf: async (agentId) => PROVIDERS.get(agentId) ?? null });
+  targets.set("c", "wakeable");
+  seats.set("c", "t1");
+  // Bob, on Claude like the holder, sits in QA-PR: he is no taker for its task.
+  seats.set("b", "t2");
+  out.add("claude");
+  await office.ready;
+  const agents = [
+    { id: "a", provider: "claude", status: "idle" },
+    { id: "c", provider: "codex", status: "idle" },
+  ];
+  expect(await office.handOverOut({ id: "claude", name: "Claude" }, agents)).toEqual([
+    "p1",
+    "p3",
+    "p4",
+  ]);
+  const all = office.allPosts() ?? [];
+  for (const id of ["p2", "p5"]) {
+    expect(all.find((post) => post.id === id)).toMatchObject({ state: "claimed", claimedBy: "a" });
+    expect(all.find((post) => post.id === id)).not.toHaveProperty("notProvider");
+  }
+  expect(all.filter((post) => post.replyTo === "p2" || post.replyTo === "p5")).toEqual([]);
+  await office.stop();
+});
+
+test("when a plan runs out a team's task goes once an agent of that team on another provider is there", async () => {
+  const task = stored(1, { state: "claimed", claimedBy: "a", claimedAt: CLAIMED, team: "t2" });
+  const { build, targets, seats, out } = setup(boardsOf([task]));
+  const office = build({
+    providerOf: async (agentId) => PROVIDERS.get(agentId) ?? (agentId === "d" ? "gemini" : null),
+  });
+  targets.set("c", "wakeable");
+  seats.set("c", "t1");
+  out.add("claude");
+  await office.ready;
+  const agents = [{ id: "a", provider: "claude", status: "idle" }];
+  expect(await office.handOverOut({ id: "claude", name: "Claude" }, agents)).toEqual([]);
+  // Dan sits in QA-PR on a third provider, which is out as well: still nobody.
+  targets.set("d", "wakeable");
+  seats.set("d", "t2");
+  out.add("gemini");
+  expect(await office.handOverOut({ id: "claude", name: "Claude" }, agents)).toEqual([]);
+  out.delete("gemini");
+  expect(await office.handOverOut({ id: "claude", name: "Claude" }, agents)).toEqual(["p1"]);
+  await office.stop();
+});
+
+test("the office never hands over by itself a task you named for an agent; your own Hand over moves it", async () => {
+  const named = stored(1, {
+    state: "claimed",
+    claimedBy: "a",
+    to: "a",
+    namedPickup: true,
+    claimedAt: CLAIMED,
+  });
+  // Named before named pickups were tracked: it is named all the same.
+  const older = stored(2, { state: "claimed", claimedBy: "a", to: "a", claimedAt: CLAIMED });
+  const { build, store, targets, out } = setup(boardsOf([named, older]));
+  const office = build({ providerOf: async (agentId) => PROVIDERS.get(agentId) ?? null });
+  targets.set("c", "wakeable");
+  out.add("claude");
+  await office.ready;
+  const before = store.current();
+  const agents = [
+    { id: "a", provider: "claude", status: "idle" },
+    { id: "c", provider: "codex", status: "idle" },
+  ];
+  expect(await office.handOverOut({ id: "claude", name: "Claude" }, agents)).toEqual([]);
+  expect(store.current()).toBe(before);
+  expect(await office.handOver("p1")).toMatchObject({
+    ok: true,
+    post: { state: "open", notProvider: "claude" },
+  });
+  await office.stop();
+});
+
 test("only the user is the owner in the So far block: an agent titled so is named as an agent", async () => {
   const task = stored(1, { text: "Fix it" });
   const reply = (seq: number, author: string, text: string) => {

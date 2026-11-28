@@ -764,14 +764,19 @@ no longer named for an agent (a task named for its holder would otherwise wait f
 and it is marked with the holder's provider. The answer
 is read before the save, so a slow timeline holds no other change of the board. The pickup then
 passes over every agent of that provider, and an agent of it other than the task's holder can
-neither claim it by hand nor mark it done or blocked ("Unable to claim p12: it was handed over
-from claude", "Unable to finish p12: …"); an agent of another provider, or one whose
+neither claim it by hand, nor mark it done or blocked, nor reopen it from under its new holder
+("Unable to claim p12: it was handed over from claude", "Unable to finish p12: …", "Unable to
+reopen p12: …"); an agent of another provider, or one whose
 provider the office cannot tell, can take it, and you can claim it. With no idle agent of another
 provider it waits in To do like any other task. The mark stays when the task is reopened or
-claimed again and goes when it is done; a later hand-over replaces it, and a holder whose provider
-is unknown leaves none. The former holder is not told: the note wakes nobody, and an agent that
+claimed again and goes when it is done, on the lobby or through its room copy; a later hand-over
+replaces it, and a holder whose provider is unknown leaves none. You can give the task back to
+the provider it left: your reopen of a marked task that is open and held by nobody takes the mark
+off (the update call with `reopen`; the board has no button for it), so its agents are handed it
+again. An agent's reopen never takes the mark off. The former holder is not told: the note wakes
+nobody, and an agent that
 comes back may still think it has the task, until it reads the board or its `office_update`
-on the task is refused, as its claim, done and block are. A task nobody holds is refused ("nobody holds it"), as are one you hold ("you hold it:
+on the task is refused, as its claim, done, block and reopen are. A task nobody holds is refused ("nobody holds it"), as are one you hold ("you hold it:
 reopen it instead"), a note, a done task, and a room's own task ("only a lobby task or a duty is
 handed on"). Agents have no hand-over tool. `office_read` shows a marked task as `p12 task open
 not for claude, from the user: ...`, after its team and its `after`. The office can also hand tasks
@@ -1499,11 +1504,13 @@ The host setting `handOverWhenOut` (off at first) has the office hand tasks over
 Boards and wakes): when the plan watch finds a provider's closest limit at 100%, every lobby task
 held by an agent of that provider that is not running or starting is handed over, its note saying
 "Where Builder left it (handed over when Claude ran out): ..." (or "… ran out). It needed: …" for
-a blocked one). Duties and rooms' tasks are left alone. It happens once each time the limit
-reaches 100%, and again only after the limit has fallen back (a reset) and risen again. Nothing is
-handed over unless an agent the pickup could hand lobby work to (idle or at home, not an internal
-or background session) runs on a provider whose limit is not at 100% too, since the task would
-have nobody to go to. Whatever the setting, while the plan watch's last reading, no older than
+a blocked one). Duties and rooms' tasks are left alone, and so is a task named for an agent: you
+named it, so only your own **Hand over** moves it. It happens once each time the limit
+reaches 100%, and again only after the limit has fallen back (a reset) and risen again. Each task
+is looked at by itself: it is handed over only when an agent the pickup could hand that task to
+(idle or at home, not an internal or background session, not the task's own author, and of the
+task's team when it is for a team still on the roster) runs on a provider whose limit is not at
+100% too. A task with nobody to go to stays with its holder. Whatever the setting, while the plan watch's last reading, no older than
 15 minutes, has a provider at 100%, the pickup gives that provider's agents no unnamed lobby task
 or duty; a task named for one of them still goes to it. It needs **Keep
 watching**, which runs the plan watch and keeps the directory open: with it off nothing is handed
