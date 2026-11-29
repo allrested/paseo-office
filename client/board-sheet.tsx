@@ -21,6 +21,7 @@ import { AfterField, useFollowUp } from "./follow-up.js";
 import { KanbanBoard } from "./board-kanban.js";
 import {
   allPosts,
+  notePreview,
   orderBoardPosts,
   repliesOf,
   roomAgents,
@@ -31,9 +32,10 @@ import type { DutyRow } from "../shared/duties.js";
 import type { AgentTaskGroup, OfficeRoom } from "../shared/model.js";
 import type { RosterTeam } from "../shared/roster.js";
 import type { BoardLayout } from "../shared/settings.js";
+import { FoldHeading } from "./lane-heading.js";
 import { LobbyBody } from "./lobby-board.js";
 import { PostRow } from "./room-board.js";
-import { ClearFinished, TaskThread } from "./task-card.js";
+import { ClearFinished, DeleteQuestion, TaskThread, ThreadButton } from "./task-card.js";
 import { useT } from "./ui-language.js";
 import { focusById, listenForSpace } from "./web-env.web.js";
 import type { OfficeStyles } from "./styles.js";
@@ -145,6 +147,65 @@ export function PostWithActions({
             />
           ) : null}
           <ActionButton label="Delete" pendingLabel="Deleting..." onPress={ask} styles={styles} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+interface NoteCardProps {
+  post: Post;
+  name(author: string): string;
+  actions: Pick<BoardActions, "remove">;
+  styles: OfficeStyles;
+}
+
+/**
+ * A note in the kanban's Notes section: who wrote it, its text cut by its text (`notePreview`)
+ * with More, and Delete as quiet words at the end, since a note is read far more than it is
+ * deleted. Delete still asks, in place of the buttons.
+ */
+export function NoteCard({ post, name, actions, styles }: NoteCardProps) {
+  const t = useT();
+  const preview = notePreview(post.text);
+  const [whole, setWhole] = useState(false);
+  const toggleWhole = useCallback(() => setWhole((current) => !current), []);
+  const [asking, setAsking] = useState(false);
+  const ask = useCallback(() => setAsking(true), []);
+  const keep = useCallback(() => setAsking(false), []);
+  const remove = useCallback(() => actions.remove(post.id), [actions, post.id]);
+  return (
+    <View style={styles.noteCard}>
+      <Text style={styles.postMeta}>{name(post.author)}</Text>
+      <Text style={styles.postText}>{whole ? post.text : preview.shown}</Text>
+      {asking ? (
+        <View style={styles.lobbyConfirm}>
+          <DeleteQuestion
+            question="Delete this post?"
+            onDelete={remove}
+            onKeep={keep}
+            styles={styles}
+          />
+        </View>
+      ) : (
+        <View style={styles.noteActions}>
+          {preview.cut ? (
+            <ThreadButton
+              label={whole ? "Less" : "More"}
+              expanded={whole}
+              onPress={toggleWhole}
+              styles={styles}
+            />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(`Delete note: ${post.text}`)}
+            aria-expanded={asking}
+            onPress={ask}
+            style={styles.noteDelete}
+          >
+            <Text style={styles.lobbyDeleteText}>Delete</Text>
+          </Pressable>
         </View>
       )}
     </View>
@@ -314,26 +375,21 @@ interface DoneSectionProps {
 
 /**
  * A room's done tasks under its list, folded at first as the kanban's stacked Done is: a press on
- * "Done · 2" unfolds them, each with its result and replies and the buttons a list row has.
+ * "Done 2" unfolds them, each with its result and replies and the buttons a list row has.
  */
 function DoneSection({ room, name, teamName, all, onFollowUp, actions, styles }: DoneSectionProps) {
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((current) => !current), []);
-  const t = useT();
-  const heading = `Done · ${room.done.length}`;
   return (
     <View style={styles.lobbySection}>
       <View style={styles.kanbanHeading}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(heading)}
-          aria-expanded={open}
-          onPress={toggle}
-          style={styles.kanbanFold}
-        >
-          <Icon name={open ? "ChevronDown" : "ChevronRight"} size={16} color={styles.iconColor} />
-          <Text style={styles.lobbyHeading}>{heading}</Text>
-        </Pressable>
+        <FoldHeading
+          title="Done"
+          count={room.done.length}
+          open={open}
+          onToggle={toggle}
+          styles={styles}
+        />
         <ClearFinished board={room.id} done={room.done.length} actions={actions} styles={styles} />
       </View>
       {open

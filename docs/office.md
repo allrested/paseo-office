@@ -531,24 +531,35 @@ is handed out: a block, its answer and a reply change the task and leave the num
 still finishes it after them. A reopened task loses the number and gets a new one when it is
 handed out again.
 
-The lobby's board is a kanban: its to-dos and notes in columns, **Backlog** (held), **Waiting**,
-**To do** (open), **In progress** (claimed), **Needs you** (claimed and blocked), **Done** and
-**Notes**. To do and In progress are always there; the others show only when they hold something. Each heading says how
-many the column holds, as in "To do · 3". A task is a card with the list's checkbox and delete
-button, and a note keeps its Delete button. A card changes column through those buttons; nothing
-is dragged. **Clear finished** is in Done's heading.
-When the board is 720 px wide or more, the columns sit side by side, 280 px each, and scroll
-sideways when they do not fit; in fullscreen a kanban's board opens in the wide dialog to make
-room for them. Narrower, as on a phone, they are stacked sections: a press on a heading folds or
-unfolds its section, and Backlog and Done start folded. The form stays above the columns and **Agent tasks**
-under them.
+The lobby's board is a kanban: its tasks in lanes, **Backlog** (held), **Waiting**, **To do**
+(open), **In progress** (claimed), **Needs you** (claimed and blocked) and **Done**. To do and In
+progress are always there, and say so when they are empty ("No to-dos waiting", "No task is being
+worked on"); the others show only when they hold something. A heading names its lane in sentence
+case with the count beside it, as in "To do 3", and Needs you's is in the warning colour. A card
+shows its task cut to 5 lines (2 once it is done) with **More**, its result and replies, and one
+row of actions: Start while it is held, Reply, Follow-up, Hand over while an agent holds it, and
+the bin at the row's end, which asks first. A done task is muted, not struck through. A Needs you
+card shows what the agent needs and an **Answer** field already open under it. A card changes
+lane through those buttons; nothing is dragged. Done lists the newest first, the 5 newest until
+**Show all** shows the rest, and has **Clear finished** in its heading.
+
+**Notes** are not a lane: they sit under the lanes, at every width, in a column no wider than 720,
+each with its writer, its text cut to 6 lines with More, and Delete, which asks first.
+
+From 720 px wide the lanes sit side by side, each on a tray of its own. They share the width while
+none would be narrower than 224 px, so three fit from 720 and four from 932; with more than fit,
+each is 280 px wide and the row scrolls sideways, its edge fading on the side that holds more. In
+fullscreen a kanban's board opens in the wide dialog to make room for them. Narrower, as on a
+phone, the lanes are stacked sections at the full width: a press on a heading folds or unfolds its
+section, and Backlog and Done start folded. The form stays above the lanes, and the notes and
+**Agent tasks** under them.
 
 **Boards** in the settings chooses each board's layout on this device: **Lobby board** Kanban (the
 default) or List, and **Room boards** List (the default) or Kanban. A room's board as a kanban has
 the same columns under its form and its agents, Done included. The list is the board as it was:
 the lobby's to-do list with its notes under it, and a room's posts in one list. A room's list keeps
 its finished tasks in a **Done** section at the bottom, shown once a task is done: its heading says
-how many, as in "Done · 2", starts folded and unfolds with a press, and has **Clear finished**
+how many, as in "Done 2", starts folded and unfolds with a press, and has **Clear finished**
 beside it. A room's card still shows and counts only open and claimed tasks and notes.
 
 A lobby task can be held in the **Backlog**: it stays open but is not handed out, and no agent can

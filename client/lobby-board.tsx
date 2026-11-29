@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { View } from "react-native";
 import { Text } from "./text.js";
 import { TextInput } from "./text.js";
 import { POST_TEXT_MAX, type Post } from "../shared/contracts.js";
@@ -12,6 +11,7 @@ import { AgentPicker } from "./agent-picker.js";
 import { NOBODY, teamIdOf } from "./agent-picker-text.js";
 import { BoardTeams } from "./board-agents.js";
 import { KanbanBoard } from "./board-kanban.js";
+import { FoldHeading } from "./lane-heading.js";
 import { AfterField, useFollowUp } from "./follow-up.js";
 import { PostWithActions, WakeField, useWakeChoice, type SheetBodyProps } from "./board-sheet.js";
 import { allPosts, officeWork, repliesOf, topLevel, type TeamNamer } from "./board-text.js";
@@ -69,7 +69,7 @@ interface BacklogSectionProps {
 
 /**
  * The held tasks above the to-dos, folded at first as a room's Done section is: a press on
- * "Backlog · 2" unfolds them, each with Start and the buttons a to-do has. The gate's line sits
+ * "Backlog 2" unfolds them, each with Start and the buttons a to-do has. The gate's line sits
  * under the heading whether it is folded or not.
  */
 function BacklogSection({
@@ -86,20 +86,16 @@ function BacklogSection({
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((current) => !current), []);
   const t = useT();
-  const heading = `Backlog · ${held.length}`;
   return (
     <View style={styles.lobbySection}>
       <View style={styles.kanbanHeading}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(heading)}
-          aria-expanded={open}
-          onPress={toggle}
-          style={styles.kanbanFold}
-        >
-          <Icon name={open ? "ChevronDown" : "ChevronRight"} size={16} color={styles.iconColor} />
-          <Text style={styles.lobbyHeading}>{heading}</Text>
-        </Pressable>
+        <FoldHeading
+          title="Backlog"
+          count={held.length}
+          open={open}
+          onToggle={toggle}
+          styles={styles}
+        />
       </View>
       {/* Folded too: why the gate waits is read without unfolding what it holds. */}
       {startLine === null ? null : <Text style={styles.muted}>{t(startLine)}</Text>}

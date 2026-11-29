@@ -56,11 +56,13 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) contexts nearly full$/, (n) => `${n} konteks hampir penuh`],
   [/^Memory (\d+)%$/, (n) => `Memori ${n}%`],
   [/^All sessions · (\d+)$/, (n) => `Semua sesi · ${n}`],
-  // A kanban column's heading: its title, then how many it holds.
+  // A heading's name as it is read out, with its count: "To do, 3". Needs you's is its own
+  // shape, below.
   [
-    /^(Backlog|To do|In progress|Needs you|Waiting|Done|Notes) · (\d+)$/,
-    (title, n) => `${translatePattern(title)} · ${n}`,
+    /^(Backlog|To do|In progress|Waiting|Done|Notes), (\d+)$/,
+    (title, n) => `${translatePattern(title)}, ${n}`,
   ],
+  [/^Show all (\d+)$/, (n) => `Tampilkan semua ${n}`],
   [/^(\d+)\/(\d+) tasks$/, (done, all) => `${done}/${all} tugas`],
   [/^(\d+) open$/, (n) => `${n} terbuka`],
   [/^(\d+) open · a check failed$/, (n) => `${n} terbuka · satu pemeriksaan gagal`],
@@ -275,6 +277,7 @@ export const RULES: readonly Rule[] = [
   [/^The host sent no (.+) text$/, (language) => `Host tidak mengirim teks ${language}`],
   [/^Started (.+)$/, (title) => `Memulai ${title}`],
   [/^Delete task: (.+)$/, (text) => `Hapus tugas: ${text}`],
+  [/^Delete note: (.+)$/, (text) => `Hapus catatan: ${text}`],
   [/^Start task: (.+)$/, (text) => `Mulai tugas: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `Tindak lanjut: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Menunggu ${ids}`],

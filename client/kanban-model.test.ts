@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../shared/contracts.js";
-import { columnOf, kanbanColumns, kanbanWide, type KanbanColumn } from "./kanban-model.js";
+import {
+  columnOf,
+  kanbanColumns,
+  kanbanLayout,
+  kanbanNotes,
+  type KanbanColumn,
+} from "./kanban-model.js";
 
 const post = (id: string, extra: Partial<Post> = {}): Post => ({
   id,
@@ -26,7 +32,9 @@ describe("kanban columns", () => {
       post("p3", { state: "done" }),
       post("p4", { kind: "note", state: undefined }),
     ];
-    expect(posts.map((p) => columnOf(p, posts))).toEqual(["todo", "progress", "done", "notes"]);
+    // A note is in no lane: it is read in the Notes section under them.
+    expect(posts.map((p) => columnOf(p, posts))).toEqual(["todo", "progress", "done", null]);
+    expect(layout(kanbanColumns(posts)).map(([id]) => id)).toEqual(["todo", "progress", "done"]);
   });
   it("puts a claimed task with a block in Needs you, between In progress and Done", () => {
     const posts = [
@@ -83,24 +91,48 @@ describe("kanban columns", () => {
     const columns = kanbanColumns([post("p9"), post("p2")]);
     expect(columns[0]?.posts.map((p) => p.id)).toEqual(["p2", "p9"]);
   });
-  it("leaves a reply out of Notes: it shows under its task", () => {
+  it("leaves the notes out of the lanes, and a reply out of the notes: it shows under its task", () => {
     const posts = [
       post("p1"),
       post("p2", { kind: "note", state: undefined, replyTo: "p1" }),
+      post("p5", { kind: "note", state: undefined }),
       post("p3", { kind: "note", state: undefined }),
     ];
-    const columns = kanbanColumns(posts);
-    expect(layout(columns)).toEqual([
+    expect(layout(kanbanColumns(posts))).toEqual([
       ["todo", ["p1"]],
       ["progress", []],
-      ["notes", ["p3"]],
     ]);
-    expect(
-      kanbanColumns([post("p1"), post("p2", { kind: "note", replyTo: "p1" })]).map((c) => c.id),
-    ).toEqual(["todo", "progress"]);
+    expect(kanbanNotes(posts).map((p) => p.id)).toEqual(["p3", "p5"]);
+    expect(kanbanNotes([post("p1")])).toEqual([]);
   });
-  it("is wide from 720", () => {
-    expect([kanbanWide(719), kanbanWide(720)]).toEqual([false, true]);
+  it("puts Done newest first by when each was done, and by the board's order where that is unknown", () => {
+    const posts = [
+      post("p1", { state: "done", doneAt: "2026-11-28T10:00:00.000Z" }),
+      post("p2", { state: "done" }),
+      post("p3", { state: "done", doneAt: "2026-11-28T12:00:00.000Z" }),
+      post("p4", { state: "done" }),
+      post("p5", { state: "done", doneAt: "2026-11-28T11:00:00.000Z" }),
+    ];
+    const done = kanbanColumns(posts).find((c) => c.id === "done");
+    expect(done?.posts.map((p) => p.id)).toEqual(["p3", "p5", "p1", "p4", "p2"]);
+  });
+});
+
+describe("the kanban's three widths", () => {
+  it("stacks under 720, whatever it holds", () => {
+    expect(kanbanLayout(0, 2)).toBe("stacked");
+    expect(kanbanLayout(719, 2)).toBe("stacked");
+  });
+  it("puts the lanes side by side from 720 while each can be 224 with 12 between", () => {
+    expect(kanbanLayout(720, 2)).toBe("fit");
+    expect(kanbanLayout(720, 3)).toBe("fit");
+    expect(kanbanLayout(720, 4)).toBe("scroll");
+    expect(kanbanLayout(931, 4)).toBe("scroll");
+    expect(kanbanLayout(932, 4)).toBe("fit");
+  });
+  it("scrolls the row when the lanes do not fit", () => {
+    expect(kanbanLayout(1024, 6)).toBe("scroll");
+    expect(kanbanLayout(1404, 6)).toBe("fit");
   });
 });
 

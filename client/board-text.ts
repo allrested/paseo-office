@@ -201,6 +201,20 @@ export function resultPreview(result: string): ResultPreview {
   return textPreview(result, RESULT_LINES, RESULT_CHARS);
 }
 
+/**
+ * A task's text on a card, cut by its text as a result is: 5 lines or 280 characters while it is
+ * work to read, 2 lines or 120 once it is done and only has to be recognised. The rest is behind
+ * More, and the checkbox's name keeps the whole.
+ */
+export function taskPreview(text: string, done: boolean): ResultPreview {
+  return done ? textPreview(text, 2, 120) : textPreview(text, 5, 280);
+}
+
+/** A note in the kanban's Notes section: 6 lines or 400 characters, then More. */
+export function notePreview(text: string): ResultPreview {
+  return textPreview(text, 6, 400);
+}
+
 /** What "Clear finished" asks before it deletes the done to-dos. */
 export function clearQuestion(count: number): string {
   return count === 1 ? "Delete 1 finished to-do?" : `Delete ${count} finished to-dos?`;

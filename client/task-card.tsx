@@ -11,6 +11,7 @@ import {
   canHandOver,
   clearQuestion,
   resultPreview,
+  taskPreview,
   taskSpent,
   todoMeta,
   type TeamNamer,
@@ -248,6 +249,8 @@ export interface TaskFactsProps {
   /** The notes under it, oldest first. */
   replies: readonly Post[];
   name(author: string): string;
+  /** Whether the need is said here; a task's thread says it first itself, over its answer field. */
+  need?: boolean;
   styles: OfficeStyles;
 }
 
@@ -255,11 +258,11 @@ export interface TaskFactsProps {
  * What stands under a task, and under a duty on the duty board: what its holder needs while it is
  * blocked, what came of it and what it took, and the replies.
  */
-export function TaskFacts({ task, replies, name, styles }: TaskFactsProps) {
+export function TaskFacts({ task, replies, name, need = true, styles }: TaskFactsProps) {
   const spent = taskSpent(task);
   return (
     <>
-      {task.blocked === undefined ? null : (
+      {!need || task.blocked === undefined ? null : (
         <Text style={styles.standupBlocker}>{`Needs you: ${task.blocked}`}</Text>
       )}
       {task.result === undefined ? null : <TaskResult result={task.result} styles={styles} />}
@@ -283,15 +286,24 @@ export interface TaskThreadProps {
   /** Follow-up: the form posts a task after this one. */
   onFollowUp(id: string): void;
   actions: BoardActions;
+  /**
+   * A card's Delete, the bin at the far end of the row of buttons: what it asks, by its name, and
+   * whether its question is open. A list row has its own Delete under the thread instead.
+   */
+  onDelete?: () => void;
+  deleteName?: string;
+  deleteAsking?: boolean;
   styles: OfficeStyles;
 }
 
 /**
  * Under a task, on its card and on a room's list row: what its holder needs while it is blocked,
- * what came of it and what it took, the replies, and Reply, which is how the need is answered. The thread stays
- * once the task is done. The field waits behind its button so a card stays short. Over it all is
- * the line of what the task is after, and beside Reply is Follow-up, Start while it is held in
- * the backlog, and Hand over while an agent holds it where the server would take it.
+ * what came of it and what it took, the replies, and Reply. The thread stays once the task is
+ * done. The reply field waits behind its button so a card stays short, except while the holder
+ * waits on an answer: then the need comes first and the Answer field is open under it, since
+ * answering is the one thing to do. Over the rest is the line of what the task is after, and
+ * beside Reply is Follow-up, Start while it is held in the backlog, and Hand over while an agent
+ * holds it where the server would take it.
  */
 export function TaskThread({
   task,
@@ -300,6 +312,9 @@ export function TaskThread({
   all,
   onFollowUp,
   actions,
+  onDelete,
+  deleteName,
+  deleteAsking = false,
   styles,
 }: TaskThreadProps) {
   const [replying, setReplying] = useState(false);
@@ -309,11 +324,25 @@ export function TaskThread({
   const start = useCallback(() => actions.start(task.id), [actions, task.id]);
   const after = afterLine(task, all);
   const t = useT();
+  const needs = task.state === "claimed" && task.blocked !== undefined;
   return (
     <>
+      {needs ? (
+        <>
+          <Text style={styles.standupBlocker}>{`Needs you: ${task.blocked}`}</Text>
+          {/* Open at once, and it waits: a board of several needs takes no focus on load. */}
+          <ReplyField
+            task={task}
+            actions={actions}
+            styles={styles}
+            label="Answer"
+            autoFocus={false}
+          />
+        </>
+      ) : null}
       {after === null ? null : <Text style={styles.postMeta}>{after}</Text>}
-      <TaskFacts task={task} replies={replies} name={name} styles={styles} />
-      {replying ? <ReplyField task={task} actions={actions} styles={styles} /> : null}
+      <TaskFacts task={task} replies={replies} name={name} need={!needs} styles={styles} />
+      {replying && !needs ? <ReplyField task={task} actions={actions} styles={styles} /> : null}
       <View style={styles.actions}>
         {task.state === "open" && task.backlog === true ? (
           <ActionButton
@@ -324,7 +353,7 @@ export function TaskThread({
             styles={styles}
           />
         ) : null}
-        {replying ? null : (
+        {replying || needs ? null : (
           <ThreadButton label="Reply" expanded={false} onPress={reply} styles={styles} />
         )}
         <Pressable
@@ -338,6 +367,18 @@ export function TaskThread({
         {canHandOver(task) && !handOver.asking ? (
           <ThreadButton label="Hand over" expanded={false} onPress={handOver.ask} styles={styles} />
         ) : null}
+        {onDelete === undefined ? null : (
+          // At the row's end, so the text has the card's whole width.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={deleteName === undefined ? undefined : t(deleteName)}
+            aria-expanded={deleteAsking}
+            onPress={onDelete}
+            style={styles.taskDelete}
+          >
+            <Icon name="Trash2" size={16} color={styles.iconColor} />
+          </Pressable>
+        )}
       </View>
       {canHandOver(task) && handOver.asking ? (
         <HandOverQuestion
@@ -366,8 +407,9 @@ export interface TaskCardProps {
 }
 
 /**
- * A to-do: its checkbox ticks or unticks it, and Delete asks first. Its result and replies are
- * under it. The list draws it as a row, the kanban as a card.
+ * A to-do: its checkbox ticks or unticks it, and Delete, at the end of its row of buttons, asks
+ * first. Its text is cut by its text (`taskPreview`) with More; its result and replies are under
+ * it. The list draws it as a row, the kanban as a card.
  */
 export function TaskCard({
   post,
@@ -411,34 +453,37 @@ export function TaskCard({
   const ask = useCallback(() => setAsking(true), []);
   const keep = useCallback(() => setAsking(false), []);
   const remove = useCallback(() => actions.remove(post.id), [actions, post.id]);
+  const preview = taskPreview(post.text, done);
+  const [whole, setWhole] = useState(false);
+  const toggleWhole = useCallback(() => setWhole((current) => !current), []);
   return (
     <View style={styles.lobbyTask}>
-      <View style={styles.lobbyTaskLine}>
-        <Pressable
-          id={id}
-          accessibilityRole="checkbox"
-          accessibilityLabel={meta === null ? post.text : `${post.text}, ${meta}`}
-          aria-checked={done}
-          disabled={pending}
-          onPress={toggle}
-          style={pending ? styles.todoRowDisabled : styles.todoRow}
-        >
-          <Icon name={done ? "SquareCheck" : "Square"} size={20} color={styles.iconColor} />
-          <View style={styles.rowBody}>
-            <Text style={done ? styles.todoTextDone : styles.postText}>{post.text}</Text>
-            {meta === null ? null : <Text style={styles.postMeta}>{meta}</Text>}
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Delete task: ${post.text}`}
-          aria-expanded={asking}
-          onPress={ask}
-          style={styles.lobbyDelete}
-        >
-          <Icon name="Trash2" size={16} color={styles.iconColor} />
-        </Pressable>
-      </View>
+      <Pressable
+        id={id}
+        accessibilityRole="checkbox"
+        accessibilityLabel={meta === null ? post.text : `${post.text}, ${meta}`}
+        aria-checked={done}
+        disabled={pending}
+        onPress={toggle}
+        style={pending ? styles.todoRowDisabled : styles.todoRow}
+      >
+        <Icon name={done ? "SquareCheck" : "Square"} size={20} color={styles.iconColor} />
+        <View style={styles.rowBody}>
+          <Text style={done ? styles.todoTextDone : styles.postText}>
+            {whole ? post.text : preview.shown}
+          </Text>
+          {meta === null ? null : <Text style={styles.postMeta}>{meta}</Text>}
+        </View>
+      </Pressable>
+      {/* Outside the box: a press on More must not tick the task. */}
+      {preview.cut ? (
+        <ThreadButton
+          label={whole ? "Less" : "More"}
+          expanded={whole}
+          onPress={toggleWhole}
+          styles={styles}
+        />
+      ) : null}
       {source === undefined ? null : (
         <View style={styles.standupMeta}>
           <SourceChip source={source} styles={styles} />
@@ -453,6 +498,9 @@ export function TaskCard({
           onFollowUp={onFollowUp}
           actions={actions}
           styles={styles}
+          onDelete={ask}
+          deleteName={`Delete task: ${post.text}`}
+          deleteAsking={asking}
         />
       </View>
       {failure === null ? null : (

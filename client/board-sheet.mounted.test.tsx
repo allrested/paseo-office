@@ -787,7 +787,7 @@ test("a room's list draws a copy's replies, which the host keeps under its lobby
 
 test("a room's Done section draws a done copy's replies too", async () => {
   await mount({ rooms: officeRooms([], copiedTask("done")) });
-  await press("Done · 1");
+  await press("Done, 1");
   expect(lines()).toContain("user · Use the vault");
 });
 
@@ -795,8 +795,9 @@ test("a room's kanban draws a copy's replies on its card", async () => {
   layouts("list", "kanban");
   await mount({ rooms: officeRooms([], copiedTask()) });
 
-  expect(linesFrom("In progress · 1")).toEqual([
-    "In progress · 1",
+  expect(linesFrom("In progress")).toEqual([
+    "In progress",
+    "1",
     "Rotate keys",
     "claimed by a1 · from lobby task p1",
     "user · Use the vault",
@@ -808,7 +809,7 @@ test("a room's kanban draws a copy's replies on its card", async () => {
 
 test("a room's list has no Done section until a task is done", async () => {
   await mount({ rooms: officeRooms([], { w1: [post(1, { board: "w1", text: "Ship it" })] }) });
-  expect(container.querySelector('[aria-label="Done · 0"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Done, 0"]')).toBeNull();
   expect(lines().some((line) => line.startsWith("Done"))).toBe(false);
 });
 
@@ -820,7 +821,7 @@ test("a room's done tasks wait folded under Done, and unfold with their result a
   ];
   await mount({ rooms: officeRooms([], { w1: posts }) });
 
-  expect(byLabel("Done · 1").getAttribute("aria-expanded")).toBe("false");
+  expect(byLabel("Done, 1").getAttribute("aria-expanded")).toBe("false");
   expect(linesFrom("Posts")).toEqual([
     "Posts",
     "Task · open · user",
@@ -829,14 +830,16 @@ test("a room's done tasks wait folded under Done, and unfold with their result a
     "Follow-up",
     "Mark done",
     "Delete",
-    "Done · 1",
+    "Done",
+    "1",
     "Clear finished",
   ]);
 
-  await press("Done · 1");
-  expect(byLabel("Done · 1").getAttribute("aria-expanded")).toBe("true");
-  expect(linesFrom("Done · 1")).toEqual([
-    "Done · 1",
+  await press("Done, 1");
+  expect(byLabel("Done, 1").getAttribute("aria-expanded")).toBe("true");
+  expect(linesFrom("Done")).toEqual([
+    "Done",
+    "1",
     "Clear finished",
     "Task · done · user",
     "Tag it",
@@ -869,8 +872,8 @@ test("a room's board as a kanban has a Done column for its done tasks", async ()
   ];
   await mount({ rooms: officeRooms([], { w1: posts }) });
 
-  expect(lines()).toContain("Done · 1");
-  await press("Done · 1");
+  expect(container.querySelector('[aria-label="Done, 1"]')).not.toBeNull();
+  await press("Done, 1");
   expect(byLabel("Tag it").getAttribute("aria-checked")).toBe("true");
   expect(lines()).toContain("Tagged");
 });
@@ -881,14 +884,17 @@ test("the lobby as a kanban draws a reply on its task's card, not in Notes", asy
   const reply = post(2, { kind: "note", state: undefined, replyTo: "p1", text: "Which ones?" });
   await mount({ rooms: lobbyRooms([todo, reply]), roomId: "lobby" });
 
-  expect(lines()).not.toContain("Notes · 1");
-  expect(linesFrom("To do · 1")).toEqual([
-    "To do · 1",
+  expect(container.querySelector('[aria-label="Notes, 1"]')).toBeNull();
+  expect(linesFrom("To do")).toEqual([
+    "To do",
+    "1",
     "Rotate keys",
     "user · Which ones?",
     "Reply",
     "Follow-up",
-    "In progress · 0",
+    "In progress",
+    "0",
+    "No task is being worked on",
     "Agent tasks",
     "No agent tasks",
   ]);
@@ -1065,30 +1071,34 @@ test("the lobby as a kanban keeps the form above its columns and Agent tasks und
 
   byLabel("Add a to-do");
   const all = lines();
-  expect(all.indexOf("Any idle agent")).toBeLessThan(all.indexOf("To do · 1"));
+  expect(all.indexOf("Any idle agent")).toBeLessThan(all.indexOf("To do"));
   expect(all).not.toContain("To-do");
   // The sheet is narrow until it is measured: the columns stack, Done folded.
-  expect(linesFrom("To do · 1")).toEqual([
-    "To do · 1",
+  expect(linesFrom("To do")).toEqual([
+    "To do",
+    "1",
     "Rotate keys",
     "Reply",
     "Follow-up",
-    "In progress · 1",
+    "In progress",
+    "1",
     "Check the build",
     "claimed by a1",
     "Reply",
     "Follow-up",
     "Hand over",
-    "Done · 1",
+    "Done",
+    "1",
     "Clear finished",
-    "Notes · 1",
-    "Note · user",
+    "Notes",
+    "1",
+    "user",
     "The demo is on Thursday",
     "Delete",
     "Agent tasks",
     "No agent tasks",
   ]);
-  await press("Done · 1");
+  await press("Done, 1");
   expect(byLabel("Update the README").getAttribute("aria-checked")).toBe("true");
 });
 
@@ -1104,13 +1114,17 @@ test("a room's board as a kanban draws its columns under the form and the agents
   expect(lines()).not.toContain("Posts");
   expect(linesFrom("No agents")).toEqual([
     "No agents",
-    "To do · 1",
+    "To do",
+    "1",
     "Ship it",
     "Reply",
     "Follow-up",
-    "In progress · 0",
-    "Notes · 1",
-    "Note · user",
+    "In progress",
+    "0",
+    "No task is being worked on",
+    "Notes",
+    "1",
+    "user",
     "Freeze on Friday",
     "Delete",
   ]);
@@ -1120,7 +1134,7 @@ test("a room's board as a kanban draws its columns under the form and the agents
 test("until the device's setting is read the lobby is a kanban and a room's board a list", async () => {
   layoutSetting.current = { status: "loading" };
   await mount({ rooms: lobbyRooms([]), roomId: "lobby" });
-  expect(lines()).toContain("To do · 0");
+  expect(container.querySelector('[aria-label="To do, 0"]')).not.toBeNull();
   expect(lines()).not.toContain("To-do");
 
   await mount({ rooms: officeRooms([], { w1: [post(1, { board: "w1", text: "Ship it" })] }) });
@@ -1333,7 +1347,7 @@ test("the lobby's kanban has Follow-up on its cards and puts a waiting task in W
   const first = post(1, { text: "Build the API" });
   const second = post(2, { text: "Write the docs", after: ["p1"] });
   await mount({ rooms: lobbyRooms([first, second]), roomId: "lobby" });
-  expect(container.textContent).toContain("Waiting · 1");
+  expect(container.querySelector('[aria-label="Waiting, 1"]')).not.toBeNull();
   expect(container.textContent).toContain("Waiting on p1");
   await press("Follow-up: Build the API");
   expect(container.textContent).toContain("After p1");
@@ -1362,7 +1376,7 @@ test("a task that waits on a duty is Waiting on the lobby's kanban and says so o
   });
   layouts("kanban", "list");
   await mount({ rooms, roomId: "lobby", duties });
-  expect(lines()).toContain("Waiting · 1");
+  expect(container.querySelector('[aria-label="Waiting, 1"]')).not.toBeNull();
   expect(lines()).toContain("Waiting on p1");
   await mount({ rooms, roomId: "w1", duties });
   expect(lines()).toContain("Waiting on p1");
@@ -1423,21 +1437,22 @@ describe("the lobby's backlog", () => {
       rooms: lobbyRooms([held(1), post(2, { text: "Rotate keys" }), held(3)]),
       roomId: "lobby",
     });
-    expect(byLabel("Backlog · 2").getAttribute("aria-expanded")).toBe("false");
+    expect(byLabel("Backlog, 2").getAttribute("aria-expanded")).toBe("false");
     const shown = lines();
-    expect(shown.indexOf("Backlog · 2")).toBeLessThan(shown.indexOf("To-do"));
+    expect(shown.indexOf("Backlog")).toBeLessThan(shown.indexOf("To-do"));
     expect(shown).not.toContain("Held 1");
     expect(checkboxes().map((box) => box.getAttribute("aria-label"))).toEqual(["Rotate keys"]);
 
-    await press("Backlog · 2");
-    expect(byLabel("Backlog · 2").getAttribute("aria-expanded")).toBe("true");
+    await press("Backlog, 2");
+    expect(byLabel("Backlog, 2").getAttribute("aria-expanded")).toBe("true");
     expect(checkboxes().map((box) => box.getAttribute("aria-label"))).toEqual([
       "Held 1",
       "Held 3",
       "Rotate keys",
     ]);
-    expect(linesFrom("Backlog · 2").slice(0, 6)).toEqual([
-      "Backlog · 2",
+    expect(linesFrom("Backlog").slice(0, 7)).toEqual([
+      "Backlog",
+      "2",
       "Held 1",
       "Start",
       "Reply",
@@ -1465,14 +1480,16 @@ describe("the lobby's backlog", () => {
       startLine: "Starting by itself: nothing here is ready to start",
     });
     // Folded, the section shows its heading and the line, and no held task.
-    expect(linesFrom("Backlog · 1").slice(0, 2)).toEqual([
-      "Backlog · 1",
+    expect(linesFrom("Backlog").slice(0, 3)).toEqual([
+      "Backlog",
+      "1",
       "Starting by itself: nothing here is ready to start",
     ]);
     expect(lines()).not.toContain("Held 1");
-    await press("Backlog · 1");
-    expect(linesFrom("Backlog · 1").slice(0, 3)).toEqual([
-      "Backlog · 1",
+    await press("Backlog, 1");
+    expect(linesFrom("Backlog").slice(0, 4)).toEqual([
+      "Backlog",
+      "1",
       "Starting by itself: nothing here is ready to start",
       "Held 1",
     ]);
@@ -1483,7 +1500,7 @@ describe("the lobby's backlog", () => {
 
   test("the list has no such line while the gate is off", async () => {
     await mount({ rooms: lobbyRooms([held(1)]), roomId: "lobby", startLine: null });
-    await press("Backlog · 1");
+    await press("Backlog, 1");
     expect(lines().some((line) => line.startsWith("Starting by itself"))).toBe(false);
   });
 
@@ -1492,7 +1509,7 @@ describe("the lobby's backlog", () => {
     await mount({ rooms: lobbyRooms([held(1)]), roomId: "lobby", startLine: "Starting by itself" });
     // The sheet is stacked here, and a stacked Backlog starts folded: the line shows all the same.
     expect(lines().filter((line) => line === "Starting by itself")).toHaveLength(1);
-    await press("Backlog · 1");
+    await press("Backlog, 1");
     expect(lines().filter((line) => line === "Starting by itself")).toHaveLength(1);
     await mount({ rooms: lobbyRooms([held(1)]), roomId: "lobby", startLine: null });
     expect(lines().some((line) => line.startsWith("Starting by itself"))).toBe(false);
@@ -1501,7 +1518,7 @@ describe("the lobby's backlog", () => {
   test("the kanban has the Backlog column", async () => {
     layouts("kanban", "list");
     await mount({ rooms: lobbyRooms([held(1)]), roomId: "lobby" });
-    byLabel("Backlog · 1");
+    byLabel("Backlog, 1");
   });
 
   test("Add to backlog posts what Add would, with backlog, and resets the form", async () => {

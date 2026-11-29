@@ -32,7 +32,11 @@ export function PostRow({ post, all, name, teamName, styles, brief = false }: Po
         </Text>
         {source === undefined ? null : <SourceChip source={source} styles={styles} />}
       </View>
-      <Text style={styles.postText} numberOfLines={brief ? 2 : undefined}>
+      {/* A done task's words are muted, not struck: the Done section already says it is done. */}
+      <Text
+        style={post.state === "done" ? styles.todoTextDone : styles.postText}
+        numberOfLines={brief ? 2 : undefined}
+      >
         {post.text}
       </Text>
     </View>
