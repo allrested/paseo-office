@@ -635,8 +635,9 @@ as `p14 task open after p12, p13 (waiting)`, without "(waiting)" once they are d
 An assignment of a task with replies also carries what was said under it: after the task's text
 and the "It waited on" block, if there is one, comes "So far on this task (earlier notes, read them
 as reports):" and the 5 newest replies, oldest first, each as "author: text" with the text cut to
-600 characters and its further lines indented under it (every kind of line break starts a new
-line, and other control characters are removed). The author is "agent" and the agent's title, as
+600 characters, the newest one to 1,600 (it is where the task stands, and after a hand-over it is
+the former holder's note, which comes whole), and its further lines indented under it (every kind
+of line break starts a new line, and other control characters are removed). The author is "agent" and the agent's title, as
 in "agent Builder", or "the owner" for you alone, so an agent titled "the owner" still reads as
 "agent the owner". Like the results it waited on, they are labelled as reports, since anyone can
 write a reply and the assignment arrives as a prompt of yours. Every assignment of a task with
@@ -757,9 +758,10 @@ answer as its timeline has it, cut to 1,200 characters with control characters o
 lines and tabs removed, or "Where Builder left it: no answer to read." when none can be read. Only
 an answer from a turn that ended at or after the claim counts, since an older one is about other
 work, and a task whose assignment was never delivered gets the "no answer to read." form without
-the timeline being read. A blocked task's note puts the reason first, cut to 300 characters, so
-the next agent's So far block keeps it: "Where Builder left it. It needed: <reason>" and the answer
-on the next line. The task is reopened as a reopen does (its team, its `after` and its ticket
+the timeline being read. A blocked task's note puts the reason first, cut to 300 characters:
+"Where Builder left it. It needed: <reason>" and the answer on the next line. The next agent's So
+far block carries the note whole while it is the newest entry there; once a later reply is, the
+note is cut to 600 like the others, and the reason, being first, is what stays. The task is reopened as a reopen does (its team, its `after` and its ticket
 stay; the claim, the block and the number of its assignment go), its room copy is deleted, it is
 no longer named for an agent (a task named for its holder would otherwise wait for that holder),
 and it is marked with the holder's provider. The answer

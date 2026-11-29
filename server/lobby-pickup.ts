@@ -14,6 +14,11 @@ export const LOBBY_RETRY_MS = 30_000;
 export const WAITED_RESULT_MAX = 600;
 /** One earlier note in an assignment's So far block, cut as a waited-on result is. */
 export const SO_FAR_REPLY_MAX = 600;
+/**
+ * The newest note of the block. It is where the task stands, and after a hand-over it is the
+ * former holder's note with its whole answer (1,200 characters and the reason), so it is cut later.
+ */
+export const SO_FAR_NEWEST_MAX = 1_600;
 /** The newest notes an assignment carries: an old thread never makes a huge prompt. */
 export const SO_FAR_REPLIES = 5;
 
@@ -81,10 +86,10 @@ function soFarLines(
     .sort((left, right) => left.seq - right.seq)
     .slice(-SO_FAR_REPLIES);
   if (replies.length === 0) return [];
-  const lines = replies.map((reply) => {
+  const lines = replies.map((reply, index) => {
     const clean = cleanLines(reply.text);
-    const text =
-      clean.length > SO_FAR_REPLY_MAX ? `${clean.slice(0, SO_FAR_REPLY_MAX - 1)}…` : clean;
+    const max = index === replies.length - 1 ? SO_FAR_NEWEST_MAX : SO_FAR_REPLY_MAX;
+    const text = clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
     // Further lines sit under their entry, so none reads as another note's.
     return `  ${oneLine(label(reply.author))}: ${indented(indented(text))}`;
   });
