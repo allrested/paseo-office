@@ -43,7 +43,11 @@ const HINT_USERS =
 const OFF: TelegramState = { on: false, source: null, problem: null, dropped: 0 };
 const READY: TelegramState = { on: true, source: "saved", problem: null, dropped: 0 };
 
+/** Set to make the next saves reject, as a save should never do and one day may. */
+let saveFailure: Error | null = null;
+
 async function change(_setting: TelegramSetting, patch: Partial<HostValues>): Promise<boolean> {
+  if (saveFailure) throw saveFailure;
   saved.push(patch);
   return true;
 }
@@ -74,6 +78,7 @@ let root: Root;
 beforeEach(() => {
   sent = [];
   saved = [];
+  saveFailure = null;
   refusal = null;
   answers = { [SAVE]: READY, [TEST]: { ok: true, bot: "office_bot" } };
   container = document.createElement("div");
@@ -396,4 +401,17 @@ test("saving another field leaves a kept draft and its message alone", async () 
   expect(saved).toEqual([{ telegramChat: "-100123" }]);
   expect(users()?.value).toBe("42\n0123");
   expect(alerts()).toEqual(['Line 2: "0123" is not a Telegram user id']);
+});
+
+test("a save that rejects does not leave the field stuck: the text goes back, and the next edit saves", async () => {
+  await mount(READY, { ...VALUES, telegramChat: "5" });
+  saveFailure = new Error("the host went away");
+  await typeAndLeave(chat(), "-100123");
+  // The host did not take it: the stored value shows again, with nothing of the field's own said.
+  expect(chat()?.value).toBe("5");
+  expect(saved).toEqual([]);
+  saveFailure = null;
+  await typeAndLeave(chat(), "-100777");
+  expect(saved).toEqual([{ telegramChat: "-100777" }]);
+  expect(chat()?.value).toBe("5");
 });

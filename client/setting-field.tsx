@@ -20,7 +20,7 @@ interface SettingFieldProps {
   hint: string;
   /** Null while the settings are read or cannot be read: the field is then not usable. */
   value: string | null;
-  /** Resolves once the host has answered, and never rejects; see SettingSaveResult. */
+  /** Resolves once the host has answered; see SettingSaveResult. One that rejects is a refused save. */
   onSave(next: string): Promise<SettingSaveResult>;
   problem: string | null;
   /** A field of this many lines, for text that is long or has line breaks; one line when absent. */
@@ -74,15 +74,24 @@ export function SettingField(props: SettingFieldProps) {
     }
     saving.current = true;
     setDraft(next);
-    void onSave(next).then((result) => {
-      saving.current = false;
-      if (!mounted.current) return undefined;
-      // The field's own refusal keeps what was typed, with its message, so it can be corrected.
-      const own = ownRefusal(result);
-      setRefused(own);
-      if (own === null) setDraft(null);
-      return undefined;
-    });
+    // The field's own refusal keeps what was typed, with its message, so it can be corrected. A
+    // save that rejects has none: it is the host's, and the text goes back like any refused save.
+    let own: string | null = null;
+    void onSave(next)
+      .then(
+        (result) => {
+          own = ownRefusal(result);
+          return undefined;
+        },
+        () => undefined,
+      )
+      // Whatever the save came to, the field is done saving: it is never left unable to save again.
+      .finally(() => {
+        saving.current = false;
+        if (!mounted.current) return;
+        setRefused(own);
+        if (own === null) setDraft(null);
+      });
   }, [draft, value, onSave]);
   return (
     <View style={styles.headerField}>
