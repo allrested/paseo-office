@@ -757,6 +757,51 @@ test("an agent git says is in no repository is elsewhere, and the undo goes ahea
   expect(await missing("m.txt")).toBe(true);
 });
 
+test("a folder whose .git points at a gitdir that is gone is not known to be elsewhere: its agent counts as working beside you", async () => {
+  // Git's other "not a git repository": a .git file names a gitdir that is not there (a linked
+  // work tree or a submodule whose repository moved). The folder is some repository's all the same.
+  const sub = join(repo, "sub");
+  const dangling = Object.assign(new Error("Command failed"), {
+    code: 128,
+    stderr: `fatal: not a git repository: ${join(repo, ".git", "worktrees", "sub")}\n`,
+  });
+  await mkdir(sub);
+  undo = createUndo({
+    exec: blind(sub, () => dangling),
+    enabled: () => true,
+    log: (line) => logged.push(line),
+  });
+  await turn("t1", () => write("m.txt", "M1\n"));
+  await undo.begin("b", sub);
+  await expect(undo.undo("a1", "t1")).rejects.toThrow(
+    "another agent is working in this folder: undo when it has stopped",
+  );
+  expect(await read("m.txt")).toBe("M1\n");
+});
+
+test("git's own words for a .git file with no gitdir are the form that is not taken for no repository", async () => {
+  // Git as it is: a folder inside the repository whose .git file names a missing gitdir.
+  const sub = join(repo, "linked");
+  await mkdir(sub);
+  await writeFile(join(sub, ".git"), `gitdir: ${join(repo, "nowhere")}\n`);
+  const failure = await exec("git", ["rev-parse", "--show-toplevel"], {
+    cwd: sub,
+    timeout: 10_000,
+    maxBuffer: 1_000_000,
+    env: { ...process.env, LC_ALL: "C", LANGUAGE: "C" },
+  }).then(
+    () => null,
+    (error: unknown) => String((error as { stderr?: unknown }).stderr ?? ""),
+  );
+  expect(failure).toContain("fatal: not a git repository: ");
+  expect(failure).not.toContain("not a git repository (or any");
+  await turn("t1", () => write("m.txt", "M1\n"));
+  await undo.begin("b", sub);
+  await expect(undo.undo("a1", "t1")).rejects.toThrow(
+    "another agent is working in this folder: undo when it has stopped",
+  );
+});
+
 test("a file the turn swapped for a folder comes back in one undo without birth times", async () => {
   await turn("t1", async () => {
     await rm(join(repo, "gone.txt"));

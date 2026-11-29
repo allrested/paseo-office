@@ -1294,7 +1294,9 @@ longer the newest: look again" and the panel reads the list again. It is refused
 at work, and while another agent whose folder is in the same work tree is in a turn ("another agent
 is working in this folder: undo when it has stopped"). An agent in a turn whose folder git cannot
 read (a timeout, any failure other than git saying it is in no repository) counts as being in the
-same work tree.
+same work tree. A folder whose `.git` file names a gitdir that is gone (a linked work tree or a
+submodule whose repository moved) is such a failure: git says "not a git repository" there too,
+but of a path, and the folder still belongs to some repository.
 
 It goes over every path the turn's diff lists, in two steps. First the files the turn added; then
 the files it changed or deleted, looked at afresh once the first step is done, so a folder the turn

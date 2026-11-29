@@ -179,8 +179,11 @@ async function snapshot(exec: Exec, top: string): Promise<string> {
 
 /**
  * The work tree's folder when `folder` is inside one; null only when git says it is in no
- * repository. Any other failure (a timeout, git not starting, an answer that is no folder) throws:
- * the folder's work tree is then unknown, which is never taken to mean "elsewhere".
+ * repository: "not a git repository (or any of the parent directories)", or "(or any parent up to
+ * mount point …)". Any other failure (a timeout, git not starting, an answer that is no folder)
+ * throws: the folder's work tree is then unknown, which is never taken to mean "elsewhere". So
+ * does git's "not a git repository: <path>", where a .git file names a gitdir that is gone: the
+ * folder is some repository's, and which one cannot be told.
  */
 async function workTree(exec: Exec, folder: string): Promise<string | null> {
   let out: string;
@@ -189,7 +192,7 @@ async function workTree(exec: Exec, folder: string): Promise<string | null> {
     out = await git(exec, folder, ["rev-parse", "--show-toplevel"], { LC_ALL: "C", LANGUAGE: "C" });
   } catch (error) {
     const said = String((error as { stderr?: unknown }).stderr ?? "");
-    if (!killed(error) && said.includes("not a git repository")) return null;
+    if (!killed(error) && said.includes("not a git repository (or any")) return null;
     throw error;
   }
   const top = out.trim();
