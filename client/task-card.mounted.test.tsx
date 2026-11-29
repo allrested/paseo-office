@@ -378,31 +378,43 @@ const BLOCKED = post(5, {
   blocked: "Which key store?",
 });
 
-test("a blocked task's card says what it needs above its thread, answered by Reply", async () => {
+test("a blocked task's card says what it needs first, with the Answer field open and not focused", async () => {
   await mount(<Card task={BLOCKED} replies={NO_REPLIES} />);
   expect(lines()).toEqual([
     "Rotate keys",
     "claimed by Agent a1",
     "Needs you: Which key store?",
-    "Reply",
+    "Send",
     "Follow-up",
   ]);
-  await press("Reply");
-  await type("Write a reply", "The vault");
+  // The field is open without a press on Reply, and it leaves the focus where it was.
+  expect(has("Reply")).toBe(false);
+  expect(document.activeElement).not.toBe(byLabel("Answer"));
+  await type("Answer", "The vault");
   await press("Send");
   expect(replied).toEqual(["p5: The vault"]);
 });
 
-test("a blocked task's list row says what it needs above its thread", async () => {
+const BLOCKED_AFTER = { ...BLOCKED, after: ["p1"] };
+const FIRST_DONE = [post(1, { state: "done" })];
+
+test("the need comes before the line of what the task is after", async () => {
+  await mount(<Card task={BLOCKED_AFTER} replies={NO_REPLIES} others={FIRST_DONE} />);
+  const shown = lines();
+  expect(shown.indexOf("Needs you: Which key store?")).toBeLessThan(shown.indexOf("After p1"));
+});
+
+test("a blocked task's list row says what it needs above its thread, with the field open", async () => {
   await mount(<Row item={BLOCKED} replies={NO_REPLIES} />);
   const shown = lines();
   expect(shown.slice(shown.indexOf("Needs you: Which key store?"))).toEqual([
     "Needs you: Which key store?",
-    "Reply",
+    "Send",
     "Follow-up",
     "Mark done",
     "Delete",
   ]);
+  byLabel("Answer");
 });
 
 const CLAIMED = post(5, { text: "Rotate keys", state: "claimed", claimedBy: "a1" });
@@ -525,6 +537,82 @@ test("the line takes the interface's language, its dollar amount as it is", asyn
     </UiLanguage>,
   );
   expect(lines()).toContain("mất 23 phút · $0.42");
+});
+
+// A task's text as long as the real ones: an incident to analyse, with its address and its terms.
+const SENTRY =
+  "Analyze the Sentry incident FLAVOURS-API-H: ConnectError: [Errno -2] Name or service not known https://autocloud-mobile.sentry.io/issues/7869705728/ Find the likely cause in the code and say what you found, how sure you are and what fix you propose. Change nothing until the fix is agreed.";
+
+describe("a card's text", () => {
+  test("is cut at 280 characters with More, and Less folds it again; the box keeps the whole", async () => {
+    await mount(<Card task={post(1, { text: SENTRY })} replies={NO_REPLIES} />);
+    const start = `${SENTRY.slice(0, 280).trimEnd()}…`;
+    expect(lines()[0]).toBe(start);
+    expect(lines()).not.toContain(SENTRY);
+    expect(byLabel(SENTRY).getAttribute("role")).toBe("checkbox");
+    expect(byLabel("More").getAttribute("aria-expanded")).toBe("false");
+
+    await press("More");
+    expect(lines()[0]).toBe(SENTRY);
+    expect(byLabel("Less").getAttribute("aria-expanded")).toBe("true");
+    await press("Less");
+    expect(lines()[0]).toBe(start);
+  });
+
+  test("is cut at 5 lines, and a short one has no More", async () => {
+    const text = "One\nTwo\nThree\nFour\nFive\nSix";
+    await mount(<Card task={post(1, { text })} replies={NO_REPLIES} />);
+    expect(lines()[0]).toBe("One\nTwo\nThree\nFour\nFive…");
+    await mount(<Card task={post(1, { text: "Rotate keys" })} replies={NO_REPLIES} />);
+    expect(has("More")).toBe(false);
+  });
+
+  test("of a done task is 2 lines or 120 characters, muted and not struck through", async () => {
+    await mount(<Card task={post(1, { text: SENTRY, state: "done" })} replies={NO_REPLIES} />);
+    const start = `${SENTRY.slice(0, 120).trimEnd()}…`;
+    expect(lines()[0]).toBe(start);
+    const words = [...container.querySelectorAll<HTMLElement>("*")].find(
+      (element) => element.childElementCount === 0 && element.textContent === start,
+    );
+    if (words === undefined) throw new Error("The done text is not drawn");
+    expect(getComputedStyle(words).textDecorationLine ?? "").not.toContain("line-through");
+    expect(getComputedStyle(words).textDecoration ?? "").not.toContain("line-through");
+    expect(byLabel(SENTRY).getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+test("a done task on a room's list is not struck through either", async () => {
+  await mount(<Row item={post(1, { text: "Tag it", state: "done" })} replies={NO_REPLIES} />);
+  const words = [...container.querySelectorAll<HTMLElement>("*")].find(
+    (element) => element.childElementCount === 0 && element.textContent === "Tag it",
+  );
+  if (words === undefined) throw new Error("The done row's text is not drawn");
+  expect(getComputedStyle(words).textDecoration ?? "").not.toContain("line-through");
+  expect(getComputedStyle(words).textDecorationLine ?? "").not.toContain("line-through");
+});
+
+describe("a card's action row", () => {
+  test("ends with Delete, after the thread's buttons, and Delete still asks first", async () => {
+    await mount(
+      <Card task={post(1, { text: "Rotate keys", backlog: true })} replies={NO_REPLIES} />,
+    );
+    const row = byLabel("Delete task: Rotate keys").parentElement;
+    if (row === null) throw new Error("Delete is in no row");
+    // Two parts: the buttons, which wrap among themselves, then the bin beside them, so a narrow
+    // lane wraps the buttons and keeps the bin at the end of the first line.
+    const [buttons, bin, ...more] = [...row.children];
+    expect(more).toEqual([]);
+    expect(bin?.getAttribute("aria-label")).toBe("Delete task: Rotate keys");
+    // Start is an action button, whose pressable sits in a wrapper of its own.
+    const named = [...(buttons?.children ?? [])].map(
+      (child) =>
+        child.getAttribute("aria-label") ??
+        child.querySelector("[aria-label]")?.getAttribute("aria-label"),
+    );
+    expect(named).toEqual(["Start task: Rotate keys", "Reply", "Follow-up: Rotate keys"]);
+    await press("Delete task: Rotate keys");
+    expect(container.textContent).toContain("Delete this post?");
+  });
 });
 
 const HELD = post(1, { text: "Rotate keys", backlog: true });

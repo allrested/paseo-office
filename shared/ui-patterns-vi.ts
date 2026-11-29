@@ -57,11 +57,13 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) contexts nearly full$/, (n) => `${n} ngữ cảnh gần đầy`],
   [/^Memory (\d+)%$/, (n) => `Bộ nhớ ${n}%`],
   [/^All sessions · (\d+)$/, (n) => `Tất cả phiên · ${n}`],
-  // A kanban column's heading: its title, then how many it holds.
+  // A heading's name as it is read out, with its count: "To do, 3". Needs you's is its own
+  // shape, below.
   [
-    /^(Backlog|To do|In progress|Needs you|Waiting|Done|Notes) · (\d+)$/,
-    (title, n) => `${translatePattern(title)} · ${n}`,
+    /^(Backlog|To do|In progress|Waiting|Done|Notes), (\d+)$/,
+    (title, n) => `${translatePattern(title)}, ${n}`,
   ],
+  [/^Show all (\d+)$/, (n) => `Hiện tất cả ${n}`],
   [/^(\d+)\/(\d+) tasks$/, (done, all) => `${done}/${all} việc`],
   [/^(\d+) open$/, (n) => `${n} đang mở`],
   [/^(\d+) open · a check failed$/, (n) => `${n} đang mở · một kiểm tra lỗi`],
@@ -265,6 +267,7 @@ export const RULES: readonly Rule[] = [
   [/^The host sent no (.+) text$/, (language) => `Host không gửi văn bản ${language}`],
   [/^Started (.+)$/, (title) => `Đã bắt đầu ${title}`],
   [/^Delete task: (.+)$/, (text) => `Xoá việc: ${text}`],
+  [/^Delete note: (.+)$/, (text) => `Xoá ghi chú: ${text}`],
   [/^Start task: (.+)$/, (text) => `Bắt đầu việc: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `Theo tiếp: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Đang chờ ${ids}`],

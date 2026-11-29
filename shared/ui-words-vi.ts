@@ -243,6 +243,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Settings sections": "Mục cài đặt",
   "Show earlier": "Hiện cũ hơn",
   "Show more": "Hiện thêm",
+  "Show fewer": "Hiện ít hơn",
   Skills: "Skill",
   Sound: "Âm thanh",
   "Stand-up": "Stand-up",
@@ -360,6 +361,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "No skills.": "Không có skill.",
   "No subagents in this session.": "Phiên này không có subagent.",
   "No to-dos": "Không có việc cần làm",
+  "No to-dos waiting": "Không có việc nào đang chờ",
+  "No task is being worked on": "Không có việc nào đang được làm",
   "Nobody was seen at work in the last seven days. The office sees only while it is open.":
     "Không thấy ai làm việc trong bảy ngày qua. Văn phòng chỉ ghi nhận khi đang mở.",
   "Nobody was seen in this time. The office sees only while it is open.":

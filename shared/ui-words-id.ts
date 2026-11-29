@@ -243,6 +243,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Settings sections": "Bagian pengaturan",
   "Show earlier": "Tampilkan yang lebih lama",
   "Show more": "Tampilkan lagi",
+  "Show fewer": "Tampilkan lebih sedikit",
   Skills: "Skill",
   Sound: "Suara",
   "Stand-up": "Stand-up",
@@ -360,6 +361,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "No skills.": "Tidak ada skill.",
   "No subagents in this session.": "Tidak ada sub-agen di sesi ini.",
   "No to-dos": "Tidak ada tugas",
+  "No to-dos waiting": "Tidak ada tugas yang menunggu",
+  "No task is being worked on": "Tidak ada tugas yang sedang dikerjakan",
   "Nobody was seen at work in the last seven days. The office sees only while it is open.":
     "Tidak ada yang terlihat bekerja dalam tujuh hari terakhir. Kantor hanya melihat selama terbuka.",
   "Nobody was seen in this time. The office sees only while it is open.":

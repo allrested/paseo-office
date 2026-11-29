@@ -7,6 +7,7 @@ import { Platform, type TextStyle, type ViewStyle } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { HostTone } from "../shared/machine-text.js";
 import type { AttentionReason, DotTone } from "../shared/model.js";
+import { LANE_GAP, LANE_MIN, LANE_SCROLLED } from "./kanban-model.js";
 
 /** A log is read in a fixed-width face, as in the terminal it comes from. */
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
@@ -333,20 +334,51 @@ export interface OfficeStyles {
   taskThreadButton: ViewStyle;
   /** The Reply field and its Send button on one line. */
   taskReplyRow: ViewStyle;
-  /** A board as a kanban: its columns, stacked when narrow. */
+  /** A card's row of buttons and its bin beside them. */
+  taskActions: ViewStyle;
+  /** The buttons, which wrap among themselves and leave the bin its place. */
+  taskButtons: ViewStyle;
+  /** A card's Delete: the bin at the far end of its row of buttons. */
+  taskDelete: ViewStyle;
+  /** A board as a kanban: its lanes, then its notes. */
   kanban: ViewStyle;
-  /** Wide, the columns side by side in a scroller; it reaches out by a focus ring, as chips do. */
+  /** Lanes that fit, side by side and sharing the width. */
+  kanbanLanes: ViewStyle;
+  /** Lanes that do not fit: the scroller's frame, which holds the fades over its edges. */
+  kanbanScrollFrame: ViewStyle;
+  /** The scroller; it reaches out by a focus ring, as chips do. */
   kanbanScroll: ViewStyle;
   kanbanColumns: ViewStyle;
-  /** One column, a fixed width so the columns line up whatever their cards say. */
-  kanbanColumn: ViewStyle;
-  /** A column's heading and, on Done's, "Clear finished"; its question wraps under it. */
+  /** A lane side by side is a tray: what makes it a lane when it is empty. */
+  kanbanLane: ViewStyle;
+  /** The same tray at a fixed width while the row scrolls. */
+  kanbanLaneScrolled: ViewStyle;
+  /** Stacked, a lane is a section with no tray: its cards sit on the sheet as rows do. */
+  kanbanSection: ViewStyle;
+  /** The fade over the scroller's trailing and leading edge, and its steps for each side. */
+  kanbanFadeEnd: ViewStyle;
+  kanbanFadeStart: ViewStyle;
+  kanbanFadeStartSteps: readonly { opacity: number; style: ViewStyle }[];
+  /** A lane's heading and, on Done's, "Clear finished"; its question wraps under it. */
   kanbanHeading: ViewStyle;
-  /** Narrow, a column's heading is the button that folds it: a touch target tall. */
+  /** Narrow, a lane's heading is the button that folds it: a touch target tall. */
   kanbanFold: ViewStyle;
+  /** A heading's name and its count beside it. */
+  laneTitle: ViewStyle;
+  /** The count, muted at the normal weight: the name is the heading, the count its detail. */
+  laneCount: TextStyle;
+  /** Needs you's name: the one lane that waits for the owner. */
+  laneNeedsTitle: TextStyle;
+  /** An empty lane's line. */
+  kanbanEmpty: TextStyle;
   kanbanCards: ViewStyle;
-  /** A note in a column: a card as a task's is. */
-  kanbanNote: ViewStyle;
+  /** The Notes section under the lanes, in the reading column. */
+  kanbanNotes: ViewStyle;
+  /** A note in it: who wrote it, its text, and its buttons. */
+  noteCard: ViewStyle;
+  /** A note's More and, at the far end, its Delete. */
+  noteActions: ViewStyle;
+  noteDelete: ViewStyle;
   post: ViewStyle;
   postMeta: TextStyle;
   postText: TextStyle;
@@ -469,10 +501,10 @@ const COLUMN = 720;
 const SCENE_MIN_HEIGHT = 160;
 /** Room around a focusable row inside a scroller, which would cut its focus ring off. */
 const FOCUS_RING = 4;
-/** Every kanban column's width, so a card's words wrap at the same place in each. */
-const KANBAN_COLUMN = 280;
 /** How wide the fade over the strip's right edge is on a phone. */
 const STRIP_FADE = 24;
+/** The kanban's fade is wider: what it cuts is a whole lane of cards, not a row of chips. */
+const KANBAN_FADE = 2 * STRIP_FADE;
 const DOT = 8;
 const HANDLE = 8;
 const DOT_GAP = 12;
@@ -605,6 +637,13 @@ export function useOfficeStyles(
       borderColor: "transparent",
       // Clips the pressed fill to the rounded corners.
       overflow: "hidden",
+    };
+    // A lane side by side: the tray its cards sit in.
+    const lane: ViewStyle = {
+      backgroundColor: colors.surface1,
+      borderRadius: 12,
+      padding: 8,
+      gap: 8,
     };
     // A to-do of one line is a touch target tall; the box sits on its first line.
     const todoRow: ViewStyle = {
@@ -1355,18 +1394,15 @@ export function useOfficeStyles(
         overflow: "hidden",
       },
       lobbySection: { gap: 6 },
-      lobbyHeading: {
-        ...small,
-        color: colors.foregroundMuted,
-        letterSpacing: 0.7,
-        fontWeight: "700",
-        textTransform: "uppercase",
-      },
+      // A section's name, as the app's structural labels are: sentence case at weight 500.
+      lobbyHeading: { ...base, color: colors.foreground, fontWeight: "500" },
+      // A card on the sheet's own surface: in a lane's tray it stands out from the tray, and
+      // stacked it sits on the sheet as a row does, its border what groups it.
       lobbyTask: {
-        borderRadius: 10,
+        borderRadius: 8,
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface1,
+        backgroundColor: colors.surface0,
         paddingHorizontal: 12,
       },
       lobbyTaskLine: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -1401,19 +1437,66 @@ export function useOfficeStyles(
         paddingHorizontal: 4,
       },
       taskReplyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-      kanban: { gap: 16 },
+      taskActions: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+      taskButtons: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
+        gap: 8,
+      },
+      taskDelete: {
+        minWidth: controlHeight,
+        minHeight: controlHeight,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 8,
+      },
+      kanban: { gap: 24 },
+      kanbanLanes: { flexDirection: "row", alignItems: "flex-start", gap: LANE_GAP },
+      kanbanScrollFrame: { position: "relative" },
       kanbanScroll: { marginHorizontal: -FOCUS_RING },
       kanbanColumns: {
         flexDirection: "row",
         alignItems: "flex-start",
-        gap: 12,
+        gap: LANE_GAP,
         padding: FOCUS_RING,
       },
-      kanbanColumn: { width: KANBAN_COLUMN, gap: 6 },
+      // Lanes share the width equally, none narrower than the 224 the layout counted on.
+      kanbanLane: { ...lane, flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: LANE_MIN },
+      kanbanLaneScrolled: { ...lane, width: LANE_SCROLLED },
+      kanbanSection: { gap: 8 },
+      kanbanFadeEnd: {
+        position: "absolute",
+        top: 0,
+        right: -FOCUS_RING,
+        bottom: 0,
+        width: KANBAN_FADE,
+        flexDirection: "row",
+        pointerEvents: "none",
+      },
+      kanbanFadeStart: {
+        position: "absolute",
+        top: 0,
+        left: -FOCUS_RING,
+        bottom: 0,
+        width: KANBAN_FADE,
+        flexDirection: "row",
+        pointerEvents: "none",
+      },
+      kanbanFadeStartSteps: [1, 0.75, 0.5, 0.25].map((opacity) => ({
+        opacity,
+        style: { flex: 1, backgroundColor: colors.surface0, opacity },
+      })),
+      // The line is centred too: a wrapping row packs its line at the top, so a heading without
+      // Clear finished beside it would sit higher than Done's.
       kanbanHeading: {
         flexDirection: "row",
         flexWrap: "wrap",
         alignItems: "center",
+        alignContent: "center",
         justifyContent: "space-between",
         gap: 8,
         minHeight: controlHeight,
@@ -1422,24 +1505,41 @@ export function useOfficeStyles(
         flexDirection: "row",
         alignItems: "center",
         flexGrow: 1,
-        gap: 6,
+        gap: 8,
         minHeight: TOUCH_CONTROL,
-        borderRadius: 6,
+        borderRadius: 8,
       },
-      kanbanCards: { gap: 6 },
-      kanbanNote: {
-        borderRadius: 10,
+      laneTitle: { flexDirection: "row", alignItems: "baseline", gap: 8, flexShrink: 1 },
+      laneCount: { ...base, color: colors.foregroundMuted },
+      laneNeedsTitle: { ...base, color: colors.statusWarning, fontWeight: "500" },
+      kanbanEmpty: { ...base, color: colors.foregroundMuted, paddingHorizontal: 4 },
+      kanbanCards: { gap: 8 },
+      kanbanNotes: { width: "100%", maxWidth: COLUMN, gap: 8 },
+      noteCard: {
+        borderRadius: 8,
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface1,
-        padding: 12,
+        backgroundColor: colors.surface0,
+        paddingTop: 12,
+        paddingHorizontal: 12,
+        gap: 4,
+      },
+      noteActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+      noteDelete: {
+        minHeight: controlHeight,
+        justifyContent: "center",
+        borderRadius: 8,
+        paddingHorizontal: 4,
+        marginLeft: "auto",
       },
       post: { gap: 4, paddingVertical: 4 },
       postMeta: { ...small, color: colors.foregroundMuted },
       postText: { ...base, color: colors.foreground },
       todoRow,
       todoRowDisabled: { ...todoRow, opacity: 0.5 },
-      todoTextDone: { ...base, color: colors.foregroundMuted, textDecorationLine: "line-through" },
+      // Muted, not struck: the ticked box and the lane say it is done, and struck words are hard
+      // to read.
+      todoTextDone: { ...base, color: colors.foregroundMuted },
       chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
       // The padding leaves room for a chip's focus ring inside the scroller, and the scroller
       // reaches out by as much, so the chips at rest still stand on the sheet's rails.

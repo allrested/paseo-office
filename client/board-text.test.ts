@@ -16,6 +16,8 @@ import {
   queuedWakes,
   repliesOf,
   resultPreview,
+  taskPreview,
+  notePreview,
   roomAgents,
   stepMark,
   taskSpent,
@@ -225,6 +227,22 @@ test("a result shows its first three lines and 160 characters, and says when it 
   expect(long.cut).toBe(true);
   expect(long.shown).toBe(`${words.slice(0, 160).trimEnd()}…`);
   expect(long.shown.length).toBeLessThanOrEqual(161);
+});
+
+test("a task on a card shows 5 lines or 280 characters, a done one 2 lines or 120", () => {
+  const long = "x".repeat(281);
+  expect(taskPreview("x".repeat(280), false)).toEqual({ shown: "x".repeat(280), cut: false });
+  expect(taskPreview(long, false)).toEqual({ shown: `${"x".repeat(280)}…`, cut: true });
+  expect(taskPreview("1\n2\n3\n4\n5\n6", false)).toEqual({ shown: "1\n2\n3\n4\n5…", cut: true });
+  expect(taskPreview("x".repeat(121), true)).toEqual({ shown: `${"x".repeat(120)}…`, cut: true });
+  expect(taskPreview("1\n2\n3", true)).toEqual({ shown: "1\n2…", cut: true });
+  expect(taskPreview("Rotate keys", true)).toEqual({ shown: "Rotate keys", cut: false });
+});
+
+test("a note in the Notes section shows 6 lines or 400 characters", () => {
+  expect(notePreview("x".repeat(400))).toEqual({ shown: "x".repeat(400), cut: false });
+  expect(notePreview("x".repeat(401))).toEqual({ shown: `${"x".repeat(400)}…`, cut: true });
+  expect(notePreview("1\n2\n3\n4\n5\n6\n7")).toEqual({ shown: "1\n2\n3\n4\n5\n6…", cut: true });
 });
 
 test("a room's card counts the same posts with done tasks on the board", () => {

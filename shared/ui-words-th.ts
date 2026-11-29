@@ -239,6 +239,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Settings sections": "ส่วนของการตั้งค่า",
   "Show earlier": "แสดงรายการก่อนหน้า",
   "Show more": "แสดงเพิ่มเติม",
+  "Show fewer": "แสดงน้อยลง",
   Skills: "Skill",
   Sound: "เสียง",
   "Stand-up": "สแตนด์อัป",
@@ -353,6 +354,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "No skills.": "ไม่มี skill",
   "No subagents in this session.": "ไม่มี subagent ใน session นี้",
   "No to-dos": "ไม่มีงานที่ต้องทำ",
+  "No to-dos waiting": "ไม่มีงานที่รอทำ",
+  "No task is being worked on": "ไม่มีงานที่กำลังทำอยู่",
   "Nobody was seen at work in the last seven days. The office sees only while it is open.":
     "ไม่พบใครทำงานใน 7 วันที่ผ่านมา ออฟฟิศมองเห็นเฉพาะตอนที่เปิดอยู่",
   "Nobody was seen in this time. The office sees only while it is open.":

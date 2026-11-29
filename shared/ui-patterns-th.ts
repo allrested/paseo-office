@@ -56,11 +56,13 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) contexts nearly full$/, (n) => `context ใกล้เต็ม ${n} รายการ`],
   [/^Memory (\d+)%$/, (n) => `หน่วยความจำ ${n}%`],
   [/^All sessions · (\d+)$/, (n) => `session ทั้งหมด · ${n}`],
-  // A kanban column's heading: its title, then how many it holds.
+  // A heading's name as it is read out, with its count: "To do, 3". Needs you's is its own
+  // shape, below.
   [
-    /^(Backlog|To do|In progress|Needs you|Waiting|Done|Notes) · (\d+)$/,
-    (title, n) => `${translatePattern(title)} · ${n}`,
+    /^(Backlog|To do|In progress|Waiting|Done|Notes), (\d+)$/,
+    (title, n) => `${translatePattern(title)} ${n}`,
   ],
+  [/^Show all (\d+)$/, (n) => `แสดงทั้งหมด ${n}`],
   [/^(\d+)\/(\d+) tasks$/, (done, all) => `${done}/${all} งาน`],
   [/^(\d+) open$/, (n) => `เปิดอยู่ ${n}`],
   [/^(\d+) open · a check failed$/, (n) => `เปิดอยู่ ${n} · การตรวจสอบล้มเหลว 1 รายการ`],
@@ -254,6 +256,7 @@ export const RULES: readonly Rule[] = [
   [/^The host sent no (.+) text$/, (language) => `host ไม่ได้ส่งข้อความ${language}`],
   [/^Started (.+)$/, (title) => `เริ่ม ${title}`],
   [/^Delete task: (.+)$/, (text) => `ลบงาน: ${text}`],
+  [/^Delete note: (.+)$/, (text) => `ลบบันทึก: ${text}`],
   [/^Start task: (.+)$/, (text) => `เริ่มงาน: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `งานต่อเนื่อง: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `รอ ${ids}`],
