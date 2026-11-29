@@ -864,8 +864,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Keep it": "เก็บไว้",
   "Keep the saved Telegram token": "เก็บโทเค็น Telegram ที่บันทึกไว้",
   "Chat id": "ไอดีแชต",
-  "The group or private chat the office writes to. A group's id starts with -.":
-    "กลุ่มหรือแชตส่วนตัวที่สำนักงานเขียนถึง ไอดีของกลุ่มขึ้นต้นด้วย -",
   "User ids that are heard": "ไอดีผู้ใช้ที่รับฟัง",
   "Only these Telegram user ids are heard. A message that reaches an agent can make it run commands, so list yourself and people you trust.":
     "รับฟังเฉพาะไอดีผู้ใช้ Telegram เหล่านี้ ข้อความที่ไปถึงเอเจนต์อาจทำให้มันรันคำสั่งได้ จึงควรใส่ตัวคุณเองและคนที่คุณไว้ใจ",
@@ -876,9 +874,18 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "A task is done": "งานที่เสร็จแล้ว",
   "Plan warnings": "คำเตือนแพ็กเกจ",
   "Tasks from Telegram go to": "งานจาก Telegram ไปที่",
-  "Backlog holds a task until you start it.": "แบ็กล็อกเก็บงานไว้จนกว่าคุณจะเริ่ม",
   "Off: needs a token, a chat and at least one user id.":
     "ปิด: ต้องมีโทเค็น แชต และไอดีผู้ใช้อย่างน้อยหนึ่งรายการ",
   "On.": "เปิดอยู่",
   "At most 20 user ids": "สูงสุด 20 ไอดีผู้ใช้",
+  "It waited on": "งานที่มันรอ",
+  "So far on this task": "ที่ผ่านมาของงานนี้",
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.":
+    "สิ่งที่ต้องทำ จะส่งตั๋วแต่ละใบให้เอเจนต์ที่ว่างคนถัดไปโดยยังไม่มีใครอ่าน ไม่มีการตรวจแพ็กเกจและไม่มีเพดานต่อวัน ไม่ว่าสวิตช์ด้านล่างจะตั้งไว้อย่างไร",
+  "The group or private chat the office writes to. A group's id starts with -. Everyone in a group chat reads what is sent there: agents' questions and results as they wrote them.":
+    "กลุ่มหรือแชตส่วนตัวที่สำนักงานเขียนถึง ไอดีของกลุ่มขึ้นต้นด้วย - ทุกคนในแชตกลุ่มจะอ่านสิ่งที่ส่งไปที่นั่นได้: คำถามและผลลัพธ์ของเอเจนต์ตามที่มันเขียน",
+  "Backlog holds a task until you start it, or until Start backlog tasks starts it.":
+    "งานค้างจะเก็บงานไว้จนกว่าคุณจะเริ่ม หรือจนกว่า เริ่มงานค้าง จะเริ่มให้",
+  "To do hands the task to the next idle agent at once.": "สิ่งที่ต้องทำ จะส่งงานให้เอเจนต์ที่ว่างคนถัดไปทันที",
+  Asked: "ได้ถาม",
 };

@@ -79,11 +79,33 @@ export interface IntakeSource {
   configured(): boolean;
   /**
    * Reads past tickets `seen` says were posted (on the board or in the seen file), so they do not
-   * use up a run. Rejects with a `TrackerProblem`, whose message is safe to show.
+   * use up a run; `seen` takes a ticket's key and its link, which says what site it is on. Rejects
+   * with a `TrackerProblem`, whose message is safe to show.
    */
-  read(seen: (key: string) => boolean): Promise<IntakeRead>;
-  /** Comments on the ticket; rejects with a `TrackerProblem`. A source without it writes nothing back. */
-  comment?(key: string, text: string): Promise<void>;
+  read(seen: (key: string, url: string) => boolean): Promise<IntakeRead>;
+  /**
+   * Comments on the ticket, in the tracker's own form; rejects with a `TrackerProblem`. `url` is
+   * the link the task was posted with: a source refuses a ticket that is not its own now. A source
+   * without it writes nothing back.
+   */
+  comment?(key: string, note: WriteBack, url: string): Promise<void>;
+}
+
+/** What a write back says: who finished the task, and its result as that one wrote it. */
+export interface WriteBack {
+  /** An agent's title on one line, or "the owner". */
+  by: string;
+  result: string;
+}
+
+/** A write back's first words, before the result. */
+export function writeBackHead(note: WriteBack): string {
+  return `Done in the office by ${note.by}:`;
+}
+
+/** A write back as plain text, cut to a comment's limit: where a tracker draws no markup. */
+export function writeBackText(note: WriteBack): string {
+  return cutMarked(`${writeBackHead(note)} ${note.result}`, COMMENT_MAX);
 }
 
 /** The host settings the intake follows. */
@@ -108,7 +130,10 @@ export interface IntakeBoard {
   label(author: string): string;
 }
 
-/** `<PASEO_HOME>/office/intake.json`: each ticket posted, `kind:key`, and when. */
+/**
+ * `<PASEO_HOME>/office/intake.json`: each ticket posted and when. A Jira ticket is
+ * `jira:<host>:<KEY>`, a GitHub issue `github:<key>`.
+ */
 export const IntakeSeenSchema = z.object({
   version: z.literal(1),
   seen: z.record(z.string(), z.string()),
@@ -190,11 +215,31 @@ export function ticketText(issue: IntakeIssue): string | null {
   return `${head}\n\n${cutMarked(issue.body, room)}`;
 }
 
+/** The kinds whose keys repeat from site to site: a Jira `PROJ-1` is one ticket only on its site. */
+const SITED: ReadonlySet<PostSourceKind> = new Set(["jira"]);
+
+/** The site a link is on: its host, in lower case. Null for what is no link. */
+function siteOf(url: string): string | null {
+  try {
+    return new URL(url).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * How the seen file names a ticket. Where keys repeat from site to site the site is part of the
+ * name, so another site's ticket of the same key is another ticket.
+ */
+function seenId(kind: PostSourceKind, key: string, url: string): string {
+  return SITED.has(kind) ? `${kind}:${siteOf(url) ?? ""}:${key}` : `${kind}:${key}`;
+}
+
 /** The ticket made safe again, or null when its key or link is not of its kind's shape. */
 function cleaned(kind: PostSourceKind, issue: IntakeIssue): IntakeIssue | null {
   const { key, url } = issue;
   if (key.length > KEY_MAX || !SOURCE_KEYS[kind].test(key)) return null;
-  if (url.length > URL_MAX || !/^https?:\/\/\S+$/.test(url)) return null;
+  if (url.length > URL_MAX || !/^https?:\/\/\S+$/.test(url) || siteOf(url) === null) return null;
   return { key, url, title: ticketTitle(issue.title), body: ticketBody(issue.body) };
 }
 
@@ -251,7 +296,7 @@ const NO_RUN: SourceRun = { lastRun: null, imported: 0, problems: [] };
 
 /**
  * Posts each ticket a source reads, once, as the user's lobby task. Two guards keep a ticket from
- * coming twice, the board (any post of that source and key, done or not) and the seen file: a task
+ * coming twice, the board (any post of that source, key and site, done or not) and the seen file: a task
  * is posted and then recorded, so a crash between leaves it on the board, where the next run finds
  * it. A seen file that cannot be read posts nothing: a wiped file would bring every ticket again.
  */
@@ -332,9 +377,24 @@ export function createIntake(ports: IntakePorts): Intake {
     ).length;
   }
 
-  function onBoard(kind: PostSourceKind, key: string): boolean {
+  /** A post of that ticket on any board: its kind, its key and the site its link is on. */
+  function onBoard(kind: PostSourceKind, key: string, url: string): boolean {
     const posts = ports.board.allPosts() ?? [];
-    return posts.some((post) => post.source?.kind === kind && post.source.key === key);
+    const site = siteOf(url);
+    return posts.some(
+      (post) =>
+        post.source?.kind === kind && post.source.key === key && siteOf(post.source.url) === site,
+    );
+  }
+
+  /**
+   * Whether the seen file holds the ticket. A key written before the site was part of it
+   * (`jira:PROJ-1`) names no site: it counts for the site read now.
+   */
+  function recorded(seen: IntakeSeen, kind: PostSourceKind, key: string, url: string): boolean {
+    return (
+      Object.hasOwn(seen.seen, seenId(kind, key, url)) || Object.hasOwn(seen.seen, `${kind}:${key}`)
+    );
   }
 
   /** Records `id` as seen now, the newest `SEEN_MAX` kept. */
@@ -379,8 +439,8 @@ export function createIntake(ports: IntakePorts): Intake {
       finish();
       return;
     }
-    const isSeen = (key: string) =>
-      onBoard(kind, key) || Object.hasOwn(seen.seen, `${kind}:${key}`);
+    const isSeen = (key: string, url: string) =>
+      onBoard(kind, key, url) || recorded(seen, kind, key, url);
     let read: IntakeRead;
     try {
       read = await source.read(isSeen);
@@ -400,9 +460,9 @@ export function createIntake(ports: IntakePorts): Intake {
         skipped += 1;
         continue;
       }
-      const id = `${kind}:${issue.key}`;
-      const known = Object.hasOwn(seen.seen, id);
-      if (onBoard(kind, issue.key)) {
+      const id = seenId(kind, issue.key, issue.url);
+      const known = recorded(seen, kind, issue.key, issue.url);
+      if (onBoard(kind, issue.key, issue.url)) {
         // Posted and not recorded, by a crash between: recorded now, so it stays out once pruned.
         if (known) continue;
         remember(seen, id);
@@ -503,24 +563,22 @@ export function createIntake(ports: IntakePorts): Intake {
   async function comment(id: string): Promise<void> {
     const post = ports.board.allPosts()?.find((item) => item.id === id);
     if (!owed(post)) return;
-    const { kind, key } = post.source;
+    const { kind, key, url } = post.source;
     const holder = post.claimedBy;
     const who =
       holder === undefined || holder === USER_AUTHOR
         ? "the owner"
         : oneLine(ports.board.label(holder));
-    const text = cutMarked(
-      `Done in the office by ${who}: ${post.result?.trim() ?? ""}`,
-      COMMENT_MAX,
-    );
+    const note: WriteBack = { by: who, result: post.result?.trim() ?? "" };
     try {
-      await sourceOf(kind)?.comment?.(key, text);
+      await sourceOf(kind)?.comment?.(key, note, url);
     } catch (error) {
       const before = `Unable to comment on ${key}: `;
       // Refused, or the host not reached: the comment did not arrive, and is tried once more. A
       // timeout, or anything else, may have been taken: it is not sent twice.
       if (error instanceof TrackerProblem && error.final) {
-        // Never to work (the repository is no longer read): once, and its problem stays.
+        // Never to work (the repository is no longer read, the ticket is on another site): once,
+        // and its problem stays.
         tries.set(id, WRITE_BACK_TRIES);
         writeBackProblems.set(kind, problemFrom(error, "", before));
       } else if (error instanceof TrackerProblem && !error.timedOut) {

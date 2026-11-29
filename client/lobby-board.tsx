@@ -69,7 +69,8 @@ interface BacklogSectionProps {
 
 /**
  * The held tasks above the to-dos, folded at first as a room's Done section is: a press on
- * "Backlog · 2" unfolds them, each with Start and the buttons a to-do has.
+ * "Backlog · 2" unfolds them, each with Start and the buttons a to-do has. The gate's line sits
+ * under the heading whether it is folded or not.
  */
 function BacklogSection({
   held,
@@ -100,7 +101,8 @@ function BacklogSection({
           <Text style={styles.lobbyHeading}>{heading}</Text>
         </Pressable>
       </View>
-      {open && startLine !== null ? <Text style={styles.muted}>{t(startLine)}</Text> : null}
+      {/* Folded too: why the gate waits is read without unfolding what it holds. */}
+      {startLine === null ? null : <Text style={styles.muted}>{t(startLine)}</Text>}
       {open
         ? held.map((post) => (
             <TaskCard

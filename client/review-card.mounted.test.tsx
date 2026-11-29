@@ -17,6 +17,8 @@ import { buildOfficeModel } from "../shared/model.js";
 import { ReviewCard } from "./review-card.js";
 import { reviewRows, tourAsk, type ReviewRow } from "./review-text.js";
 import { useOfficeStyles } from "./styles.js";
+import { UiLanguage } from "./ui-language.js";
+import { UI_ID } from "../shared/ui-words-id.js";
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const Modal = (props: { title: string; open: boolean; children: ReactNode }) =>
@@ -26,6 +28,13 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
     createElement("a", { href: props.href }, props.children);
   return { ExternalLink, Modal };
 });
+
+/** The device's choice of language for the interface; "auto" follows the app's, English here. */
+const language = vi.hoisted(() => ({ choice: "auto" }));
+vi.mock("@getpaseo/plugin/client", () => ({
+  useSettings: () => ({ status: "ready", values: { choice: language.choice } }),
+}));
+vi.mock("./app-locale.js", () => ({ useAppLocale: () => "en" }));
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -112,6 +121,7 @@ let container: HTMLElement;
 let root: Root;
 
 beforeEach(() => {
+  language.choice = "auto";
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -173,6 +183,23 @@ test("Explain asks, and is off with who was asked until the tour is in", async (
   const off = button("Asked b");
   expect(off?.getAttribute("aria-disabled")).toBe("true");
   expect(button("Ask for a review")).toBeDefined();
+});
+
+test("Explain's label while it waits is the word in the interface's language and the agent's name as it is", async () => {
+  const request = pull(1, "main", "a");
+  const asked = rowsOf([["w1", request]], { w1: [note(1, { text: tourAsk(request), to: "b" })] }, [
+    agent("b", "w1"),
+  ]);
+  language.choice = "id";
+  await act(async () =>
+    root.render(
+      <UiLanguage>
+        <Harness rows={asked} />
+      </UiLanguage>,
+    ),
+  );
+  expect(button(`${UI_ID.Asked} b`)?.getAttribute("aria-disabled")).toBe("true");
+  expect(button("Asked b")).toBeUndefined();
 });
 
 test("a tour shows under the row, 30 lines of it, and the rest behind a toggle", async () => {

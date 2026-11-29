@@ -7,6 +7,8 @@ import { useT } from "./ui-language.js";
 interface Props<T extends string> {
   label: string;
   hint: string;
+  /** The hint warns about the choice made: it is drawn in the warning's colour. */
+  warning?: boolean;
   options: readonly { value: T; label: string }[];
   value: T | null;
   onSave(next: T): Promise<unknown>;
@@ -16,6 +18,7 @@ interface Props<T extends string> {
 export function ChoicePills<T extends string>({
   label,
   hint,
+  warning,
   options,
   value,
   onSave,
@@ -67,7 +70,7 @@ export function ChoicePills<T extends string>({
           />
         ))}
       </View>
-      <Text style={styles.fieldHint}>{t(hint)}</Text>
+      <Text style={warning ? styles.fieldWarning : styles.fieldHint}>{t(hint)}</Text>
       {problem === null ? null : (
         <Text accessibilityRole="alert" style={styles.actionError}>
           {problem}

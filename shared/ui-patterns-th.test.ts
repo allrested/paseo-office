@@ -40,7 +40,6 @@ test("lines built from data keep their data and take Thai words", () => {
     ["Stack: 2 of 3", "สแต็ก: 2 จาก 3"],
     ["4 more lines", "อีก 4 บรรทัด"],
     ["1 more line", "อีก 1 บรรทัด"],
-    ["Asked Builder", "ถาม Builder แล้ว"],
     ["3 need you", "ต้องการคุณ 3"],
     ["Needs you: Which region?", "ต้องการคุณ: Which region?"],
     ["Builder needs: Which region?", "Builder ต้องการ: Which region?"],

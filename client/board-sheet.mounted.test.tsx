@@ -1457,21 +1457,28 @@ describe("the lobby's backlog", () => {
     expect(checkboxes()).toHaveLength(2);
   });
 
-  test("the list says over the unfolded Backlog whether the office starts by itself", async () => {
+  test("the list says under the Backlog heading whether the office starts by itself, folded or not", async () => {
     const rooms = lobbyRooms([held(1)]);
     await mount({
       rooms,
       roomId: "lobby",
       startLine: "Starting by itself: nothing here is ready to start",
     });
-    // Folded, the section shows its heading only.
-    expect(lines()).not.toContain("Starting by itself: nothing here is ready to start");
+    // Folded, the section shows its heading and the line, and no held task.
+    expect(linesFrom("Backlog · 1").slice(0, 2)).toEqual([
+      "Backlog · 1",
+      "Starting by itself: nothing here is ready to start",
+    ]);
+    expect(lines()).not.toContain("Held 1");
     await press("Backlog · 1");
     expect(linesFrom("Backlog · 1").slice(0, 3)).toEqual([
       "Backlog · 1",
       "Starting by itself: nothing here is ready to start",
       "Held 1",
     ]);
+    expect(
+      lines().filter((line) => line === "Starting by itself: nothing here is ready to start"),
+    ).toHaveLength(1);
   });
 
   test("the list has no such line while the gate is off", async () => {
@@ -1483,7 +1490,8 @@ describe("the lobby's backlog", () => {
   test("the kanban shows the line in the Backlog column, and not with the gate off", async () => {
     layouts("kanban", "list");
     await mount({ rooms: lobbyRooms([held(1)]), roomId: "lobby", startLine: "Starting by itself" });
-    // The sheet is stacked here, and a stacked Backlog starts folded.
+    // The sheet is stacked here, and a stacked Backlog starts folded: the line shows all the same.
+    expect(lines().filter((line) => line === "Starting by itself")).toHaveLength(1);
     await press("Backlog · 1");
     expect(lines().filter((line) => line === "Starting by itself")).toHaveLength(1);
     await mount({ rooms: lobbyRooms([held(1)]), roomId: "lobby", startLine: null });

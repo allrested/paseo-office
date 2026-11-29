@@ -165,7 +165,6 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Stack: (\d+) of (\d+)$/, (n, m) => `สแต็ก: ${n} จาก ${m}`],
   [/^(\d+) more lines?$/, (n) => `อีก ${n} บรรทัด`],
-  [/^Asked (.+)$/, (x) => `ถาม ${x} แล้ว`],
   [/^Changes requested on (.+)$/, (ref) => `มีการขอให้แก้ไขใน ${ref}`],
   [/^Checks fail on (.+)$/, (ref) => `การตรวจสอบล้มเหลวใน ${ref}`],
   [/^Context (\d+)% full, (.+)$/, (n, rest) => `Context เต็ม ${n}%, ${translatePattern(rest)}`],

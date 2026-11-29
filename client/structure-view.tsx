@@ -32,14 +32,18 @@ import {
   type OfficeRoom,
   type OfficeRow,
 } from "../shared/model.js";
+import type { Post } from "../shared/contracts.js";
+import type { DutyRow } from "../shared/duties.js";
 import { PermissionActions } from "./permission-actions.js";
-import type { TeamNamer } from "./board-text.js";
+import { allPosts, type TeamNamer } from "./board-text.js";
 import { RoomBoard } from "./room-board.js";
 import type { OfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
 import { listenForSlash, listenForSpace } from "./web-env.web.js";
 
 const SEARCH_ID = "office-list-search";
+// The cards draw no duty: a ticket is on a lobby task, which a room holds.
+const NO_DUTIES: readonly DutyRow[] = [];
 const SECOND = 1000;
 const MINUTE = 60_000;
 
@@ -210,6 +214,8 @@ function AgentRow({
 
 interface RoomCardProps {
   room: OfficeRoom;
+  /** Every room's posts: a copy on this room's board finds its ticket on the lobby. */
+  all: readonly Post[];
   styles: OfficeStyles;
   compact: boolean;
   now: number;
@@ -224,6 +230,7 @@ interface RoomCardProps {
 
 function RoomCard({
   room,
+  all,
   styles,
   compact,
   now,
@@ -265,6 +272,7 @@ function RoomCard({
       ))}
       <RoomBoard
         room={room}
+        all={all}
         name={name}
         teamName={teamName}
         styles={styles}
@@ -415,6 +423,8 @@ export function StructureView({
   const [query, setQuery] = useState("");
   const counts = useMemo(() => tabCounts(rooms.flatMap((room) => room.rows)), [rooms]);
   const shown = useMemo(() => filterRooms(rooms, tab, query), [rooms, tab, query]);
+  // Every room's, also one the filter hides: the lobby holds the tickets of the rooms' copies.
+  const all = useMemo(() => allPosts(rooms, NO_DUTIES), [rooms]);
   const now = useRowClock(shown);
   useEffect(() => (Platform.OS === "web" ? listenForSlash(SEARCH_ID) : undefined), []);
   // An office without agents keeps its rooms' own "No agents"; a filter that finds none says so.
@@ -435,6 +445,7 @@ export function StructureView({
         <RoomCard
           key={room.id}
           room={room}
+          all={all}
           styles={styles}
           compact={compact}
           now={now}

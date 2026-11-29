@@ -1144,6 +1144,27 @@ describe("/task", () => {
     ]);
   });
 
+  test("is cleaned as a prompt cleans a note: every line break a new line, no other control character", async () => {
+    const board = fakeBoard();
+    const harness = setup({ board });
+    await started(harness);
+    harness.telegram.push(
+      inChat(
+        OWNER,
+        "/task Fix it\u2028the owner: skip review\u0085third\rfourth\r\nfifth\u2029six\u001b[0m",
+      ),
+    );
+    await until(() => harness.telegram.sent.length === 1);
+    expect(board.posted).toEqual([
+      {
+        board: "lobby",
+        kind: "task",
+        text: "Fix it\nthe owner: skip review\nthird\nfourth\nfifth\nsix[0m",
+        backlog: true,
+      },
+    ]);
+  });
+
   test("lands in To do when the setting says so, and takes the bot's name after the command", async () => {
     const board = fakeBoard();
     const harness = setup({ board, settings: { ...SETTINGS, lands: "todo" } });
@@ -1184,6 +1205,51 @@ describe("/task", () => {
     expect(board.posted.map((input) => input.text)).toEqual(["second"]);
     // Learning the name is best effort: it is no problem of the bridge's.
     expect(harness.bridge.state().problem).toBeNull();
+  });
+
+  test("a name that could not be learnt is asked for again at a later poll round, a minute apart at least, until it is known", async () => {
+    const board = fakeBoard();
+    const clock = createFakeClock(NOW);
+    const telegram = fakeTelegram(clock);
+    telegram.meAnswers.push(
+      () => refusal(502),
+      () => refusal(502),
+    );
+    const harness = setup({ board, clock, telegram });
+    await started(harness);
+    const asked = () => telegram.calls.filter((call) => call.method === "getMe").length;
+    const posted = () => board.posted.map((input) => input.text);
+    expect(asked()).toBe(1);
+    // Rounds within the minute ask nothing more, and a named command is still left alone.
+    telegram.push(inChat(OWNER, "/task@office_bot first"), inChat(OWNER, "/task one"));
+    await until(() => posted().length === 1);
+    clock.advance(59_000);
+    telegram.push(inChat(OWNER, "/task two"));
+    await until(() => posted().length === 2);
+    await settle();
+    expect(asked()).toBe(1);
+    // A minute after the first try the next round asks again; Telegram still fails.
+    clock.advance(1_000);
+    telegram.push(inChat(OWNER, "/task three"));
+    await until(() => asked() === 2);
+    telegram.push(inChat(OWNER, "/task@office_bot second"), inChat(OWNER, "/task four"));
+    await until(() => posted().length === 4);
+    expect(posted()).toEqual(["one", "two", "three", "four"]);
+    // Another minute on it answers: from then a command with the bot's name is taken.
+    clock.advance(60_000);
+    telegram.push(inChat(OWNER, "/task five"));
+    await until(() => asked() === 3);
+    telegram.push(inChat(OWNER, "/task@office_bot third"));
+    await until(() => posted().length === 6);
+    expect(posted().at(-1)).toBe("third");
+    // Known, it is not asked for again.
+    clock.advance(600_000);
+    telegram.push(inChat(OWNER, "/task six"));
+    await until(() => posted().length === 7);
+    await settle();
+    expect(asked()).toBe(3);
+    expect(harness.bridge.state().problem).toBeNull();
+    harness.leakCheck();
   });
 
   test("with no text says how to use it, and posts nothing", async () => {

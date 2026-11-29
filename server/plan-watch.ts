@@ -148,21 +148,64 @@ export interface OutHandOverPorts {
   log(message: string): void;
 }
 
+/** The hand-over when a plan runs out, as the plan watch drives it. */
+export interface OutHandOver {
+  /** A crossing the watch tells: at Out, with the switch on, the provider's held tasks are handed over. */
+  raised(crossing: PlanCrossing): void;
+  /**
+   * Each reading's providers at Out; none when watching stops. A hand-over that waited for the
+   * directory is tried again while its provider is still among them.
+   */
+  reading(out: ReadonlySet<string>): void;
+}
+
 /**
  * Told each crossing: at Out, with the switch on, the provider's held tasks are handed over. The
- * watch tells a level once, so this runs once per raise and again only after a reset.
+ * watch tells a level once, so this runs once per raise and again only after a reset. A raise that
+ * finds the directory closed could do nothing and the level is spent, so it is owed: each later
+ * reading that still has the provider at Out tries again, until it ran once.
  */
-export function handOverWhenOut(ports: OutHandOverPorts): (crossing: PlanCrossing) => void {
-  return ({ provider, level }) => {
-    if (level !== 100 || !ports.on()) return;
-    const agents = ports.agents();
-    if (agents === null) return;
+export function handOverWhenOut(ports: OutHandOverPorts): OutHandOver {
+  // The providers that ran out while the directory was closed, by id, with the name to say.
+  const owed = new Map<string, string>();
+
+  function run(id: string, name: string, agents: readonly HandOverAgent[]): void {
     ports
-      .handOver({ id: provider.provider, name: provider.name }, agents)
+      .handOver({ id, name }, agents)
       .catch((error: unknown) =>
-        ports.log(
-          `[office] hand-over when ${provider.name} ran out failed: ${errorMessage(error)}`,
-        ),
+        ports.log(`[office] hand-over when ${name} ran out failed: ${errorMessage(error)}`),
       );
+  }
+
+  return {
+    raised({ provider, level }) {
+      if (level !== 100 || !ports.on()) return;
+      const agents = ports.agents();
+      if (agents !== null) {
+        owed.delete(provider.provider);
+        run(provider.provider, provider.name, agents);
+        return;
+      }
+      // Said once: the readings that follow try again without a word.
+      if (!owed.has(provider.provider)) {
+        ports.log(
+          `[office] hand-over when ${provider.name} ran out waits for the directory: it is closed`,
+        );
+      }
+      owed.set(provider.provider, provider.name);
+    },
+    reading(out) {
+      for (const [id, name] of owed) {
+        // The limit fell back, or the owner turned the switch off: nothing is owed any more.
+        if (!out.has(id) || !ports.on()) {
+          owed.delete(id);
+          continue;
+        }
+        const agents = ports.agents();
+        if (agents === null) continue;
+        owed.delete(id);
+        run(id, name, agents);
+      }
+    },
   };
 }

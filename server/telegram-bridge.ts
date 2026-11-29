@@ -13,7 +13,7 @@ import type { INTAKE_LANDS } from "../shared/settings.js";
 import { errorMessage } from "./errors.js";
 import { cutMarked } from "./intake-service.js";
 import type { Office } from "./office.js";
-import { oneLine } from "./prompt-text.js";
+import { cleanLines, oneLine } from "./prompt-text.js";
 import {
   BOT_TOKEN,
   createTelegramApi,
@@ -49,6 +49,8 @@ const BOARD_TEXT_MAX = 80;
 /** A failed poll waits this long, doubling up to the most. */
 export const BACKOFF_MS = 5_000;
 export const BACKOFF_MAX_MS = 60_000;
+/** How long before the bot's name, when Telegram did not give it, is asked for again. */
+export const NAME_RETRY_MS = 60_000;
 
 /** How a stalled message says why. */
 const STALLED_HOW: Record<StallCause, string> = {
@@ -124,14 +126,15 @@ interface Seen {
   done: boolean;
 }
 
-// Control characters but the newline and the tab: what a message may carry onto a board.
-const CONTROL = /[^\P{Cc}\n\t]/gu;
 // `/task`, `/task@bot`, with what follows.
 const COMMAND = /^\/([A-Za-z]+)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/;
 
-/** Text from Telegram as a post takes it: no control characters, trimmed, cut to a post's limit. */
+/**
+ * Text from Telegram as a post takes it: cleaned as a prompt cleans a note (every line break a new
+ * line, no other control character), trimmed, cut to a post's limit.
+ */
 function cleaned(text: string): string {
-  const plain = text.replace(CONTROL, "").trim();
+  const plain = cleanLines(text).trim();
   if (plain.length <= POST_TEXT_MAX) return plain;
   const last = plain.charCodeAt(POST_TEXT_MAX - 1);
   return plain.slice(0, last >= 0xd800 && last <= 0xdbff ? POST_TEXT_MAX - 1 : POST_TEXT_MAX);
@@ -168,6 +171,8 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
   let kept: TelegramKept = { version: 1, bot: null, offset: null, sent: [], taskTimes: [] };
   // The bot's username, from getMe when the poll starts; null while unknown.
   let username: string | null = null;
+  // When getMe was last asked: a name still unknown is asked for again, this far apart at least.
+  let nameAskedAt = 0;
   let loaded = false;
   let stopped = false;
   let dropped = 0;
@@ -287,13 +292,24 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
         say(`[office] telegram: ${errorMessage(error)}`);
       }
     }
-    // The name a command for this bot carries. Best effort: without it only bare commands count.
     username = null;
+    await learnName(api);
+  }
+
+  /** The name a command for this bot carries. Best effort: without it only bare commands count. */
+  async function learnName(api: TelegramApi): Promise<void> {
+    nameAskedAt = clock.now();
     try {
       username = await api.getMe();
     } catch {
       username = null;
     }
+  }
+
+  /** At a poll round: a name Telegram did not give is asked for again, once a minute at most. */
+  async function relearnName(api: TelegramApi): Promise<void> {
+    if (username !== null || clock.now() - nameAskedAt < NAME_RETRY_MS) return;
+    await learnName(api);
   }
 
   async function poll(token: string, controller: AbortController): Promise<void> {
@@ -302,6 +318,7 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
     let backoff = BACKOFF_MS;
     await begin(token, api);
     while (!signal.aborted) {
+      await relearnName(api);
       try {
         if (kept.offset === null) {
           // A first run: what waited before the bridge was set up is thrown away, not acted on.

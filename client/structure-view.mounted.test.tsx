@@ -3,11 +3,11 @@
  */
 // The List view, mounted: its bar of tabs and search over the room cards, and each row's context,
 // time and cost. The kit's scroller and field are the host's, so React Native's stand in.
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { OfficeAgent } from "../shared/contracts.js";
+import type { OfficeAgent, Post } from "../shared/contracts.js";
 import type { OfficeRoom, OfficeRow } from "../shared/model.js";
 import { StructureView } from "./structure-view.js";
 import { useOfficeStyles } from "./styles.js";
@@ -15,7 +15,17 @@ import type { AgentActions } from "./use-agent-actions.js";
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { ScrollView, TextInput } = await import("react-native");
-  return { ScrollView, TextInput };
+  // The app opens the address; a link here is an anchor, so the address it would open is its href.
+  const ExternalLink = (props: {
+    href: string;
+    accessibilityLabel?: string;
+    children: ReactNode;
+  }) => (
+    <a href={props.href} aria-label={props.accessibilityLabel}>
+      {props.children}
+    </a>
+  );
+  return { ScrollView, TextInput, ExternalLink };
 });
 
 // The team name's call: what was sent is recorded, and `renameAnswer` is the host's reply.
@@ -188,6 +198,39 @@ const LOBBY_CARD = [
   "Open board",
   "Duty board",
 ];
+
+test("a room card's copy of a ticket's task shows the ticket's chip, found on its lobby task", async () => {
+  const at = "2026-11-17T08:30:00.000Z";
+  // As the server keeps them: the lobby task has the source, the room's copy only its link.
+  const task: Post = {
+    id: "p7",
+    seq: 7,
+    board: "lobby",
+    kind: "task",
+    text: "PROJ-12 Checkout fails",
+    author: "user",
+    state: "claimed",
+    claimedBy: "a1",
+    link: "p17",
+    source: { kind: "jira", key: "PROJ-12", url: "https://acme.atlassian.net/browse/PROJ-12" },
+    createdAt: at,
+    updatedAt: at,
+  };
+  const copy: Post = { ...task, id: "p17", seq: 17, board: "w1", link: "p7" };
+  delete copy.source;
+  const rooms = [
+    { ...lobby([BOB]), todos: [task] },
+    { ...shop([ALI, SARA]), posts: [copy] },
+  ];
+  await mount(rooms);
+  const chip = () => container.querySelector<HTMLElement>('[aria-label="Open PROJ-12 in Jira"]');
+  expect(chip()?.getAttribute("href")).toBe("https://acme.atlassian.net/browse/PROJ-12");
+  expect(chip()?.textContent).toBe("PROJ-12");
+  // Working leaves the lobby's card out; the copy on the shop's card keeps its chip.
+  await act(async () => labelled("Working (1)").click());
+  expect(lines()).not.toContain("Lobby");
+  expect(chip()?.getAttribute("href")).toBe("https://acme.atlassian.net/browse/PROJ-12");
+});
 
 test("the tabs show their counts, and a tab leaves out rooms with no match", async () => {
   await mount(OFFICE);

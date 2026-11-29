@@ -895,8 +895,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Keep it": "Pertahankan",
   "Keep the saved Telegram token": "Pertahankan token Telegram yang tersimpan",
   "Chat id": "ID chat",
-  "The group or private chat the office writes to. A group's id starts with -.":
-    "Grup atau chat pribadi tempat kantor menulis. ID grup diawali -.",
   "User ids that are heard": "ID pengguna yang didengar",
   "Only these Telegram user ids are heard. A message that reaches an agent can make it run commands, so list yourself and people you trust.":
     "Hanya ID pengguna Telegram ini yang didengar. Pesan yang sampai ke agen dapat membuatnya menjalankan perintah, jadi daftarkan diri Anda dan orang yang Anda percaya.",
@@ -908,9 +906,19 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A task is done": "Tugas selesai",
   "Plan warnings": "Peringatan paket",
   "Tasks from Telegram go to": "Tugas dari Telegram masuk ke",
-  "Backlog holds a task until you start it.": "Antrean menahan tugas sampai Anda memulainya.",
   "Off: needs a token, a chat and at least one user id.":
     "Mati: perlu token, chat, dan setidaknya satu ID pengguna.",
   "On.": "Menyala.",
   "At most 20 user ids": "Maksimal 20 ID pengguna",
+  "It waited on": "Yang ditunggunya",
+  "So far on this task": "Sejauh ini pada tugas ini",
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.":
+    "Akan dikerjakan menyerahkan tiap tiket ke agen menganggur berikutnya tanpa dibaca, tanpa pemeriksaan paket dan tanpa batas harian, apa pun kata sakelar di bawah.",
+  "The group or private chat the office writes to. A group's id starts with -. Everyone in a group chat reads what is sent there: agents' questions and results as they wrote them.":
+    "Grup atau chat pribadi tempat kantor menulis. ID grup diawali -. Semua orang di chat grup membaca apa yang dikirim ke sana: pertanyaan dan hasil agen seperti yang mereka tulis.",
+  "Backlog holds a task until you start it, or until Start backlog tasks starts it.":
+    "Antrean menahan tugas sampai Anda memulainya, atau sampai Mulai tugas antrean memulainya.",
+  "To do hands the task to the next idle agent at once.":
+    "Akan dikerjakan langsung menyerahkan tugas ke agen menganggur berikutnya.",
+  Asked: "Sudah menanyai",
 };

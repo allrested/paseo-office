@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Post } from "./contracts.js";
-import { STALL_MS, stallCause, waitingOn } from "./board-rules.js";
+import { STALL_MS, sourceOf, stallCause, waitingOn } from "./board-rules.js";
 
 function post(id: string, fields: Partial<Post> = {}): Post {
   return {
@@ -16,6 +16,25 @@ function post(id: string, fields: Partial<Post> = {}): Post {
     ...fields,
   };
 }
+
+test("a lobby task's ticket is its own, and a room's copy has its lobby task's through its link", () => {
+  const source = {
+    kind: "jira" as const,
+    key: "PROJ-1",
+    url: "https://acme.example/browse/PROJ-1",
+  };
+  const task = post("p1", { board: "lobby", link: "p2", source });
+  const copy = post("p2", { link: "p1" });
+  expect(sourceOf(task, [task, copy])).toEqual(source);
+  expect(sourceOf(copy, [task, copy])).toEqual(source);
+  // With its lobby task gone, or a link to a post that is not on the lobby, a copy has none.
+  expect(sourceOf(copy, [copy])).toBeUndefined();
+  expect(sourceOf(copy, [{ ...task, board: "w2" }, copy])).toBeUndefined();
+  // A lobby task is never given its copy's, and a post without a link has only its own.
+  const plain = post("p1", { board: "lobby", link: "p2" });
+  expect(sourceOf(plain, [plain, { ...copy, source }])).toBeUndefined();
+  expect(sourceOf(post("p3"), [task, copy])).toBeUndefined();
+});
 
 test("a task waits on each task it names that is still there and not done", () => {
   const posts = [

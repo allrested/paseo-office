@@ -123,8 +123,9 @@ export interface Office {
   handOver(id: string): Promise<PostResult>;
   /**
    * A provider's plan ran out: each lobby task held by one of its agents not in a turn (by the
-   * directory's `agents`) is handed over, if an agent the pickup could hand lobby work to runs on
-   * a provider that is not out. Returns the ids.
+   * directory's `agents`) is handed over, if an agent the pickup could hand that task to runs on
+   * a provider that is not out: of the task's team when it has one, and not its author. A task
+   * named for an agent is left alone. Returns the ids.
    */
   handOverOut(
     provider: { id: string; name: string },
@@ -265,19 +266,51 @@ export function createOffice(deps: OfficeDeps): Office {
     }
   }
 
-  /** Whether one of the pickup's candidates runs on a provider other than `spent` that is not out. */
-  async function anyTaker(spent: string): Promise<boolean> {
+  /** The pickup's candidates that run on a provider other than `spent` that is not out. */
+  async function takersBut(spent: string): Promise<string[]> {
     const out = outProviders();
     let candidates: string[];
     try {
       candidates = await deps.agents.lobbyCandidates();
     } catch (error) {
       log(`[office] no lobby candidates: ${errorMessage(error)}`);
-      return false;
+      return [];
     }
+    const takers: string[] = [];
     for (const candidate of candidates) {
       const provider = await providerOf(candidate);
-      if (provider !== null && provider !== spent && !out.has(provider)) return true;
+      if (provider !== null && provider !== spent && !out.has(provider)) takers.push(candidate);
+    }
+    return takers;
+  }
+
+  /** The roster team of the agent's teammate; a failed lookup is logged and counts as none. */
+  async function teamOf(agentId: string): Promise<string | null> {
+    try {
+      return await deps.agents.teamOf(agentId);
+    } catch (error) {
+      log(`[office] no team for ${agentId}: ${errorMessage(error)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Whether one of `takers` could be handed this task, by the pickup's own rules: no agent is
+   * handed its own task, and a task for a team still on the roster goes to that team's agents.
+   * `teams` keeps each taker's team for the tasks that follow.
+   */
+  async function hasTaker(
+    task: Post,
+    takers: readonly string[],
+    teams: Map<string, string | null>,
+  ): Promise<boolean> {
+    const team =
+      task.team !== undefined && deps.agents.teamName(task.team) !== null ? task.team : null;
+    for (const taker of takers) {
+      if (taker === task.author) continue;
+      if (team === null) return true;
+      if (!teams.has(taker)) teams.set(taker, await teamOf(taker));
+      if (teams.get(taker) === team) return true;
     }
     return false;
   }
@@ -477,7 +510,8 @@ export function createOffice(deps: OfficeDeps): Office {
       await ready;
       // With nobody to take them, the tasks stay with their holders: it takes an agent that could
       // be handed lobby work, of a provider that is not out itself.
-      if (!(await anyTaker(provider.id))) return [];
+      const takers = await takersBut(provider.id);
+      if (takers.length === 0) return [];
       const idle = new Set(
         agents
           .filter(
@@ -488,17 +522,20 @@ export function createOffice(deps: OfficeDeps): Office {
           )
           .map((agent) => agent.id),
       );
-      const theirs = service
-        .postsOf(LOBBY)
-        .filter(
-          (post) =>
-            post.kind === "task" &&
-            post.state === "claimed" &&
-            post.claimedBy !== undefined &&
-            idle.has(post.claimedBy),
-        );
+      const theirs = service.postsOf(LOBBY).filter(
+        (post) =>
+          post.kind === "task" &&
+          post.state === "claimed" &&
+          // A task named for an agent is the owner's choice: only the owner's Hand over moves it.
+          post.to === undefined &&
+          post.claimedBy !== undefined &&
+          idle.has(post.claimedBy),
+      );
       const ids: string[] = [];
+      const teams = new Map<string, string | null>();
       for (const task of theirs) {
+        // Each task by itself: one nobody there could take stays with its holder.
+        if (!(await hasTaker(task, takers, teams))) continue;
         const result = await handOver(task.id, provider.name);
         if (result.ok) ids.push(task.id);
         else log(`[office] ${result.error}`);

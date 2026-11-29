@@ -289,9 +289,18 @@ export function stackLabel(stack: StackPlace): string {
   return `Stack: ${stack.position} of ${stack.depth}`;
 }
 
-/** Explain's label: "Asked Builder" while the agent has not answered. */
-export function explainLabel(row: Pick<ReviewRow, "tour" | "tourPending">): string {
-  return row.tourPending && row.tour !== null ? `Asked ${row.tour.title}` : "Explain";
+/**
+ * Explain's label, in two parts: the word, and the asked agent's name while it has not answered
+ * ("Asked", "Builder"). Only the word is translated. A shape for the whole line, "Asked
+ * <anything>", would also fit a post that someone wrote, and rewrite it.
+ */
+export function explainLabel(row: Pick<ReviewRow, "tour" | "tourPending">): {
+  word: "Asked" | "Explain";
+  name: string | null;
+} {
+  return row.tourPending && row.tour !== null
+    ? { word: "Asked", name: row.tour.title }
+    : { word: "Explain", name: null };
 }
 
 function count(n: number, one: string, many: string): string {

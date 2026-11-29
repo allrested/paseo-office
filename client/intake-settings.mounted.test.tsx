@@ -32,7 +32,10 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
-const THEME = { colors: new Proxy({}, { get: () => "#808080" }) } as unknown as PluginTheme;
+// Every colour is one grey but the warning's, so a test can tell a warning from a hint.
+const THEME = {
+  colors: new Proxy({}, { get: (_, name) => (name === "statusWarning" ? "#aa5500" : "#808080") }),
+} as unknown as PluginTheme;
 const VALUES: HostValues = officeHostSettings.schema.parse({});
 const HINT_JQL =
   "Tickets this matches become lobby tasks, each once. Leave imported tickets out of it, for example by a label.";
@@ -143,6 +146,38 @@ test("Imported tasks go to Backlog or To do, the stored one pressed, and a press
   expect(button("To do")?.getAttribute("aria-pressed")).toBe("false");
   await act(async () => button("To do")?.click());
   expect(saved).toEqual([{ intakeLands: "todo" }]);
+});
+
+const HINT_BACKLOG = "Backlog holds a ticket until you start it.";
+const HINT_TODO =
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.";
+/** The element that draws exactly this text. */
+const drawing = (text: string) =>
+  [...container.querySelectorAll<HTMLElement>("*")].find(
+    (element) => element.children.length === 0 && element.textContent === text,
+  );
+const colorOf = (element: HTMLElement | undefined) =>
+  element === undefined ? undefined : getComputedStyle(element).color;
+
+test("with Backlog chosen the hint says what the Backlog does, as a plain hint", async () => {
+  await mount();
+  expect(drawing(HINT_BACKLOG)).toBeDefined();
+  expect(container.textContent).not.toContain("To do hands each ticket");
+  expect(colorOf(drawing(HINT_BACKLOG))).toBe(colorOf(drawing(HINT_JQL)));
+});
+
+test("with To do chosen the hint warns, exactly, that tickets go out unread and past the gate", async () => {
+  await mount(SET_UP, { ...VALUES, intakeLands: "todo" });
+  expect(button("To do")?.getAttribute("aria-pressed")).toBe("true");
+  expect(drawing(HINT_TODO)).toBeDefined();
+  expect(container.textContent).not.toContain(HINT_BACKLOG);
+  // In the warning's colour, as a run's problem is, not a hint's.
+  expect(colorOf(drawing(HINT_TODO))).toBe("rgb(170, 85, 0)");
+  expect(colorOf(drawing(HINT_JQL))).toBe("rgb(128, 128, 128)");
+  // Back on Backlog the warning goes.
+  await mount(SET_UP, { ...VALUES, intakeLands: "backlog" });
+  expect(drawing(HINT_TODO)).toBeUndefined();
+  expect(drawing(HINT_BACKLOG)).toBeDefined();
 });
 
 test("the two switches save their settings", async () => {

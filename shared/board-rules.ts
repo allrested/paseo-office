@@ -1,5 +1,5 @@
 // Rules about posts that the server and the client both apply. Pure: no server or client imports.
-import type { AgentStatus, Post } from "./contracts.js";
+import { LOBBY, type AgentStatus, type Post, type PostSource } from "./contracts.js";
 
 /**
  * The tasks a task still waits on: each id of its `after` that is a task on the boards and not
@@ -11,6 +11,16 @@ export function waitingOn(post: Post, posts: readonly Post[]): string[] {
     const task = posts.find((item) => item.id === id);
     return task?.kind === "task" && task.state !== "done";
   });
+}
+
+/**
+ * The ticket a task came from. Only the lobby task carries it: a room's copy has none of its own
+ * and is its lobby task's, found through the copy's link. `posts` are every board's.
+ */
+export function sourceOf(post: Post, posts: readonly Post[]): PostSource | undefined {
+  if (post.source !== undefined || post.board === LOBBY || post.link === undefined)
+    return post.source;
+  return posts.find((item) => item.id === post.link && item.board === LOBBY)?.source;
 }
 
 /** How long an idle holder may sit on a claim before it is stalled. */

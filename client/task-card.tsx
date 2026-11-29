@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 
 import { Pressable, View } from "react-native";
 import { Text, TextInput } from "./text.js";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import { sourceOf } from "../shared/board-rules.js";
 import { POST_TEXT_MAX, type Post } from "../shared/contracts.js";
 import { ActionButton, failureText } from "./action-button.js";
 import { textAfterSend } from "./agent-card.js";
@@ -357,7 +358,7 @@ export interface TaskCardProps {
   replies: readonly Post[];
   name(author: string): string;
   teamName: TeamNamer;
-  /** The posts of every board, for the line of what it waits on. */
+  /** The posts of every board, for the line of what it waits on and a copy's ticket. */
   all: readonly Post[];
   onFollowUp(id: string): void;
   actions: BoardActions;
@@ -381,6 +382,8 @@ export function TaskCard({
   const done = post.state === "done";
   const providerName = useProviderName();
   const meta = todoMeta(post, name, teamName, providerName);
+  // A room's copy has no ticket of its own: it is its lobby task's.
+  const source = sourceOf(post, all);
   const mounted = useMounted();
   // The box shows the board's state: it changes when the board does, and is off until the answer.
   const [pending, setPending] = useState(false);
@@ -436,9 +439,9 @@ export function TaskCard({
           <Icon name="Trash2" size={16} color={styles.iconColor} />
         </Pressable>
       </View>
-      {post.source === undefined ? null : (
+      {source === undefined ? null : (
         <View style={styles.standupMeta}>
-          <SourceChip source={post.source} styles={styles} />
+          <SourceChip source={source} styles={styles} />
         </View>
       )}
       <View style={styles.taskCardThread}>

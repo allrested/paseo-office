@@ -193,6 +193,15 @@ function scriptOf(script: DirectoryScriptInput): WorkspaceScript {
   };
 }
 
+/**
+ * A branch's name as the daemon gave it: a text that is not empty, else none. The daemon's type
+ * says a string, and one of another version can send anything; what is no string would fail the
+ * snapshot's schema, and with it every room.
+ */
+function refName(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
 function pullRequestOf(workspace: DirectoryWorkspaceInput): WorkspacePullRequest | undefined {
   const request = workspace.githubRuntime?.pullRequest;
   if (!request) return undefined;
@@ -200,8 +209,8 @@ function pullRequestOf(workspace: DirectoryWorkspaceInput): WorkspacePullRequest
     number: request.number ?? null,
     url: request.url,
     title: request.title,
-    base: request.baseRefName || null,
-    ...(request.headRefName === undefined ? {} : { head: request.headRefName || null }),
+    base: refName(request.baseRefName),
+    ...(request.headRefName === undefined ? {} : { head: refName(request.headRefName) }),
     state: pullRequestState(request),
     checks: request.checksStatus ?? "none",
     runs: runsOf(request.checks ?? []),

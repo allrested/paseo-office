@@ -36,6 +36,10 @@ const GITHUB_HINT =
   "Read with the host's gh CLI and its sign-in. The office keeps no GitHub token.";
 const SEARCH_HINT =
   "Issues this matches become lobby tasks, each once. Leave imported issues out of it, for example with -label:in-office.";
+const BACKLOG_HINT = "Backlog holds a ticket until you start it.";
+// To do is the one choice that sends a ticket out with nobody having read it, and past the gate.
+const TODO_HINT =
+  "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.";
 const START_HINT =
   "A ticket's text reaches an agent without you reading it first. Leave it off unless only people you trust can write tickets.";
 const COMMENT_HINT =
@@ -209,6 +213,7 @@ export function IntakeSettings({ values, intake, change, saveProblem, styles }: 
   const commentProblem = saveProblem("Comment the result on the ticket");
   const jira = intake?.jira;
   const github = intake?.github;
+  const unread = values?.intakeLands === "todo";
   return (
     <View style={styles.headerFields}>
       <SettingField
@@ -224,7 +229,8 @@ export function IntakeSettings({ values, intake, change, saveProblem, styles }: 
       <GithubFields values={values} change={change} saveProblem={saveProblem} styles={styles} />
       <ChoicePills
         label="Imported tasks go to"
-        hint="Backlog holds a ticket until you start it."
+        hint={unread ? TODO_HINT : BACKLOG_HINT}
+        warning={unread}
         options={LANDS}
         value={values?.intakeLands ?? null}
         onSave={saveLands}

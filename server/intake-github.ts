@@ -5,12 +5,16 @@ import { z } from "zod";
 import { GITHUB_REPO } from "../shared/settings.js";
 import { TrackerProblem } from "./incidents-http.js";
 import {
+  COMMENT_MAX,
   INTAKE_READ_MAX,
+  cutMarked,
   ticketBody,
   ticketTitle,
+  writeBackHead,
   type IntakeIssue,
   type IntakeRead,
   type IntakeSource,
+  type WriteBack,
 } from "./intake-service.js";
 
 const TIMEOUT_MS = 30_000;
@@ -116,7 +120,7 @@ export async function readGithubIssues(
   repos: readonly string[],
   search: string,
   run: RunGh,
-  seen: (key: string) => boolean = () => false,
+  seen: (key: string, url: string) => boolean = () => false,
 ): Promise<IntakeRead & { problems: string[] }> {
   const issues: IntakeIssue[] = [];
   const problems: string[] = [];
@@ -171,13 +175,28 @@ export async function readGithubIssues(
     }
     issues.push(...mine);
     // No paging: when the 20 it reads are all imported, nothing newer is ever reached.
-    if (mine.length === INTAKE_READ_MAX && mine.every((issue) => seen(issue.key))) {
+    if (mine.length === INTAKE_READ_MAX && mine.every((issue) => seen(issue.key, issue.url))) {
       problems.push(
         `${repo}: the first ${INTAKE_READ_MAX} matches are already imported: narrow the search`,
       );
     }
   }
   return { issues, skipped, problems };
+}
+
+/**
+ * A write back as GitHub's comment: who finished, then the result inside a fenced code block.
+ * GitHub draws a comment as markdown under gh's account, so a bare result could notify a team it
+ * names (`@org/team`) or link an issue (`#12`); in a code block it does neither. The fence is
+ * longer than any run of backticks in the result, so nothing the result holds closes the block.
+ * The result is cut for the whole to keep to a comment's limit.
+ */
+export function githubComment(note: WriteBack): string {
+  const runs = note.result.match(/`+/g) ?? [];
+  const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+  const head = writeBackHead(note);
+  const room = COMMENT_MAX - head.length - 2 * fence.length - 3;
+  return [head, fence, cutMarked(note.result, Math.max(1, room)), fence].join("\n");
 }
 
 /**
@@ -213,7 +232,7 @@ export function createGithubSource(ports: {
       }
       return read;
     },
-    comment: async (key, text) => {
+    comment: async (key, note) => {
       const [repo = "", number = ""] = key.split("#");
       // The repository as the settings spell it, and only while they still list it: one the owner
       // removed is not written to.
@@ -221,7 +240,7 @@ export function createGithubSource(ports: {
       if (listed === undefined) {
         throw new TrackerProblem(`${repo} is no longer read: not commented`, { final: true });
       }
-      await commentOnGithub(`${listed}#${number}`, text, run);
+      await commentOnGithub(`${listed}#${number}`, githubComment(note), run);
     },
   };
 }

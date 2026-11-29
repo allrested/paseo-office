@@ -6,6 +6,7 @@ import { createFakeClock, settle } from "./fake-clock.js";
 import { fakeSchedules } from "./fake-schedules.js";
 import { TrackerProblem } from "./incidents-http.js";
 import { createGithubSource } from "./intake-github.js";
+import { createJiraSource } from "./intake-jira.js";
 import {
   createIntake,
   INTAKE_SCHEDULE,
@@ -16,6 +17,7 @@ import {
   type IntakeSettings,
   type IntakeSource,
   ticketText,
+  writeBackText,
 } from "./intake-service.js";
 
 const T0 = Date.parse("2026-11-11T09:00:00.000Z");
@@ -39,11 +41,13 @@ interface FakeSource extends IntakeSource {
   skipped: number;
   crowded: boolean;
   /** The seen test the last read was given. */
-  seenTest: ((key: string) => boolean) | null;
+  seenTest: ((key: string, url: string) => boolean) | null;
   setUp: boolean;
   reads: number;
   failure: Error | null;
   comments: [string, string][];
+  /** The link each comment was given: the one its task was posted with. */
+  commentUrls: string[];
   /** Problems the read reports beside its issues. */
   problems: string[];
   /** The next comment fails with this, whatever the count. */
@@ -66,6 +70,7 @@ function fakeSource(issues: IntakeIssue[] = [], kind: PostSourceKind = "jira"): 
     reads: 0,
     failure: null,
     comments: [],
+    commentUrls: [],
     problems: [],
     commentFailure: null,
     commentFailures: 0,
@@ -89,8 +94,9 @@ function fakeSource(issues: IntakeIssue[] = [], kind: PostSourceKind = "jira"): 
         problems: source.problems,
       };
     },
-    comment: async (key, text) => {
-      source.comments.push([key, text]);
+    comment: async (key, note, url) => {
+      source.comments.push([key, writeBackText(note)]);
+      source.commentUrls.push(url);
       if (source.commentFailure !== null) throw source.commentFailure;
       if (source.commentFailures > 0) {
         source.commentFailures -= 1;
@@ -231,7 +237,10 @@ test("each new ticket is posted once as the user's lobby task, held in the backl
     expect(post).not.toHaveProperty("team");
   }
   const iso = new Date(T0).toISOString();
-  expect(file.kept).toEqual({ version: 1, seen: { "jira:OPS-1": iso, "jira:OPS-2": iso } });
+  expect(file.kept).toEqual({
+    version: 1,
+    seen: { "jira:acme.atlassian.example:OPS-1": iso, "jira:acme.atlassian.example:OPS-2": iso },
+  });
   expect(state).toEqual({
     jira: { configured: true, problem: null, lastRun: iso, imported: 2 },
     github: { configured: false, problem: null, lastRun: null, imported: 0 },
@@ -298,9 +307,9 @@ test("a ticket already on the board, done or not, is not posted again, and its k
   expect(lobby().at(-1)?.source?.kind).toBe("jira");
   expect(state.jira.imported).toBe(1);
   expect(Object.keys(file.kept?.seen ?? {}).sort()).toEqual([
-    "jira:OPS-1",
-    "jira:OPS-2",
-    "jira:OPS-3",
+    "jira:acme.atlassian.example:OPS-1",
+    "jira:acme.atlassian.example:OPS-2",
+    "jira:acme.atlassian.example:OPS-3",
   ]);
 });
 
@@ -327,7 +336,10 @@ test("a task posted and not recorded (a crash between) is found on the board and
   const restarted = await harness({ file, boards: first.store.current() });
   await restarted.intake.run();
   expect(restarted.lobby().map((post) => post.source?.key)).toEqual(["OPS-1", "OPS-2"]);
-  expect(Object.keys(file.kept?.seen ?? {}).sort()).toEqual(["jira:OPS-1", "jira:OPS-2"]);
+  expect(Object.keys(file.kept?.seen ?? {}).sort()).toEqual([
+    "jira:acme.atlassian.example:OPS-1",
+    "jira:acme.atlassian.example:OPS-2",
+  ]);
 });
 
 test("an unreadable seen file posts nothing and says why, until it can be read", async () => {
@@ -587,7 +599,7 @@ test("the seen file keeps the newest 5,000 keys", async () => {
   await intake.run();
   const kept = Object.keys(file.kept?.seen ?? {});
   expect(kept).toHaveLength(5_000);
-  expect(kept).toContain("jira:OPS-1");
+  expect(kept).toContain("jira:acme.atlassian.example:OPS-1");
   expect(kept).not.toContain("jira:OLD-0");
   expect(kept).toContain("jira:OLD-1");
 });
@@ -602,7 +614,8 @@ test("the read is told what is seen, on the board or in the seen file", async ()
   });
   await intake.run();
   const seen = source.seenTest ?? (() => false);
-  expect([seen("OPS-1"), seen("OPS-2"), seen("OPS-3")]).toEqual([true, true, false]);
+  const at = (key: string) => seen(key, `${BASE}/browse/${key}`);
+  expect([at("OPS-1"), at("OPS-2"), at("OPS-3")]).toEqual([true, true, false]);
 });
 
 test("when the first 100 matches are all imported, the problem says to narrow the JQL", async () => {
@@ -634,8 +647,8 @@ test("Jira's words never reach the log, though they hold a semicolon and come af
 test("a comment that timed out may have arrived: it is not tried again, and the state says so", async () => {
   const source = fakeSource([ticket(1)]);
   const { intake, service } = await harness({ sources: [source], settings: WRITE_BACK });
-  source.comment = async (key, text) => {
-    source.comments.push([key, text]);
+  source.comment = async (key, note) => {
+    source.comments.push([key, writeBackText(note)]);
     throw new TrackerProblem("Jira did not answer in 30 s", { timedOut: true });
   };
   const id = await claimed(service, intake);
@@ -710,7 +723,10 @@ test("a GitHub issue is posted with its key and link as the task's source, besid
   expect(lobby()[1]?.text).toBe(
     "acme/web#7 Issue 7\nhttps://github.com/acme/web/issues/7\n\nBody of 7.",
   );
-  expect(Object.keys(file.kept?.seen ?? {})).toEqual(["jira:OPS-1", "github:acme/web#7"]);
+  expect(Object.keys(file.kept?.seen ?? {})).toEqual([
+    "jira:acme.atlassian.example:OPS-1",
+    "github:acme/web#7",
+  ]);
   expect(state.jira).toMatchObject({ configured: true, imported: 1 });
   expect(state.github).toMatchObject({ configured: true, problem: null, imported: 1 });
   expect(state.github.lastRun).not.toBeNull();
@@ -740,7 +756,9 @@ test("a GitHub issue is posted once: the board and the seen file hold it by gith
   expect(state.github.imported).toBe(0);
   expect(file.kept?.seen["github:acme/web#8"]).toBeDefined();
   const seen = github.seenTest ?? (() => false);
-  expect([seen("acme/web#7"), seen("acme/web#8"), seen("acme/web#9")]).toEqual([true, true, false]);
+  const at = (number: number) =>
+    seen(`acme/web#${number}`, `https://github.com/acme/web/issues/${number}`);
+  expect([at(7), at(8), at(9)]).toEqual([true, true, false]);
 });
 
 test("a source is posted from 20 times at most in a run, whatever it returns, and the rest come at the next run", async () => {
@@ -787,13 +805,41 @@ test("a source's problems are shown beside what it read, as sentences, and logge
   ).toHaveLength(1);
 });
 
-test("a done task from a GitHub issue is commented on its issue, once, with Jira's text", async () => {
+test("a done task from a GitHub issue is commented on its issue, once", async () => {
   const github = fakeSource([repoIssue(7)], "github");
   const { intake, service } = await harness({ sources: [github], settings: WRITE_BACK });
   const id = await claimed(service, intake);
   await service.update({ id, action: "done", actor: "a", note: "Fixed." });
   await settle();
   expect(github.comments).toEqual([["acme/web#7", "Done in the office by Rani: Fixed."]]);
+  expect(service.postsOf("lobby")[0]?.wroteBack).toBe(true);
+});
+
+test("GitHub's comment carries the result in a fenced block, whatever the result names", async () => {
+  const bodies: string[] = [];
+  const source = createGithubSource({
+    repos: () => ["acme/web"],
+    search: () => "label:agent",
+    run: async (args) => {
+      if (args[1] === "comment") {
+        bodies.push(args.at(-1) ?? "");
+        return { code: 0, stdout: "", stderr: "" };
+      }
+      const issue = {
+        number: 7,
+        title: "T",
+        body: "B",
+        url: "https://github.com/acme/web/issues/7",
+      };
+      return { code: 0, stdout: JSON.stringify([issue]), stderr: "" };
+    },
+  });
+  const { intake, service } = await harness({ sources: [source], settings: WRITE_BACK });
+  const id = await claimed(service, intake);
+  const note = "Fixed. cc @org/team, closes #12\n```\nnpm test\n```";
+  await service.update({ id, action: "done", actor: "a", note });
+  await settle();
+  expect(bodies).toEqual([`Done in the office by Rani:\n\`\`\`\`\n${note}\n\`\`\`\``]);
   expect(service.postsOf("lobby")[0]?.wroteBack).toBe(true);
 });
 
@@ -839,4 +885,133 @@ test("the same issue read under another case of its repository is posted once", 
     url: "https://github.com/Acme/Web/issues/12",
   });
   expect(Object.keys(file.kept?.seen ?? {})).toEqual(["github:acme/web#12"]);
+});
+
+const OTHER = "https://other.atlassian.example";
+
+test("the same key on another Jira site is another ticket: it is imported, and each is seen by its site", async () => {
+  const iso = "2026-11-01T00:00:00.000Z";
+  // OPS-1 of the first site is on the board and in the seen file; OPS-2 of it only in the file.
+  const file = memoryFile({
+    version: 1,
+    seen: { "jira:acme.atlassian.example:OPS-1": iso, "jira:acme.atlassian.example:OPS-2": iso },
+  });
+  const source = fakeSource([
+    ticket(1, { url: `${OTHER}/browse/OPS-1` }),
+    ticket(2, { url: `${OTHER}/browse/OPS-2` }),
+  ]);
+  const { intake, lobby } = await harness({
+    sources: [source],
+    file,
+    boards: boardsOf([sourced(1, "OPS-1", { state: "done" })]),
+  });
+  const state = await intake.run();
+  expect(state.jira.imported).toBe(2);
+  expect(lobby().map((post) => post.source?.url)).toEqual([
+    `${BASE}/browse/OPS-1`,
+    `${OTHER}/browse/OPS-1`,
+    `${OTHER}/browse/OPS-2`,
+  ]);
+  expect(Object.keys(file.kept?.seen ?? {}).sort()).toEqual([
+    "jira:acme.atlassian.example:OPS-1",
+    "jira:acme.atlassian.example:OPS-2",
+    "jira:other.atlassian.example:OPS-1",
+    "jira:other.atlassian.example:OPS-2",
+  ]);
+  const seen = source.seenTest ?? (() => false);
+  expect(seen("OPS-1", `${BASE}/browse/OPS-1`)).toBe(true);
+  expect(seen("OPS-1", `${OTHER}/browse/OPS-1`)).toBe(true);
+  expect(seen("OPS-3", `${OTHER}/browse/OPS-3`)).toBe(false);
+  expect(seen("OPS-1", "https://third.atlassian.example/browse/OPS-1")).toBe(false);
+  // The host is compared without case.
+  expect(seen("OPS-2", "https://ACME.atlassian.example/browse/OPS-2")).toBe(true);
+  expect((await intake.run()).jira.imported).toBe(0);
+  expect(lobby()).toHaveLength(3);
+});
+
+test("a ticket only on the board is the board's by its site too: another site's is imported, the same site's is recorded", async () => {
+  const source = fakeSource([ticket(1, { url: `${OTHER}/browse/OPS-1` }), ticket(2)]);
+  const { intake, lobby, file } = await harness({
+    sources: [source],
+    boards: boardsOf([sourced(1, "OPS-1"), sourced(2, "OPS-2")]),
+  });
+  const state = await intake.run();
+  expect(state.jira.imported).toBe(1);
+  expect(lobby().map((post) => post.source?.url)).toEqual([
+    `${BASE}/browse/OPS-1`,
+    `${BASE}/browse/OPS-2`,
+    `${OTHER}/browse/OPS-1`,
+  ]);
+  expect(Object.keys(file.kept?.seen ?? {}).sort()).toEqual([
+    "jira:acme.atlassian.example:OPS-2",
+    "jira:other.atlassian.example:OPS-1",
+  ]);
+});
+
+test("a seen file from before the site was part of the key still holds its tickets", async () => {
+  const iso = "2026-11-01T00:00:00.000Z";
+  const file = memoryFile({ version: 1, seen: { "jira:OPS-1": iso } });
+  const source = fakeSource([ticket(1), ticket(2)]);
+  const { intake, lobby } = await harness({ sources: [source], file });
+  const state = await intake.run();
+  expect(state.jira.imported).toBe(1);
+  expect(lobby().map((post) => post.source?.key)).toEqual(["OPS-2"]);
+  // The old key is kept as it is, and the new ticket is recorded under its site.
+  expect(file.kept?.seen).toEqual({
+    "jira:OPS-1": iso,
+    "jira:acme.atlassian.example:OPS-2": new Date(T0).toISOString(),
+  });
+  const seen = source.seenTest ?? (() => false);
+  expect(seen("OPS-1", `${BASE}/browse/OPS-1`)).toBe(true);
+});
+
+test("a comment is given the link its task was posted with", async () => {
+  const source = fakeSource([ticket(1)]);
+  const { intake, service } = await harness({ sources: [source], settings: WRITE_BACK });
+  const id = await claimed(service, intake);
+  await service.update({ id, action: "done", actor: "a", note: "Fixed." });
+  await settle();
+  expect(source.commentUrls).toEqual([`${BASE}/browse/OPS-1`]);
+});
+
+test("after the Jira connection moves to another site, a task from the old site is not commented there, and not tried again", async () => {
+  let base = BASE;
+  const asked: string[] = [];
+  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+    asked.push(`${init?.method ?? "GET"} ${String(url).split("?")[0]}`);
+    const body = init?.method === "POST" ? { id: "1" } : { issues: [{ key: "OPS-1", fields: {} }] };
+    return new Response(JSON.stringify(body), { status: init?.method === "POST" ? 201 : 200 });
+  }) as typeof fetch;
+  const source = createJiraSource({
+    env: () => ({ baseUrl: base, email: "office@example.test", token: "placeholder-token" }),
+    jql: () => "project = OPS",
+    fetchFn,
+  });
+  const { intake, service } = await harness({ sources: [source], settings: WRITE_BACK });
+  const id = await claimed(service, intake);
+  // The owner connects another site, which has an OPS-1 of its own.
+  base = OTHER;
+  await service.update({ id, action: "done", actor: "a", note: "Fixed." });
+  await settle();
+  expect(intake.state().jira.problem).toBe(
+    "Unable to comment on OPS-1: this ticket is on another Jira site: not commented",
+  );
+  expect(asked.filter((line) => line.startsWith("POST"))).toEqual([]);
+  expect(service.postsOf("lobby").find((post) => post.id === id)).not.toHaveProperty("wroteBack");
+  // The next runs read the new site (its OPS-1 comes in as its own task) and comment nothing.
+  await intake.run();
+  await intake.run();
+  expect(asked.filter((line) => line.startsWith("POST"))).toEqual([]);
+  expect(service.postsOf("lobby").map((post) => post.source?.url)).toEqual([
+    `${BASE}/browse/OPS-1`,
+    `${OTHER}/browse/OPS-1`,
+  ]);
+  // Back on the first site a new done of the task comments on its own ticket.
+  base = BASE;
+  await service.update({ id, action: "reopen", actor: "user" });
+  await service.update({ id, action: "done", actor: "user", note: "Fixed again." });
+  await settle();
+  expect(asked.filter((line) => line.startsWith("POST"))).toEqual([
+    `POST ${BASE}/rest/api/3/issue/OPS-1/comment`,
+  ]);
 });

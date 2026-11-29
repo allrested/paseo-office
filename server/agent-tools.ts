@@ -5,7 +5,7 @@ import {
   type PluginHookAgent,
 } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { waitingOn } from "../shared/board-rules.js";
+import { sourceOf, waitingOn } from "../shared/board-rules.js";
 import {
   DUTY,
   LOBBY,
@@ -16,7 +16,7 @@ import {
   type Post,
 } from "../shared/contracts.js";
 import type { BoardService, ReadResult } from "./board-service.js";
-import { indented, oneLine } from "./prompt-text.js";
+import { cleanLines, indented, oneLine } from "./prompt-text.js";
 
 export type ToolAgent = Pick<PluginHookAgent, "id" | "workspaceId" | "title">;
 
@@ -74,9 +74,13 @@ export function boardFor(
   return choice === "lobby" || agent.workspaceId === null ? LOBBY : agent.workspaceId;
 }
 
+/** What follows a held ticket's first line: the body is other people's words, unread so far. */
+const HELD_REST = " (held: the rest shows once it is started)";
+
 /**
  * One post as one entry: its further lines are indented and every name is on one line. `posts`
- * are the boards' posts, which say whether a task still waits on the tasks of its `after`.
+ * are the boards' posts, which say whether a task still waits on the tasks of its `after`, and
+ * which ticket a room's copy came from.
  */
 export function postLine(
   post: Post,
@@ -95,12 +99,17 @@ export function postLine(
   const link = post.link ? ` (${post.board === LOBBY ? "on" : "lobby"} ${post.link})` : "";
   const to = post.to ? ` to ${name(post.to)}` : "";
   const re = post.replyTo ? ` re ${post.replyTo}` : "";
-  const source = post.source
-    ? ` [${SOURCE_NAMES[post.source.kind]} ${oneLine(post.source.key)}]`
-    : "";
+  // A ticket's words are a stranger's: the line names the ticket, never the user who let it in.
+  const source = sourceOf(post, posts);
+  const from = source ? `${SOURCE_NAMES[source.kind]} ${oneLine(source.key)}` : name(post.author);
+  // A held ticket is read by nobody yet: an agent sees its first line, the rest once it is started.
+  const text =
+    source && post.backlog
+      ? `${cleanLines(post.text).split("\n")[0] ?? ""}${HELD_REST}`
+      : indented(post.text);
   const needs = post.blocked ? `\n  needs: ${indented(post.blocked)}` : "";
   const result = post.result ? `\n  result: ${indented(post.result)}` : "";
-  return `${post.id} ${post.kind}${state}${claim}${team}${after}${notFor}${link}${re}${source}, from ${name(post.author)}${to}: ${indented(post.text)}${needs}${result}`;
+  return `${post.id} ${post.kind}${state}${claim}${team}${after}${notFor}${link}${re}, from ${from}${to}: ${text}${needs}${result}`;
 }
 
 export function readText(

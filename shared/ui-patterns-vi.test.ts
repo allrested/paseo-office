@@ -46,7 +46,6 @@ test("lines built from data keep their data and take Vietnamese words", () => {
     ["Stack: 2 of 3", "Chuỗi: 2 trong 3"],
     ["4 more lines", "4 dòng nữa"],
     ["1 more line", "1 dòng nữa"],
-    ["Asked Builder", "Đã hỏi Builder"],
     ["3 need you", "3 cần bạn"],
     ["Needs you: Which region?", "Cần bạn: Which region?"],
     ["Builder needs: Which region?", "Builder cần: Which region?"],

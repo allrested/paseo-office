@@ -583,12 +583,12 @@ export function createBoardService(ports: BoardServicePorts): BoardService {
   }
 
   /**
-   * An agent's claim, finish or block of a task handed over from its own provider: the former
-   * holder coming back must not close what another agent now holds. The holder is never refused,
-   * and the user takes any.
+   * An agent's claim, finish, block or reopen of a task handed over from its own provider: the
+   * former holder coming back must not close what another agent now holds, nor reopen it from
+   * under that agent. The holder is never refused, and the user takes any.
    */
   async function providerRefusal(input: PostUpdate): Promise<PostResult | null> {
-    if (input.action === "reopen" || input.actor === USER_AUTHOR) return null;
+    if (input.actor === USER_AUTHOR) return null;
     const post = data.posts.find((item) => item.id === input.id);
     if (post?.kind !== "task" || post.claimedBy === input.actor) return null;
     // A copy stands for its lobby task, which carries the mark.
@@ -766,14 +766,25 @@ export function createBoardService(ports: BoardServicePorts): BoardService {
       if (result) done.result = result;
       return post.state === "done" ? { ok: true, value: null } : { ok: true, value: done };
     }
-    // Like a repeated claim: an open task that nobody holds is not changed by a reopen.
-    if (post.state === "open" && post.claimedBy === undefined) return { ok: true, value: null };
+    if (post.state === "open" && post.claimedBy === undefined) {
+      // The owner's reopen of a task handed over gives it back to the provider it left.
+      if (input.actor === USER_AUTHOR && post.notProvider !== undefined) {
+        const given = { ...post };
+        delete given.notProvider;
+        return { ok: true, value: given };
+      }
+      // Like a repeated claim: an open task that nobody holds is not changed by a reopen.
+      return { ok: true, value: null };
+    }
     return { ok: true, value: { ...withoutClaim(post), state: "open" } };
   }
 
   /** `partner` finished along with `post`, with the same result. */
   function doneAs(partner: Post, post: Post, seq: number): Post {
     const done: Post = { ...partner, state: "done", seq, updatedAt: now() };
+    // As a task done itself: nothing of a hand-over or a hold is left on a done task.
+    delete done.backlog;
+    delete done.notProvider;
     delete done.pickupMessageId;
     delete done.blocked;
     if (post.result !== undefined) done.result = post.result;

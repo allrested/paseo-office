@@ -43,7 +43,11 @@ const HINT_USERS =
 const OFF: TelegramState = { on: false, source: null, problem: null, dropped: 0 };
 const READY: TelegramState = { on: true, source: "saved", problem: null, dropped: 0 };
 
+/** Set to make the next saves reject, as a save should never do and one day may. */
+let saveFailure: Error | null = null;
+
 async function change(_setting: TelegramSetting, patch: Partial<HostValues>): Promise<boolean> {
+  if (saveFailure) throw saveFailure;
   saved.push(patch);
   return true;
 }
@@ -74,6 +78,7 @@ let root: Root;
 beforeEach(() => {
   sent = [];
   saved = [];
+  saveFailure = null;
   refusal = null;
   answers = { [SAVE]: READY, [TEST]: { ok: true, bot: "office_bot" } };
   container = document.createElement("div");
@@ -282,6 +287,26 @@ test("Tasks from Telegram go to Backlog or To do, the stored one pressed, and a 
   expect(saved).toEqual([{ telegramLands: "todo" }]);
 });
 
+test("under Tasks from Telegram go to, the hint says what the chosen place does", async () => {
+  const backlog =
+    "Backlog holds a task until you start it, or until Start backlog tasks starts it.";
+  const todo = "To do hands the task to the next idle agent at once.";
+  await mount();
+  expect(container.textContent).toContain(backlog);
+  expect(container.textContent).not.toContain(todo);
+  await mount(READY, { ...VALUES, telegramLands: "todo" });
+  expect(button("To do")?.getAttribute("aria-pressed")).toBe("true");
+  expect(container.textContent).toContain(todo);
+  expect(container.textContent).not.toContain("Backlog holds a task");
+});
+
+test("under Chat id, the hint says that everyone in a group chat reads what is sent there", async () => {
+  await mount();
+  const hint =
+    "The group or private chat the office writes to. A group's id starts with -. Everyone in a group chat reads what is sent there: agents' questions and results as they wrote them.";
+  expect(container.textContent).toContain(hint);
+});
+
 test("the status line: off says what is needed, on says on", async () => {
   await mount(OFF);
   expect(status()).toBe("Off: needs a token, a chat and at least one user id.");
@@ -376,4 +401,17 @@ test("saving another field leaves a kept draft and its message alone", async () 
   expect(saved).toEqual([{ telegramChat: "-100123" }]);
   expect(users()?.value).toBe("42\n0123");
   expect(alerts()).toEqual(['Line 2: "0123" is not a Telegram user id']);
+});
+
+test("a save that rejects does not leave the field stuck: the text goes back, and the next edit saves", async () => {
+  await mount(READY, { ...VALUES, telegramChat: "5" });
+  saveFailure = new Error("the host went away");
+  await typeAndLeave(chat(), "-100123");
+  // The host did not take it: the stored value shows again, with nothing of the field's own said.
+  expect(chat()?.value).toBe("5");
+  expect(saved).toEqual([]);
+  saveFailure = null;
+  await typeAndLeave(chat(), "-100777");
+  expect(saved).toEqual([{ telegramChat: "-100777" }]);
+  expect(chat()?.value).toBe("5");
 });

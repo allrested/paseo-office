@@ -48,3 +48,14 @@ test("no entry is empty, and none only repeats its English but for the names the
     }
   }
 });
+
+test("a post that starts with Asked is nobody's label: it stays as it was written, and the word has its own entry", () => {
+  for (const language of ["id", "vi", "th"] as const) {
+    expect(translate(language, "Asked Jo to check")).toBe("Asked Jo to check");
+    expect(translate(language, "Asked Builder")).toBe("Asked Builder");
+  }
+  expect(translate("id", "Asked")).toBe(UI_ID.Asked);
+  expect(translate("vi", "Asked")).toBe(UI_VI.Asked);
+  expect(translate("th", "Asked")).toBe(UI_TH.Asked);
+  expect(UI_ID.Asked).toBeDefined();
+});

@@ -16,6 +16,7 @@ import {
   reviewStacks,
   reviewSummary,
   reviewTitle,
+  explainLabel,
   tourAsk,
   tourView,
   type ReviewRow,
@@ -532,4 +533,15 @@ test("the queue keeps a stack together and labels its rows", () => {
     ["top", { position: 2, depth: 2 }],
     ["draft", null],
   ]);
+});
+
+test("Explain's label is the word alone, or Asked and the agent's name as two parts", () => {
+  const tour = { agentId: "b", title: "Jo to check", text: null, cut: false };
+  expect(explainLabel({ tour: null, tourPending: false })).toEqual({ word: "Explain", name: null });
+  expect(explainLabel({ tour, tourPending: true })).toEqual({ word: "Asked", name: "Jo to check" });
+  // Answered: the tour is in, and Explain asks again.
+  expect(explainLabel({ tour: { ...tour, text: "a.ts" }, tourPending: false })).toEqual({
+    word: "Explain",
+    name: null,
+  });
 });
