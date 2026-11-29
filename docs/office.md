@@ -724,8 +724,9 @@ The gate's settings are in Settings, Automation: the switch **Start backlog task
 **Start under (%)** (10 to 100), **At once** (1 to 20) and **Per day** (1 to 200), with the hint
 "Needs Keep watching: with no reading of the plan's limits nothing is started." A number takes
 digits only; one out of range is held to the range when the field is left, and that is what is
-saved. While the switch is on, a line over the Backlog (the Backlog column's body under its heading
-on the kanban, the unfolded **Backlog** section on the list) says "Starting by itself" when the gate
+saved. While the switch is on, a line under the Backlog's heading (in the Backlog column on the
+kanban, in the **Backlog** section on the list, also while the section is folded, so it is read
+without unfolding what is held) says "Starting by itself" when the gate
 is open and otherwise why it waits: agents are not picking up work (Agent tools or Wake agents is
 off); nothing here is ready to start; waiting for a reading of the plan's limits (needs Keep
 watching); "Claude's 5 hours is at 82% (starts under 70%)"; "3 tasks are in progress or to do (at

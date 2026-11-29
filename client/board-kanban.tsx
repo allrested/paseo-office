@@ -60,7 +60,7 @@ function ColumnClear({
   );
 }
 
-/** The Backlog's line on starting by itself, over its cards; no other column has one. */
+/** The Backlog's line on starting by itself, under its heading; no other column has one. */
 function ColumnLine({
   column,
   startLine,
@@ -172,7 +172,8 @@ function StackedColumn({
         </Pressable>
         <ColumnClear column={column} actions={actions} styles={styles} />
       </View>
-      {open ? <ColumnLine column={column} startLine={startLine} styles={styles} /> : null}
+      {/* Folded too: why the gate waits is read without unfolding what it holds. */}
+      <ColumnLine column={column} startLine={startLine} styles={styles} />
       {open ? (
         <ColumnCards
           column={column}

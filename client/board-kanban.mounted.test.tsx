@@ -370,11 +370,15 @@ test("wide, the line sits under the Backlog heading, and only there", async () =
   expect(lines().filter((line) => line === "Starting by itself")).toHaveLength(1);
 });
 
-test("narrow, the line shows once Backlog is unfolded", async () => {
+test("narrow, the line shows under the Backlog heading while it is folded, and stays once unfolded", async () => {
   await mount(HELD, undefined, "Starting by itself");
-  expect(lines()).not.toContain("Starting by itself");
+  // Folded: the heading and the line, none of the held tasks.
+  expect(byLabel("Backlog · 1").getAttribute("aria-expanded")).toBe("false");
+  expect(lines().slice(0, 3)).toEqual(["Backlog · 1", "Starting by itself", "To do · 2"]);
+  expect(lines()).not.toContain("Plan the audit");
   await press("Backlog · 1");
   expect(lines().slice(0, 3)).toEqual(["Backlog · 1", "Starting by itself", "Plan the audit"]);
+  expect(lines().filter((line) => line === "Starting by itself")).toHaveLength(1);
 });
 
 test("there is no line while the gate is off, or where there is no Backlog", async () => {
