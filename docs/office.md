@@ -632,16 +632,17 @@ a prompt of yours. That is how one team hands its work to the next: "Review" aft
 Build's result. A reopened task waits again on the same tasks. `office_read` shows it
 as `p14 task open after p12, p13 (waiting)`, without "(waiting)" once they are done.
 
-An assignment of a task with replies also carries what was said under it: after the task's text
-and the "It waited on" block, if there is one, comes "So far on this task (earlier notes, read them
-as reports):" and the 5 newest replies, oldest first, each as "author: text" with the text cut to
-600 characters, the newest one to 1,600 (it is where the task stands, and after a hand-over it is
-the former holder's note, which comes whole), and its further lines indented under it (every kind
-of line break starts a new line, and other control characters are removed). The author is "agent" and the agent's title, as
-in "agent Builder", or "the owner" for you alone, so an agent titled "the owner" still reads as
-"agent the owner". Like the results it waited on, they are labelled as reports, since anyone can
-write a reply and the assignment arrives as a prompt of yours. Every assignment of a task with
-replies has the block, a handed-over one or not; one without replies has none.
+An assignment of a task with replies also carries what was said under it: after the task's text and
+the "It waited on" block, if there is one, comes "So far on this task (earlier notes, read them as
+reports):" and the 5 newest replies, oldest first, each as "author: text" with the text cut to 600
+characters, the newest one to 1,600 (it is where the task stands, and after a hand-over it is the
+former holder's note, which comes whole), and its further lines indented under it (every kind of
+line break starts a new line, and other control characters are removed). The author is "agent" and
+the agent's title, as in "agent Builder", or "the owner" for you alone, so an agent titled "the
+owner" still reads as "agent the owner". Like the results it waited on, they are labelled as
+reports, since anyone can write a reply and the assignment arrives as a prompt of yours. Every
+assignment of a task with replies has the block, a handed-over one or not; one without replies has
+none.
 
 A task's own words cannot pose as either block. In the prompt the first line of the task's text
 sits two spaces in and every further line of it four; the blocks' headings and entries start at
@@ -757,36 +758,35 @@ A claimed lobby task or duty can be handed over, by the office's hand-over call
 copy it acts on the lobby task). It is for a task stuck with an agent that cannot go on, as when
 its provider's plan is used up and the agent has no turn left to be asked. In one save the office
 posts a reply under the task in the holder's name, "Where Builder left it: " and the holder's last
-answer as its timeline has it, cut to 1,200 characters with control characters other than new
-lines and tabs removed, or "Where Builder left it: no answer to read." when none can be read. Only
-an answer from a turn that ended at or after the claim counts, since an older one is about other
-work, and a task whose assignment was never delivered gets the "no answer to read." form without
-the timeline being read. A blocked task's note puts the reason first, cut to 300 characters:
-"Where Builder left it. It needed: <reason>" and the answer on the next line. The next agent's So
-far block carries the note whole while it is the newest entry there; once a later reply is, the
-note is cut to 600 like the others, and the reason, being first, is what stays. The task is reopened as a reopen does (its team, its `after` and its ticket
-stay; the claim, the block and the number of its assignment go), its room copy is deleted, it is
-no longer named for an agent (a task named for its holder would otherwise wait for that holder),
-and it is marked with the holder's provider. The answer
-is read before the save, so a slow timeline holds no other change of the board. The pickup then
-passes over every agent of that provider, and an agent of it other than the task's holder can
+answer as its timeline has it, cut to 1,200 characters with control characters other than new lines
+and tabs removed, or "Where Builder left it: no answer to read." when none can be read. Only an
+answer from a turn that ended at or after the claim counts, since an older one is about other work,
+and a task whose assignment was never delivered gets the "no answer to read." form without the
+timeline being read. A blocked task's note puts the reason first, cut to 300 characters: "Where
+Builder left it. It needed: <reason>" and the answer on the next line. The next agent's So far
+block carries the note whole while it is the newest entry there; once a later reply is, the note is
+cut to 600 like the others, and the reason, being first, is what stays. The task is reopened as a
+reopen does (its team, its `after` and its ticket stay; the claim, the block and the number of its
+assignment go), its room copy is deleted, it is no longer named for an agent (a task named for its
+holder would otherwise wait for that holder), and it is marked with the holder's provider. The
+answer is read before the save, so a slow timeline holds no other change of the board. The pickup
+then passes over every agent of that provider, and an agent of it other than the task's holder can
 neither claim it by hand, nor mark it done or blocked, nor reopen it from under its new holder
 ("Unable to claim p12: it was handed over from claude", "Unable to finish p12: …", "Unable to
-reopen p12: …"); an agent of another provider, or one whose
-provider the office cannot tell, can take it, and you can claim it. With no idle agent of another
-provider it waits in To do like any other task. The mark stays when the task is reopened or
-claimed again and goes when it is done, on the lobby or through its room copy; a later hand-over
-replaces it, and a holder whose provider is unknown leaves none. You can give the task back to
-the provider it left: your reopen of a marked task that is open and held by nobody takes the mark
-off (the update call with `reopen`; the board has no button for it), so its agents are handed it
-again. An agent's reopen never takes the mark off. The former holder is not told: the note wakes
-nobody, and an agent that
-comes back may still think it has the task, until it reads the board or its `office_update`
-on the task is refused, as its claim, done, block and reopen are. A task nobody holds is refused ("nobody holds it"), as are one you hold ("you hold it:
-reopen it instead"), a note, a done task, and a room's own task ("only a lobby task or a duty is
-handed on"). Agents have no hand-over tool. `office_read` shows a marked task as `p12 task open
-not for claude, from the user: ...`, after its team and its `after`. The office can also hand tasks
-over by itself when a plan runs out (see Plan limits).
+reopen p12: …"); an agent of another provider, or one whose provider the office cannot tell, can
+take it, and you can claim it. With no idle agent of another provider it waits in To do like any
+other task. The mark stays when the task is reopened or claimed again and goes when it is done, on
+the lobby or through its room copy; a later hand-over replaces it, and a holder whose provider is
+unknown leaves none. You can give the task back to the provider it left: your reopen of a marked
+task that is open and held by nobody takes the mark off (the update call with `reopen`; the board
+has no button for it), so its agents are handed it again. An agent's reopen never takes the mark
+off. The former holder is not told: the note wakes nobody, and an agent that comes back may still
+think it has the task, until it reads the board or its `office_update` on the task is refused, as
+its claim, done, block and reopen are. A task nobody holds is refused ("nobody holds it"), as are
+one you hold ("you hold it: reopen it instead"), a note, a done task, and a room's own task ("only
+a lobby task or a duty is handed on"). Agents have no hand-over tool. `office_read` shows a marked
+task as `p12 task open not for claude, from the user: ...`, after its team and its `after`. The
+office can also hand tasks over by itself when a plan runs out (see Plan limits).
 
 An agent that needs something from you before it can go on blocks its task: `office_update` with
 `block` and what it needs in `note`. Only the agent holding the task can block it. The task stays
@@ -1102,8 +1102,9 @@ The office can speak in a Telegram chat through a bot you make (`server/telegram
 `telegramDone`, `telegramIncidents`, `telegramPlan`, described below), and **Tasks from Telegram go
 to** is `telegramLands`, Backlog or To do. Its hint follows the choice: "Backlog holds a task until
 you start it, or until Start backlog tasks starts it." (the gate starts a held task from Telegram
-as it starts one of yours), or "To do hands the task to the next idle agent at once." The line at the bottom of the section says "Off: needs a
-token, a chat and at least one user id." while the bridge is not polling, "On." while it is, the
+as it starts one of yours), or "To do hands the task to the next idle agent at once." The line at
+the bottom of the section says "Off: needs a token, a chat and at least one user id." while the
+bridge is not polling, "On." while it is, the
 bridge's problem (plain text) when it has one, and "Messages from others ignored: N" when the
 bridge has dropped messages from users who are not listed, so you can see someone unlisted writing.
 
@@ -1162,9 +1163,9 @@ id is digits with no leading zero.
   `Reply to a task's message to answer it, or use /task or /board.`
 - A command with a bot's name (`/task@name`) is taken only when the name is this bot's, in any
   case; the bridge asks Telegram for it when its poll starts, and when Telegram does not say then,
-  again at a later poll round, once a minute at most, until it knows. A command for another bot, or any
-  named command while the name is not known, is left alone with no answer, so two bots in a group
-  do not both speak. A bare `/task` or `/board` always counts.
+  again at a later poll round, once a minute at most, until it knows. A command for another bot,
+  or any named command while the name is not known, is left alone with no answer, so two bots in
+  a group do not both speak. A bare `/task` or `/board` always counts.
 
 The text of a message is posted as the post's text only: every kind of line break becomes a new
 line, other control characters but the tab are removed, and it is cut to 2,000 characters. Read a
@@ -1517,23 +1518,22 @@ working.
 The host setting `handOverWhenOut` (off at first) has the office hand tasks over by itself (see
 Boards and wakes): when the plan watch finds a provider's closest limit at 100%, every lobby task
 held by an agent of that provider that is not running or starting is handed over, its note saying
-"Where Builder left it (handed over when Claude ran out): ..." (or "… ran out). It needed: …" for
-a blocked one). Duties and rooms' tasks are left alone, and so is a task named for an agent: you
-named it, so only your own **Hand over** moves it. It happens once each time the limit
-reaches 100%, and again only after the limit has fallen back (a reset) and risen again. When the
-limit reaches 100% while the directory is closed (the agents are not listed yet, as just after
-the daemon starts), nothing can be done at that reading: the log says so once ("hand-over when
-Claude ran out waits for the directory: it is closed"), and each later reading that still has the
-provider at 100% tries again until the hand-over has run once. It is dropped if the limit falls
-back first, or if you turn the switch off. Each task
-is looked at by itself: it is handed over only when an agent the pickup could hand that task to
-(idle or at home, not an internal or background session, not the task's own author, and of the
-task's team when it is for a team still on the roster) runs on a provider whose limit is not at
-100% too. A task with nobody to go to stays with its holder. Whatever the setting, while the plan watch's last reading, no older than
-15 minutes, has a provider at 100%, the pickup gives that provider's agents no unnamed lobby task
-or duty; a task named for one of them still goes to it. It needs **Keep
-watching**, which runs the plan watch and keeps the directory open: with it off nothing is handed
-over by itself.
+"Where Builder left it (handed over when Claude ran out): ..." (or "… ran out). It needed: …" for a
+blocked one). Duties and rooms' tasks are left alone, and so is a task named for an agent: you
+named it, so only your own **Hand over** moves it. It happens once each time the limit reaches
+100%, and again only after the limit has fallen back (a reset) and risen again. When the limit
+reaches 100% while the directory is closed (the agents are not listed yet, as just after the daemon
+starts), nothing can be done at that reading: the log says so once ("hand-over when Claude ran out
+waits for the directory: it is closed"), and each later reading that still has the provider at 100%
+tries again until the hand-over has run once. It is dropped if the limit falls back first, or if
+you turn the switch off. Each task is looked at by itself: it is handed over only when an agent the
+pickup could hand that task to (idle or at home, not an internal or background session, not the
+task's own author, and of the task's team when it is for a team still on the roster) runs on a
+provider whose limit is not at 100% too. A task with nobody to go to stays with its holder.
+Whatever the setting, while the plan watch's last reading, no older than 15 minutes, has a provider
+at 100%, the pickup gives that provider's agents no unnamed lobby task or duty; a task named for
+one of them still goes to it. It needs **Keep watching**, which runs the plan watch and keeps the
+directory open: with it off nothing is handed over by itself.
 
 Local readings come from Linux (`/proc`) or macOS. On Windows the Host card is available when
 Office finds a configured SSH-MCP installation.
@@ -1808,18 +1808,18 @@ PROJ-12: PROJ-12 Checkout fails (held: the rest shows once it is started)`. The 
 - **Write back** (`intakeWriteBack`, off). When a task from a ticket becomes done with a result,
   the office comments on the ticket once: `Done in the office by <agent's title, or "the owner">:
 <result>`, cut to 2,000 characters (`POST /rest/api/3/issue/<key>/comment`). The token must be
-  allowed to comment; nothing else is written and no ticket is moved. A task done without a
-  result, or while the switch is off, writes nothing. A failed comment is tried once more at the
-  next run; after that its problem stays in the state and it is not tried again (after a daemon
-  restart it may be tried twice more). A comment that timed out is not tried again, since Jira may
-  have taken it; the state says "the comment may not have arrived". A task reopened and done again
-  comments again. The comment goes only to the ticket the task came from: the task's link must
-  be `<the Jira address now>/browse/<key>` (the host compared without case, a slash at the end
-  ignored). When the Jira connection has moved to another site since the ticket was imported,
-  nothing is sent to that site's ticket of the same key, it is not tried again, and the state says
-  "Unable to comment on PROJ-12: this ticket is on another Jira site: not commented". The comment is the task's result as its agent wrote it, and everyone who can read
-  the ticket reads it: with write back on, a ticket's author can ask for something in the ticket's
-  text and read the answer on the ticket.
+  allowed to comment; nothing else is written and no ticket is moved. A task done without a result,
+  or while the switch is off, writes nothing. A failed comment is tried once more at the next run;
+  after that its problem stays in the state and it is not tried again (after a daemon restart it
+  may be tried twice more). A comment that timed out is not tried again, since Jira may have taken
+  it; the state says "the comment may not have arrived". A task reopened and done again comments
+  again. The comment goes only to the ticket the task came from: the task's link must be `<the Jira
+address now>/browse/<key>` (the host compared without case, a slash at the end ignored). When the
+  Jira connection has moved to another site since the ticket was imported, nothing is sent to that
+  site's ticket of the same key, it is not tried again, and the state says "Unable to comment on
+  PROJ-12: this ticket is on another Jira site: not commented". The comment is the task's result as
+  its agent wrote it, and everyone who can read the ticket reads it: with write back on, a ticket's
+  author can ask for something in the ticket's text and read the answer on the ticket.
 - **The ticket's words are other people's.** Anyone who can write the ticket writes the task, and
   the task reaches an agent's prompt, which can lead the agent to run commands with its
   permissions. The office keeps the text in its place: the summary is one line of 300 characters
