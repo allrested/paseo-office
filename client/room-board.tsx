@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { Text } from "./text.js";
+import { sourceOf } from "../shared/board-rules.js";
 import type { Post } from "../shared/contracts.js";
 import { ActionButton } from "./action-button.js";
 import { boardPreview, postMeta, todoPreview, type TeamNamer } from "./board-text.js";
@@ -11,6 +12,8 @@ import { useProviderName } from "./use-plan-usage.js";
 
 export interface PostRowProps {
   post: Post;
+  /** The posts of every board: a room's copy finds its ticket on its lobby task. */
+  all: readonly Post[];
   name(author: string): string;
   teamName: TeamNamer;
   styles: OfficeStyles;
@@ -18,15 +21,16 @@ export interface PostRowProps {
   brief?: boolean;
 }
 
-export function PostRow({ post, name, teamName, styles, brief = false }: PostRowProps) {
+export function PostRow({ post, all, name, teamName, styles, brief = false }: PostRowProps) {
   const providerName = useProviderName();
+  const source = sourceOf(post, all);
   return (
     <View style={styles.post}>
       <View style={styles.standupMeta}>
         <Text style={styles.postMeta} numberOfLines={brief ? 1 : undefined}>
           {postMeta(post, name, teamName, providerName)}
         </Text>
-        {post.source === undefined ? null : <SourceChip source={post.source} styles={styles} />}
+        {source === undefined ? null : <SourceChip source={source} styles={styles} />}
       </View>
       <Text style={styles.postText} numberOfLines={brief ? 2 : undefined}>
         {post.text}
@@ -37,6 +41,8 @@ export function PostRow({ post, name, teamName, styles, brief = false }: PostRow
 
 export interface RoomBoardProps {
   room: OfficeRoom;
+  /** The posts of every board, for the ticket of a room's copy. */
+  all: readonly Post[];
   name(author: string): string;
   teamName: TeamNamer;
   styles: OfficeStyles;
@@ -52,6 +58,7 @@ export interface RoomBoardProps {
  */
 export function RoomBoard({
   room,
+  all,
   name,
   teamName,
   styles,
@@ -97,7 +104,15 @@ export function RoomBoard({
         )}
       </View>
       {preview.shown.map((post) => (
-        <PostRow key={post.id} post={post} name={name} teamName={teamName} styles={styles} brief />
+        <PostRow
+          key={post.id}
+          post={post}
+          all={all}
+          name={name}
+          teamName={teamName}
+          styles={styles}
+          brief
+        />
       ))}
       {preview.more > 0 ? <Text style={styles.postMeta}>{preview.more} more</Text> : null}
     </View>

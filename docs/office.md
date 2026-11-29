@@ -1734,7 +1734,10 @@ Incidents), the intake is off and has no timer.
   (`office.intake.run.request`), shows "Reading..." meanwhile and a failure like any other
   button's, and is off while the source is not set up.
 - **The chip.** A task from a ticket shows the ticket's key ("PROJ-12") on its meta line, on the
-  kanban card, the list row and a room's copy alike. It is a link: it opens the ticket's address
+  kanban card, the list row and a room's copy alike. The ticket is kept on the lobby task only: a
+  copy on the holder's board has no source of its own, and its chip is its lobby task's, found
+  through the copy's link (on the room's board, on its kanban, and on the room's card in the
+  list). A copy whose lobby task is gone shows none. It is a link: it opens the ticket's address
   as the Reviews card opens a pull request, and its name for a screen reader is "Open PROJ-12 in
   Jira" (or "Open <key> on GitHub"). Only an http or https address is opened; any other is shown
   as plain text. A press on it changes nothing on the task.

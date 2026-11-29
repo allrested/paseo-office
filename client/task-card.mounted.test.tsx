@@ -177,9 +177,10 @@ function Row({
   );
 }
 
-function StyledRow({ item }: { item: Post }) {
+function StyledRow({ item, others = NO_REPLIES }: { item: Post; others?: Post[] }) {
   const styles = useOfficeStyles(THEME, false, false);
-  return <PostRow post={item} name={nameOf} teamName={teamIdOf} styles={styles} brief />;
+  const all = useMemo(() => [...others, item], [others, item]);
+  return <PostRow post={item} all={all} name={nameOf} teamName={teamIdOf} styles={styles} brief />;
 }
 
 let container: HTMLElement;
@@ -574,11 +575,25 @@ test("a held task that also waits still says what it waits on", async () => {
   expect(has("Start task: Rotate keys")).toBe(true);
 });
 
+// As the server keeps them: the ticket is on the lobby task, and the holder's room copy has only
+// its link to that task.
 const FROM_JIRA = post(7, {
+  board: "lobby",
   text: "PROJ-12 Checkout fails",
+  state: "claimed",
+  claimedBy: "a1",
+  link: "p17",
   source: { kind: "jira", key: "PROJ-12", url: "https://acme.atlassian.net/browse/PROJ-12" },
 });
+const JIRA_COPY = post(17, {
+  board: "w1",
+  text: "PROJ-12 Checkout fails",
+  state: "claimed",
+  claimedBy: "a1",
+  link: "p7",
+});
 const FROM_GITHUB = post(8, {
+  board: "lobby",
   text: "Fix the ledger",
   source: {
     kind: "github",
@@ -593,6 +608,13 @@ function chip(label: string): { text: string | null; href: string | null } {
   return { text: link.textContent, href: link.getAttribute("href") };
 }
 
+// The boards beside the copy: its lobby task, that task with no ticket, and a room's task that
+// carries a source though nothing on the lobby does.
+const WITH_TICKET = [FROM_JIRA];
+const NO_TICKET = post(7, { board: "lobby", state: "claimed", claimedBy: "a1", link: "p17" });
+const WITHOUT_TICKET = [NO_TICKET];
+const ONLY_A_ROOMS = [post(18, { board: "w2", link: "p17", source: FROM_JIRA.source })];
+
 test("a task from a ticket shows its key as a link on the card, the row and the room's copy", async () => {
   const label = "Open PROJ-12 in Jira";
   const want = { text: "PROJ-12", href: "https://acme.atlassian.net/browse/PROJ-12" };
@@ -600,8 +622,27 @@ test("a task from a ticket shows its key as a link on the card, the row and the 
   expect(chip(label)).toEqual(want);
   await mount(<Row item={FROM_JIRA} replies={NO_REPLIES} />);
   expect(chip(label)).toEqual(want);
-  await mount(<StyledRow item={FROM_JIRA} />);
+  // The copy has no source of its own: its chip is its lobby task's, found through its link.
+  expect(JIRA_COPY).not.toHaveProperty("source");
+  await mount(<Row item={JIRA_COPY} replies={NO_REPLIES} others={WITH_TICKET} />);
   expect(chip(label)).toEqual(want);
+  await mount(<StyledRow item={JIRA_COPY} others={WITH_TICKET} />);
+  expect(chip(label)).toEqual(want);
+  // A room's kanban draws the copy as a card.
+  await mount(<Card task={JIRA_COPY} replies={NO_REPLIES} others={WITH_TICKET} />);
+  expect(chip(label)).toEqual(want);
+});
+
+test("a room's copy has no chip when its lobby task is gone or is no ticket's, and a lobby task never takes its copy's", async () => {
+  await mount(<StyledRow item={JIRA_COPY} />);
+  expect(container.querySelector("a")).toBeNull();
+  await mount(<StyledRow item={JIRA_COPY} others={WITHOUT_TICKET} />);
+  expect(container.querySelector("a")).toBeNull();
+  await mount(<Card task={JIRA_COPY} replies={NO_REPLIES} others={WITHOUT_TICKET} />);
+  expect(container.querySelector("a")).toBeNull();
+  // A lobby task with no ticket, beside a room's task that has one.
+  await mount(<StyledRow item={NO_TICKET} others={ONLY_A_ROOMS} />);
+  expect(container.querySelector("a")).toBeNull();
 });
 
 test("an issue's chip names GitHub and keeps the key as it is", async () => {

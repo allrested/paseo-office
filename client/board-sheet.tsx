@@ -107,7 +107,7 @@ export function PostWithActions({
   const keep = useCallback(() => setAsking(false), []);
   return (
     <View style={styles.boardPost}>
-      <PostRow post={post} name={name} teamName={teamName} styles={styles} />
+      <PostRow post={post} all={all} name={name} teamName={teamName} styles={styles} />
       {post.kind === "task" ? (
         <View style={styles.taskThread}>
           <TaskThread

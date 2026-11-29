@@ -58,6 +58,7 @@ function Harness({ room }: { room: OfficeRoom }) {
   return (
     <RoomBoard
       room={room}
+      all={room.posts}
       name={nameOf}
       teamName={teamIdOf}
       styles={styles}

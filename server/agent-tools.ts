@@ -5,7 +5,7 @@ import {
   type PluginHookAgent,
 } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { waitingOn } from "../shared/board-rules.js";
+import { sourceOf, waitingOn } from "../shared/board-rules.js";
 import {
   DUTY,
   LOBBY,
@@ -14,7 +14,6 @@ import {
   SOURCE_NAMES,
   UpdateActionSchema,
   type Post,
-  type PostSource,
 } from "../shared/contracts.js";
 import type { BoardService, ReadResult } from "./board-service.js";
 import { cleanLines, indented, oneLine } from "./prompt-text.js";
@@ -77,16 +76,6 @@ export function boardFor(
 
 /** What follows a held ticket's first line: the body is other people's words, unread so far. */
 const HELD_REST = " (held: the rest shows once it is started)";
-
-/**
- * The ticket a task came from. A room's copy carries none of its own: it is its lobby task's,
- * found through the copy's link.
- */
-function sourceOf(post: Post, posts: readonly Post[]): PostSource | undefined {
-  if (post.source !== undefined || post.board === LOBBY || post.link === undefined)
-    return post.source;
-  return posts.find((item) => item.id === post.link && item.board === LOBBY)?.source;
-}
 
 /**
  * One post as one entry: its further lines are indented and every name is on one line. `posts`
