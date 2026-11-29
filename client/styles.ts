@@ -330,6 +330,10 @@ export interface OfficeStyles {
   taskThreadButton: ViewStyle;
   /** The Reply field and its Send button on one line. */
   taskReplyRow: ViewStyle;
+  /** A card's row of buttons and its bin beside them. */
+  taskActions: ViewStyle;
+  /** The buttons, which wrap among themselves and leave the bin its place. */
+  taskButtons: ViewStyle;
   /** A card's Delete: the bin at the far end of its row of buttons. */
   taskDelete: ViewStyle;
   /** A board as a kanban: its lanes, then its notes. */
@@ -1425,13 +1429,22 @@ export function useOfficeStyles(
         paddingHorizontal: 4,
       },
       taskReplyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+      taskActions: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+      taskButtons: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
+        gap: 8,
+      },
       taskDelete: {
         minWidth: controlHeight,
         minHeight: controlHeight,
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 8,
-        marginLeft: "auto",
       },
       kanban: { gap: 24 },
       kanbanLanes: { flexDirection: "row", alignItems: "flex-start", gap: LANE_GAP },

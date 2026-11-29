@@ -343,30 +343,39 @@ export function TaskThread({
       {after === null ? null : <Text style={styles.postMeta}>{after}</Text>}
       <TaskFacts task={task} replies={replies} name={name} need={!needs} styles={styles} />
       {replying && !needs ? <ReplyField task={task} actions={actions} styles={styles} /> : null}
-      <View style={styles.actions}>
-        {task.state === "open" && task.backlog === true ? (
-          <ActionButton
-            label="Start"
-            pendingLabel="Starting..."
-            name={`Start task: ${task.text}`}
-            onPress={start}
-            styles={styles}
-          />
-        ) : null}
-        {replying || needs ? null : (
-          <ThreadButton label="Reply" expanded={false} onPress={reply} styles={styles} />
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(`Follow-up: ${task.text}`)}
-          onPress={followUp}
-          style={styles.taskThreadButton}
-        >
-          <Text style={styles.lobbyDeleteText}>Follow-up</Text>
-        </Pressable>
-        {canHandOver(task) && !handOver.asking ? (
-          <ThreadButton label="Hand over" expanded={false} onPress={handOver.ask} styles={styles} />
-        ) : null}
+      {/* The buttons wrap among themselves and the bin stands beside them, so in a narrow lane it
+          stays at the end of the first line instead of falling to a line of its own. */}
+      <View style={styles.taskActions}>
+        <View style={styles.taskButtons}>
+          {task.state === "open" && task.backlog === true ? (
+            <ActionButton
+              label="Start"
+              pendingLabel="Starting..."
+              name={`Start task: ${task.text}`}
+              onPress={start}
+              styles={styles}
+            />
+          ) : null}
+          {replying || needs ? null : (
+            <ThreadButton label="Reply" expanded={false} onPress={reply} styles={styles} />
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(`Follow-up: ${task.text}`)}
+            onPress={followUp}
+            style={styles.taskThreadButton}
+          >
+            <Text style={styles.lobbyDeleteText}>Follow-up</Text>
+          </Pressable>
+          {canHandOver(task) && !handOver.asking ? (
+            <ThreadButton
+              label="Hand over"
+              expanded={false}
+              onPress={handOver.ask}
+              styles={styles}
+            />
+          ) : null}
+        </View>
         {onDelete === undefined ? null : (
           // At the row's end, so the text has the card's whole width.
           <Pressable
