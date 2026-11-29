@@ -26,7 +26,9 @@ import { icon } from '../../ui/icons.js';
 import { chatSay } from '../../ui/group-chat.js';
 import { sessions, workers } from '../../people/workers.js';
 import { seen } from './street-folk.js';
-import { t as tr } from '../../../i18n/index.js';
+// PASEO: the checkpoint's words, law, names, plates and uniform are those of the country the office's language
+// stands for (paseo-street-law.js). What a law leaves out is Vietnam's, as written below.
+import { law as lawNow, lawT as tr } from './paseo-street-law.js';
 
 const FORCE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('csgt');
 const UNIFORM = '#D3AF48', RED = '#C8102E', VISOR = '#5A3B24', GLOVE = '#F6F6F2', SHOES = '#17181B', SKIN = '#EDC4A2', HAIR = '#211C18';
@@ -50,14 +52,15 @@ export const OFFENCES = {
   alc3: { law: 'điểm d khoản 9 Điều 7', fine: [8000, 10000], pts: 0, strip: [22, 24], mg: [0.41, 0.62], held: true },
   clear: { law: '', fine: null, pts: 0 },   // (an alcohol check that finds nothing)
 };
+const offence = (kind) => (lawNow().offences || OFFENCES)[kind];   // PASEO: the law's own table, or Vietnam's above
 const money = (k) => `${(k * 1000).toLocaleString('vi-VN')}`;
 const FAMILY = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô', 'Dương'];
 const MID = { m: ['Văn', 'Minh', 'Quốc', 'Hữu', 'Đức', 'Thanh'], f: ['Thị', 'Ngọc', 'Thu', 'Thanh', 'Mỹ', 'Bảo'] };
 const GIVEN = { m: ['An', 'Bình', 'Cường', 'Dũng', 'Hải', 'Hùng', 'Khoa', 'Long', 'Nam', 'Phúc', 'Quân', 'Tài', 'Tuấn', 'Vinh'], f: ['Hà', 'Hương', 'Lan', 'Linh', 'Mai', 'Ngân', 'Nhi', 'Thảo', 'Trang', 'Uyên', 'Vy', 'Yến'] };
 const RANKS = ['Trung uý', 'Thượng uý', 'Đại uý'];
-const nameOf = (g) => `${pickOf(FAMILY)} ${pickOf(MID[g])} ${pickOf(GIVEN[g])}`;
+const nameOf = (g) => lawNow().nameOf?.(g) ?? `${pickOf(FAMILY)} ${pickOf(MID[g])} ${pickOf(GIVEN[g])}`;   // PASEO: the law's names
 // a made-up plate in the usual shape: province code, series letter and digit, five digits (59-X1 234.56)
-const plate = () => `${pickOf(['59', '59', '51', '29', '30', '43', '65'])}-${pickOf('ABCDEFGHKLMNPSTUVXYZ'.split(''))}${1 + Math.floor(Math.random() * 9)} ${100 + Math.floor(Math.random() * 900)}.${String(Math.floor(Math.random() * 100)).padStart(2, '0')}`;
+const plate = () => lawNow().plate?.() ?? `${pickOf(['59', '59', '51', '29', '30', '43', '65'])}-${pickOf('ABCDEFGHKLMNPSTUVXYZ'.split(''))}${1 + Math.floor(Math.random() * 9)} ${100 + Math.floor(Math.random() * 900)}.${String(Math.floor(Math.random() * 100)).padStart(2, '0')}`;
 
 /* ---------- people: officers and riders, few enough to be ordinary meshes ----------
    Proportions of the street's figures (street-folk.js): facing +x, its right along +z, feet on y = 0; arms in two parts
@@ -75,7 +78,8 @@ function figure(look) {
   head.hair = mesh(new THREE.SphereGeometry(0.232, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.55).rotateZ(0.3).translate(-0.02, 0.81, 0), M(look.hair || HAIR)); body.add(head.hair);
   head.bun = mesh(new THREE.SphereGeometry(0.09, 10, 8).translate(-0.24, 0.86, 0), M(look.hair || HAIR)); head.bun.visible = !!look.bun; body.add(head.bun);
   head.kepi = new THREE.Group();
-  head.kepi.add(mesh(new THREE.CylinderGeometry(0.235, 0.205, 0.11, 18).translate(0, 1.035, 0), M(UNIFORM)), mesh(new THREE.CylinderGeometry(0.208, 0.208, 0.06, 18).translate(0, 0.955, 0), M(RED)),
+  // PASEO: the cap's crown and band are the look's, where it names them
+  head.kepi.add(mesh(new THREE.CylinderGeometry(0.235, 0.205, 0.11, 18).translate(0, 1.035, 0), M(look.cap || UNIFORM)), mesh(new THREE.CylinderGeometry(0.208, 0.208, 0.06, 18).translate(0, 0.955, 0), M(look.band || RED)),
     mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.016, 16, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.05).translate(0.06, 0.93, 0).rotateZ(-0.12), M(VISOR)),
     mesh(new THREE.CircleGeometry(0.035, 12).rotateY(Math.PI / 2).translate(0.212, 0.97, 0), M('#F2C230', { emissive: '#3A2A00' })));
   head.helmet = new THREE.Group();
@@ -161,8 +165,8 @@ const sheet = () => { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeome
 let LETTER = null;
 const lettering = () => (LETTER ??= canvasTex(256, 128, (g) => {
   g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 256, 128); g.fillStyle = BLUE; g.fillRect(0, 96, 256, 16);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 46px "Be Vietnam Pro", system-ui, sans-serif'; g.fillText('C.S.G.T', 128, 40);
-  g.font = '800 22px "Be Vietnam Pro", system-ui, sans-serif'; g.fillText('TRAFFIC POLICE', 128, 78);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 46px "Be Vietnam Pro", system-ui, sans-serif'; g.fillText((lawNow().bike || ['C.S.G.T'])[0], 128, 40);   // PASEO: the law's lettering
+  g.font = '800 22px "Be Vietnam Pro", system-ui, sans-serif'; g.fillText((lawNow().bike || [0, 'TRAFFIC POLICE'])[1], 128, 78);
 }));
 function patrolBike() {
   const g = new THREE.Group(), white = vmat({ roughness: 0.35, metalness: 0.25 });
@@ -208,7 +212,7 @@ function whistle() {
 let card = null, cardFor = null;
 const fmt2 = (n) => String(n).padStart(2, '0');
 function ticketHtml(st) {
-  const O = OFFENCES[st.kind], d = new Date(st.at), e = new Date(st.doneAt || st.at + 9 * 60e3), P = (k, v) => tr(`world.csgt.paper.${k}`, v);
+  const O = offence(st.kind), d = new Date(st.at), e = new Date(st.doneAt || st.at + 9 * 60e3), P = (k, v) => tr(`world.csgt.paper.${k}`, v);
   const box = el('article', 'csgt-paper');
   const top = el('div', 'csgt-paper-top'), left = el('div'), right = el('div');
   left.append(el('b', null, P('unit')), el('span', null, P('team')), el('span', 'csgt-no', P('no', { no: st.no })));
@@ -243,7 +247,7 @@ function renderCard(api) {
   const paper = st?.written ? st : api.last()?.written ? api.last() : null;
   card.querySelector('.csgt-sub').textContent = api.where();
   if (!st) { body.append(el('p', 'csgt-empty', tr('world.csgt.noStop'))); return; }
-  const O = OFFENCES[st.kind];
+  const O = offence(st.kind);
   const head = el('div', 'csgt-stop');
   head.append(el('b', null, tr(`world.csgt.short.${st.kind}`)), el('span', null, `${st.plate} · ${st.done ? tr('world.csgt.done') : tr('world.csgt.now')}`));
   body.append(head);
@@ -252,11 +256,15 @@ function renderCard(api) {
   body.append(steps);
   if (O.fine) {
     const law = el('dl', 'csgt-law'), row = (k, v) => law.append(el('dt', null, tr(`world.csgt.law.${k}`)), el('dd', null, v));
+    // PASEO: a law with rows of its own lists them (no fine range in Indonesia's, no fine at all in the conventions)
+    if (lawNow().rows) for (const [k, v] of lawNow().rows(O, (key, vars) => tr(`world.csgt.${key}`, vars))) row(k, v);
+    else {
     row('basis', tr('world.csgt.law.basisText', { law: O.law }));
     row('fine', tr('world.csgt.law.fineText', { a: money(O.fine[0]), b: money(O.fine[1]) }));
     row('points', O.strip ? tr('world.csgt.law.strip', { a: O.strip[0], b: O.strip[1] }) : O.pts ? tr('world.csgt.law.pts', { n: O.pts }) : tr('world.csgt.law.noPts'));
     if (O.held) row('held', tr('world.csgt.law.heldText'));
     row('pay', tr('world.csgt.law.payText'));
+    }
     body.append(law);
   } else if (st.mg != null || st.kind === 'clear') body.append(el('p', 'csgt-clear', tr('world.csgt.clearText')));
   if (O.fine && !st.written) body.append(el('p', 'csgt-empty', tr('world.csgt.paperSoon')));
@@ -349,12 +357,12 @@ export function buildCsgt(G, { laneAt, spotOf, SB, HALF, C, slots, pullOver, cal
 
   // the officers: A signals and handles the stop, B keeps watch by the bikes; their ranks and names are made up
   const officers = [0, 1].map(() => {
-    const f = figure({ shirt: UNIFORM, pants: UNIFORM, gloves: GLOVE, hat: 'kepi', officer: true });
+    const f = figure({ shirt: UNIFORM, pants: UNIFORM, ...lawNow().uniform, gloves: GLOVE, hat: 'kepi', officer: true });   // PASEO: the law's uniform
     f.baton = baton(); f.board = clipboard(); f.tester = breathTester(); f.paper = sheet();
     f.arms[1].hand.add(f.baton); f.arms[0].hand.add(f.board, f.tester, f.paper);
     f.board.visible = f.tester.visible = f.paper.visible = false;
     G.add(f.root);
-    f.who = { rank: pickOf(RANKS), name: nameOf('m') };
+    f.who = { rank: pickOf(lawNow().ranks || RANKS), name: nameOf('m') };   // PASEO: the law's ranks
     return f;
   });
   const [A, B] = officers;
@@ -512,7 +520,7 @@ export function buildCsgt(G, { laneAt, spotOf, SB, HALF, C, slots, pullOver, cal
     const g = forced ? 'm' : Math.random() < 0.35 ? 'f' : 'm', look = lookOf(v), rider = called || pullOver(v, site.s(STOP.u), STOP.side);
     if (!rider) return false;
     const O = forced || (alc ? (Math.random() < 0.7 ? 'clear' : pickOf(['alc1', 'alc1', 'alc2', 'alc3'])) : kind);
-    const mg = OFFENCES[O].mg ? rnd(...OFFENCES[O].mg) : alc ? 0 : null;
+    const mg = offence(O).mg ? rnd(...offence(O).mg) : alc ? 0 : null;
     stop = { v, rider, kind: O, alc, g, look, step: 'signal', stepAt: t0, at: officeNow().getTime(), name: nameOf(g), born: 1972 + Math.floor(Math.random() * 33), plate: plate(),
       officer: A.who, no: String(Math.floor(rnd(100000, 999999))), mg, fromQuan: !!forced, pax: kind === 'three' ? 2 : v.pax ? 1 : 0, whistled: false, written: false, signed: false, done: false };
     dressRiders(stop);
@@ -546,7 +554,7 @@ export function buildCsgt(G, { laneAt, spotOf, SB, HALF, C, slots, pullOver, cal
   // the stop's clock: who stands where and does what at each step
   const ORDER = { day: ['salute', 'reason', 'papers', 'write', 'sign', 'go'], clear: ['salute', 'reason', 'papers', 'blow', 'go'], alc: ['salute', 'reason', 'papers', 'blow', 'write', 'sign', 'go'] };
   function stepStop(st) {
-    const k = t0 - st.stepAt, v = st.v, O = OFFENCES[st.kind], stopP = P(STOP.u, STOP.side);
+    const k = t0 - st.stepAt, v = st.v, O = offence(st.kind), stopP = P(STOP.u, STOP.side);
     const who = tr(`world.csgt.${st.g === 'f' ? 'chi' : 'anh'}`), Who = who[0].toUpperCase() + who.slice(1);
     const meet = { ...P(STOP.u + 1.2, 2.6), yaw: BACK }, post = { ...P(POST.u, POST.side), yaw: BACK };
     A.baton.visible = st.step === 'signal';   // (tucked away for the rest of the stop)

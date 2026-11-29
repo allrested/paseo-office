@@ -430,6 +430,21 @@ have the same keys and the three lists of shapes the same shapes in the same ord
 `shared/ui-languages.test.ts` fails when a text or a shape is in one language and not in another. A text with no entry and no shape is shown in English. What a person or an agent wrote goes
 through the same component, so a shape takes a line only by words no title is likely to end in.
 
+On the 3D street the traffic police follow the language as well, in what they enforce and not
+only in what they say. Their checkpoint card shows a stop's steps, its legal basis and a pretend
+copy of the record:
+
+| Office language  | Law on the card                                                                                                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vietnamese, Thai | Vietnam's, as the scene's author wrote it: Nghị định 168/2024/NĐ-CP, with its fine ranges, licence points and the biên bản.                                                                                                                                                             |
+| Indonesian       | Indonesia's: UU No. 22 Tahun 2009 (LLAJ) with the fine's ceiling ("paling banyak", the judge sets the amount; no detention since UU No. 1 Tahun 2026), the SIM taken as evidence, the deposit of the fine, and a Surat Tilang. The officers are Polantas, the plates read "B 4821 SKT". |
+| English          | International: the Convention on Road Traffic (Vienna, 1968) article for each stop, the alcohol limit of the European Agreement of 1971, and no fine, since the conventions leave every penalty to each country.                                                                        |
+
+Indonesia's law names no alcohol limit, so there any positive breath test is the same offence
+(Pasal 283), and the licence points of Perpol 5/2021 are left out because the police had not put
+them in force when this was written (November 2026). The names, plates and record numbers are made
+up, and the card says so. It is a scene, not legal advice.
+
 Not translated: the reason a host or a provider gives for a failure, a name read out by a screen
 reader where it is put together from several parts, host notifications and the webhook's
 message, and the prompts the office sends to agents, which stay English for the agents' sake.
