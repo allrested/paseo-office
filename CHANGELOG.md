@@ -2,6 +2,54 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## 0.4.0 (2026-11-29)
+
+- The lobby's board is a **kanban**: Backlog, Waiting, To do, In progress, Needs you, Done and
+  Notes. A room's board stays a list, and a device setting under **Boards** picks either layout
+  for each. The board's dialog opens wide for a kanban; on a phone the columns are stacked. A
+  room's board keeps its finished tasks in a folded Done section.
+- A done task keeps its **result**: `office_update` with `done` takes `note`. A task takes
+  **replies**: `office_post` with `replyTo` puts a note under it, which wakes the agent holding
+  it. An assignment asks for a result and carries the newest replies under its task.
+- **Needs you.** An agent blocks its task with what it needs from you (`office_update`, action
+  `block`). A **Tasks** card in the Attention tab lists the blocked tasks with a field to answer,
+  the claims nobody works on (Nudge, Reopen, Hand over) and the tasks whose pull request is merged
+  (Mark done). An archived agent's claims reopen by themselves. A closed session keeps its claims
+  and is listed as at home.
+- A lobby task can go to a **roster team** (`team`), and can **wait** for other tasks (`after`):
+  it is handed out when they are done, with their results in its prompt. **Follow-up** on a task
+  posts one that waits for it.
+- A done task says what it took, "took 23 min · $0.42". The cost is settled when the agent's turn
+  ends, and is left out where it cannot be known.
+- Each **duty** has a time of day, from 08:00, where every duty was posted at 08:00.
+- A **backlog**: a lobby task can be held (`backlog`, or **Add to backlog**) until you press
+  Start. **Start backlog tasks**, an Automation setting off by default, starts them by itself
+  under a gate: every plan limit under 70%, at most 3 tasks in progress or to do, at most 10 a
+  day. It needs Keep watching, and the Backlog says why it waits. The plan pill warns "at this
+  pace out by Thu 14:00" before a limit is nearly used.
+- **Intake**, in Services: Jira tickets by a JQL of your own, and GitHub issues through the host's
+  `gh` CLI, become lobby tasks, each once, held in the Backlog unless you choose To do. The gate
+  leaves them alone unless told to start them. With a switch, a finished task's result is
+  commented on its ticket.
+- **Telegram**, in Services: a bot sends what needs you, stalled claims, finished tasks, incidents
+  and plan warnings to a chat. A reply there answers the task, `/task` posts one and `/board`
+  lists the lobby. Only the Telegram user ids you list are heard.
+- **Checkpoints**: Undo last turn keeps the last ten turns of an agent and shows what each
+  changed, shell commands too. Undo steps back turn by turn, puts back everything that changed in
+  the folder during the turn, and leaves alone a file changed since.
+- **Hand over** gives a claimed task to an agent of another provider, with a note of where the
+  first one left it. **Hand over when a plan runs out**, off by default, does it by itself. While
+  a provider's limit reads Out, its agents are given no new unnamed work.
+- The Reviews card has **Explain**, which asks an agent for the changed files in the order to
+  read them, and keeps stacked pull requests together in merge order.
+- For agents: `office_post` gains `replyTo`, `team`, `after` and `backlog`, and `office_update`
+  gains `block` and `note`; a call that worked before works unchanged. `office_read` lists
+  results, needs, replies, teams, waits and the ticket a task came from. In an assignment, a
+  task's further lines are indented deeper than the office's own notes, so a task's text cannot
+  pose as them; an assignment sent by an earlier version is still read.
+- The new texts are in the Indonesian, Vietnamese and Thai tables, written by a machine and not
+  read by a native speaker.
+
 ## 0.3.0 (2026-11-27)
 
 - On a **Mac**, the Host card lists memory, process count and listening ports by agent, and marks
