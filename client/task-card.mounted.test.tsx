@@ -682,6 +682,30 @@ test("the chip's label is translated like the visible words", async () => {
   expect(container.querySelector("a")?.getAttribute("aria-label")).toBe("Mở PROJ-12 trong Jira");
 });
 
+const ASKED_JO = post(30, { text: "Asked Jo to check" });
+
+test("a post whose text starts with Asked is left as it was written, in every language", async () => {
+  for (const choice of ["id", "vi", "th"]) {
+    language.choice = choice;
+    await mount(
+      <UiLanguage>
+        <Card task={ASKED_JO} replies={NO_REPLIES} />
+        <Row item={ASKED_JO} replies={NO_REPLIES} />
+      </UiLanguage>,
+    );
+    const drawn = [...container.querySelectorAll("*")]
+      .filter((element) => element.children.length === 0)
+      .map((element) => element.textContent);
+    expect(
+      drawn.filter((text) => text === "Asked Jo to check"),
+      choice,
+    ).toHaveLength(2);
+    expect(container.textContent, choice).not.toContain("Jo to check sudah ditanya");
+    expect(container.textContent, choice).not.toContain("Đã hỏi Jo");
+    expect(container.textContent, choice).not.toContain("ถาม Jo");
+  }
+});
+
 const HANDABLE = { board: "lobby", state: "claimed", claimedBy: "a1", link: "p9" } as const;
 
 describe("Hand over", () => {

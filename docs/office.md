@@ -1937,7 +1937,8 @@ them, one line each with why it changed, and not to review the change. The tour 
 agent's first note after the request that is not a reply under a task; the card shows it under the
 row as "Tour", plain text, its first 30 lines with "N more lines" behind a toggle. While a tour
 request has no answer and its agent is still in the room, Explain is off for that pull request and
-reads "Asked <agent>". A tour and a review are found separately: a pending tour does not block
+reads "Asked <agent>" (the word in the interface's language, the agent's name as it is). A tour
+and a review are found separately: a pending tour does not block
 "Ask for a review" and the reverse, and when both are pending for one agent its first note
 answers the older request and the next note the newer. The office still fetches no diff and calls
 no forge: the agent does the reading.

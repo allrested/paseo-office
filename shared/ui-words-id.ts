@@ -920,4 +920,5 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Antrean menahan tugas sampai Anda memulainya, atau sampai Mulai tugas antrean memulainya.",
   "To do hands the task to the next idle agent at once.":
     "Akan dikerjakan langsung menyerahkan tugas ke agen menganggur berikutnya.",
+  Asked: "Sudah menanyai",
 };

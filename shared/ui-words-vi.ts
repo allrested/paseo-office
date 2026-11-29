@@ -915,4 +915,5 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Tồn đọng giữ việc cho đến khi bạn bắt đầu, hoặc cho đến khi Bắt đầu việc tồn đọng bắt đầu nó.",
   "To do hands the task to the next idle agent at once.":
     "Cần làm giao việc ngay cho agent rảnh kế tiếp.",
+  Asked: "Đã hỏi",
 };

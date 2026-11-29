@@ -887,4 +887,5 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Backlog holds a task until you start it, or until Start backlog tasks starts it.":
     "งานค้างจะเก็บงานไว้จนกว่าคุณจะเริ่ม หรือจนกว่า เริ่มงานค้าง จะเริ่มให้",
   "To do hands the task to the next idle agent at once.": "สิ่งที่ต้องทำ จะส่งงานให้เอเจนต์ที่ว่างคนถัดไปทันที",
+  Asked: "ได้ถาม",
 };

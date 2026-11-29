@@ -170,7 +170,6 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Stack: (\d+) of (\d+)$/, (n, m) => `Chuỗi: ${n} trong ${m}`],
   [/^(\d+) more lines?$/, (n) => `${n} dòng nữa`],
-  [/^Asked (.+)$/, (x) => `Đã hỏi ${x}`],
   [/^Changes requested on (.+)$/, (ref) => `Yêu cầu thay đổi trên ${ref}`],
   [/^Checks fail on (.+)$/, (ref) => `Kiểm tra lỗi trên ${ref}`],
   [/^Context (\d+)% full, (.+)$/, (n, rest) => `Ngữ cảnh đầy ${n}%, ${translatePattern(rest)}`],

@@ -16,6 +16,7 @@ import {
   type ReviewRow,
 } from "./review-text.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 
 interface AskedProps {
   asked: ReviewAsked;
@@ -95,7 +96,11 @@ function Row({ row, wakesPaused, ask, explain, onOpenWorkspace, onOpenBoard, sty
       if (mounted.current) setFailure(failureText(label, caught));
     }
   }, [ask, row, label]);
-  const explainLabelNow = explainLabel(row);
+  const t = useT();
+  const explains = explainLabel(row);
+  // The word in the interface's language, then the name as it is.
+  const explainLabelNow =
+    explains.name === null ? explains.word : `${t(explains.word)} ${explains.name}`;
   const tell = useCallback(async () => {
     setFailure(null);
     try {
