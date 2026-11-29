@@ -476,6 +476,68 @@ test("a folder cleared in the settings shows without a start", async () => {
   expect(ports.changes.at(-1)?.folderSet).toBe(false);
 });
 
+test("a start that failed on the folder drops its reason once the folder is corrected", async () => {
+  ports.directories = new Set(["/notes"]);
+  await w.start();
+  expect(w.state().problem).toBe("The notes folder /n is not a folder");
+  ports.values.notesFolder = "/notes";
+  await w.settingsChanged();
+  expect(w.state()).toMatchObject({ folderSet: true, writing: false, problem: null });
+  expect(ports.stored?.problem).toBeNull();
+  expect(ports.started).toEqual([]);
+});
+
+test("a start that failed on the folder names the next wrong folder as soon as it is set", async () => {
+  ports.directories = new Set();
+  await w.start();
+  ports.values.notesFolder = "/other";
+  await w.settingsChanged();
+  expect(w.state().problem).toBe("The notes folder /other is not a folder");
+  ports.values.notesFolder = "other";
+  await w.settingsChanged();
+  expect(w.state().problem).toBe("The notes folder must be an absolute path: other");
+  ports.values.notesFolder = "";
+  await w.settingsChanged();
+  expect(w.state()).toMatchObject({ folderSet: false, problem: null });
+});
+
+test("a start that failed keeps its reason while the settings it read stand", async () => {
+  ports.failStart = new Error("No provider is set");
+  await w.start();
+  expect(w.state().problem).toBe("No provider is set");
+  // Another setting was saved: the folder and the mode are the ones the start read.
+  ports.values.notesTimeZone = "Asia/Jakarta";
+  await w.settingsChanged();
+  expect(w.state().problem).toBe("No provider is set");
+  // The mode it read is replaced: the reason was about a start that would not happen so now.
+  ports.values.notesMode = "plan";
+  await w.settingsChanged();
+  expect(w.state().problem).toBeNull();
+});
+
+test("a reason kept from a failed start is checked against the settings when the office loads", async () => {
+  // As 0.4.0 kept it: the reason, and nothing of the settings the start read.
+  ports.stored = {
+    writerId: null,
+    writtenAt: 1,
+    failedAgentId: null,
+    problem: "The notes folder /old/ is not a folder",
+  };
+  const fresh = createNotesWriter(ports);
+  await settle();
+  expect(fresh.state()).toMatchObject({ writtenAt: 1, problem: null });
+  expect(ports.stored?.problem).toBeNull();
+});
+
+test("a stopped writer's reason is not the settings' to drop", async () => {
+  await w.start();
+  await w.turnEnded(ports.lastId, true, "Rate limited");
+  ports.values.notesFolder = "/notes";
+  ports.directories.add("/notes");
+  await w.settingsChanged();
+  expect(w.state()).toMatchObject({ failedAgentId: "writer-1", problem: "Rate limited" });
+});
+
 test("every change is pushed", async () => {
   await w.start();
   expect(ports.changes.at(-1)).toMatchObject({ writing: true });

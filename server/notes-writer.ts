@@ -41,6 +41,11 @@ export const StoredNotesSchema = z.object({
    * kept has none: the folder set now and today's entry stand in.
    */
   entry: WriterEntrySchema.optional(),
+  /**
+   * The folder and the mode a start that failed had read, kept beside its `problem`. A reason kept
+   * without them (a file of 0.4.0, or a stopped writer's) is about no settings in particular.
+   */
+  problemFor: z.object({ folder: z.string(), mode: z.string() }).optional(),
 });
 export type StoredNotes = z.output<typeof StoredNotesSchema>;
 
@@ -87,7 +92,10 @@ export interface NotesWriter {
   agentClosed(agentId: string): Promise<void>;
   /** From agent.archive.after: the only end that forgets a writer. */
   agentArchived(agentId: string): Promise<void>;
-  /** Reads the settings again, so `folderSet` follows them without a start. */
+  /**
+   * Reads the settings again, so `folderSet` follows them without a start, and a failed start's
+   * reason does not outlive the folder or the mode it was about.
+   */
   settingsChanged(): Promise<void>;
   state(): NotesWriterState;
 }
@@ -111,6 +119,11 @@ interface Launched {
 
 function hasFolder(values: NotesSettings): boolean {
   return values.notesFolder.trim() !== "";
+}
+
+/** What a start reads of the settings: a start that failed is about these. */
+function startSettings(values: NotesSettings): { folder: string; mode: string } {
+  return { folder: values.notesFolder.trim(), mode: values.notesMode?.trim() ?? "" };
 }
 
 export function createNotesWriter(ports: NotesPorts): NotesWriter {
@@ -144,8 +157,10 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
   async function load(): Promise<void> {
     try {
       kept = (await ports.load()) ?? NOTHING_KEPT;
-      folderSet = hasFolder(await ports.settings());
+      const settings = await ports.settings();
+      folderSet = hasFolder(settings);
       ports.changed(state());
+      await judgeAgain(settings);
     } catch (error) {
       ports.log(`[office] notes writer load failed: ${errorMessage(error)}`);
     }
@@ -154,7 +169,13 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
 
   // The writer moves from at work to stopped, so at most one of the two ids is ever set.
   function stopped(agentId: string, problem: string): Promise<void> {
-    return keep({ ...kept, writerId: null, failedAgentId: agentId, problem });
+    return keep({
+      ...kept,
+      writerId: null,
+      failedAgentId: agentId,
+      problem,
+      problemFor: undefined,
+    });
   }
 
   function isKept(agentId: string): boolean {
@@ -206,14 +227,46 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
     return kept.failedAgentId !== null && (await ports.alive(kept.failedAgentId));
   }
 
-  /** Starts a writer in the notes folder; null when no folder is set. */
-  async function launch(settings: NotesSettings): Promise<Launched | null> {
+  /** The notes folder; null when none is set. Throws for one a writer cannot start in. */
+  async function checkedFolder(settings: NotesSettings): Promise<string | null> {
     // Throws for a folder that is not an absolute path.
     const folder = notesFolder(settings);
     if (folder === null) return null;
     if (!(await ports.isDirectory(folder))) {
       throw new Error(`The notes folder ${folder} is not a folder`);
     }
+    return folder;
+  }
+
+  /**
+   * A start that failed says so until the next start, and the next start can be a day away, or
+   * never come while today's entry is in the notes. Its reason is about the folder and the mode it
+   * read: once the settings name others, the folder set now is checked in its place. A corrected
+   * folder drops the reason, and another wrong one is named as soon as it is saved. A stopped
+   * writer's reason is its agent's, and stays.
+   */
+  async function judgeAgain(settings: NotesSettings): Promise<void> {
+    const failedStart = () =>
+      !starting && kept.problem !== null && kept.writerId === null && kept.failedAgentId === null;
+    if (!failedStart()) return;
+    const read = startSettings(settings);
+    const was = kept.problemFor;
+    if (was !== undefined && was.folder === read.folder && was.mode === read.mode) return;
+    let problem: string | null = null;
+    try {
+      await checkedFolder(settings);
+    } catch (error) {
+      problem = errorMessage(error);
+    }
+    // The check let other calls in: a start made meanwhile has said its own.
+    if (!failedStart()) return;
+    await keep({ ...kept, problem, problemFor: problem === null ? undefined : read });
+  }
+
+  /** Starts a writer in the notes folder; null when no folder is set. */
+  async function launch(settings: NotesSettings): Promise<Launched | null> {
+    const folder = await checkedFolder(settings);
+    if (folder === null) return null;
     const now = ports.now();
     const day = notesDay(now, notesTimeZone(settings, ports.hostTimeZone));
     const prompt = notesPrompt({
@@ -242,7 +295,13 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
       launched = await launch(settings);
     } catch (error) {
       // A new attempt: an older failure no longer stands, and this one's reason is kept.
-      await keep({ ...kept, failedAgentId: null, problem: errorMessage(error), entry: undefined });
+      await keep({
+        ...kept,
+        failedAgentId: null,
+        problem: errorMessage(error),
+        entry: undefined,
+        problemFor: startSettings(settings),
+      });
       return { started: false };
     }
     if (launched === null) {
@@ -251,7 +310,14 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
     }
     const { writerId, entry } = launched;
     const early = endedWhileStarting?.get(writerId);
-    await keep({ ...kept, writerId, failedAgentId: null, problem: null, entry });
+    await keep({
+      ...kept,
+      writerId,
+      failedAgentId: null,
+      problem: null,
+      entry,
+      problemFor: undefined,
+    });
     if (early !== undefined) {
       // The writer did start: a failed archive is not a failed start.
       await finish(writerId, early).catch((error: unknown) =>
@@ -270,7 +336,7 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
         return await startWriter(unlessWritten);
       } catch (error) {
         // The check of a kept writer or the settings' read failed: the ids stay as they are.
-        await keep({ ...kept, problem: errorMessage(error) });
+        await keep({ ...kept, problem: errorMessage(error), problemFor: undefined });
         return { started: false };
       } finally {
         starting = false;
@@ -295,13 +361,21 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
         await keep({ ...kept, writerId: null, entry: undefined });
       } else if (agentId === kept.failedAgentId) {
         // The owner is done with a writer that stopped; its reason goes with it.
-        await keep({ ...kept, failedAgentId: null, problem: null, entry: undefined });
+        await keep({
+          ...kept,
+          failedAgentId: null,
+          problem: null,
+          entry: undefined,
+          problemFor: undefined,
+        });
       }
     },
     async settingsChanged() {
       await loaded;
-      folderSet = hasFolder(await ports.settings());
+      const settings = await ports.settings();
+      folderSet = hasFolder(settings);
       ports.changed(state());
+      await judgeAgain(settings);
     },
     state,
   };
