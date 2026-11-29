@@ -2,6 +2,28 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## 0.5.0 (2026-11-30)
+
+- The lobby's **kanban** reads more easily. On a desktop sheet its lanes share the width, so four
+  fit without a sideways scroll; with more, the row scrolls and fades at its edge. **Notes** are no
+  longer a lane: they sit under the board. Headings read "To do 3" in sentence case, an empty To do
+  or In progress says so, a card's text is cut with More (shorter once done), a done task is muted
+  instead of struck through, Done shows its 5 newest first with Show all, and a card's buttons sit
+  in one row with the bin at its end. A Needs you card opens its Answer field at once. On a phone
+  the lanes stack, with Done and Backlog folded.
+- The traffic police on the 3D street enforce the **law of the office's language**. In Indonesian:
+  UU No. 22 Tahun 2009 (LLAJ) with the fine's ceiling, the SIM taken as evidence, the deposit of
+  the fine and a Surat Tilang, by Polantas in brown with plates like "B 4821 SKT". In English: the
+  article of the Vienna Convention on Road Traffic (1968) for each stop and no fine, since the
+  conventions leave penalties to each country. Vietnamese and Thai keep Vietnam's law.
+- The toolbar's **plan note** is shorter: it names a provider once ("Claude 94% · out by 17:51"),
+  leaves out the weekday for a time later today, and stays on one line.
+- The **stand-up notes** no longer keep saying the writer could not start after the notes folder
+  was corrected: a failed start's reason is checked again when the folder or the writer mode
+  changes, and when the office loads.
+- The new texts are in the Indonesian, Vietnamese and Thai tables, written by a machine and not
+  read by a native speaker.
+
 ## 0.4.0 (2026-11-29)
 
 - The lobby's board is a **kanban**: Backlog, Waiting, To do, In progress, Needs you, Done and
