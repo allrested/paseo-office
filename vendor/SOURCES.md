@@ -239,6 +239,19 @@ upstream added to its start-up list may need a stand-in or a place in `DENY`.
 
 The city, its population, staff outings, countryside and beach come from the pinned checkout. The alternate landscapes use upstream's `countryside.js`, `beach.js` and `shared.js`. The importer skips the eight chain-specific shop modules and every logo image. Shops use generic fittings and signs drawn in `world/backdrops/paseo-signs.js`. The ATM uses a plain square. Street audio waits for the street and sound switches. The optional Kenney Car Kit (CC0) is recorded in the manifest. The server sends it separately through `office.world.street`.
 
+The traffic police of `world/backdrops/street-csgt.js` are Vietnam's upstream: the fines of Nghị
+định 168/2024/NĐ-CP, the record, the ranks, the plates. Here the law follows the office's language.
+`world/backdrops/paseo-street-law.js` is Paseo's own: Indonesia's law for Indonesian (UU No. 22
+Tahun 2009 as UU No. 1 Tahun 2026 left its penalties, and PP No. 80 Tahun 2012 for the stop and the
+Surat Tilang) and, for English, what the Vienna Conventions of 1968 and the European Agreement of
+1971 say, which is rules and no fines. Vietnamese and Thai keep upstream's. Each law there has its
+table, the card's rows, names, ranks, plates, the bikes' lettering, the uniform's colours, and its
+own words for the checkpoint's `world.csgt.*` lines, so the dictionaries stay upstream's.
+`street-csgt.js` imports its `t` from that module (`lawT`, which passes every other key on) and asks
+it for each of those parts where upstream has a constant; every such line is marked `// PASEO:`.
+`scripts/street-law.test.mjs` fails when a law lacks a line upstream's card has, so a line upstream
+adds to `csgt` in `locales/en/world.js` has to be written for each law.
+
 After an upstream update run the importer, run `node scripts/genericise-street.mjs --check`, review changes in the hand-edited shops, ATM, traffic, audio and outings modules, and rebuild both generated files with `npm run build:world`.
 
 ## genui
