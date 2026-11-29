@@ -1504,10 +1504,14 @@ listed, and a host whose Paseo has no provider usage shows no limits at all.
 From 80% used the Host button in the toolbar names the closest limit instead of the memory, in the
 warning colour; from 95% in the danger colour; at 100% it reads "Out of Claude" (or the provider's
 name). When a limit's use rose between two readings at least 5 minutes apart, and at that rate it
-reaches 100% before its reset, the toolbar shows "Claude 5 hours: at this pace out by Thu 14:00"
-(the provider, the window, the weekday and the 24-hour time in the device's locale and zone) for
-the soonest such limit of the counted providers, whatever the limits' level: with no limit at 80%
-yet it is the whole note, in the warning colour; otherwise it follows the note after " · ". The page
+reaches 100% before its reset, the toolbar shows "Claude 5 hours: out by Thu 14:00" (the provider,
+the window, and when it is used up at that rate: the weekday and the 24-hour time in the device's
+locale and zone, or the time alone when it is later the same day) for the soonest such limit of the
+counted providers, whatever the limits' level: with no limit at 80% yet it is the whole note, in
+the warning colour; otherwise it follows the note after " · ". After a limit of the same provider
+the note names the provider once ("Claude 85% · Weekly: out by Thu 14:00"), and for that limit's
+own window it is the time alone ("Claude 94% · out by 17:51"). The button keeps to one line: a
+name too long for it is cut with an ellipsis, and the Host card it opens has every limit. The page
 keeps each limit's earlier reading for this and replaces it only by one at least 5 minutes later,
 so the pace shows after the second reading 5 minutes on and is worked out again every 5 to 7
 minutes. The kept readings are dropped when the office closes, so a pace needs two fresh ones. It

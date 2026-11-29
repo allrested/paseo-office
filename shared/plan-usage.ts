@@ -32,11 +32,15 @@ export function planTone(usedPct: number): PlanTone {
   return usedPct >= PLAN_WARN_PCT ? "warning" : "ok";
 }
 
+/** A window and the provider it is of. */
+export interface ClosestLimit {
+  provider: PlanUsage;
+  window: PlanWindow;
+}
+
 /** The limit closest to used up, of every provider; null when none is read. */
-export function closestLimit(
-  usage: readonly PlanUsage[],
-): { provider: PlanUsage; window: PlanWindow } | null {
-  let closest: { provider: PlanUsage; window: PlanWindow } | null = null;
+export function closestLimit(usage: readonly PlanUsage[]): ClosestLimit | null {
+  let closest: ClosestLimit | null = null;
   for (const provider of usage) {
     for (const window of provider.windows) {
       if (closest === null || window.usedPct > closest.window.usedPct) {
@@ -140,41 +144,55 @@ export function soonestPace(track: PaceTrack, usage: readonly PlanUsage[]): Pace
   return soonest;
 }
 
-/** An instant as "Thu 14:00": the weekday and the 24-hour time in the device's locale and zone. */
-export function paceText(at: number): string {
+/**
+ * An instant as "Thu 14:00": the weekday and the 24-hour time in the device's locale and zone.
+ * With `now`, an instant on that same day is its time alone, "14:00".
+ */
+export function paceText(at: number, now?: number): string {
   const when = new Date(at);
-  const day = when.toLocaleDateString(undefined, { weekday: "short" });
   const time = when.toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   });
-  return `${day} ${time}`;
+  if (now !== undefined && when.toDateString() === new Date(now).toDateString()) return time;
+  return `${when.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
 }
 
-/** "Claude 5 hours: at this pace out by Thu 14:00": it names its own window, whoever the closest limit is. */
-const paceNote = (out: PaceOut) =>
-  `${out.provider} ${out.window}: at this pace out by ${paceText(out.at)}`;
+/**
+ * "Codex week: out by Thu 14:00": the window that runs out at its pace, and when. After a limit
+ * of the same provider it leaves the provider out, and for that limit's own window it is the time
+ * alone ("out by 14:00"): the toolbar has room for a name once.
+ */
+function paceNote(out: PaceOut, now: number, after: ClosestLimit | null): string {
+  const when = `out by ${paceText(out.at, now)}`;
+  if (after === null || after.provider.name !== out.provider) {
+    return `${out.provider} ${out.window}: ${when}`;
+  }
+  return after.window.label === out.window ? when : `${out.window}: ${when}`;
+}
 
 /**
  * The closest limit in a few words, for the toolbar; null while every limit is under the warning.
  * `pace` is the soonest window that runs out at its pace, when there is one: it follows the note
- * after " · ", or is the note alone, in the warning tone, when no limit is near yet.
+ * after " · ", or is the note alone, in the warning tone, when no limit is near yet. `now` is the
+ * reading's instant, for a time later the same day.
  */
 export function planNote(
   usage: readonly PlanUsage[],
   pace: PaceOut | null = null,
+  now: number = Date.now(),
 ): { text: string; tone: "warning" | "danger" } | null {
   const closest = closestLimit(usage);
   if (closest === null || closest.window.usedPct < PLAN_WARN_PCT) {
-    return pace === null ? null : { text: paceNote(pace), tone: "warning" };
+    return pace === null ? null : { text: paceNote(pace, now, null), tone: "warning" };
   }
   const { provider, window } = closest;
   const used =
     window.usedPct >= PLAN_OUT_PCT
       ? `Out of ${provider.name}`
       : `${provider.name} ${Math.floor(window.usedPct)}%`;
-  const text = pace === null ? used : `${used} · ${paceNote(pace)}`;
+  const text = pace === null ? used : `${used} · ${paceNote(pace, now, closest)}`;
   return { text, tone: window.usedPct >= PLAN_DANGER_PCT ? "danger" : "warning" };
 }
 

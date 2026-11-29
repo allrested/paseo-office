@@ -200,14 +200,13 @@ export const RULES: readonly Rule[] = [
   ],
   [/^No output yet, read at (.+)$/, (time) => `Belum ada keluaran, dibaca pukul ${time}`],
   [/^Out of ([A-Z][A-Za-z]+)$/, (name) => `${name} habis`],
+  // The closest limit, then the pace of its own window: the time alone.
+  [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · habis pada ${time}`],
   [
-    /^(.+?) · (.+): at this pace out by (.+)$/,
-    (note, name, time) => `${translatePattern(note)} · ${name}: dengan laju ini habis pada ${time}`,
+    /^(.+?) · (.+): out by (.+)$/,
+    (note, name, time) => `${translatePattern(note)} · ${name}: habis pada ${time}`,
   ],
-  [
-    /^(.+): at this pace out by (.+)$/,
-    (name, time) => `${name}: dengan laju ini habis pada ${time}`,
-  ],
+  [/^(.+): out by (.+)$/, (name, time) => `${name}: habis pada ${time}`],
   [/^Starting by itself: (.+)$/, (why) => `Memulai sendiri: ${translatePattern(why)}`],
   [
     /^waiting, (.+)'s (.+) is at (\d+)% \(starts under (\d+)%\)$/,

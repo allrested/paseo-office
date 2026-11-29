@@ -124,15 +124,17 @@ describe("the pace across readings", () => {
 });
 
 describe("planNote with a pace", () => {
-  const usage = (usedPct: number): PlanUsage[] => [
+  const usage = (usedPct: number, name = "Claude"): PlanUsage[] => [
     {
       provider: "claude",
-      name: "Claude",
+      name,
       plan: null,
       windows: [{ id: "five", label: "5 hours", usedPct, resetsAt: null }],
     },
   ];
-  const out = Date.UTC(2026, 10, 26, 14, 0);
+  // Midday on the day before, so the pace's day is never the reading's.
+  const now = new Date(2026, 10, 25, 12, 0).getTime();
+  const out = new Date(2026, 10, 26, 14, 0).getTime();
   const codex = { at: out, provider: "Codex", window: "week" };
 
   test("is as before without a pace", () => {
@@ -142,25 +144,47 @@ describe("planNote with a pace", () => {
   });
 
   test("follows the closest limit, naming the provider and window it is about", () => {
-    expect(planNote(usage(85), codex)).toEqual({
-      text: `Claude 85% · Codex week: at this pace out by ${paceText(out)}`,
+    expect(planNote(usage(85), codex, now)).toEqual({
+      text: `Claude 85% · Codex week: out by ${paceText(out)}`,
       tone: "warning",
     });
-    expect(planNote(usage(96), codex)?.tone).toBe("danger");
+    expect(planNote(usage(96), codex, now)?.tone).toBe("danger");
+  });
+
+  test("names a provider once: the pace of the closest limit's own window is only its time", () => {
+    const own = { at: out, provider: "Account Switcher (Taufik)", window: "5 hours" };
+    expect(planNote(usage(94, "Account Switcher (Taufik)"), own, now)?.text).toBe(
+      `Account Switcher (Taufik) 94% · out by ${paceText(out)}`,
+    );
+  });
+
+  test("the pace of another window of the closest limit's provider names the window alone", () => {
+    const weekly = { at: out, provider: "Claude", window: "Weekly · Fable" };
+    expect(planNote(usage(85), weekly, now)?.text).toBe(
+      `Claude 85% · Weekly · Fable: out by ${paceText(out)}`,
+    );
+  });
+
+  test("a time later the same day is the time alone", () => {
+    const today = new Date(2026, 10, 25, 17, 51).getTime();
+    const own = { at: today, provider: "Claude", window: "5 hours" };
+    expect(planNote(usage(94), own, now)?.text).toBe("Claude 94% · out by 17:51");
+    expect(paceText(today, now)).toBe("17:51");
+    expect(paceText(out, now)).toBe(paceText(out));
   });
 
   test("is the whole note, in the warning tone, when no limit is near yet", () => {
-    expect(planNote(usage(40), codex)).toEqual({
-      text: `Codex week: at this pace out by ${paceText(out)}`,
+    expect(planNote(usage(40), codex, now)).toEqual({
+      text: `Codex week: out by ${paceText(out)}`,
       tone: "warning",
     });
-    expect(planNote([], codex)?.tone).toBe("warning");
+    expect(planNote([], codex, now)?.tone).toBe("warning");
   });
 
   test("a limit that is out says so, and the pace of another follows", () => {
     expect(planNote(usage(100))).toEqual({ text: "Out of Claude", tone: "danger" });
-    expect(planNote(usage(100), codex)?.text).toBe(
-      `Out of Claude · Codex week: at this pace out by ${paceText(out)}`,
+    expect(planNote(usage(100), codex, now)?.text).toBe(
+      `Out of Claude · Codex week: out by ${paceText(out)}`,
     );
   });
 });

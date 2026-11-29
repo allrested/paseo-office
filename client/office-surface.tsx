@@ -963,7 +963,7 @@ function HostResourceButton({
   // A plan close to its limit takes the button's words: that is what stops the work first.
   const plan = planNote(useContext(PlanUsageContext), useContext(PlanPaceContext));
   const planText = useMemo(
-    () => [styles.sidebarButtonText, plan && styles.stripNote[plan.tone]],
+    () => [styles.sidebarButtonText, plan && styles.stripNote[plan.tone], styles.sidebarNoteText],
     [styles, plan],
   );
   if (plan !== null) {
@@ -972,10 +972,12 @@ function HostResourceButton({
         accessibilityRole="button"
         accessibilityLabel={`Host resources. Plan limit: ${plan.text}`}
         onPress={onOpen}
-        style={styles.sidebarButton}
+        style={styles.sidebarNoteButton}
       >
         <Icon name="Gauge" size={15} color={String(styles.stripNote[plan.tone].color)} />
-        <Text style={planText}>{plan.text}</Text>
+        <Text style={planText} numberOfLines={1}>
+          {plan.text}
+        </Text>
       </Pressable>
     );
   }
