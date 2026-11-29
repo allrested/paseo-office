@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
+import {
+  WorkspacePullRequestSchema,
+  type OfficeAgent,
+  type OfficeWorkspace,
+} from "../shared/contracts.js";
 import { ROSTER_MEMBER_KEY, ROSTER_TEAM_KEY } from "../shared/roster.js";
 import {
   agentsFromSnapshot,
@@ -455,6 +459,28 @@ test("a pull request carries the branch it comes from when the daemon says it", 
   expect(head({ headRefName: null })?.head).toBeNull();
   expect(head({ headRefName: "" })?.head).toBeNull();
   expect(head({})).not.toHaveProperty("head");
+});
+
+test("a branch name that is no text from the daemon is none, so the snapshot's schema still takes the pull request", () => {
+  const request = (pullRequest: object) =>
+    projectWorkspace(
+      workspaceInput({
+        githubRuntime: {
+          pullRequest: { url: "u", title: "t", state: "OPEN", isMerged: false, ...pullRequest },
+        },
+      }),
+    )?.pullRequest;
+  // A daemon of another version may send anything here: an object, a number, a list.
+  for (const odd of [{ name: "main" }, 7, ["main"], true]) {
+    const projected = request({ baseRefName: odd, headRefName: odd });
+    expect(projected).toMatchObject({ base: null, head: null });
+    expect(WorkspacePullRequestSchema.safeParse(projected).success).toBe(true);
+  }
+  expect(request({ baseRefName: "main", headRefName: "feat/cart" })).toMatchObject({
+    base: "main",
+    head: "feat/cart",
+  });
+  expect(request({ baseRefName: 7 })).not.toHaveProperty("head");
 });
 
 test("a workspace without a branch, a ticket or a pull request carries none", () => {
