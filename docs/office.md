@@ -1161,7 +1161,8 @@ id is digits with no leading zero.
 - Anything else from a listed user gets one line of help:
   `Reply to a task's message to answer it, or use /task or /board.`
 - A command with a bot's name (`/task@name`) is taken only when the name is this bot's, in any
-  case; the bridge asks Telegram for it when its poll starts. A command for another bot, or any
+  case; the bridge asks Telegram for it when its poll starts, and when Telegram does not say then,
+  again at a later poll round, once a minute at most, until it knows. A command for another bot, or any
   named command while the name is not known, is left alone with no answer, so two bots in a group
   do not both speak. A bare `/task` or `/board` always counts.
 
