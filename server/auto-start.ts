@@ -304,7 +304,11 @@ export function createAutoStart(ports: AutoStartPorts): AutoStart {
     // Counted before the start: a crash between the two errs toward starting less.
     const before: AutoStartCount = { version: 1, day, count: started };
     const after: AutoStartCount = { version: 1, day, count: started + 1 };
-    if (!(await saveCount(after))) return;
+    if (!(await saveCount(after))) {
+      // Nothing starts while the count cannot be kept: the lobby says so, not "Starting by itself".
+      publish({ open: false, reason: "no-count" }, started, perDay);
+      return;
+    }
     const result = await ports.board.startHeld(oldest.id, oldest.seq);
     if (result.ok && result.started) {
       failureSaid = null;

@@ -720,6 +720,9 @@ carries `autoStart`: on, why it waits, the day's count and the cap. It is sent a
 event when it changes. The reasons, in the order they are checked: `off`, `no-pickup`, `empty` (no
 held task ready), `no-reading`, `limit` (with the worst window), `at-once` (with the committed
 count), `per-day` and `no-count` (the count file cannot be read; the day's count then reads 0).
+A count that cannot be written before a start is `no-count` as well: the task is not started,
+and the lobby's line says it is stopped rather than "Starting by itself", until a later check can
+write the count.
 
 The gate's settings are in Settings, Automation: the switch **Start backlog tasks**, and under it
 **Start under (%)** (10 to 100), **At once** (1 to 20) and **Per day** (1 to 200), with the hint

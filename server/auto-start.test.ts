@@ -552,14 +552,24 @@ test("the count is saved before the start, so a crash between errs toward starti
   ]);
 });
 
-test("a count that cannot be saved before the start starts nothing", async () => {
-  const s = setup({ posts: heldTasks(1), failSave: true });
+test("a count that cannot be saved before the start starts nothing, and the lobby says it is stopped, not starting", async () => {
+  const options = { posts: heldTasks(1), failSave: true };
+  const s = setup(options);
   s.service.planRead(fresh(s.clock));
   s.service.settingsChanged(SETTINGS);
   await settle();
   expect(s.keptAtStart).toEqual([]);
   expect(s.started).toEqual([]);
   expect(s.logs.filter((line) => line.includes("read-only folder"))).toHaveLength(1);
+  // Not "Starting by itself": nothing can start while the count cannot be kept.
+  expect(s.states.at(-1)).toEqual({ on: true, reason: "no-count", startedToday: 0, perDay: 10 });
+  // Once the count can be saved again, a look starts the task and the line follows.
+  options.failSave = false;
+  s.service.boardChanged();
+  await settle();
+  expect(s.started).toEqual(["p1"]);
+  expect(s.states.at(-1)).toMatchObject({ on: true, startedToday: 1 });
+  expect(s.states.at(-1)?.reason).not.toBe("no-count");
 });
 
 test("a start that fails puts the count back, and is said once", async () => {
