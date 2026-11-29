@@ -552,10 +552,14 @@ export function createOfficePlugin(
     raised: (crossing) => {
       const { provider, window } = crossing;
       tell(planNotice(provider.name, window.label, window.usedPct, deps.clock.now(), officeName));
-      handOverOut(crossing);
+      handOverOut.raised(crossing);
     },
-    // The gate's only reading: with Keep watching off there is none, and nothing starts by itself.
-    observed: (reading) => autoStart?.planRead(reading),
+    observed: (reading) => {
+      // The gate's only reading: with Keep watching off there is none, and nothing starts by itself.
+      autoStart?.planRead(reading);
+      // A hand-over that found the directory closed is tried again while its provider is still out.
+      handOverOut.reading(reading === null ? new Set() : outProviders());
+    },
     timers: deps.clock,
     log,
   });

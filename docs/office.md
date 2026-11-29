@@ -1514,7 +1514,12 @@ held by an agent of that provider that is not running or starting is handed over
 "Where Builder left it (handed over when Claude ran out): ..." (or "… ran out). It needed: …" for
 a blocked one). Duties and rooms' tasks are left alone, and so is a task named for an agent: you
 named it, so only your own **Hand over** moves it. It happens once each time the limit
-reaches 100%, and again only after the limit has fallen back (a reset) and risen again. Each task
+reaches 100%, and again only after the limit has fallen back (a reset) and risen again. When the
+limit reaches 100% while the directory is closed (the agents are not listed yet, as just after
+the daemon starts), nothing can be done at that reading: the log says so once ("hand-over when
+Claude ran out waits for the directory: it is closed"), and each later reading that still has the
+provider at 100% tries again until the hand-over has run once. It is dropped if the limit falls
+back first, or if you turn the switch off. Each task
 is looked at by itself: it is handed over only when an agent the pickup could hand that task to
 (idle or at home, not an internal or background session, not the task's own author, and of the
 task's team when it is for a team still on the roster) runs on a provider whose limit is not at

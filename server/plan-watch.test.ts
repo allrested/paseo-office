@@ -192,29 +192,42 @@ describe("handing over when a plan runs out", () => {
   function wired(options: { on?: boolean; agents?: HandOverAgent[] | null } = {}) {
     const clock = createFakeClock();
     const calls: { provider: string; name: string; agents: readonly HandOverAgent[] }[] = [];
+    const logs: string[] = [];
     let on = options.on ?? true;
+    let agents = options.agents === undefined ? AGENTS : options.agents;
     let reading: PlanUsage[] = [];
     const out = handOverWhenOut({
       on: () => on,
-      agents: () => (options.agents === undefined ? AGENTS : options.agents),
-      handOver: async (provider, agents) => {
-        calls.push({ provider: provider.id, name: provider.name, agents });
+      agents: () => agents,
+      handOver: async (provider, seen) => {
+        calls.push({ provider: provider.id, name: provider.name, agents: seen });
         return [];
       },
-      log: () => undefined,
+      log: (message) => logs.push(message),
     });
+    const holder: { watch: ReturnType<typeof createPlanWatch> | null } = { watch: null };
+    // As the plugin wires it: each crossing, then each reading's providers at Out.
     const watch = createPlanWatch({
       read: async () => reading,
       counted: () => true,
-      raised: out,
+      raised: out.raised,
+      observed: (seen) =>
+        out.reading(seen === null ? new Set() : (holder.watch?.outNow() ?? new Set())),
       timers: clock,
       log: () => undefined,
     });
+    holder.watch = watch;
     watch.keep(true);
     return {
       calls,
+      logs,
+      watch,
       turn: (next: boolean) => void (on = next),
+      /** The directory opens (its agents) or closes (null). */
+      directory: (next: HandOverAgent[] | null) => void (agents = next),
+      /** The next reading: the one under way ends first, so its timer is there to fire. */
       async next(to: PlanUsage[]) {
+        await settle();
         reading = to;
         clock.advance(PLAN_WATCH_MS);
         await settle();
@@ -234,13 +247,73 @@ describe("handing over when a plan runs out", () => {
     expect(calls).toHaveLength(2);
   });
 
-  test("nothing with the switch off, or with no directory open", async () => {
+  test("nothing with the switch off, also once it is turned on while the provider is still out", async () => {
     const off = wired({ on: false });
     await off.next([usage("claude", 100)]);
+    off.turn(true);
+    await off.next([usage("claude", 100)]);
     expect(off.calls).toEqual([]);
+    expect(off.logs).toEqual([]);
+  });
+
+  test("with the directory closed at the crossing it is tried again at each later reading that still shows the provider out, until it ran once", async () => {
     const closed = wired({ agents: null });
     await closed.next([usage("claude", 100)]);
+    await closed.next([usage("claude", 100)]);
     expect(closed.calls).toEqual([]);
+    // Said once, however many readings it waits.
+    expect(closed.logs).toEqual([
+      "[office] hand-over when claude ran out waits for the directory: it is closed",
+    ]);
+    closed.directory(AGENTS);
+    // The directory opening is no reading: the next one hands over.
+    expect(closed.calls).toEqual([]);
+    await closed.next([usage("claude", 100)]);
+    expect(closed.calls).toEqual([{ provider: "claude", name: "claude", agents: AGENTS }]);
+    // It ran once: later readings at Out do nothing more, until a reset and a new raise.
+    await closed.next([usage("claude", 100)]);
+    await closed.next([usage("claude", 100)]);
+    expect(closed.calls).toHaveLength(1);
+    await closed.next([usage("claude", 10)]);
+    await closed.next([usage("claude", 100)]);
+    expect(closed.calls).toHaveLength(2);
+    expect(closed.logs).toHaveLength(1);
+  });
+
+  test("what waited for the directory is dropped when the limit falls back, the switch goes off, or watching stops", async () => {
+    const fell = wired({ agents: null });
+    await fell.next([usage("claude", 100)]);
+    await fell.next([usage("claude", 40)]);
+    fell.directory(AGENTS);
+    await fell.next([usage("claude", 60)]);
+    expect(fell.calls).toEqual([]);
+
+    const off = wired({ agents: null });
+    await off.next([usage("claude", 100)]);
+    off.turn(false);
+    await off.next([usage("claude", 100)]);
+    off.turn(true);
+    off.directory(AGENTS);
+    await off.next([usage("claude", 100)]);
+    expect(off.calls).toEqual([]);
+
+    const stopped = wired({ agents: null });
+    await stopped.next([usage("claude", 100)]);
+    stopped.watch.keep(false);
+    stopped.directory(AGENTS);
+    stopped.watch.keep(true);
+    await settle();
+    // Watching again reads afresh: the level it told before is still told, so nothing is raised.
+    expect(stopped.calls).toEqual([]);
+  });
+
+  test("two providers out with the directory closed are each handed over once it opens", async () => {
+    const closed = wired({ agents: null });
+    await closed.next([usage("claude", 100), usage("codex", 100)]);
+    closed.directory(AGENTS);
+    await closed.next([usage("claude", 100), usage("codex", 100)]);
+    expect(closed.calls.map((call) => call.provider)).toEqual(["claude", "codex"]);
+    expect(closed.logs).toHaveLength(2);
   });
 });
 
