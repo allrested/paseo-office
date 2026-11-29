@@ -282,6 +282,26 @@ test("Tasks from Telegram go to Backlog or To do, the stored one pressed, and a 
   expect(saved).toEqual([{ telegramLands: "todo" }]);
 });
 
+test("under Tasks from Telegram go to, the hint says what the chosen place does", async () => {
+  const backlog =
+    "Backlog holds a task until you start it, or until Start backlog tasks starts it.";
+  const todo = "To do hands the task to the next idle agent at once.";
+  await mount();
+  expect(container.textContent).toContain(backlog);
+  expect(container.textContent).not.toContain(todo);
+  await mount(READY, { ...VALUES, telegramLands: "todo" });
+  expect(button("To do")?.getAttribute("aria-pressed")).toBe("true");
+  expect(container.textContent).toContain(todo);
+  expect(container.textContent).not.toContain("Backlog holds a task");
+});
+
+test("under Chat id, the hint says that everyone in a group chat reads what is sent there", async () => {
+  await mount();
+  const hint =
+    "The group or private chat the office writes to. A group's id starts with -. Everyone in a group chat reads what is sent there: agents' questions and results as they wrote them.";
+  expect(container.textContent).toContain(hint);
+});
+
 test("the status line: off says what is needed, on says on", async () => {
   await mount(OFF);
   expect(status()).toBe("Off: needs a token, a chat and at least one user id.");

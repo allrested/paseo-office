@@ -28,7 +28,12 @@ const LANDS: readonly { value: HostValues["telegramLands"]; label: string }[] = 
 ];
 
 const TOKEN_HINT = "Stored on the host for its user only; never shown again.";
-const CHAT_HINT = "The group or private chat the office writes to. A group's id starts with -.";
+// A group's members read every message the office sends: what an agent asked and what it reported.
+const CHAT_HINT =
+  "The group or private chat the office writes to. A group's id starts with -. Everyone in a group chat reads what is sent there: agents' questions and results as they wrote them.";
+const BACKLOG_HINT =
+  "Backlog holds a task until you start it, or until Start backlog tasks starts it.";
+const TODO_HINT = "To do hands the task to the next idle agent at once.";
 const USERS_HINT =
   "Only these Telegram user ids are heard. A message that reaches an agent can make it run commands, so list yourself and people you trust.";
 
@@ -290,7 +295,7 @@ export function TelegramSettings({ values, telegram, change, saveProblem, styles
       ))}
       <ChoicePills
         label="Tasks from Telegram go to"
-        hint="Backlog holds a task until you start it."
+        hint={values?.telegramLands === "todo" ? TODO_HINT : BACKLOG_HINT}
         options={LANDS}
         value={values?.telegramLands ?? null}
         onSave={saveLands}

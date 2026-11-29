@@ -890,8 +890,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Keep it": "Giữ lại",
   "Keep the saved Telegram token": "Giữ token Telegram đã lưu",
   "Chat id": "ID cuộc trò chuyện",
-  "The group or private chat the office writes to. A group's id starts with -.":
-    "Nhóm hoặc cuộc trò chuyện riêng mà văn phòng viết vào. ID của nhóm bắt đầu bằng -.",
   "User ids that are heard": "ID người dùng được lắng nghe",
   "Only these Telegram user ids are heard. A message that reaches an agent can make it run commands, so list yourself and people you trust.":
     "Chỉ các ID người dùng Telegram này được lắng nghe. Một tin nhắn đến được tác tử có thể khiến nó chạy lệnh, nên hãy ghi tên bạn và những người bạn tin tưởng.",
@@ -903,7 +901,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "A task is done": "Một tác vụ đã xong",
   "Plan warnings": "Cảnh báo gói",
   "Tasks from Telegram go to": "Tác vụ từ Telegram vào",
-  "Backlog holds a task until you start it.": "Backlog giữ tác vụ cho đến khi bạn bắt đầu.",
   "Off: needs a token, a chat and at least one user id.":
     "Tắt: cần token, một cuộc trò chuyện và ít nhất một ID người dùng.",
   "On.": "Đang bật.",
@@ -912,4 +909,10 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "So far on this task": "Đến giờ ở việc này",
   "To do hands each ticket to the next idle agent unread, with no plan check and no daily cap, whatever the switch below says.":
     "Cần làm giao từng ticket cho agent rảnh kế tiếp khi chưa ai đọc, không kiểm tra gói và không có giới hạn mỗi ngày, bất kể công tắc bên dưới đang đặt thế nào.",
+  "The group or private chat the office writes to. A group's id starts with -. Everyone in a group chat reads what is sent there: agents' questions and results as they wrote them.":
+    "Nhóm hoặc cuộc trò chuyện riêng mà văn phòng viết vào. ID của nhóm bắt đầu bằng -. Mọi người trong nhóm đều đọc được những gì gửi vào đó: câu hỏi và kết quả của agent đúng như chúng viết.",
+  "Backlog holds a task until you start it, or until Start backlog tasks starts it.":
+    "Tồn đọng giữ việc cho đến khi bạn bắt đầu, hoặc cho đến khi Bắt đầu việc tồn đọng bắt đầu nó.",
+  "To do hands the task to the next idle agent at once.":
+    "Cần làm giao việc ngay cho agent rảnh kế tiếp.",
 };

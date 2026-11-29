@@ -1085,13 +1085,18 @@ The office can speak in a Telegram chat through a bot you make (`server/telegram
 3. Put the chat id in **Chat id** (`telegramChat`) and your user id in **User ids that are
    heard** (`telegramUsers`): one per line, digits with no leading zero, up to 20. An entry the
    settings would refuse is told by its line ("Line 2: "0123" is not a Telegram user id") and is not
-   saved. **Test** (`office.telegram.test.request`) asks Telegram who the bot is, then writes "The
+   saved. Under **Chat id** the hint also says: "Everyone in a group chat reads what is sent
+   there: agents' questions and results as they wrote them." The list of user ids decides who is
+   heard, not who reads, so choose a private chat or a group whose every member may read all of
+   it. **Test** (`office.telegram.test.request`) asks Telegram who the bot is, then writes "The
    office is connected." to the chat, and shows "Connected as @<bot>. A message was sent to the
    chat." or what went wrong; it is off while there is no token or no chat.
 
 **What is sent** in the settings holds the five switches (`telegramNeeds`, `telegramStalled`,
 `telegramDone`, `telegramIncidents`, `telegramPlan`, described below), and **Tasks from Telegram go
-to** is `telegramLands`, Backlog or To do. The line at the bottom of the section says "Off: needs a
+to** is `telegramLands`, Backlog or To do. Its hint follows the choice: "Backlog holds a task until
+you start it, or until Start backlog tasks starts it." (the gate starts a held task from Telegram
+as it starts one of yours), or "To do hands the task to the next idle agent at once." The line at the bottom of the section says "Off: needs a
 token, a chat and at least one user id." while the bridge is not polling, "On." while it is, the
 bridge's problem (plain text) when it has one, and "Messages from others ignored: N" when the
 bridge has dropped messages from users who are not listed, so you can see someone unlisted writing.
