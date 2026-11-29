@@ -758,8 +758,9 @@ test("an agent git says is in no repository is elsewhere, and the undo goes ahea
 });
 
 test("a folder whose .git points at a gitdir that is gone is not known to be elsewhere: its agent counts as working beside you", async () => {
-  // Git's other "not a git repository": a .git file names a gitdir that is not there (a linked
-  // work tree or a submodule whose repository moved). The folder is some repository's all the same.
+  // The wording rule itself, with words some gits use where a .git file names a gitdir that is not
+  // there (a linked work tree or a submodule whose repository moved): "not a git repository" of a
+  // path is not the "(or any" form, so the folder is not taken to be outside every repository.
   const sub = join(repo, "sub");
   const dangling = Object.assign(new Error("Command failed"), {
     code: 128,
@@ -779,8 +780,10 @@ test("a folder whose .git points at a gitdir that is gone is not known to be els
   expect(await read("m.txt")).toBe("M1\n");
 });
 
-test("git's own words for a .git file with no gitdir are the form that is not taken for no repository", async () => {
-  // Git as it is: a folder inside the repository whose .git file names a missing gitdir.
+test("real git on a folder whose .git file names a missing gitdir: whatever it says, the work tree is unknown and its agent counts as working beside you", async () => {
+  // The turn is kept first, in the repository as it was: no snapshot has to walk the odd folder.
+  await turn("t1", () => write("m.txt", "M1\n"));
+  // Git as it is: a folder inside the repository whose .git file names a gitdir that is not there.
   const sub = join(repo, "linked");
   await mkdir(sub);
   await writeFile(join(sub, ".git"), `gitdir: ${join(repo, "nowhere")}\n`);
@@ -793,13 +796,15 @@ test("git's own words for a .git file with no gitdir are the form that is not ta
     () => null,
     (error: unknown) => String((error as { stderr?: unknown }).stderr ?? ""),
   );
-  expect(failure).toContain("fatal: not a git repository: ");
+  // Git's words for this differ from version to version. All that is relied on is that it fails,
+  // and not in the one form that means the folder is in no repository at all.
+  expect(failure).not.toBeNull();
   expect(failure).not.toContain("not a git repository (or any");
-  await turn("t1", () => write("m.txt", "M1\n"));
   await undo.begin("b", sub);
   await expect(undo.undo("a1", "t1")).rejects.toThrow(
     "another agent is working in this folder: undo when it has stopped",
   );
+  expect(await read("m.txt")).toBe("M1\n");
 });
 
 test("a file the turn swapped for a folder comes back in one undo without birth times", async () => {
