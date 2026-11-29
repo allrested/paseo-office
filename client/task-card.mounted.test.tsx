@@ -598,18 +598,18 @@ describe("a card's action row", () => {
     );
     const row = byLabel("Delete task: Rotate keys").parentElement;
     if (row === null) throw new Error("Delete is in no row");
+    // Two parts: the buttons, which wrap among themselves, then the bin beside them, so a narrow
+    // lane wraps the buttons and keeps the bin at the end of the first line.
+    const [buttons, bin, ...more] = [...row.children];
+    expect(more).toEqual([]);
+    expect(bin?.getAttribute("aria-label")).toBe("Delete task: Rotate keys");
     // Start is an action button, whose pressable sits in a wrapper of its own.
-    const named = [...row.children].map(
+    const named = [...(buttons?.children ?? [])].map(
       (child) =>
         child.getAttribute("aria-label") ??
         child.querySelector("[aria-label]")?.getAttribute("aria-label"),
     );
-    expect(named).toEqual([
-      "Start task: Rotate keys",
-      "Reply",
-      "Follow-up: Rotate keys",
-      "Delete task: Rotate keys",
-    ]);
+    expect(named).toEqual(["Start task: Rotate keys", "Reply", "Follow-up: Rotate keys"]);
     await press("Delete task: Rotate keys");
     expect(container.textContent).toContain("Delete this post?");
   });
