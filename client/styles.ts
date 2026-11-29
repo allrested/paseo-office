@@ -30,6 +30,10 @@ export interface OfficeStyles {
   headerModes: ViewStyle;
   headerDivider: ViewStyle;
   sidebarButton: ViewStyle;
+  /** The Host button while it carries a plan's note: it gives way before its neighbours do. */
+  sidebarNoteButton: ViewStyle;
+  /** The note's text, on one line and cut where the button ends. */
+  sidebarNoteText: TextStyle;
   sidebarButtonActive: ViewStyle;
   sidebarButtonHover: ViewStyle;
   sidebarButtonText: TextStyle;
@@ -711,6 +715,10 @@ export function useOfficeStyles(
         borderColor: colors.foregroundMuted,
       },
       sidebarButtonText: { color: colors.foreground, fontSize: 12, fontWeight: "600" },
+      // A provider is named as its owner named it, at any length: the note shrinks to the room
+      // the toolbar has and never grows past this, so the other buttons keep their place.
+      sidebarNoteButton: { ...sidebarButton, flexShrink: 1, minWidth: 0, maxWidth: 320 },
+      sidebarNoteText: { flexShrink: 1 },
       hidden: { display: "none" },
       sessionRail: {
         flex: 1,
