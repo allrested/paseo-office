@@ -1621,6 +1621,11 @@ its turn again, no new writer starts. "Stand-up notes" under the Stand-up card's
 notes reader at the month’s newest entry. Select a date to read that entry, or use the month arrows to browse earlier files. The entry strip also includes the file’s introduction and Contents when present. Contents links open their entries. The
 server reads only `daily-standup-YYYYMM.md` directly in the notes folder.
 
+A writer that could not start (a notes folder that is missing, or is not an absolute path) says
+why on the same cards until the next start. Once the folder or the writer mode is changed in the
+settings, the folder set now is checked in its place: a corrected folder drops the reason, and
+another wrong one is named as soon as it is saved.
+
 "Writer mode" in the settings is the mode the writer starts in. Its pills are the modes of the
 provider the writer runs on, by the provider's own names, less the one that only plans: for Claude
 Always Ask, Accept File Edits, Auto mode and Bypass; for Codex Default Permissions, Auto-review and
