@@ -7,6 +7,7 @@ import {
   INTAKE_READ_MAX,
   ticketBody,
   ticketTitle,
+  writeBackText,
   type IntakeIssue,
   type IntakeRead,
   type IntakeSource,
@@ -172,7 +173,7 @@ export function createJiraSource(ports: {
     kind: "jira",
     configured: () => ports.env() !== null && ports.jql().trim() !== "",
     read: async (seen) => readJiraIssues(signIn(), ports.jql(), fetchFn, seen),
-    comment: async (key, text, url) => {
+    comment: async (key, note, url) => {
       const env = signIn();
       // A key names a ticket only on its site. The task keeps the link it was imported with: when
       // the connection has moved to another site since, that site's ticket of the key is not it.
@@ -182,7 +183,7 @@ export function createJiraSource(ports: {
           final: true,
         });
       }
-      await commentOnJira(env, key, text, fetchFn);
+      await commentOnJira(env, key, writeBackText(note), fetchFn);
     },
   };
 }

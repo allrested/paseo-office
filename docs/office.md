@@ -1860,8 +1860,14 @@ p12 from GitHub acme/web#12.`
   read it", "acme/web: gh did not answer in 30 seconds", "acme/web: gh answered with something
   unexpected" and "acme/web: gh failed".
 - **Write back** is the switch above. A done task from an issue is commented with `gh issue
-comment <number> --repo <repo> --body <text>`, the same text and the same cut as Jira's, the text
-  one argument after `--body` (a result that starts with `--` is still only the body). One attempt
+comment <number> --repo <repo> --body <text>`, the text one argument after `--body` (a result
+  that starts with `--` is still only the body). The text is not Jira's line: GitHub draws a
+  comment as markdown under `gh`'s account, where a bare result would notify a team it names
+  (`@org/team`) and link an issue (`#12`). So the comment is `Done in the office by <agent's
+title, or "the owner">:` on its own line and then the result inside a fenced code block, where
+  nothing notifies or links. The fence is three backticks at least and one longer than the
+  longest run of backticks in the result, so a result with a code block of its own cannot close
+  it; the result is cut with "…" for the whole comment to stay within 2,000 characters. One attempt
   at done, one more at the next run, none after a timeout. `gh`'s account must be allowed to
   comment on the repository. A repository the owner removed from the settings is not commented on
   ("acme/web is no longer read: not commented"), and that task is not tried again. `gh` is run

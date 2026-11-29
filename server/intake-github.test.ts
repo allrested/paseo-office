@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { TrackerProblem } from "./incidents-http.js";
 import {
   commentOnGithub,
+  githubComment,
   createGithubSource,
   readGithubIssues,
   type GhRun,
@@ -267,11 +268,56 @@ test("a comment that gh refused is a problem, a timeout is marked as one", async
   expect(slow.message).toBe("acme/web: gh did not answer in 30 seconds");
 });
 
+const HELLO = { by: "Rani", result: "hello" };
+const ISSUE_2 = "https://github.com/acme/web/issues/2";
+
 test("the source's comment goes through the same runner", async () => {
   const { run, calls } = fakeGh(() => ok({}));
   const source = createGithubSource({ repos: () => ["acme/web"], search: () => SEARCH, run });
-  await source.comment?.("acme/web#2", "hello", "https://github.com/acme/web/issues/2");
+  await source.comment?.("acme/web#2", HELLO, ISSUE_2);
   expect(calls[0]?.slice(0, 3)).toEqual(["issue", "comment", "2"]);
+});
+
+test("the comment puts the result in a fenced block, so a mention or an issue number in it notifies nobody and links nothing", async () => {
+  const { run, calls } = fakeGh(() => ok({}));
+  const source = createGithubSource({ repos: () => ["acme/web"], search: () => SEARCH, run });
+  const result = "Fixed for @org/team, see #12:\n```js\nrun();\n```\ncc @acme/owners";
+  await source.comment?.("acme/web#2", { by: "Rani", result }, ISSUE_2);
+  expect(calls[0]).toEqual([
+    "issue",
+    "comment",
+    "2",
+    "--repo",
+    "acme/web",
+    "--body",
+    ["Done in the office by Rani:", "````", result, "````"].join("\n"),
+  ]);
+  const body = calls[0]?.at(-1) ?? "";
+  // The fence is longer than the result's longest run of backticks: nothing in it closes the block.
+  const lines = body.split("\n");
+  expect(lines[1]).toBe("````");
+  expect(lines.at(-1)).toBe("````");
+  expect(lines.slice(2, -1).some((line) => /^ {0,3}`{4,}\s*$/.test(line))).toBe(false);
+});
+
+test("the fence is three backticks at least, and one more than the longest run in the result", () => {
+  expect(githubComment({ by: "Rani", result: "plain" })).toBe(
+    "Done in the office by Rani:\n```\nplain\n```",
+  );
+  expect(githubComment({ by: "the owner", result: "a `b` c" })).toBe(
+    "Done in the office by the owner:\n```\na `b` c\n```",
+  );
+  const five = "`````\n@org/team\n`````";
+  expect(githubComment({ by: "Rani", result: five })).toBe(
+    `Done in the office by Rani:\n\`\`\`\`\`\`\n${five}\n\`\`\`\`\`\``,
+  );
+});
+
+test("a long result is cut inside the fence: the comment is 2,000 characters at most and still closed", () => {
+  const body = githubComment({ by: "Rani", result: `${"r".repeat(3_000)}\n\`\`\`\`` });
+  expect(body.length).toBeLessThanOrEqual(2_000);
+  expect(body.startsWith("Done in the office by Rani:\n`````\nrrr")).toBe(true);
+  expect(body.endsWith("r…\n`````")).toBe(true);
 });
 
 test("an issue whose url is not its repository's is skipped and counted, though its number is fine", async () => {
@@ -341,12 +387,19 @@ test("a comment on a repository no longer in the settings is refused with a fixe
   const { run, calls } = fakeGh(() => ok({}));
   let repos = ["Acme/Web"];
   const source = createGithubSource({ repos: () => repos, search: () => SEARCH, run });
-  await source.comment?.("acme/web#2", "hello", "https://github.com/acme/web/issues/2");
-  expect(calls[0]).toEqual(["issue", "comment", "2", "--repo", "Acme/Web", "--body", "hello"]);
+  await source.comment?.("acme/web#2", HELLO, ISSUE_2);
+  expect(calls[0]).toEqual([
+    "issue",
+    "comment",
+    "2",
+    "--repo",
+    "Acme/Web",
+    "--body",
+    "Done in the office by Rani:\n```\nhello\n```",
+  ]);
   repos = ["acme/api"];
   const error = await problemOf(
-    source.comment?.("acme/web#2", "hello", "https://github.com/acme/web/issues/2") ??
-      Promise.resolve(),
+    source.comment?.("acme/web#2", HELLO, ISSUE_2) ?? Promise.resolve(),
   );
   expect(error.message).toBe("acme/web is no longer read: not commented");
   expect(error.final).toBe(true);

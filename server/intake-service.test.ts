@@ -17,6 +17,7 @@ import {
   type IntakeSettings,
   type IntakeSource,
   ticketText,
+  writeBackText,
 } from "./intake-service.js";
 
 const T0 = Date.parse("2026-11-11T09:00:00.000Z");
@@ -93,8 +94,8 @@ function fakeSource(issues: IntakeIssue[] = [], kind: PostSourceKind = "jira"): 
         problems: source.problems,
       };
     },
-    comment: async (key, text, url) => {
-      source.comments.push([key, text]);
+    comment: async (key, note, url) => {
+      source.comments.push([key, writeBackText(note)]);
       source.commentUrls.push(url);
       if (source.commentFailure !== null) throw source.commentFailure;
       if (source.commentFailures > 0) {
@@ -646,8 +647,8 @@ test("Jira's words never reach the log, though they hold a semicolon and come af
 test("a comment that timed out may have arrived: it is not tried again, and the state says so", async () => {
   const source = fakeSource([ticket(1)]);
   const { intake, service } = await harness({ sources: [source], settings: WRITE_BACK });
-  source.comment = async (key, text) => {
-    source.comments.push([key, text]);
+  source.comment = async (key, note) => {
+    source.comments.push([key, writeBackText(note)]);
     throw new TrackerProblem("Jira did not answer in 30 s", { timedOut: true });
   };
   const id = await claimed(service, intake);
@@ -804,13 +805,41 @@ test("a source's problems are shown beside what it read, as sentences, and logge
   ).toHaveLength(1);
 });
 
-test("a done task from a GitHub issue is commented on its issue, once, with Jira's text", async () => {
+test("a done task from a GitHub issue is commented on its issue, once", async () => {
   const github = fakeSource([repoIssue(7)], "github");
   const { intake, service } = await harness({ sources: [github], settings: WRITE_BACK });
   const id = await claimed(service, intake);
   await service.update({ id, action: "done", actor: "a", note: "Fixed." });
   await settle();
   expect(github.comments).toEqual([["acme/web#7", "Done in the office by Rani: Fixed."]]);
+  expect(service.postsOf("lobby")[0]?.wroteBack).toBe(true);
+});
+
+test("GitHub's comment carries the result in a fenced block, whatever the result names", async () => {
+  const bodies: string[] = [];
+  const source = createGithubSource({
+    repos: () => ["acme/web"],
+    search: () => "label:agent",
+    run: async (args) => {
+      if (args[1] === "comment") {
+        bodies.push(args.at(-1) ?? "");
+        return { code: 0, stdout: "", stderr: "" };
+      }
+      const issue = {
+        number: 7,
+        title: "T",
+        body: "B",
+        url: "https://github.com/acme/web/issues/7",
+      };
+      return { code: 0, stdout: JSON.stringify([issue]), stderr: "" };
+    },
+  });
+  const { intake, service } = await harness({ sources: [source], settings: WRITE_BACK });
+  const id = await claimed(service, intake);
+  const note = "Fixed. cc @org/team, closes #12\n```\nnpm test\n```";
+  await service.update({ id, action: "done", actor: "a", note });
+  await settle();
+  expect(bodies).toEqual([`Done in the office by Rani:\n\`\`\`\`\n${note}\n\`\`\`\``]);
   expect(service.postsOf("lobby")[0]?.wroteBack).toBe(true);
 });
 

@@ -8,6 +8,9 @@ const ENV = {
   token: "placeholder-jira-token",
 };
 
+/** A write back as the intake hands it to a source. */
+const DONE = { by: "Rani", result: "Done" };
+
 function answer(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -249,7 +252,7 @@ test("the Jira source is set up only with a sign-in and a JQL that is not blank"
   expect(new URL(String(fetchFn.mock.calls[0]?.[0])).searchParams.get("jql")).toBe(
     " project = OPS ",
   );
-  await source.comment?.("OPS-1", "Done", `${ENV.baseUrl}/browse/OPS-1`);
+  await source.comment?.("OPS-1", DONE, `${ENV.baseUrl}/browse/OPS-1`);
   expect(String(fetchFn.mock.calls[1]?.[0])).toBe(`${ENV.baseUrl}/rest/api/3/issue/OPS-1/comment`);
 });
 
@@ -258,13 +261,13 @@ test("the Jira source comments only on a ticket of the site it is connected to n
   const fetchFn = fakeFetch({ id: "1" }, 201);
   const source = createJiraSource({ env: () => env, jql: () => "project = OPS", fetchFn });
   // The same site, whatever the host's case or a slash at the end.
-  await source.comment?.("OPS-7", "Done", `${ENV.baseUrl}/browse/OPS-7`);
-  await source.comment?.("OPS-7", "Done", "https://ACME.Atlassian.example/browse/OPS-7/");
+  await source.comment?.("OPS-7", DONE, `${ENV.baseUrl}/browse/OPS-7`);
+  await source.comment?.("OPS-7", DONE, "https://ACME.Atlassian.example/browse/OPS-7/");
   expect(fetchFn).toHaveBeenCalledTimes(2);
   // The owner connected another site: its OPS-7 is another ticket, and is never written to.
   env = { ...ENV, baseUrl: "https://other.atlassian.example" };
   const refused = await source
-    .comment?.("OPS-7", "Done", `${ENV.baseUrl}/browse/OPS-7`)
+    .comment?.("OPS-7", DONE, `${ENV.baseUrl}/browse/OPS-7`)
     .catch((error: unknown) => error);
   expect(refused).toBeInstanceOf(TrackerProblem);
   expect((refused as TrackerProblem).message).toBe(
@@ -281,13 +284,13 @@ test("the Jira source comments only on a ticket of the site it is connected to n
     "not a link",
     "",
   ]) {
-    const error = await source.comment?.("OPS-7", "Done", url).catch((thrown: unknown) => thrown);
+    const error = await source.comment?.("OPS-7", DONE, url).catch((thrown: unknown) => thrown);
     expect((error as TrackerProblem).message, url).toBe(
       "this ticket is on another Jira site: not commented",
     );
   }
   expect(fetchFn).toHaveBeenCalledTimes(2);
-  await source.comment?.("OPS-7", "Done", "https://other.atlassian.example/browse/OPS-7");
+  await source.comment?.("OPS-7", DONE, "https://other.atlassian.example/browse/OPS-7");
   expect(fetchFn).toHaveBeenCalledTimes(3);
   expect(String(fetchFn.mock.calls[2]?.[0])).toBe(
     "https://other.atlassian.example/rest/api/3/issue/OPS-7/comment",

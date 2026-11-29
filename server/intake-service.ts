@@ -84,10 +84,28 @@ export interface IntakeSource {
    */
   read(seen: (key: string, url: string) => boolean): Promise<IntakeRead>;
   /**
-   * Comments on the ticket; rejects with a `TrackerProblem`. `url` is the link the task was posted
-   * with: a source refuses a ticket that is not its own now. A source without it writes nothing back.
+   * Comments on the ticket, in the tracker's own form; rejects with a `TrackerProblem`. `url` is
+   * the link the task was posted with: a source refuses a ticket that is not its own now. A source
+   * without it writes nothing back.
    */
-  comment?(key: string, text: string, url: string): Promise<void>;
+  comment?(key: string, note: WriteBack, url: string): Promise<void>;
+}
+
+/** What a write back says: who finished the task, and its result as that one wrote it. */
+export interface WriteBack {
+  /** An agent's title on one line, or "the owner". */
+  by: string;
+  result: string;
+}
+
+/** A write back's first words, before the result. */
+export function writeBackHead(note: WriteBack): string {
+  return `Done in the office by ${note.by}:`;
+}
+
+/** A write back as plain text, cut to a comment's limit: where a tracker draws no markup. */
+export function writeBackText(note: WriteBack): string {
+  return cutMarked(`${writeBackHead(note)} ${note.result}`, COMMENT_MAX);
 }
 
 /** The host settings the intake follows. */
@@ -551,12 +569,9 @@ export function createIntake(ports: IntakePorts): Intake {
       holder === undefined || holder === USER_AUTHOR
         ? "the owner"
         : oneLine(ports.board.label(holder));
-    const text = cutMarked(
-      `Done in the office by ${who}: ${post.result?.trim() ?? ""}`,
-      COMMENT_MAX,
-    );
+    const note: WriteBack = { by: who, result: post.result?.trim() ?? "" };
     try {
-      await sourceOf(kind)?.comment?.(key, text, url);
+      await sourceOf(kind)?.comment?.(key, note, url);
     } catch (error) {
       const before = `Unable to comment on ${key}: `;
       // Refused, or the host not reached: the comment did not arrive, and is tried once more. A
