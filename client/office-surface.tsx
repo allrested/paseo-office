@@ -1402,7 +1402,7 @@ function useOfficeColumn(
       view: columnViewOn(view, integrated, away),
       show(tab) {
         // Another host's floor has no feed and no chat of its own: its sessions instead.
-        if (away && homeOnly(tab)) show(integrated ? "attention" : "sessions");
+        if (away && homeOnly(tab)) show("sessions");
         else if (integrated && tab === "chat") openChat();
         else show(tab);
       },
@@ -1414,12 +1414,11 @@ function useOfficeColumn(
 /**
  * The view the column draws. The fullscreen layout has the chat in its own window, so its column
  * shows the feed for it. On another host's floor the feed and the chat, both this host's, give
- * way to that floor's sessions; in fullscreen, where Sessions has its own rail, to Attention.
+ * way to that floor's sessions (docked, where Sessions has its own rail, to Attention: useFullscreenPanels).
  */
 function columnViewOn(view: ColumnView, integrated: boolean, away: boolean): ColumnView {
   if (view.kind !== "tab") return view;
-  if (away && homeOnly(view.tab))
-    return { kind: "tab", tab: integrated ? "attention" : "sessions" };
+  if (away && homeOnly(view.tab)) return { kind: "tab", tab: "sessions" };
   if (integrated && view.tab === "chat") return { kind: "tab", tab: "activity" };
   return view;
 }
@@ -1811,13 +1810,15 @@ function useFullscreenPanels(
   const sessionsOpen = sessionsHidden !== true;
   const sidebarWidth = Math.max(SESSION_RAIL_MIN, Math.min(312, Math.round(surfaceWidth * 0.24)));
   const railSize = useMemo(() => ({ width: sidebarWidth }), [sidebarWidth]);
-  // Docked, Sessions has its own rail: the column's Sessions tab shows as Activity, in the header too.
+  // Docked, Sessions has its own rail: the column's Sessions tab shows as Activity, in the header
+  // too. On another host's floor, which has no feed of its own, as Attention.
+  const away = useFloorHost() !== null;
   const shownColumn = useMemo(
     () =>
       docked && column.view.kind === "tab" && column.view.tab === "sessions"
-        ? { ...column, view: { kind: "tab", tab: "activity" } as const }
+        ? { ...column, view: { kind: "tab", tab: away ? "attention" : "activity" } as const }
         : column,
-    [column, docked],
+    [column, docked, away],
   );
   const sidebars: SidebarControls | undefined = docked
     ? {

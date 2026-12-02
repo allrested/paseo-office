@@ -471,6 +471,37 @@ test("one host draws no floors; a second host is a second floor with its own age
   expect(other.released.toSorted()).toEqual(["agents", "workspaces"]);
 });
 
+test("docked, another host's floor shows no feed, no Team chat and no Activity icon", async () => {
+  compact = false;
+  const other = hostWith({ id: "b1", title: "Grace" });
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+  ];
+  await mount({ layout: "fullscreen" });
+  await sizeSurface(1440);
+  await seeAda();
+  const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
+  expect(tab("Activity")).not.toBeNull();
+  expect(labelled("Team chat")).not.toBeNull();
+  expect(container.textContent).toContain("Commands");
+
+  await press("Floor 2 · build-box");
+  await act(async () => undefined);
+  expect(container.textContent).toContain("Grace");
+  expect(tab("Activity")).toBeNull();
+  expect(labelled("Team chat")).toBeNull();
+  // The column, on the feed before, has nothing of this host's to show: Attention instead.
+  expect(container.textContent).toContain("Nothing needs you.");
+  expect(container.textContent).not.toContain("Commands");
+
+  await press("Floor 1 · Host");
+  await act(async () => undefined);
+  expect(tab("Activity")).not.toBeNull();
+  expect(labelled("Team chat")).not.toBeNull();
+});
+
 test("Duty board is offered once the host has sent its duty list, not before", async () => {
   await mount();
   await act(async () => deliver?.({ type: "snapshot", state: EMPTY_OFFICE }));
