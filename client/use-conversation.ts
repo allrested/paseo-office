@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePaseo } from "@getpaseo/plugin/client";
+import { useFloorPaseo } from "./use-floor.js";
 import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
 import { failureText } from "./action-button.js";
 import {
@@ -125,7 +125,7 @@ function checked(page: Page): Page {
 }
 
 export function useConversation(agentId: string): Conversation {
-  const paseo = usePaseo();
+  const paseo = useFloorPaseo();
   const [state, setState] = useState<State>(() => fresh(agentId));
   const [attempt, setAttempt] = useState(0);
   const stateRef = useRef(state);

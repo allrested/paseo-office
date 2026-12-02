@@ -13,7 +13,6 @@ import type {
   OfficeAgent,
   OfficeEvent,
   OfficeSnapshot,
-  OfficeWorkspace,
   Post,
   SubagentCalls,
   WakeState,
@@ -21,6 +20,7 @@ import type {
 } from "../shared/contracts.js";
 import type { ActivityLines, ActivitySteps } from "./activity.js";
 import { settleResets } from "./directory.js";
+import type { DirectoryView } from "../shared/paseo-directory.js";
 import { errorMessage } from "./errors.js";
 import type { Timers } from "./timers.js";
 import { NO_ROSTER, ROSTER_MEMBER_KEY, type Roster, type RosterMark } from "../shared/roster.js";
@@ -32,12 +32,7 @@ export const DIRECTORY_FLUSH_MS = 300;
 /** A directory that ends on its own is reopened at most once per window. */
 export const DIRECTORY_RESTART_MS = 5000;
 
-export interface DirectoryView {
-  /** Server-only workspace paths for repository history. */
-  folders?: Readonly<Record<string, string>>;
-  agents: readonly OfficeAgent[];
-  workspaces: readonly OfficeWorkspace[];
-}
+export type { DirectoryView };
 
 export interface HubSubscriber {
   push(event: OfficeEvent): Promise<void>;

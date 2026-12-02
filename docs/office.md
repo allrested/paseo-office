@@ -158,6 +158,21 @@ teammate to agents of two workspaces, the oldest keeps it and the other is named
 A lobby task can be given to a team, from the lobby's form or `office_post`: only its teammates'
 agents are handed it (see Boards and wakes).
 
+## Floors
+
+The app can be connected to several hosts, and each host's office knows its own agents only.
+With more than one host, the office draws a row of floors above the floor: **1** is the host
+this office runs on, and each other host the app has follows in the app's order. A host the app
+is not connected to now is listed and cannot be opened. With one host the row is not drawn.
+
+Another host's floor is read by the app from that host: its agents and workspaces, as they
+change. The same views draw it, the 3D floor too. Opening an agent, answering a permission,
+replying and renaming go to the host that owns the agent, and **Open in workspace** opens the
+app on that host. What this host's server keeps is not shown there: boards, the lobby, team
+chat, activity lines and checklists, roster names, cost and the Host card. Those belong to each
+host's own office, opened on that host. The floor chosen is the device's, and is the office's
+own again each time the office is opened.
+
 ## Views
 
 The office has three views: a 3D floor, a 2D floor and the list. A switch over the floor's top

@@ -136,6 +136,14 @@ import {
 } from "./use-plan-usage.js";
 import { planNote } from "../shared/plan-usage.js";
 import { useOffice, type OfficeState } from "./use-office.js";
+import { FloorPicker } from "./floor-picker.js";
+import {
+  FloorHostProvider,
+  useFloorHost,
+  useFloorOffice,
+  useFloors,
+  type FloorChoice,
+} from "./use-floor.js";
 import { UNSAVED_SOUND, useSoundSwitch, type SoundSwitch } from "./use-sound.js";
 import { ViewSwitch } from "./view-switch.js";
 import { hasWebGL2 } from "./web-env.web.js";
@@ -1914,22 +1922,27 @@ function useWorkspaceOverlay(
   model: OfficeModel,
   openBoard: (id: string) => void,
   mobileNavigation: PluginScreenProps["navigation"],
+  /** The other host whose floor is shown: its workspaces open in the app, on that host. */
+  floorHost: string | null = null,
+  navigation?: PluginScreenProps["navigation"],
 ) {
   const [workspace, setWorkspace] = useState<WorkspaceSelection | null>(null);
   const closeWorkspace = useCallback(() => setWorkspace(null), []);
   const showWorkspace = useCallback(
     (workspaceId: string) => {
-      if (mobileNavigation) mobileNavigation.openWorkspace({ workspaceId });
+      if (floorHost !== null) navigation?.openWorkspace({ workspaceId, serverId: floorHost });
+      else if (mobileNavigation) mobileNavigation.openWorkspace({ workspaceId });
       else setWorkspace({ workspaceId, agentId: null });
     },
-    [mobileNavigation],
+    [mobileNavigation, floorHost, navigation],
   );
   const showAgentWorkspace = useCallback(
     (agentId: string) => {
-      if (mobileNavigation) mobileNavigation.openAgent({ agentId });
+      if (floorHost !== null) navigation?.openAgent({ agentId, serverId: floorHost });
+      else if (mobileNavigation) mobileNavigation.openAgent({ agentId });
       else setWorkspace({ workspaceId: model.agents.get(agentId)?.workspaceId ?? null, agentId });
     },
-    [model.agents, mobileNavigation],
+    [model.agents, mobileNavigation, floorHost, navigation],
   );
   const openWorkspaceBoard = useCallback(
     (id: string) => {
@@ -1995,15 +2008,42 @@ function useHostResources(machine: Machine | null, live: boolean) {
   return { machineOpen: machineOpen && live, openMachine, closeMachine, hostEntry, ssh };
 }
 
-/** One surface for both places: the sidebar screen and a workspace tab. */
-export function OfficeSurface(
-  props: OfficeSurfaceProps & {
-    /** Absent only in tests and on a host that gives no way to its settings. */
-    onOpenSettings?: () => void;
-    launcher?: SidebarLauncher;
-  },
-) {
-  const { layout, navigation, onOpenSettings } = props;
+type OfficeSurfaceInput = OfficeSurfaceProps & {
+  /** Absent only in tests and on a host that gives no way to its settings. */
+  onOpenSettings?: () => void;
+  launcher?: SidebarLauncher;
+};
+
+/**
+ * One surface for both places: the sidebar screen and a workspace tab. It shows one floor: the
+ * office's own host, or another host the app is connected to, chosen on the lift's panel.
+ */
+export function OfficeSurface(props: OfficeSurfaceInput) {
+  const floors = useFloors(props.host);
+  return (
+    <FloorHostProvider value={floors.floor.home ? null : floors.floor.id}>
+      <OfficeFloorSurface {...props} floors={floors} />
+    </FloorHostProvider>
+  );
+}
+
+/**
+ * The floor shown and whether it changes still. The office's own floor comes from its server;
+ * another host's is read from that host. In error or closed the data is frozen. `live` is for
+ * what this host's server keeps (boards, cards, readings): offered on its own floor only.
+ */
+function useShownOffice() {
+  const home = useOffice();
+  const floorHost = useFloorHost();
+  const away = useFloorOffice(floorHost);
+  const office = away ?? home;
+  const floorLive =
+    office.subscription.status !== "error" && office.subscription.status !== "closed";
+  return { office, floorHost, floorLive, live: floorLive && away === null };
+}
+
+function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice }) {
+  const { layout, navigation, onOpenSettings, floors } = props;
   const focusRoomId = "workspaceId" in props ? props.workspaceId : null;
   // Asked once for the surface's life, like the app: a mouse plugged into a tablet does not
   // shrink its controls.
@@ -2015,7 +2055,7 @@ export function OfficeSurface(
   const theme = fullscreenTheme(props.theme, full.integrated);
   const styles = useOfficeStyles(theme, layout.compact, touchScreen);
 
-  const office = useOffice();
+  const { office, floorHost, floorLive, live } = useShownOffice();
   const actions = useAgentActions();
   const boardActions = useBoardActions();
   const startLine = useAutoStartLine(office.state.autoStart);
@@ -2054,7 +2094,6 @@ export function OfficeSurface(
   const name = useCallback((author: string) => authorName(author, model.agents), [model.agents]);
   const { teams: rosterTeams, teamName } = useRosterTeams();
   // In error or closed the data is frozen: no strip, no card and no board sheet to act on it.
-  const live = office.subscription.status !== "error" && office.subscription.status !== "closed";
   const { machineOpen, openMachine, closeMachine, hostEntry, ssh } = useHostResources(
     machine,
     live,
@@ -2087,7 +2126,7 @@ export function OfficeSurface(
     openNotes();
   }, [closeStandup, openNotes]);
   const { workspace, closeWorkspace, showWorkspace, showAgentWorkspace, openWorkspaceBoard } =
-    useWorkspaceOverlay(model, board.open, workspaceNavigation(props));
+    useWorkspaceOverlay(model, board.open, workspaceNavigation(props), floorHost, navigation);
   const qa = useQa(model, live);
   const readLog = useScriptLog();
   const reviews = useReviews({
@@ -2166,10 +2205,10 @@ export function OfficeSurface(
     [choose],
   );
   const view = officeView({ choice: viewChoice.choice, problem: sceneProblem });
-  const floorDrawn = office.loaded && live && (view === "3d" || view === "2d");
+  const floorDrawn = office.loaded && floorLive && (view === "3d" || view === "2d");
   // The 3D floor alone shows a replay: the lists, the boards and the cards stay today's.
-  const floorReplay = useFloorReplay(office.state, live, view === "3d");
-  const kept = keptSelection(selectedId, model.agents, live);
+  const floorReplay = useFloorReplay(office.state, floorLive, view === "3d");
+  const kept = keptSelection(selectedId, model.agents, floorLive);
   // A selection whose agent left is dropped, so the card does not reopen if that agent returns.
   useEffect(() => {
     if (kept !== selectedId) setSelectedId(kept);
@@ -2335,6 +2374,7 @@ export function OfficeSurface(
         styles={styles}
       />
       {panels.controlsAboveFloor && controls}
+      <FloorPicker choice={floors} touch={touchScreen} theme={theme} />
       <View style={styles.officeRow}>
         {panels.sessionsAvailable ? (
           <SessionsSidebar
