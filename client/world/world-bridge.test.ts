@@ -41,6 +41,8 @@ test("the optional calls and the theme and the board rows go too", () => {
   api.setTheme({ dark: true, colors: {} as never });
   api.setBoardRows([]);
   api.setDuties?.([]);
+  api.clearSessions?.();
+  api.changeFloor?.({ from: 1, to: 2, count: 2, title: "Floor 2", name: "build-box" });
   api.setIncidents?.([]);
   api.setWeather?.({ kind: "season" });
   api.meet?.();
@@ -49,6 +51,8 @@ test("the optional calls and the theme and the board rows go too", () => {
     "setTheme",
     "setBoardRows",
     "setDuties",
+    "clearSessions",
+    "changeFloor",
     "setIncidents",
     "setWeather",
     "meet",

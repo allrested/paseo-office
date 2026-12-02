@@ -11,6 +11,7 @@ import { CSS2DObject } from '../../three/addons/renderers/CSS2DRenderer.js';
 import { setWeather as drawWeather } from './life/weather.js';
 import { weatherToDraw } from './paseo-weather-plan.js';
 import { SEASON, el, reduceMotion, short } from './core/env.js';
+import { floorSwitch, showOnPage } from './paseo-floor-switch.js';
 import { renderer, scene } from './scene/renderer.js';
 import { setQuality } from './scene/quality.js';
 import { canvasTex } from './scene/blocks.js';
@@ -305,6 +306,16 @@ function glideToRequest(was, now) {
   if (w) cameraBar.panTo(w);
 }
 
+// The change of floor (paseo-floor-switch.js). While the glass closes over the floor left, the list
+// the host sends is kept: it is the floor chosen's, seated once nothing of the floor left shows.
+const glass = floorSwitch(showOnPage);
+let glassClosing = false, glassList = null;
+function clearEveryone() {
+  live.clearSessions();
+  outsideOffice.clear();
+  seated = false;
+  state.boardDirty = true;
+}
 const api = {
   version: VERSION,
   /**
@@ -432,6 +443,7 @@ const api = {
   stop() {
     if (!started || stopped) return;
     stopped = true;
+    glass.reset();
     stopWatchingAudio();
     closePlace();
     renderer.dispose();
@@ -459,6 +471,7 @@ const api = {
    */
   setSessions(list) {
     if (!started) return;
+    if (glassClosing) { glassList = list; return; }
     const ids = new Set(list.map((s) => s.id));
     for (const id of [...sessions.keys()]) if (!ids.has(id)) {
       crossDoor(id, false);
@@ -476,6 +489,7 @@ const api = {
     seated = true;
     state.connectedOnce = true;
     state.boardDirty = true;
+    glass.open();
   },
   /**
    * Everyone out at once, with no walk to the lift and no line in the door's log: the host is
@@ -484,10 +498,25 @@ const api = {
    */
   clearSessions() {
     if (!started) return;
-    live.clearSessions();
-    outsideOffice.clear();
-    seated = false;
-    state.boardDirty = true;
+    clearEveryone();
+  },
+  /**
+   * The host shows another floor: { from, to, count, title, name }, floors numbered from 1,
+   * `title` and `name` the words on the glass ("Floor 2", the host's name). The floor shown turns
+   * to glass and slides away, everyone on it is gone as clearSessions has it, and the floor chosen
+   * slides in once its list comes (setSessions), or after three seconds without one. Going up
+   * the floor left sinks; going down it rises. A page nobody watches changes at once.
+   */
+  changeFloor(change) {
+    if (!started || stopped) return;
+    if (!change || document.hidden) { glassClosing = false; glassList = null; glass.reset(); showOnPage('open'); clearEveryone(); return; }
+    glassClosing = true;
+    glass.shut(change, () => {
+      const list = glassList;
+      glassClosing = false; glassList = null;
+      clearEveryone();
+      if (list) api.setSessions(list);
+    });
   },
   /**
    * Something a session did: { sess, type }, `type` a key of upstream's ACT table. No text comes with it. A `deploy` is

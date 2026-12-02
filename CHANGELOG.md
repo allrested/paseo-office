@@ -9,7 +9,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   agents at the desks. An agent there is opened, answered and replied to on the host that owns
   it. Boards, team chat, activity lines, roster names and host readings stay with each host's own
   office, so another host's floor has none of them: no Activity or Chat tab, no Team chat or RAM
-  button. On the 3D floor a change of floor swaps the people at once (#106).
+  button. On the 3D floor a change of floor is a ride between storeys: the floor left slides away
+  under frosted glass and the floor chosen slides in, its people seated (#106).
 
 ## 0.5.0 (2026-11-30)
 

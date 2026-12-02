@@ -240,6 +240,17 @@ export interface WorldStartOptions {
   photo?: boolean;
 }
 
+/** A change of floor: the floors are numbered from 1, the office's own host's first. */
+export interface WorldFloorChange {
+  from: number;
+  to: number;
+  /** How many floors the building has. */
+  count: number;
+  /** The words on the glass: "Floor 2", and the host's name under it. */
+  title: string;
+  name: string;
+}
+
 export interface WorldApi {
   /** A small JPEG of the current floor, where this renderer supports capture. */
   captureGroupPhoto?(): string | null;
@@ -254,6 +265,12 @@ export interface WorldApi {
    * list after it is seated at once, as the first was.
    */
   clearSessions?(): void;
+  /**
+   * Another floor is shown: the floor left turns to glass and slides away, everyone on it is gone
+   * as `clearSessions` has it, and the floor chosen slides in when its list comes (`setSessions`),
+   * or after three seconds without one.
+   */
+  changeFloor?(change: WorldFloorChange): void;
   event(event: WorldEvent): void;
   select(agentId: string | null): void;
   focusProject(project: string): void;

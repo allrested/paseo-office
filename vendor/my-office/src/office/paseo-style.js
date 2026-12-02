@@ -149,6 +149,38 @@ body.is-photo #paseo-note { bottom: 118px; }
 #stage-wrap.is-incident::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(255, 30, 30, .45); animation: incident-blink 1s ease-in-out infinite; }
 @keyframes incident-blink { 50% { opacity: .3; } }
 
+/* PASEO: the change of floor (paseo-floor-switch.js sets data-floor on the stage's wrap and --floor-dir: 1 going up,
+   -1 going down). The floor left slides the way a storey passes a rising lift and fades under a pane of frosted glass;
+   the pane holds the floor's name and the building's plates while the people are changed; the floor chosen slides in
+   from the other side. Transforms and opacity only. The pane is over the labels and under the place card. */
+#stage-wrap[data-floor="shutting"] #stage { opacity: 0; transform: translateY(calc(var(--floor-dir, 1) * 14%)) scale(.94); transition: transform 420ms cubic-bezier(.5, 0, .75, 0), opacity 420ms ease-in; }
+#stage-wrap[data-floor="shut"] #stage { opacity: 0; transform: translateY(calc(var(--floor-dir, 1) * -14%)) scale(.94); }
+#stage-wrap[data-floor="opening"] #stage { transition: transform 520ms cubic-bezier(.16, 1, .3, 1), opacity 320ms ease-out; }
+.floor-glass { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--o-surface-raised) 72%, transparent), color-mix(in srgb, var(--o-surface) 88%, transparent));
+  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--o-fg) 14%, transparent), inset 0 -1px 0 var(--o-border); }
+#stage-wrap[data-floor] .floor-glass { visibility: visible; pointer-events: auto; }
+#stage-wrap[data-floor="shutting"] .floor-glass, #stage-wrap[data-floor="shut"] .floor-glass { opacity: 1; transition: opacity 300ms ease-out; }
+#stage-wrap[data-floor="opening"] .floor-glass { opacity: 0; transition: opacity 420ms ease-in; }
+.floor-card { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--o-border); border-radius: 12px; background: var(--o-surface-raised);
+  transform: translateY(calc(var(--floor-dir, 1) * -10px)); opacity: 0; transition: transform 420ms cubic-bezier(.16, 1, .3, 1), opacity 240ms ease-out; }
+#stage-wrap[data-floor="shutting"] .floor-card, #stage-wrap[data-floor="shut"] .floor-card { transform: none; opacity: 1; }
+.floor-stack { display: flex; flex-direction: column-reverse; gap: 4px; }
+.floor-stack i { display: block; width: 38px; height: 6px; border-radius: 2px; border: 1px solid var(--o-muted); box-sizing: border-box; background: transparent; transition: background-color 360ms ease 120ms, border-color 360ms ease 120ms; }
+.floor-stack i.is-from { background: var(--o-fg); border-color: var(--o-fg); }
+#stage-wrap[data-floor="shut"] .floor-stack i.is-from, #stage-wrap[data-floor="opening"] .floor-stack i.is-from { background: transparent; border-color: var(--o-muted); }
+#stage-wrap[data-floor="shut"] .floor-stack i.is-to, #stage-wrap[data-floor="opening"] .floor-stack i.is-to { background: var(--o-fg); border-color: var(--o-fg); }
+.floor-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.floor-name b { font-size: 16px; font-weight: 650; line-height: 1.2; color: var(--o-fg); }
+.floor-name span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--o-muted); }
+.floor-name span:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #stage-wrap[data-floor] #stage { transform: none; transition: opacity 200ms linear; }
+  .floor-card { transform: none; transition: opacity 200ms linear; }
+  .floor-stack i { transition: none; }
+}
+
 @media (prefers-reduced-motion: reduce) { .tag, .bubble, .zone { transition: none; } #stage-wrap.is-incident::after { animation: none; } .paseo-note { animation: none; } }
 
 /* The first visit's tour (ui/tips.js): one card over the thing it is about, or above a button of the page. Upstream's

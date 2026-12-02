@@ -24,7 +24,7 @@ import {
 import { useSettings } from "@getpaseo/plugin/client";
 import { officeHostSettings, stickyNotesOf } from "../../shared/settings.js";
 import { useDeviceSwitch } from "../use-device-switch.js";
-import { useFloorHost } from "../use-floor.js";
+import { useFloorShown, type FloorShown } from "../use-floor.js";
 import { providersOut } from "../../shared/plan-usage.js";
 import { usePlanUsageValue } from "../use-plan-usage.js";
 import { useIncidentAlarm } from "./use-incident-alarm.js";
@@ -51,6 +51,21 @@ export interface WorldFeedInput {
   sound: boolean | null;
   /** The floor plan the scene was started on: its desks seat the people. */
   plan: WorldPlan;
+}
+
+/** The scene's change of floor; a scene without one has its people gone at once. */
+function changeFloor(scene: WorldApi, before: FloorShown, shown: FloorShown): void {
+  if (scene.changeFloor === undefined) {
+    scene.clearSessions?.();
+    return;
+  }
+  scene.changeFloor({
+    from: before.number,
+    to: shown.number,
+    count: Math.max(shown.count, before.number, shown.number),
+    title: `Floor ${shown.number}`,
+    name: shown.label,
+  });
 }
 
 /**
@@ -112,20 +127,23 @@ export function useWorldFeed(
     () => worldPeople(model, PLAN_DESKS[plan], life?.born, out, cacheClock),
     [model, plan, life?.born, out, cacheClock],
   );
-  // Another host's floor is another office in the same scene: the people of the floor left are
-  // gone at once, and the floor shown is seated when its first people are known.
-  const floor = useFloorHost();
-  const drawn = useRef(floor);
+  // Another host's floor is another office in the same scene: the floor left slides away under
+  // glass with its people, and the floor shown is seated when its people are known. Its own
+  // floor's are known at once; another host's list is empty until that host has answered.
+  const shown = useFloorShown();
+  const floor = shown.host;
+  const drawn = useRef(shown);
   const arriving = useRef(false);
   useEffect(() => {
     const scene = world.current;
     if (scene === null) return;
-    if (drawn.current !== floor) {
-      drawn.current = floor;
-      arriving.current = true;
+    const before = drawn.current;
+    if (before.host !== floor) {
+      drawn.current = shown;
+      arriving.current = floor !== null;
       memory.current = null;
       rests.current = NO_RESTS;
-      scene.clearSessions?.();
+      changeFloor(scene, before, shown);
     }
     if (arriving.current && people.sessions.length === 0) return;
     arriving.current = false;
@@ -136,7 +154,7 @@ export function useWorldFeed(
     const changes = worldChanges(memory.current, people);
     for (const event of changes.events) scene.event(event);
     memory.current = changes.memory;
-  }, [people, model, api, floor]);
+  }, [people, model, api, floor, shown]);
 
   // After the people: the alarm's bubbles go over whoever is seated at work.
   useIncidentAlarm({ world, started: api !== null, incidents });

@@ -11,13 +11,40 @@ import { floorSnapshot, floorsOf, shownFloor, type Floor } from "./floors.js";
 import { EMPTY_OFFICE } from "./office-state.js";
 import type { OfficeState } from "./use-office.js";
 
-/** The host whose floor is shown, when it is not the office's own; null on the office's own. */
-const FloorHostContext = createContext<string | null>(null);
-export const FloorHostProvider = FloorHostContext.Provider;
+/** The floor shown, as the views under the office read it. */
+export interface FloorShown {
+  /** The host whose floor is shown, when it is not the office's own; null on the office's own. */
+  host: string | null;
+  /** 1 for the office's own floor. */
+  number: number;
+  label: string;
+  /** How many floors there are. */
+  count: number;
+}
+
+const OWN_FLOOR: FloorShown = { host: null, number: 1, label: "", count: 1 };
+const FloorContext = createContext<FloorShown>(OWN_FLOOR);
+export const FloorShownProvider = FloorContext.Provider;
+
+/** The floor shown: the office's own where no provider says otherwise. */
+export function useFloorShown(): FloorShown {
+  return useContext(FloorContext);
+}
 
 /** The other host whose floor is shown; null on the office's own floor. */
 export function useFloorHost(): string | null {
-  return useContext(FloorHostContext);
+  return useContext(FloorContext).host;
+}
+
+/** A choice of floors as the context has it. */
+export function floorShownOf(choice: FloorChoice): FloorShown {
+  const { floor, floors } = choice;
+  return {
+    host: floor.home ? null : floor.id,
+    number: floor.number,
+    label: floor.label,
+    count: floors.length,
+  };
 }
 
 /**

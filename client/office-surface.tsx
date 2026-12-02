@@ -139,7 +139,8 @@ import { planNote } from "../shared/plan-usage.js";
 import { useOffice, type OfficeState } from "./use-office.js";
 import { FloorPicker } from "./floor-picker.js";
 import {
-  FloorHostProvider,
+  FloorShownProvider,
+  floorShownOf,
   useFloorHost,
   useFloorOffice,
   useFloors,
@@ -2040,10 +2041,11 @@ type OfficeSurfaceInput = OfficeSurfaceProps & {
  */
 export function OfficeSurface(props: OfficeSurfaceInput) {
   const floors = useFloors(props.host);
+  const shown = useMemo(() => floorShownOf(floors), [floors]);
   return (
-    <FloorHostProvider value={floors.floor.home ? null : floors.floor.id}>
+    <FloorShownProvider value={shown}>
       <OfficeFloorSurface {...props} floors={floors} />
-    </FloorHostProvider>
+    </FloorShownProvider>
   );
 }
 
