@@ -1,0 +1,84 @@
+import type { OfficeSnapshot } from "../shared/contracts.js";
+import type { DirectoryView } from "../shared/paseo-directory.js";
+import { officeNames } from "../shared/subagent-names.js";
+import { EMPTY_OFFICE } from "./office-state.js";
+
+/** A host the app is connected to, as the SDK's `useHosts` lists it. */
+export interface FloorHost {
+  serverId: string;
+  label: string;
+  status: "idle" | "connecting" | "online" | "offline" | "error";
+}
+
+/** One floor of the office: the agents of one host. The office's own host is the ground floor. */
+export interface Floor {
+  /** The host's id. */
+  id: string;
+  label: string;
+  /** 1 for the office's own host, then the other hosts in the app's order. */
+  number: number;
+  /** The host this office's server runs on: boards, chat and readings are this floor's only. */
+  home: boolean;
+  /** False for a host the app is not connected to now: its floor cannot be opened. */
+  online: boolean;
+}
+
+/**
+ * The floors: the office's own host first, then every other host the app has. One floor only
+ * (an app with a single host, or one that lists none) means there is nothing to switch between.
+ */
+export function floorsOf(
+  home: { id: string; label: string },
+  hosts: readonly FloorHost[],
+): Floor[] {
+  const own = hosts.find((host) => host.serverId === home.id);
+  const first: Floor = {
+    id: home.id,
+    label: own?.label || home.label,
+    number: 1,
+    home: true,
+    online: true,
+  };
+  const others = hosts
+    .filter((host) => host.serverId !== home.id)
+    .map((host, index) => ({
+      id: host.serverId,
+      label: host.label || host.serverId,
+      number: index + 2,
+      home: false,
+      online: host.status === "online",
+    }));
+  return [first, ...others];
+}
+
+/** The floor shown: the chosen one while it is listed and online, else the office's own. */
+export function shownFloor(floors: readonly Floor[], chosen: string | null): Floor {
+  const found = floors.find((floor) => floor.id === chosen && floor.online);
+  return found ?? floors[0];
+}
+
+/** "Floor 2 · build-box", as the picker and the header name a floor. */
+export function floorName(floor: Floor): string {
+  return `Floor ${floor.number} · ${floor.label}`;
+}
+
+/** What a floor of another host cannot show, said once under the picker. */
+export const OTHER_FLOOR_NOTE =
+  "Another host's floor shows its agents and lets you open, answer and reply to them. Boards, " +
+  "team chat, activity lines and host readings belong to each host's own office.";
+
+/**
+ * Another host's floor as the office's state: its agents and workspaces, under the names the
+ * office gives a sub-agent, and nothing of what this host's server keeps.
+ */
+export function floorSnapshot(view: DirectoryView): OfficeSnapshot {
+  const names = officeNames(view.agents);
+  return {
+    ...EMPTY_OFFICE,
+    agents: view.agents.map((agent) => {
+      const name = names.get(agent.id);
+      return name === undefined ? agent : { ...agent, name };
+    }),
+    workspaces: [...view.workspaces],
+  };
+}

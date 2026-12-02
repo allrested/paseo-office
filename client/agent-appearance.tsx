@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text.js";
-import { usePaseo } from "@getpaseo/plugin/client";
+import { useFloorPaseo } from "./use-floor.js";
 import { TextInput } from "./text.js";
 import {
   APPEARANCE_KEY,
@@ -29,7 +29,7 @@ export function AppearanceEditor({
   styles: OfficeStyles;
   close(): void;
 }) {
-  const paseo = usePaseo();
+  const paseo = useFloorPaseo();
   const [draft, setDraft] = useState<Appearance>(agent.appearance ?? {});
   const modalChange = useCallback(
     (open: boolean) => {

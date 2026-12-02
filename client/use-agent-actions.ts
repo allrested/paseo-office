@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePaseo } from "@getpaseo/plugin/client";
+import { useFloorPaseo } from "./use-floor.js";
 import { extra } from "../shared/host-extras.js";
 import type { AskResponse } from "./ask-form.js";
 import type { SessionCommand } from "./session-extras.js";
@@ -32,7 +32,7 @@ export interface AgentActions {
 }
 
 export function useAgentActions(): AgentActions {
-  const paseo = usePaseo();
+  const paseo = useFloorPaseo();
   return useMemo((): AgentActions => {
     // `agents.ref` sends nothing, so a made-up id is enough to ask whether the handle can cancel.
     const canCancel = extra(paseo.agents.ref("probe"), "cancel") !== null;

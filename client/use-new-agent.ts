@@ -1,6 +1,7 @@
 import { APPEARANCE_KEY, savedAppearance } from "../shared/appearance.js";
 import { useCallback, useEffect, useState } from "react";
-import { usePaseo, useSettings, type PluginPaseoApi } from "@getpaseo/plugin/client";
+import { useSettings, type PluginPaseoApi } from "@getpaseo/plugin/client";
+import { useFloorPaseo } from "./use-floor.js";
 import { officeDeviceSettings } from "../shared/settings.js";
 import { failureText } from "./action-button.js";
 import {
@@ -84,7 +85,7 @@ interface NewAgentInput {
  * outlives the form.
  */
 export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
-  const paseo = usePaseo();
+  const paseo = useFloorPaseo();
   const device = useSettings(officeDeviceSettings);
   const [loaded, setLoaded] = useState(LOADING);
   const [attempt, setAttempt] = useState(0);

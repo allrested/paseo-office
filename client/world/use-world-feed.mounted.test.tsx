@@ -9,6 +9,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OfficeAgent } from "../../shared/contracts.js";
 import { buildOfficeModel, type OfficeModel } from "../../shared/model.js";
+import { FloorShownProvider } from "../use-floor.js";
 import { useWorldFeed, type WorldFeedInput } from "./use-world-feed.js";
 import type { WorldApi } from "./world-api.js";
 
@@ -238,6 +239,65 @@ test("the plan's desks decide who is seated, and the note says who has none", as
   );
   expect(seated(headquarters.calls)).toBe(44);
   expect(note).toBe("1 agent has no desk on this floor. The list shows everyone.");
+});
+
+const FLOORS = {
+  own: { host: null, number: 1, label: "workstation", count: 2 },
+  other: { host: "build-box", number: 2, label: "build-box", count: 2 },
+};
+const floorOf = (host: string | null) => (host === null ? FLOORS.own : FLOORS.other);
+
+test("another host's floor empties the scene at once and seats its people when they are known", async () => {
+  const { api, calls } = fakeScene();
+  const sent = () => calls.filter((call) => /^(changeFloor|setSessions):/.test(call));
+  const on = (host: string | null, model: OfficeModel) => (
+    <FloorShownProvider value={floorOf(host)}>
+      <Probe api={api} feed={input({ model })} />
+    </FloorShownProvider>
+  );
+  await act(async () => root.render(on(null, crowd(2))));
+  calls.length = 0;
+  // The other host has not answered yet: nobody is seated, and nobody walks in from the lift.
+  await act(async () => root.render(on("build-box", MODEL)));
+  const up = { from: 1, to: 2, count: 2, title: "Floor 2", name: "build-box" };
+  expect(sent()).toEqual([`changeFloor:[${JSON.stringify(up)}]`]);
+  // Not answered yet is not "no agents": nothing is said over the glass.
+  expect(note).toBeNull();
+  await act(async () => root.render(on("build-box", crowd(1))));
+  expect(sent()).toHaveLength(2);
+  expect(sent()[1]).toMatch(/^setSessions:\[\[\{"id":"1"/);
+  // Its people changing is the same floor: nobody is cleared again.
+  await act(async () => root.render(on("build-box", crowd(2))));
+  await act(async () => root.render(on("build-box", MODEL)));
+  expect(sent().filter((call) => call.startsWith("changeFloor"))).toHaveLength(1);
+  expect(sent().at(-1)).toBe("setSessions:[[]]");
+  // Back down: the office's own people are known, so its list follows the change at once, even empty.
+  calls.length = 0;
+  await act(async () => root.render(on(null, MODEL)));
+  const down = { from: 2, to: 1, count: 2, title: "Floor 1", name: "workstation" };
+  expect(sent()).toEqual([`changeFloor:[${JSON.stringify(down)}]`, "setSessions:[[]]"]);
+});
+
+/** A scene of before the change of floor: the calls the feed makes, and clearSessions recorded. */
+function sceneWithoutFloors(calls: string[]): WorldApi {
+  const quiet = ["setTheme", "setSessions", "setBoardRows", "setMachine", "select", "event"];
+  return {
+    ...Object.fromEntries(quiet.map((name) => [name, () => undefined])),
+    clearSessions: () => calls.push("clearSessions"),
+  } as unknown as WorldApi;
+}
+
+test("a scene with no change of floor has its people gone at once", async () => {
+  const calls: string[] = [];
+  const old = sceneWithoutFloors(calls);
+  const on = (host: string | null) => (
+    <FloorShownProvider value={floorOf(host)}>
+      <Probe api={old} feed={input()} />
+    </FloorShownProvider>
+  );
+  await act(async () => root.render(on(null)));
+  await act(async () => root.render(on("build-box")));
+  expect(calls).toEqual(["clearSessions"]);
 });
 
 test("weather follows the host after seating the people", async () => {

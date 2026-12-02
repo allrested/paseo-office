@@ -130,8 +130,18 @@ const DEVICE: SettingsState<typeof officeDeviceSettings.schema> = {
 // Undo last turn asks the host over an RPC these tests do not have; its own test mounts it.
 vi.mock("./undo-turn.js", () => ({ UndoTurn: () => null }));
 
+/** The hosts the app lists; a test adds another to have a second floor. */
+let HOSTS: { serverId: string; label: string; status: "online" | "offline" }[] = [];
+/** Another host's API, as the app lends it; none unless a test has a second floor. */
+let otherHost: (serverId: string) => unknown = (serverId) => {
+  throw new Error(`no client for ${serverId}`);
+};
+
 vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@getpaseo/plugin/client")>()),
+  // The app supplies the hosts at run time; here it has the office's own only.
+  useHosts: () => HOSTS,
+  getPaseoClient: (serverId: string) => otherHost(serverId),
   // The device's view is the test's; the host's settings are the schema's defaults.
   useSettings: (settings: { id: string }) => {
     if (settings.id === "office-device") {
@@ -323,6 +333,7 @@ beforeEach(() => {
   floor.props = null;
   view = "list";
   subscriptionStatus = "live";
+  HOSTS = [];
   deliver = null;
   settingsWay = true;
   settingsOpened = 0;
@@ -352,6 +363,143 @@ test("the page has no settings: no switch and no field", async () => {
   expect(container.querySelector('[role="switch"]')).toBeNull();
   // The list view's agent search is the page's own field, not a setting.
   expect(container.querySelector("input:not(#office-list-search)")).toBeNull();
+});
+
+/** A host that lists one agent in one workspace, and counts the lists it was asked for. */
+function hostWith(agent: { id: string; title: string }) {
+  const asked: string[] = [];
+  const released: string[] = [];
+  const listed = (list: string, entries: unknown[]) => ({
+    subscription: {
+      subscribe: (observer: { snapshot(snapshot: { entries: unknown[] }): void }) => {
+        observer.snapshot({ entries });
+        return () => undefined;
+      },
+      release: async () => void released.push(list),
+    },
+  });
+  const api = {
+    agents: {
+      // The surface asks a handle what it can do before any agent is opened; a session reads it.
+      ref: () => ({
+        timeline: {
+          subscribe: () => Object.assign(() => undefined, { ready: Promise.resolve() }),
+          refetch: async () => ({
+            entries: [],
+            startCursor: null,
+            hasOlder: false,
+            staleCursor: false,
+            error: null,
+          }),
+        },
+      }),
+      list: async () => {
+        asked.push("agents");
+        return listed("agents", [
+          {
+            agent: {
+              ...agent,
+              provider: "claude",
+              model: null,
+              status: "idle",
+              workspaceId: "wb",
+              createdAt: "2026-12-01T08:00:00.000Z",
+              pendingPermissions: [],
+            },
+          },
+        ]);
+      },
+    },
+    workspaces: {
+      list: async () => {
+        asked.push("workspaces");
+        return listed("workspaces", [{ id: "wb", name: "build", projectDisplayName: "shop" }]);
+      },
+    },
+  };
+  return { api, asked, released };
+}
+
+test("one host draws no floors; a second host is a second floor with its own agents", async () => {
+  compact = false;
+  await mount();
+  await seeAda();
+  expect(labelled("Floors")).toBeNull();
+  expect(container.textContent).toContain("Ada");
+
+  const other = hostWith({ id: "b1", title: "Grace" });
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+    { serverId: "h3", label: "pi", status: "offline" },
+  ];
+  await mount();
+  expect(labelled("Floors")).not.toBeNull();
+  // A host the app has lost is listed and cannot be opened.
+  expect(labelled("Floor 3 · pi, offline")?.getAttribute("aria-disabled")).toBe("true");
+  expect(other.asked).toEqual([]);
+  const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
+  expect(tab("Activity")).not.toBeNull();
+  expect(tab("Chat")).not.toBeNull();
+
+  await press("Floor 2 · build-box");
+  await act(async () => undefined);
+  expect(other.asked).toEqual(["agents", "workspaces"]);
+  expect(container.textContent).toContain("Grace");
+  expect(container.textContent).not.toContain("Ada");
+  expect(container.textContent).toContain("belong to each host's own office");
+  // The feed and the chat are this host's: neither is offered on the other host's floor.
+  expect(tab("Activity")).toBeNull();
+  expect(tab("Chat")).toBeNull();
+  expect(tab("Sessions")?.getAttribute("aria-selected")).toBe("true");
+
+  // A session opened on that floor is closed with it: floor 1 has no such agent.
+  await openSessionOf("Grace");
+  expect(container.querySelector('[role="tab"][aria-label="Grace"]')).not.toBeNull();
+
+  // Back on the office's own floor: its agents again, and the other host's lists let go.
+  await press("Floor 1 · Host");
+  await act(async () => undefined);
+  expect(container.querySelector('[role="tab"][aria-label="Grace"]')).toBeNull();
+  expect(container.textContent).not.toContain("does not list this agent");
+  await act(async () => undefined);
+  expect(container.textContent).toContain("Ada");
+  expect(container.textContent).not.toContain("Grace");
+  expect(tab("Activity")).not.toBeNull();
+  expect(tab("Chat")).not.toBeNull();
+  expect(other.released.toSorted()).toEqual(["agents", "workspaces"]);
+});
+
+test("docked, another host's floor shows no feed, no Team chat and no Activity icon", async () => {
+  compact = false;
+  const other = hostWith({ id: "b1", title: "Grace" });
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+  ];
+  await mount({ layout: "fullscreen" });
+  await sizeSurface(1440);
+  await seeAda();
+  const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
+  expect(tab("Activity")).not.toBeNull();
+  expect(labelled("Team chat")).not.toBeNull();
+  expect(container.textContent).toContain("Commands");
+
+  await press("Floor 2 · build-box");
+  await act(async () => undefined);
+  expect(container.textContent).toContain("Grace");
+  expect(tab("Activity")).toBeNull();
+  expect(labelled("Team chat")).toBeNull();
+  // The column, on the feed before, has nothing of this host's to show: Attention instead.
+  expect(container.textContent).toContain("Nothing needs you.");
+  expect(container.textContent).not.toContain("Commands");
+
+  await press("Floor 1 · Host");
+  await act(async () => undefined);
+  expect(tab("Activity")).not.toBeNull();
+  expect(labelled("Team chat")).not.toBeNull();
 });
 
 test("Duty board is offered once the host has sent its duty list, not before", async () => {
