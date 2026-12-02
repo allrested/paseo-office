@@ -2042,6 +2042,26 @@ function useShownOffice() {
   return { office, floorHost, floorLive, live: floorLive && away === null };
 }
 
+/**
+ * A session open on the floor left names an agent the floor shown has not: every one is closed.
+ * One at a time, each from the state the last close left, because a close reads the tabs it was
+ * made with.
+ */
+function useFloorChangeClosesSessions(column: ColumnState, floorHost: string | null): void {
+  const { sessions, closeSession } = column;
+  const shown = useRef(floorHost);
+  const closing = useRef(false);
+  useEffect(() => {
+    if (shown.current !== floorHost) {
+      shown.current = floorHost;
+      closing.current = true;
+    }
+    if (!closing.current) return;
+    if (sessions.length === 0) closing.current = false;
+    else closeSession(sessions[0]);
+  }, [floorHost, sessions, closeSession]);
+}
+
 function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice }) {
   const { layout, navigation, onOpenSettings, floors } = props;
   const focusRoomId = "workspaceId" in props ? props.workspaceId : null;
@@ -2086,6 +2106,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     full.active,
   );
   const column = useOfficeColumn(compact, full.integrated, openTeam);
+  useFloorChangeClosesSessions(column, floorHost);
   const machine = useMemo(() => namedMachine(reading, model.agents), [reading, model.agents]);
   const rooms = useMemo(
     () => orderRoomsForFocus(model.rooms, focusRoomId),

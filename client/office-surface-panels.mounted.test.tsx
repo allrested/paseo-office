@@ -380,8 +380,19 @@ function hostWith(agent: { id: string; title: string }) {
   });
   const api = {
     agents: {
-      // The surface asks a handle what it can do before any agent is opened.
-      ref: () => ({}),
+      // The surface asks a handle what it can do before any agent is opened; a session reads it.
+      ref: () => ({
+        timeline: {
+          subscribe: () => Object.assign(() => undefined, { ready: Promise.resolve() }),
+          refetch: async () => ({
+            entries: [],
+            startCursor: null,
+            hasOlder: false,
+            staleCursor: false,
+            error: null,
+          }),
+        },
+      }),
       list: async () => {
         asked.push("agents");
         return listed("agents", [
@@ -410,6 +421,7 @@ function hostWith(agent: { id: string; title: string }) {
 }
 
 test("one host draws no floors; a second host is a second floor with its own agents", async () => {
+  compact = false;
   await mount();
   await seeAda();
   expect(labelled("Floors")).toBeNull();
@@ -435,8 +447,15 @@ test("one host draws no floors; a second host is a second floor with its own age
   expect(container.textContent).not.toContain("Ada");
   expect(container.textContent).toContain("belong to each host's own office");
 
+  // A session opened on that floor is closed with it: floor 1 has no such agent.
+  await openSessionOf("Grace");
+  expect(container.querySelector('[role="tab"][aria-label="Grace"]')).not.toBeNull();
+
   // Back on the office's own floor: its agents again, and the other host's lists let go.
   await press("Floor 1 · Host");
+  await act(async () => undefined);
+  expect(container.querySelector('[role="tab"][aria-label="Grace"]')).toBeNull();
+  expect(container.textContent).not.toContain("does not list this agent");
   await act(async () => undefined);
   expect(container.textContent).toContain("Ada");
   expect(container.textContent).not.toContain("Grace");

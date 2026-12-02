@@ -51,9 +51,11 @@ export function useFloors(home: { id: string; label: string }): FloorChoice {
 
 const CONNECTING: PluginSubscriptionState = { status: "connecting" };
 const LIVE: PluginSubscriptionState = { status: "live" };
+// Loaded and empty while the host is asked: the floor stays drawn, so the 3D scene is not built
+// again; the people of the floor left walk out and the other floor's walk in.
 const WAITING: OfficeState = {
   state: EMPTY_OFFICE,
-  loaded: false,
+  loaded: true,
   subscription: CONNECTING,
   chat: null,
 };
