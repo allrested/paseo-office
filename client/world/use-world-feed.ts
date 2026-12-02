@@ -234,7 +234,10 @@ export function useWorldFeed(
       api === null
         ? null
         : [
-            floorNote(model.agents.size, people.overflow, model.replayed === true),
+            // Another host's floor with nobody on it is as likely not answered yet as empty: no note says "no agents".
+            floor !== null && model.agents.size === 0
+              ? null
+              : floorNote(model.agents.size, people.overflow, model.replayed === true),
             streetNote ? "The street's cars could not be loaded." : null,
           ]
             .filter(Boolean)

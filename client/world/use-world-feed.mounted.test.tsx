@@ -261,6 +261,8 @@ test("another host's floor empties the scene at once and seats its people when t
   await act(async () => root.render(on("build-box", MODEL)));
   const up = { from: 1, to: 2, count: 2, title: "Floor 2", name: "build-box" };
   expect(sent()).toEqual([`changeFloor:[${JSON.stringify(up)}]`]);
+  // Not answered yet is not "no agents": nothing is said over the glass.
+  expect(note).toBeNull();
   await act(async () => root.render(on("build-box", crowd(1))));
   expect(sent()).toHaveLength(2);
   expect(sent()[1]).toMatch(/^setSessions:\[\[\{"id":"1"/);

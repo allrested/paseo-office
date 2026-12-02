@@ -71,6 +71,7 @@ export function showOnPage(step, change) {
     pane = document.createElement('div'); pane.className = 'floor-glass'; pane.setAttribute('aria-hidden', 'true');
     pane.innerHTML = '<div class="floor-card"><div class="floor-stack"></div><div class="floor-name"><b></b><span></span></div></div>';
     wrap.append(pane);
+    void pane.offsetWidth;   // (drawn clear once, so the first change fades the glass in as the later ones do)
   }
   if (step === 'shutting' || step === 'shut') {
     const stack = pane.querySelector('.floor-stack');
