@@ -249,6 +249,11 @@ export interface WorldApi {
   stop(): void;
   setTheme(theme: { dark: boolean; colors: WorldColors }): void;
   setSessions(sessions: readonly WorldSession[]): void;
+  /**
+   * Everyone out at once, with no walk to the lift: another office is shown in this scene. The
+   * list after it is seated at once, as the first was.
+   */
+  clearSessions?(): void;
   event(event: WorldEvent): void;
   select(agentId: string | null): void;
   focusProject(project: string): void;

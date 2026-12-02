@@ -170,7 +170,10 @@ change. The same views draw it, the 3D floor too. Opening an agent, answering a 
 replying and renaming go to the host that owns the agent, and **Open in workspace** opens the
 app on that host. What this host's server keeps is not shown there: boards, the lobby, team
 chat, activity lines and checklists, roster names, cost and the Host card. Those belong to each
-host's own office, opened on that host. The floor chosen is the device's, and is the office's
+host's own office, opened on that host. So the Activity and Chat tabs, the Team chat button and
+the host's RAM button are not drawn on another host's floor, and the column shows that floor's
+sessions. On the 3D floor a change of floor empties the desks at once and seats the people of
+the floor chosen where they sit, with nobody walking to or from the lift. The floor chosen is the device's, and is the office's
 own again each time the office is opened.
 
 ## Views

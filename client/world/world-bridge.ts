@@ -120,6 +120,7 @@ export function createWorldBridge(
     },
     setTheme: sender("setTheme"),
     setSessions: sender("setSessions"),
+    clearSessions: sender("clearSessions"),
     event: sender("event"),
     select: sender("select"),
     focusProject: sender("focusProject"),

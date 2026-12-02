@@ -7,10 +7,12 @@ import {
   COLUMN_TABS,
   clampColumn,
   countLabel,
+  homeOnly,
   type ColumnTab,
   type ColumnView,
 } from "./column-model.js";
 import { useTabReveal } from "./tab-reveal.js";
+import { useFloorHost } from "./use-floor.js";
 import type { OfficeStyles } from "./styles.js";
 import { useT } from "./ui-language.js";
 import type { ColumnState } from "./use-column.js";
@@ -212,6 +214,7 @@ export function ColumnTabs({
   styles,
 }: ColumnTabsProps) {
   const t = useT();
+  const away = useFloorHost() !== null;
   const tab = view?.kind === "tab" ? view.tab : null;
   const reveal = useTabReveal(view?.kind === "session" ? view.agentId : null);
   const list = (
@@ -225,6 +228,8 @@ export function ColumnTabs({
         if (hideSessions && (each.tab === "sessions" || each.tab === "chat")) return null;
         // There the header has Attention and Activity as its own icons: the column lists sessions only.
         if (hideFixed) return null;
+        // Another host's floor: the feed and the chat are this host's, so neither is offered there.
+        if (away && homeOnly(each.tab)) return null;
         let count: string | null = null;
         let countNote = "new";
         if (each.tab === "attention") count = badges.attention;

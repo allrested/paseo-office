@@ -8,6 +8,11 @@ export const COLUMN_TABS: readonly { tab: ColumnTab; label: string; icon: string
   { tab: "chat", label: "Chat", icon: "MessageCircle" },
 ];
 
+/** The tabs whose content is the office's own host's: not offered on another host's floor. */
+export function homeOnly(tab: ColumnTab): boolean {
+  return tab === "activity" || tab === "chat";
+}
+
 export const COLUMN_MIN = 280;
 export const COLUMN_MAX = 560;
 export const COLUMN_DEFAULT = 360;

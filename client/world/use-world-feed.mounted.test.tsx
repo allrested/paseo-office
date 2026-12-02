@@ -9,6 +9,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OfficeAgent } from "../../shared/contracts.js";
 import { buildOfficeModel, type OfficeModel } from "../../shared/model.js";
+import { FloorHostProvider } from "../use-floor.js";
 import { useWorldFeed, type WorldFeedInput } from "./use-world-feed.js";
 import type { WorldApi } from "./world-api.js";
 
@@ -238,6 +239,29 @@ test("the plan's desks decide who is seated, and the note says who has none", as
   );
   expect(seated(headquarters.calls)).toBe(44);
   expect(note).toBe("1 agent has no desk on this floor. The list shows everyone.");
+});
+
+test("another host's floor empties the scene at once and seats its people when they are known", async () => {
+  const { api, calls } = fakeScene();
+  const sent = () => calls.filter((call) => /^(clear|set)Sessions:/.test(call));
+  const on = (host: string | null, model: OfficeModel) => (
+    <FloorHostProvider value={host}>
+      <Probe api={api} feed={input({ model })} />
+    </FloorHostProvider>
+  );
+  await act(async () => root.render(on(null, crowd(2))));
+  calls.length = 0;
+  // The other host has not answered yet: nobody is seated, and nobody walks in from the lift.
+  await act(async () => root.render(on("build-box", MODEL)));
+  expect(sent()).toEqual(["clearSessions:[]"]);
+  await act(async () => root.render(on("build-box", crowd(1))));
+  expect(sent()).toHaveLength(2);
+  expect(sent()[1]).toMatch(/^setSessions:\[\[\{"id":"1"/);
+  // Its people changing is the same floor: nobody is cleared again.
+  await act(async () => root.render(on("build-box", crowd(2))));
+  await act(async () => root.render(on("build-box", MODEL)));
+  expect(sent().filter((call) => call.startsWith("clear"))).toHaveLength(1);
+  expect(sent().at(-1)).toBe("setSessions:[[]]");
 });
 
 test("weather follows the host after seating the people", async () => {

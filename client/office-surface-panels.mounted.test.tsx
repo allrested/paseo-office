@@ -439,6 +439,9 @@ test("one host draws no floors; a second host is a second floor with its own age
   // A host the app has lost is listed and cannot be opened.
   expect(labelled("Floor 3 · pi, offline")?.getAttribute("aria-disabled")).toBe("true");
   expect(other.asked).toEqual([]);
+  const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
+  expect(tab("Activity")).not.toBeNull();
+  expect(tab("Chat")).not.toBeNull();
 
   await press("Floor 2 · build-box");
   await act(async () => undefined);
@@ -446,6 +449,10 @@ test("one host draws no floors; a second host is a second floor with its own age
   expect(container.textContent).toContain("Grace");
   expect(container.textContent).not.toContain("Ada");
   expect(container.textContent).toContain("belong to each host's own office");
+  // The feed and the chat are this host's: neither is offered on the other host's floor.
+  expect(tab("Activity")).toBeNull();
+  expect(tab("Chat")).toBeNull();
+  expect(tab("Sessions")?.getAttribute("aria-selected")).toBe("true");
 
   // A session opened on that floor is closed with it: floor 1 has no such agent.
   await openSessionOf("Grace");
@@ -459,6 +466,8 @@ test("one host draws no floors; a second host is a second floor with its own age
   await act(async () => undefined);
   expect(container.textContent).toContain("Ada");
   expect(container.textContent).not.toContain("Grace");
+  expect(tab("Activity")).not.toBeNull();
+  expect(tab("Chat")).not.toBeNull();
   expect(other.released.toSorted()).toEqual(["agents", "workspaces"]);
 });
 

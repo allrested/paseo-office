@@ -478,6 +478,18 @@ const api = {
     state.boardDirty = true;
   },
   /**
+   * Everyone out at once, with no walk to the lift and no line in the door's log: the host is
+   * about to show another office in this scene (another host's floor). The list after it is
+   * seated at once, as the first was.
+   */
+  clearSessions() {
+    if (!started) return;
+    live.clearSessions();
+    outsideOffice.clear();
+    seated = false;
+    state.boardDirty = true;
+  },
+  /**
    * Something a session did: { sess, type }, `type` a key of upstream's ACT table. No text comes with it. A `deploy` is
    * a deploy that succeeded; a `fail` with `of: 'deploy'` is one that failed.
    */

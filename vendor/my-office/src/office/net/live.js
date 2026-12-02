@@ -136,6 +136,12 @@ export function removeSession(id) {
   if (state.selectedId === id) closeSession();
   queueUi();
 }
+/* PASEO: everyone out at once, nobody walks to the lift: the host shows another office in this scene
+   (paseo-entry.js clearSessions). Whoever was already on the way out goes with them. */
+export function clearSessions() {
+  for (const id of [...sessions.keys()]) removeSession(id);
+  for (const w of [...leaving]) { w.leaving = true; w.remove(); leavingIds.delete(w.id); }
+}
 
 /* each area's carpet: a border in the project's colour round its desks, on the pod's grey tiles (none for a
    department room, which has its own door plaque) */

@@ -55,6 +55,7 @@ import {
   COLUMN_MIN,
   FLOOR_MIN,
   countLabel,
+  homeOnly,
   type ColumnTab,
   type ColumnView,
 } from "./column-model.js";
@@ -946,7 +947,8 @@ interface ViewControlsProps {
   /** The device refused to store a press on the 3D floor's Sound button. */
   soundUnsaved: boolean;
   toolbarLabels: boolean;
-  onTeam(): void;
+  /** Opens the team chat; absent on another host's floor, where the button is not drawn. */
+  onTeam: (() => void) | undefined;
   machine: Machine | null;
   onMachine?: () => void;
   shortcuts?: readonly Shortcut[];
@@ -1118,7 +1120,7 @@ function ViewControls({
       {sidebars && onMachine && (
         <HostResourceButton machine={machine} onOpen={onMachine} styles={styles} />
       )}
-      {sidebars && (
+      {sidebars && onTeam && (
         <PanelButton
           label="Team chat"
           caption={toolbarLabels ? "Team chat" : undefined}
@@ -1386,23 +1388,40 @@ function useColumnContent({
  * dismissing the sheet leaves an open session open. A row press must not leave the agent's card
  * under the sheet, so the sheet closes first; a session opens in the sheet.
  */
-function useOfficeColumn(compact: boolean, integrated: boolean, openChat: () => void): ColumnState {
+function useOfficeColumn(
+  compact: boolean,
+  integrated: boolean,
+  openChat: () => void,
+  away: boolean,
+): ColumnState {
   const column = useColumn(compact);
   const { show, view } = column;
   return useMemo(
     () => ({
       ...column,
-      view:
-        integrated && view.kind === "tab" && view.tab === "chat"
-          ? { kind: "tab", tab: "activity" }
-          : view,
+      view: columnViewOn(view, integrated, away),
       show(tab) {
-        if (integrated && tab === "chat") openChat();
+        // Another host's floor has no feed and no chat of its own: its sessions instead.
+        if (away && homeOnly(tab)) show(integrated ? "attention" : "sessions");
+        else if (integrated && tab === "chat") openChat();
         else show(tab);
       },
     }),
-    [column, view, show, integrated, openChat],
+    [column, view, show, integrated, openChat, away],
   );
+}
+
+/**
+ * The view the column draws. The fullscreen layout has the chat in its own window, so its column
+ * shows the feed for it. On another host's floor the feed and the chat, both this host's, give
+ * way to that floor's sessions; in fullscreen, where Sessions has its own rail, to Attention.
+ */
+function columnViewOn(view: ColumnView, integrated: boolean, away: boolean): ColumnView {
+  if (view.kind !== "tab") return view;
+  if (away && homeOnly(view.tab))
+    return { kind: "tab", tab: integrated ? "attention" : "sessions" };
+  if (integrated && view.tab === "chat") return { kind: "tab", tab: "activity" };
+  return view;
 }
 
 function useColumnSheet(
@@ -2043,6 +2062,18 @@ function useShownOffice() {
 }
 
 /**
+ * The team chat's window. The chat is this host's: on another host's floor the window is shut
+ * and `onTeam`, the toolbar's button, is absent.
+ */
+function useTeamWindow(floorHost: string | null) {
+  const [open, setOpen] = useState(false);
+  const openTeam = useCallback(() => setOpen((value) => !value), []);
+  const closeTeam = useCallback(() => setOpen(false), []);
+  const home = floorHost === null;
+  return { teamOpen: open && home, openTeam, closeTeam, onTeam: home ? openTeam : undefined };
+}
+
+/**
  * A session open on the floor left names an agent the floor shown has not: every one is closed.
  * One at a time, each from the state the last close left, because a close reads the tabs it was
  * made with.
@@ -2093,9 +2124,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     full.integrated || viewChoice.choice === "3d",
     onOpenSettings,
   );
-  const [teamOpen, setTeamOpen] = useState(false);
-  const openTeam = useCallback(() => setTeamOpen((value) => !value), []);
-  const closeTeam = useCallback(() => setTeamOpen(false), []);
+  const { teamOpen, openTeam, closeTeam, onTeam } = useTeamWindow(floorHost);
   // One Sound switch for the floor: the 3D office follows it, and the corner shows a refused save.
   const street = useOfficeScene(layout);
   const sound = useSoundSwitch();
@@ -2105,9 +2134,13 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     styles,
     full.active,
   );
-  const column = useOfficeColumn(compact, full.integrated, openTeam);
+  const column = useOfficeColumn(compact, full.integrated, openTeam, floorHost !== null);
   useFloorChangeClosesSessions(column, floorHost);
-  const machine = useMemo(() => namedMachine(reading, model.agents), [reading, model.agents]);
+  // The readings are this host's: another host's floor has no RAM button and an unlit server room.
+  const machine = useMemo(
+    () => (floorHost === null ? namedMachine(reading, model.agents) : null),
+    [reading, model.agents, floorHost],
+  );
   const rooms = useMemo(
     () => orderRoomsForFocus(model.rooms, focusRoomId),
     [model.rooms, focusRoomId],
@@ -2371,7 +2404,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
       viewChoice={viewChoice}
       soundUnsaved={sound.unsaved}
       toolbarLabels={surfaceWidth >= 1100}
-      onTeam={openTeam}
+      onTeam={onTeam}
       machine={machine}
       onMachine={hostEntry?.onOpen}
       shortcuts={shortcuts}
