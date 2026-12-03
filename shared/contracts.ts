@@ -35,6 +35,18 @@ export const OfficePermissionSchema = z.object({
   title: z.string(),
   /** What is asked beyond the title (the command, the file); absent when there is nothing more. */
   detail: z.string().optional(),
+  /**
+   * Why its command deserves a second look, as upstream's key (shared/permission-answer.ts);
+   * absent for a command that does not, and for a request that is no command.
+   */
+  risk: z.string().optional(),
+  /**
+   * Present where the request can be allowed from now on: the rules that would save, as the
+   * provider writes them, and where it saves them (shared/permission-answer.ts). Neither for a
+   * provider's own choice that lasts, whose reach is the provider's to decide. Absent where the
+   * provider offers nothing that lasts, and for a risky command.
+   */
+  always: z.object({ rule: z.string().optional(), where: z.string().optional() }).optional(),
 });
 export type OfficePermission = z.output<typeof OfficePermissionSchema>;
 

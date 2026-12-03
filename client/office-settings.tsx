@@ -1,6 +1,7 @@
 import { OfficeBrandContext } from "./office-brand-context.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { useDeviceSwitch } from "./use-device-switch.js";
 import { Text } from "./text.js";
 import { OfficeModal } from "./office-modal.js";
 import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
@@ -76,6 +77,8 @@ function OfficeSettingsFields({
   bounded,
 }: FieldsProps) {
   const language = useMemo(() => <LanguageSetting styles={styles} />, [styles]);
+  // Y, N and A answer the first request on screen (client/answer-keys.ts); on unless turned off.
+  const answerKeys = useDeviceSwitch("answerKeys", true);
   // Frozen data says nothing of the wakes: the switch is then not usable.
   const live = office.subscription.status !== "error" && office.subscription.status !== "closed";
   const rosterHolders = useMemo(() => holdersOf(office.state.agents), [office.state.agents]);
@@ -90,7 +93,8 @@ function OfficeSettingsFields({
         styles={styles}
         deviceProblem={
           deviceProblemOf(view.unsaved, sound.unsaved) ??
-          (street.unsaved ? "Unable to save the scene on this device." : null)
+          (street.unsaved ? "Unable to save the scene on this device." : null) ??
+          (answerKeys.unsaved ? "Unable to save the answer keys on this device." : null)
         }
         scheduleError={office.state.notes?.scheduleError ?? null}
         weather={office.state.weather}
@@ -110,6 +114,14 @@ function OfficeSettingsFields({
               styles={styles}
             />
             <LabeledSwitch label="Sound" value={sound.on} onChange={sound.set} styles={styles} />
+            {Platform.OS === "web" ? (
+              <LabeledSwitch
+                label="Answer keys (Y, N, A)"
+                value={answerKeys.on}
+                onChange={answerKeys.set}
+                styles={styles}
+              />
+            ) : null}
           </View>
         </>
       </HostSwitches>

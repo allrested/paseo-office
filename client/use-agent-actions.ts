@@ -3,6 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useFloorHost, useFloorPaseo } from "./use-floor.js";
 import { sessionUploadRpc, type ChatImage, type SentUpload } from "../shared/contracts.js";
 import { extra } from "../shared/host-extras.js";
+import { alwaysAnswer } from "../shared/permission-answer.js";
 import type { AskResponse } from "./ask-form.js";
 import type { SessionCommand } from "./session-extras.js";
 
@@ -40,6 +41,12 @@ export interface AgentActions {
   pending?(agentId: string, requestId: string): Promise<unknown>;
   /** Answers a plan or a question with more than yes or no. */
   answer?(agentId: string, requestId: string, response: AskResponse): Promise<void>;
+  /**
+   * Allows a request and the same from now on, with the provider's own rule or choice. Rejects
+   * where the agent no longer waits on it or it no longer offers that. Absent where requests
+   * cannot be read.
+   */
+  always?(agentId: string, requestId: string): Promise<void>;
   /** The slash commands and skills the running session lists. Absent where they cannot be read. */
   commands?(agentId: string): Promise<SessionCommand[]>;
   /** The session's own options and how its provider wants them drawn; null for an agent that is gone. */
@@ -76,6 +83,15 @@ export function useAgentActions(): AgentActions {
       },
       answer: (agentId, requestId, response) =>
         paseo.agents.ref(agentId).respondToPermission({ requestId, response }),
+      always: async (agentId, requestId) => {
+        const result = await paseo.agents.ref(agentId).refresh();
+        const request = result?.agent.pendingPermissions.find((one) => one.id === requestId);
+        const always = request === undefined ? null : alwaysAnswer(request);
+        if (always === null) throw new Error("the request no longer offers it");
+        await paseo.agents
+          .ref(agentId)
+          .respondToPermission({ requestId, response: always.response });
+      },
       commands: async (agentId) => {
         const { commands, error } = await paseo.agents.ref(agentId).commands();
         if (error !== null && commands.length === 0) throw new Error(error);

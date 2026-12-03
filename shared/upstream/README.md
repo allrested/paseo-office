@@ -1,1 +1,1 @@
-The team chat engine, prompt coach and English chat strings come from my-office under its [MIT licence](../../vendor/my-office/LICENSE). The adjacent `.d.ts` files describe the APIs the plugin uses. [Import details](../../vendor/SOURCES.md)
+The team chat engine, prompt coach, risky-command patterns and English chat strings come from my-office under its [MIT licence](../../vendor/my-office/LICENSE). The adjacent `.d.ts` files describe the APIs the plugin uses. [Import details](../../vendor/SOURCES.md)

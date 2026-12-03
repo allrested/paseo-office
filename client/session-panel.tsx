@@ -264,6 +264,7 @@ function Asks({ agent, actions, canOpenWorkspace, styles }: AsksProps) {
         permission={permission}
         actions={actions}
         styles={styles}
+        front
       />
     ) : (
       <AskCard

@@ -388,6 +388,10 @@
       "to": "shared/upstream/prompt-coach.js",
       "sha256": "8188319864097b688ae26df18bd2d63700037937680a6cab54a711e0b565f3a0"
     },
+    "shared/danger.js": {
+      "to": "shared/upstream/danger.js",
+      "sha256": "dcd42b6815436b942af91fc2a000c29eb7599536c720fa8dcba696a7bc588ee2"
+    },
     "i18n/locales/en/chat.js": {
       "to": "shared/upstream/chat.js",
       "sha256": "225e33b5d6ee3a47dbfc65fcc99723c488ff496c8fe6a6db332e011757742b2f"

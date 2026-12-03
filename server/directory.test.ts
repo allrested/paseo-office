@@ -127,6 +127,50 @@ test("a permission says what is asked: the command, the file, the address or the
   expect(long).toBe(`${"x".repeat(299)}…`);
 });
 
+test("a risky command says why, and a request that can be allowed from now on says what that saves", () => {
+  const asked = (request: Partial<DirectoryPermissionInput>) =>
+    projectAgent(
+      agentInput({ pendingPermissions: [{ id: "r", name: "Bash", kind: "tool", ...request }] }),
+    )?.permissions[0];
+  const suggestions = [
+    {
+      type: "addRules",
+      behavior: "allow",
+      destination: "localSettings",
+      rules: [{ toolName: "Bash", ruleContent: "npm run test:*" }],
+    },
+  ];
+
+  expect(asked({ detail: { type: "shell", command: "npm run test:unit" }, suggestions })).toEqual({
+    id: "r",
+    kind: "tool",
+    title: "Bash",
+    detail: "npm run test:unit",
+    always: { rule: "Bash(npm run test:*)", where: "for this project (your machine)" },
+  });
+  // The whole command is read for the risk, not the 300 characters the card shows.
+  const risky = asked({
+    detail: { type: "shell", command: `${"x".repeat(400)} && sudo reboot` },
+    suggestions,
+  });
+  expect(risky?.risk).toBe("sudo");
+  // A risky command is never allowed from now on.
+  expect(risky).not.toHaveProperty("always");
+  // A plan or a question is answered in its own words, and has neither.
+  const plan = asked({ kind: "plan", detail: { type: "shell", command: "sudo ls" }, suggestions });
+  expect(plan).not.toHaveProperty("risk");
+  expect(plan).not.toHaveProperty("always");
+  // A provider's own choice that lasts.
+  expect(
+    asked({
+      actions: [
+        { id: "once", label: "Allow once", behavior: "allow" },
+        { id: "always", label: "Always allow", behavior: "allow" },
+      ],
+    })?.always,
+  ).toEqual({});
+});
+
 test("an idle agent carries when the host last changed it, and a busy one carries nothing", () => {
   const at = "2026-11-17T18:00:00.000Z";
   expect(projectAgent(agentInput({ updatedAt: at }))?.idleSince).toBe(at);

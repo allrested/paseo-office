@@ -16,6 +16,7 @@ import { ROSTER_MEMBER_KEY, storedRosterMark } from "./roster.js";
 import { APPEARANCE_KEY, AppearanceSchema } from "./appearance.js";
 import { storedTeamName } from "./team-name.js";
 import { NEXT_KEY, NUMBER_KEY, storedNumber } from "./subagent-names.js";
+import { type AlwaysSaves, alwaysAnswer, commandRisk } from "./permission-answer.js";
 
 // PARENT_AGENT_ID_LABEL in packages/protocol/src/agent-labels.ts. Server code may import the
 // protocol's types, not its values.
@@ -29,6 +30,10 @@ export interface DirectoryPermissionInput {
   description?: string;
   /** The fields of a ToolCallDetail that say what is asked; every variant satisfies it. */
   detail?: { type: string; command?: string; filePath?: string; url?: string; query?: string };
+  /** The provider's own rules and choices for it: whether the same can be allowed from now on. */
+  suggestions?: readonly unknown[];
+  actions?: readonly { id: string; label: string; behavior: string }[];
+  metadata?: unknown;
 }
 
 /** A command can be a script; the card shows this much of it. */
@@ -46,6 +51,17 @@ function permissionDetail(request: DirectoryPermissionInput, title: string): str
   const line = (asked ?? "").replace(/\s+/g, " ").trim();
   if (line === "" || line === title) return undefined;
   return line.length > DETAIL_MAX ? `${line.slice(0, DETAIL_MAX - 1)}…` : line;
+}
+
+/**
+ * What a tool's request says beyond what it asks: why its command deserves a second look, or what
+ * allowing it from now on would save. Never both: a risky command is allowed once at a time.
+ */
+function lasting(request: DirectoryPermissionInput): { risk?: string; always?: AlwaysSaves } {
+  const risk = commandRisk(request.detail?.command);
+  if (risk !== null) return { risk };
+  const always = alwaysAnswer(request);
+  return always === null ? {} : { always: always.saves };
 }
 
 /** The fields the office reads from an agent snapshot (AgentSnapshotPayload satisfies it). */
@@ -295,11 +311,13 @@ export function projectAgent(agent: DirectoryAgentInput): OfficeAgent | null {
     permissions: agent.pendingPermissions.map((request) => {
       const title = request.title ?? request.name;
       const detail = permissionDetail(request, title);
+      const kind = permissionKind(request.kind);
       return {
         id: request.id,
-        kind: permissionKind(request.kind),
+        kind,
         title,
         ...(detail === undefined ? {} : { detail }),
+        ...(kind === "tool" ? lasting(request) : {}),
       };
     }),
     createdAt: agent.createdAt,

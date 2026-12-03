@@ -145,3 +145,59 @@ test("a send without images asks the host for nothing", async () => {
   expect(sent).toEqual([{ text: "hi", options: { activeTurnBehavior: "steer" } }]);
   expect(keep).not.toHaveBeenCalled();
 });
+
+const RULE = {
+  type: "addRules",
+  rules: [{ toolName: "Bash", ruleContent: "npm config *" }],
+  behavior: "allow",
+  destination: "localSettings",
+};
+
+/** An agent's handle whose newest reading holds these requests; what it was answered with. */
+function waiting(pendingPermissions: unknown[]): unknown[] {
+  const answered: unknown[] = [];
+  handle = {
+    refresh: async () => ({ agent: { pendingPermissions } }),
+    respondToPermission: async (answer: unknown) => void answered.push(answer),
+  };
+  return answered;
+}
+
+test("Always allow reads the request again and answers with the provider's own rule", async () => {
+  const answered = waiting([
+    { id: "r0", name: "Read", kind: "tool" },
+    { id: "r1", name: "Bash", kind: "tool", suggestions: [RULE] },
+  ]);
+  await act(async () => root.render(<Probe />));
+  await actions?.always?.("a1", "r1");
+  expect(answered).toEqual([
+    { requestId: "r1", response: { behavior: "allow", updatedPermissions: [RULE] } },
+  ]);
+});
+
+test("Always allow answers with the provider's own choice where it has one", async () => {
+  const answered = waiting([
+    {
+      id: "r1",
+      name: "bash",
+      kind: "tool",
+      actions: [
+        { id: "once", label: "Allow once", behavior: "allow" },
+        { id: "always", label: "Always allow", behavior: "allow" },
+      ],
+    },
+  ]);
+  await act(async () => root.render(<Probe />));
+  await actions?.always?.("a1", "r1");
+  expect(answered).toEqual([
+    { requestId: "r1", response: { behavior: "allow", selectedActionId: "always" } },
+  ]);
+});
+
+test("Always allow answers nothing for a request that is gone or no longer offers it", async () => {
+  const answered = waiting([{ id: "r1", name: "Bash", kind: "tool" }]);
+  await act(async () => root.render(<Probe />));
+  await expect(actions?.always?.("a1", "r1")).rejects.toThrow("the request no longer offers it");
+  await expect(actions?.always?.("a1", "gone")).rejects.toThrow("the request no longer offers it");
+  expect(answered).toEqual([]);
+});

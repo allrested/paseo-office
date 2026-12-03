@@ -252,6 +252,10 @@ export interface OfficeStyles {
   permission: ViewStyle;
   permissionTitle: TextStyle;
   permissionDetail: TextStyle;
+  /** Why a command deserves a second look, in the danger colour. */
+  permissionRisk: TextStyle;
+  /** What "Always allow" would save. */
+  permissionNote: TextStyle;
   actions: ViewStyle;
   dot: Record<DotTone, ViewStyle>;
   /** Holds a button and the error under it. */
@@ -1233,6 +1237,8 @@ export function useOfficeStyles(
       permissionTitle: { ...base, color: colors.foreground },
       // The command or the file under the title: read before answering, so not the muted grey.
       permissionDetail: { ...small, color: colors.foreground, marginTop: -4 },
+      permissionRisk: { ...small, color: colors.statusDanger },
+      permissionNote: { ...small, color: colors.foregroundMuted },
       actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
       dot: {
         // Not the accent: on the default dark theme that is 2.8:1 against a card, dimmer than idle.
