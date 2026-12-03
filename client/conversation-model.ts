@@ -6,6 +6,7 @@ import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
  * line per tool call, and anything that went wrong.
  */
 export type ConversationRow =
+  // `imageUrls`: where the host keeps each image, a file URL or an upload's path.
   | { kind: "you"; key: string; text: string; imageUrls?: string[] }
   | { kind: "agent"; key: string; text: string }
   | { kind: "tool"; key: string; text: string; outcome?: "failed" | "canceled" }
@@ -66,16 +67,33 @@ function toolRow(key: string, item: ToolCall): Extract<ConversationRow, { kind: 
     : row;
 }
 
+/**
+ * Where the host keeps the images sent with a message. Paseo 0.18.2 and later names each upload
+ * with its path on the host (`images`); the fork's daemons before it gave file URLs
+ * (`imageUrls`). Older SDKs expose only the text.
+ */
+function sentImages(item: object): string[] {
+  const uploads = "images" in item && Array.isArray(item.images) ? item.images : [];
+  const paths = uploads
+    .map((upload: unknown) =>
+      typeof upload === "object" && upload !== null && "path" in upload ? upload.path : null,
+    )
+    .filter((path): path is string => typeof path === "string" && path.trim() !== "");
+  const urls = "imageUrls" in item && Array.isArray(item.imageUrls) ? item.imageUrls : [];
+  return [
+    ...paths,
+    ...urls.filter(
+      (url): url is string => typeof url === "string" && /^file:\/\/[^<>\s]+$/i.test(url),
+    ),
+  ];
+}
+
 function rowFor(entry: TimelineEntry): ConversationRow | null {
   const { item } = entry;
   const key = String(entry.seq);
   switch (item.type) {
     case "user_message": {
-      // Newer hosts include replayable file URLs. Older SDKs expose only the text.
-      const urls = "imageUrls" in item && Array.isArray(item.imageUrls) ? item.imageUrls : [];
-      const imageUrls = urls.filter(
-        (url): url is string => typeof url === "string" && /^file:\/\/[^<>\s]+$/i.test(url),
-      );
+      const imageUrls = sentImages(item);
       if (imageUrls.length) return { kind: "you", key, text: item.text, imageUrls };
       return item.text.trim() ? { kind: "you", key, text: item.text } : null;
     }

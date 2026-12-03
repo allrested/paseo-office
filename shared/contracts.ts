@@ -1179,10 +1179,13 @@ export const chatRpc = defineRpc({
   output: ChatResultSchema,
 });
 
-/** The daemon's copy of an image sent with a message, as a data URL; null when it cannot be read. */
+/**
+ * The daemon's copy of an image sent with a message, as a data URL; null when it cannot be read.
+ * `url` is what the message's row names: a file URL, or an upload's path on Paseo 0.18.2 and later.
+ */
 export const sentImageRpc = defineRpc({
   name: "office.session.image",
-  input: z.object({ url: z.string().max(600) }),
+  input: z.object({ url: z.string().max(2000) }),
   output: z.object({ data: z.string().nullable() }),
 });
 

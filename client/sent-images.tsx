@@ -7,7 +7,8 @@ import type { OfficeStyles } from "./styles.js";
 
 type Loaded = string | null;
 
-// A sent image's file is named by its hash, so what a URL holds never changes: one read each.
+// A sent image's file is named by its hash or kept in a folder of its own, so what a URL or a
+// path holds never changes: one read each.
 const loaded = new Map<string, Promise<Loaded>>();
 
 function useSentImage(url: string): Loaded | undefined {

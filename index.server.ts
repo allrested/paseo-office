@@ -14,6 +14,7 @@ import {
   autoStartFile,
   intakeFile,
   liftFile,
+  paseoHome,
   tenureFile,
   timelineFile,
   timelineLegacyFile,
@@ -31,7 +32,8 @@ import {
   type LifeEvent,
 } from "./shared/contracts.js";
 import { embeddedWorldWords, type WorldWords } from "./server/world-words.js";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
   PluginServerContext,
@@ -961,7 +963,13 @@ export function createOfficePlugin(
     const url = hostBrand(current.status === "ready" ? current.values : {}, deps.env)?.logoUrl;
     return url ? { url, data: await readLogo(url) } : null;
   });
-  server.handle(sentImageRpc, async ({ url }) => ({ data: await readSentImage(url) }));
+  const sentImageRoots = {
+    temp: tmpdir(),
+    uploads: join(paseoHome(deps.env, homedir()), "uploads"),
+  };
+  server.handle(sentImageRpc, async ({ url }) => ({
+    data: await readSentImage(url, sentImageRoots),
+  }));
   server.handle(worldRpc, () => guarded("world", () => deps.world.read()));
   server.handle(worldWordsRpc, (input) => guarded("words", () => deps.words.read(input.language)));
   // The readings stop with the last subscriber: nothing walks /proc while no office is open.
