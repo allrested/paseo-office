@@ -10,6 +10,8 @@ Select a row to read the conversation, reply (on the web with up to four images 
 
 Use **Team chat** to talk to the group or address one session. Use the **Lobby board** for work that an available agent can claim: a kanban of Backlog, Waiting, To do, In progress, Needs you and Done, or a list if you choose one under **Boards** in the settings. With **Agent tools** and **Wake agents** enabled, idle agents pick up unassigned tasks. A task can also go to one agent or to a team, wait until other tasks are done, or be held in the Backlog until you start it. An agent finishes a task with a result, or blocks it with what it needs from you: the **Tasks** card in the Attention tab lists what needs you, with a field to answer, the claims nobody is working on and the tasks whose pull request is merged. Completing a linked workspace task also checks it off in the lobby. The pantry **Duty board** schedules recurring assignments on the days and at the time you choose.
 
+With more than one host connected in the app, Office has a **floor per host**. Floor 1 is the host this office runs on; a button for each other connected host opens that host’s floor, with its agents at the desks. You open, answer and reply to an agent there on the host that owns it. Boards, team chat, the activity feed and host readings stay with each host’s own office.
+
 ## Setup and compatibility
 
 Office 3D requires Paseo 0.16.0 or newer and plugins enabled on the host. Desktop and web support the 3D floor with WebGL 2. The store mobile app offers the 2D floor and List. Mobile builds with a script-capable frame can also show 3D.
@@ -35,6 +37,8 @@ Stand-up notes need a host folder. Jira and Sentry alerts need project settings 
 ## Data access
 
 Office reads session status, activity and provider-reported usage. It stores team chat, tasks and duty records on the Paseo host, and for the intake the keys of the tickets it has brought in. An agent’s configured provider processes messages, assignments and tool results. A ticket’s text brought in by the intake and a message from a listed Telegram user become task text that a provider processes. A hand-over copies an agent’s last answer, and an assignment the newest replies under its task, into the next agent’s prompt. A whole-group message can include up to six recent group or scene messages when Office asks an available agent to reply.
+
+Another host’s floor is drawn from what the app itself reads from that host: its agents’ names, status and workspaces. Office stores none of it. A reply or a permission answer given on that floor goes to that host only.
 
 **History vault** is off by default. When it is on, Office copies the prompts and replies from each session’s timeline, not the tool calls, into a searchable folder on the Paseo host, `office/vault/`, one file per conversation, which only the host’s user can read. It keeps up to 2,000 characters of a message, the newest 300 messages of a conversation and the 200 most recent conversations. The copies outlive the agent: a conversation stays readable after its agent is archived. Turning the vault off stops new reads and hides what is kept, but leaves the folder in place; deleting the folder empties it.
 
