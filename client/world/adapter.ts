@@ -109,6 +109,25 @@ function cacheOf(
   };
 }
 
+/** What the scene reads of a person's repository: its checks, its first day, its uncommitted files. */
+function gitOf(
+  team: string,
+  checks: WorkspacePullRequest["checks"] | undefined,
+  born: Readonly<Record<string, string>>,
+  workspaceId: string | null,
+  dirty: Readonly<Record<string, number>>,
+): WorldSession["git"] {
+  return {
+    repo: team,
+    ...(checks === "failure" ? { ci: "red" as const } : {}),
+    ...(checks === "success" ? { ci: "green" as const } : {}),
+    ...(Object.hasOwn(born, team) ? { born: born[team] } : {}),
+    ...(workspaceId !== null && Object.hasOwn(dirty, workspaceId)
+      ? { dirty: dirty[workspaceId] }
+      : {}),
+  };
+}
+
 function toSession(
   row: OfficeRow,
   team: string,
@@ -131,15 +150,7 @@ function toSession(
       : {}),
     title,
     dir: team,
-    git: {
-      repo: team,
-      ...(checks === "failure" ? { ci: "red" as const } : {}),
-      ...(checks === "success" ? { ci: "green" as const } : {}),
-      ...(Object.hasOwn(born, team) ? { born: born[team] } : {}),
-      ...(agent.workspaceId !== null && Object.hasOwn(dirty, agent.workspaceId)
-        ? { dirty: dirty[agent.workspaceId] }
-        : {}),
-    },
+    git: gitOf(team, checks, born, agent.workspaceId, dirty),
     status,
     agent: markOf(agent.provider),
     ...(out.has(agent.provider) ? { acct: out.get(agent.provider) } : {}),
