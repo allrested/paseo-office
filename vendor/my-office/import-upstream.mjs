@@ -164,7 +164,8 @@ for (const rel of CHAT.keys()) {
 const areas = readFileSync(srcOf("i18n/locales/en/index.js"), "utf8");
 const areaNames = [...areas.matchAll(/^import (\w+) from '\.\/(\w[\w-]*)\.js';/gm)].map((m) => [m[1], m[2]]);
 const allText = [...taken.values()].join("\n");
-const usedAreas = areaNames.filter(([name]) => name === "common" || name === "time" || new RegExp(`['"\`]${name}\\.[A-Za-z]`).test(allText));
+// `trophies`: the names of the milestones. Upstream's server words them; here the scene's entry does (paseo-entry.js).
+const usedAreas = areaNames.filter(([name]) => name === "common" || name === "time" || name === "trophies" || new RegExp(`['"\`]${name}\\.[A-Za-z]`).test(allText));
 for (const [language] of LOCALES) {
   for (const [, file] of usedAreas) visit(`i18n/locales/${language}/${file}.js`);
 }

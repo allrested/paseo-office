@@ -1,3 +1,4 @@
+import { TrophiesSchema } from "./trophies.js";
 import { BrandingSchema } from "./branding.js";
 import { AppearanceSchema } from "./appearance.js";
 import { WORDS_LANGUAGES } from "./scene-language.js";
@@ -1265,6 +1266,10 @@ export const LifeEventSchema = z.object({
    * agents that work there (server/desk-mess.ts).
    */
   dirty: z.record(z.string(), z.number().int().positive()),
+  /** The director's trophy shelf: the all-time totals and the milestones reached. */
+  trophies: TrophiesSchema,
+  /** Milestones reached just now, only in the event that tells of them: the floor holds a party. */
+  fresh: z.array(z.string()).optional(),
   tenure: WorldTenureSchema,
   lift: z.object({
     left: z.number(),

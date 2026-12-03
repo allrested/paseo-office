@@ -130,6 +130,7 @@ export function createWorldBridge(
     photoRelease: sender("photoRelease"),
     setClaudeVersion: sender("setClaudeVersion"),
     setTenure: sender("setTenure"),
+    setTrophies: sender("setTrophies"),
     setLiftService: sender("setLiftService"),
     setMachine: sender("setMachine"),
     meet: sender("meet"),

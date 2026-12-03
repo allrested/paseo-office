@@ -2153,8 +2153,31 @@ can graduate after 20 turns over
 two days. A previously active team can have a farewell after 30 quiet days. The lift is serviced
 for three minutes at server start or five when the scene build has changed. Commits put letters in the post box and pushes send the postman to collect them. The other indoor scenes
 use the office clock and the people already seated. The `office.life` subscription carries
-repository birthdays, tenure, lift servicing and each checkout's count of uncommitted files. For a changed build, the lift receives the time
+repository birthdays, tenure, lift servicing, each checkout's count of uncommitted files and the
+trophy shelf. For a changed build, the lift receives the time
 remaining and a sticker containing its short build ID and the servicing timestamp.
+
+The director's glass cabinet, on the company floor and in Headquarters, fills with trophies as
+the office reaches my-office's milestones: 100, 1,000 and 10,000 prompts; 1,000, 10,000 and
+100,000 file edits, commands and code reads; 1, 10 and 100 deploys; 10, 100 and 1,000 sessions;
+7, 30 and 100 working days. Each kind shows its best one, bronze, silver or gold, and the plaque
+over the sofa carries the day the counting began. A press on the cabinet, or on the director's
+room, lists the six trophies reached last and, for each kind, the next goal and how far it is.
+One reached while the office is open gets a toast, confetti, a party at the meeting table and a
+line from HR in the team chat, once.
+
+The host keeps the totals (`server/trophies.ts`, `office/trophies.json`, mode 600): numbers
+only, and the ids of the last 2,000 agents counted, so that none is counted twice. A turn is
+counted when an agent is seen to go from rest into one, and the first turn seen of an agent
+counts its session; an agent that only starts up, as a session opened to be read does, takes no
+prompt. A tool call counts by its kind when an activity read finds the agent at it: the reads
+come every 5 seconds, so of several quick calls one is counted, and the totals run below what
+the provider itself would count. A day counts the first time something is counted in it. A
+sub-agent's tool calls count, and it is no session. Like the timeline, the totals see only while
+an office is open on some device or [Keep watching](#keep-watching) is on, and they begin on the
+day the file is first written: unlike my-office, the host does not read old transcripts, so the
+shelf starts with the plaque alone. The floor is told of a trophy at once, and of the totals when one has moved a twentieth of
+the way to its next milestone. With the daemon stopped, deleting the file starts the count again.
 
 A desk gets messy as its checkout's uncommitted files pile up, as in my-office: a paper or two
 from the first file, more from 6, 16 and 41, and it is tidy again once the work is committed.
