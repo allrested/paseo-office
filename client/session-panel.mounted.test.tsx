@@ -533,6 +533,30 @@ test("a pending permission is answered above the composer, with the request's id
   expect(respond).toHaveBeenLastCalledWith("a1", "p1", false);
 });
 
+test("the requests above the composer keep its side margins, and no holder is drawn without one", async () => {
+  await draw({
+    agent: {
+      ...AGENT,
+      permissions: [{ id: "p1", kind: "tool", title: "Run ls", detail: "ls -la" }],
+    },
+  });
+  // The holder of the request's own block: its margin is the reply box's.
+  const block = [...container.querySelectorAll<HTMLElement>("div")].find(
+    (one) => one.id.endsWith("h") && (one.textContent ?? "").includes("Run ls"),
+  );
+  const holder = block?.parentElement;
+  expect(holder).toBeTruthy();
+  const margin = getComputedStyle(holder!).paddingLeft;
+  expect(margin).toMatch(/^(12|16)px$/);
+  expect(getComputedStyle(holder!).paddingRight).toBe(margin);
+  expect(holder!.compareDocumentPosition(box())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  await draw({ agent: AGENT });
+  expect(
+    [...container.querySelectorAll<HTMLElement>("div")].some((one) => one.id.endsWith("h")),
+  ).toBe(false);
+});
+
 test("a waiting request that a send would deny is said by the box whatever is typed", async () => {
   const asking = {
     ...AGENT,
