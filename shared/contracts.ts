@@ -1189,6 +1189,28 @@ export const sentImageRpc = defineRpc({
   output: z.object({ data: z.string().nullable() }),
 });
 
+/** An image kept in the host's uploads folder, as a send names it in `attachments`. */
+const SentUploadSchema = z.object({
+  type: z.literal("uploaded_file"),
+  role: z.literal("image"),
+  id: z.string(),
+  fileName: z.string(),
+  mimeType: z.string(),
+  size: z.number().int().nonnegative(),
+  path: z.string(),
+});
+export type SentUpload = z.output<typeof SentUploadSchema>;
+
+/**
+ * Keeps a reply's images as uploads on the host, so its row names them and every chat draws
+ * them. `uploads` is null on a host older than Paseo 0.18.2: the images are then sent as bytes.
+ */
+export const sessionUploadRpc = defineRpc({
+  name: "office.session.upload",
+  input: z.object({ images: z.array(ChatImageSchema).min(1).max(CHAT_IMAGE_LIMIT) }),
+  output: z.object({ uploads: z.array(SentUploadSchema).nullable() }),
+});
+
 export const worldLogoRpc = defineRpc({
   name: "office.world.logo",
   input: z.object({}),

@@ -4,6 +4,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- An **image sent from the office shows in every chat** on Paseo 0.18.2 and later: the session's
+  reply box and the team chat keep it in the host's uploads folder first and send it as that
+  upload, as Paseo's own composer does, so the message's row names it. Sent as bytes it reached
+  the agent and was drawn nowhere (getpaseo/paseo#4556). It still goes as bytes on an older
+  host, on another host's floor and when it cannot be kept.
 - On another host's floor **Attention** counts and lists that floor's agents that wait on you, so
   a permission there is answered from the tab as on the office's own floor. It said "Nothing
   needs you" before. The stand-up, janitor, review, QA and library cards work on this host's
