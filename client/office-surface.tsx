@@ -137,6 +137,7 @@ import {
 } from "./use-plan-usage.js";
 import { planNote } from "../shared/plan-usage.js";
 import { useOffice, type OfficeState } from "./use-office.js";
+import { AllHostsList } from "./all-hosts.js";
 import { FloorPicker } from "./floor-picker.js";
 import { waitingOn } from "./floors.js";
 import {
@@ -2081,7 +2082,14 @@ function useShownOffice() {
   const floorLive =
     office.subscription.status !== "error" && office.subscription.status !== "closed";
   const homeWaiting = useMemo(() => waitingOn(home.state), [home.state]);
-  return { office, floorHost, floorLive, live: floorLive && away === null, homeWaiting };
+  return {
+    office,
+    floorHost,
+    floorLive,
+    live: floorLive && away === null,
+    homeWaiting,
+    homeState: home.state,
+  };
 }
 
 /**
@@ -2094,6 +2102,50 @@ function useTeamWindow(floorHost: string | null) {
   const closeTeam = useCallback(() => setOpen(false), []);
   const home = floorHost === null;
   return { teamOpen: open && home, openTeam, closeTeam, onTeam: home ? openTeam : undefined };
+}
+
+/**
+ * A row of the page of every host: its floor is chosen, and the agent is selected once that floor
+ * is the one shown and knows the agent.
+ */
+function useAllHostsJump(
+  choice: FloorChoice,
+  agents: OfficeModel["agents"],
+  select: (agentId: string) => void,
+): (floorId: string, agentId: string) => void {
+  const [wanted, setWanted] = useState<{ floorId: string; agentId: string } | null>(null);
+  const { choose, floor, overview } = choice;
+  useEffect(() => {
+    if (wanted === null || overview || floor.id !== wanted.floorId) return;
+    if (!agents.has(wanted.agentId)) return;
+    setWanted(null);
+    select(wanted.agentId);
+  }, [wanted, overview, floor.id, agents, select]);
+  return useCallback(
+    (floorId: string, agentId: string) => {
+      setWanted({ floorId, agentId });
+      choose(floorId);
+    },
+    [choose],
+  );
+}
+
+/** The floor, or in its place the page of every host's agents while that is chosen. */
+function FloorOrAllHosts({
+  choice,
+  children,
+  ...page
+}: {
+  choice: FloorChoice;
+  home: OfficeState["state"];
+  touch: boolean;
+  theme: PluginTheme;
+  styles: OfficeStyles;
+  onOpen(floorId: string, agentId: string): void;
+  children: ReactNode;
+}) {
+  if (!choice.overview) return children;
+  return <AllHostsList floors={choice.floors} {...page} />;
 }
 
 /**
@@ -2129,7 +2181,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const theme = fullscreenTheme(props.theme, full.integrated);
   const styles = useOfficeStyles(theme, layout.compact, touchScreen);
 
-  const { office, floorHost, floorLive, live, homeWaiting } = useShownOffice();
+  const { office, floorHost, floorLive, live, homeWaiting, homeState } = useShownOffice();
   const actions = useAgentActions();
   const boardActions = useBoardActions();
   const startLine = useAutoStartLine(office.state.autoStart);
@@ -2256,6 +2308,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     showAgentWorkspace,
   );
   const selectFromBoard = useBoardSelect(board.close, panels.selectAgent);
+  const openFromAllHosts = useAllHostsJump(floors, model.agents, panels.selectAgent);
   // The writer opens in the column like any session; the office is left only by "Open in workspace".
   const openWriter = useCallback(
     (agentId: string) => {
@@ -2470,44 +2523,53 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         <View testID="office-floor-pane" style={floorStyle}>
           {!panels.controlsAboveFloor && controls}
           <FloorReplayBar replay={floorReplay} styles={styles} />
-          <SurfaceBody
-            onPhotoReady={onPhotoReady}
-            fullscreen={full.available ? full : undefined}
-            office={office}
-            model={floorReplay.shown(model)}
-            rooms={rooms}
-            view={view}
+          <FloorOrAllHosts
+            choice={floors}
+            home={homeState}
+            touch={touchScreen}
             theme={theme}
-            focusRoomId={focusRoomId}
-            focusRequest={focusRequest}
-            selectedAgentId={sceneSelection(compact, layout.platform, sheet.sheetView, kept)}
             styles={styles}
-            compact={layout.compact}
-            actions={actions}
-            name={name}
-            teamName={teamName}
-            onSelectAgent={panels.selectAgent}
-            onOpenSession={openSession}
-            onOpenAgentWorkspace={showAgentWorkspace}
-            onOpenBoard={board.open}
-            onOpenDuties={openDuties}
-            onDutyActed={dutyActed}
-            machine={machine}
-            onOpenMachine={openMachine}
-            onOpenResources={openResources}
-            onOpenLibrary={library.show}
-            onOpenNotes={openNotes}
-            janitor={janitorEntry?.note ?? null}
-            onOpenJanitor={openJanitor}
-            meeting={standup.open}
-            weather={office.state.weather?.scene}
-            incidents={incidents}
-            onOpenIncidents={openIncidents}
-            onSceneProblem={setSceneProblem}
-            platform={layout.platform}
-            sound={sound}
-            street={street}
-          />
+            onOpen={openFromAllHosts}
+          >
+            <SurfaceBody
+              onPhotoReady={onPhotoReady}
+              fullscreen={full.available ? full : undefined}
+              office={office}
+              model={floorReplay.shown(model)}
+              rooms={rooms}
+              view={view}
+              theme={theme}
+              focusRoomId={focusRoomId}
+              focusRequest={focusRequest}
+              selectedAgentId={sceneSelection(compact, layout.platform, sheet.sheetView, kept)}
+              styles={styles}
+              compact={layout.compact}
+              actions={actions}
+              name={name}
+              teamName={teamName}
+              onSelectAgent={panels.selectAgent}
+              onOpenSession={openSession}
+              onOpenAgentWorkspace={showAgentWorkspace}
+              onOpenBoard={board.open}
+              onOpenDuties={openDuties}
+              onDutyActed={dutyActed}
+              machine={machine}
+              onOpenMachine={openMachine}
+              onOpenResources={openResources}
+              onOpenLibrary={library.show}
+              onOpenNotes={openNotes}
+              janitor={janitorEntry?.note ?? null}
+              onOpenJanitor={openJanitor}
+              meeting={standup.open}
+              weather={office.state.weather?.scene}
+              incidents={incidents}
+              onOpenIncidents={openIncidents}
+              onSceneProblem={setSceneProblem}
+              platform={layout.platform}
+              sound={sound}
+              street={street}
+            />
+          </FloorOrAllHosts>
           <PhoneSheet
             compact={compact}
             sheet={panels.sheet}

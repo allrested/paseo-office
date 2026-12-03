@@ -99,6 +99,47 @@ const FloorButton = memo(function FloorButton({
   );
 });
 
+/** Every host's agents on one page: the button before the floors. */
+const AllButton = memo(function AllButton({
+  shown,
+  touch,
+  colors,
+  onPress,
+}: {
+  shown: boolean;
+  touch: boolean;
+  colors: PluginTheme["colors"];
+  onPress(): void;
+}) {
+  const style = useMemo(
+    () => [
+      layout.floor,
+      {
+        minHeight: touch ? 44 : 30,
+        borderColor: shown ? colors.accent : colors.border,
+        backgroundColor: shown ? colors.surface2 : colors.surface1,
+      },
+    ],
+    [touch, shown, colors],
+  );
+  const state = useMemo(() => ({ selected: shown }), [shown]);
+  const labelStyle = useMemo(
+    () => [layout.label, { color: colors.foreground }],
+    [colors.foreground],
+  );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="All hosts"
+      accessibilityState={state}
+      onPress={onPress}
+      style={style}
+    >
+      <Text style={labelStyle}>All</Text>
+    </Pressable>
+  );
+});
+
 /**
  * The lift's panel: one button per host the app has, the office's own first. Drawn only when
  * there is more than one floor.
@@ -129,11 +170,17 @@ export function FloorPicker({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={layout.row}
       >
+        <AllButton
+          shown={choice.overview}
+          touch={touch}
+          colors={colors}
+          onPress={choice.showOverview}
+        />
         {choice.floors.map((floor) => (
           <FloorButton
             key={floor.id}
             floor={floor}
-            shown={floor.id === choice.floor.id}
+            shown={!choice.overview && floor.id === choice.floor.id}
             waiting={floor.home ? homeWaiting : (waiting.get(floor.id) ?? 0)}
             touch={touch}
             colors={colors}
@@ -141,7 +188,7 @@ export function FloorPicker({
           />
         ))}
       </ScrollView>
-      {!choice.floor.home && <Text style={noteStyle}>{OTHER_FLOOR_NOTE}</Text>}
+      {!choice.floor.home && !choice.overview && <Text style={noteStyle}>{OTHER_FLOOR_NOTE}</Text>}
     </View>
   );
 }

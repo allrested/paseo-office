@@ -5,6 +5,8 @@ import {
   floorName,
   floorSnapshot,
   floorsOf,
+  hostGroupNote,
+  hostGroups,
   shownFloor,
   waitingOn,
   type FloorHost,
@@ -108,4 +110,59 @@ test("waiting counts a permission and a stop on an error, and nobody at work or 
     workspaces: [],
   });
   expect(waitingOn(state)).toBe(2);
+});
+
+test("the page of every host groups the agents by floor, who waits first, and says why a host shows none", () => {
+  const agent = (id: string, extra: Partial<OfficeAgent> = {}): OfficeAgent => ({
+    id,
+    title: id,
+    provider: "claude",
+    model: null,
+    status: "idle",
+    workspaceId: null,
+    parentAgentId: null,
+    permissions: [],
+    createdAt: "2026-12-01T08:00:00.000Z",
+    ...extra,
+  });
+  const floors = floorsOf(HOME, [
+    { serverId: "h1", label: "workstation", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+    { serverId: "h3", label: "pi", status: "offline" },
+    { serverId: "h4", label: "cloud", status: "online" },
+    { serverId: "h5", label: "lab", status: "online" },
+  ]);
+  const home = floorSnapshot({
+    agents: [
+      agent("rests"),
+      agent("works", { status: "running" }),
+      agent("asks", { permissions: [{ id: "p", kind: "tool", title: "Shell" }] }),
+    ],
+    workspaces: [],
+  });
+  const other = floorSnapshot({ agents: [agent("zed"), agent("amy")], workspaces: [] });
+  const groups = hostGroups(
+    floors,
+    home,
+    new Map([
+      ["h2", { state: other, status: "live" }],
+      ["h5", { state: other, status: "error" }],
+    ]),
+  );
+  expect(groups.map((group) => [group.floor.label, group.state])).toEqual([
+    ["workstation", "known"],
+    ["build-box", "known"],
+    ["pi", "offline"],
+    ["cloud", "reading"],
+    ["lab", "lost"],
+  ]);
+  expect(groups[0].agents.map((each) => each.id)).toEqual(["asks", "works", "rests"]);
+  expect(groups[1].agents.map((each) => each.id)).toEqual(["amy", "zed"]);
+  expect(groups.map(hostGroupNote)).toEqual([
+    "3 agents · 1 needs you",
+    "2 agents",
+    "Offline",
+    "Reading its agents...",
+    "2 agents · not updating",
+  ]);
 });

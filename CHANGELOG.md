@@ -14,6 +14,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   for the host.
 - The **floor looked at last** is kept on the device and shown when the office opens again; the
   office's own floor if that host is offline.
+- **All**, the first button of the floor row, shows every host's agents on one page: a group per
+  floor, who waits on you first, with how many agents a host has and how many wait, or that a
+  host is offline. A row opens that agent on its own floor.
 
 ## 0.6.1 (2026-12-03)
 

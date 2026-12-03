@@ -1,6 +1,6 @@
-import type { OfficeSnapshot } from "../shared/contracts.js";
+import type { OfficeAgent, OfficeSnapshot } from "../shared/contracts.js";
 import type { DirectoryView } from "../shared/paseo-directory.js";
-import { attentionReason } from "../shared/model.js";
+import { agentTitle, attentionReason, dotTone } from "../shared/model.js";
 import { officeNames } from "../shared/subagent-names.js";
 import { EMPTY_OFFICE } from "./office-state.js";
 
@@ -56,6 +56,69 @@ export function floorsOf(
 export function shownFloor(floors: readonly Floor[], chosen: string | null): Floor {
   const found = floors.find((floor) => floor.id === chosen && floor.online);
   return found ?? floors[0];
+}
+
+/** One host in the overview of every host: its floor, what is known of it, and its agents. */
+export interface HostGroup {
+  floor: Floor;
+  /** `reading` until the host has answered; `lost` when its list ended or it cannot be read. */
+  state: "known" | "reading" | "lost" | "offline";
+  /** Who waits on the person first, then who works, then the rest; by name within each. */
+  agents: OfficeAgent[];
+  waiting: number;
+}
+
+const RANK: Record<string, number> = { warning: 0, danger: 0, running: 1, starting: 1, idle: 2 };
+
+const STATE_OF: Record<string, HostGroup["state"]> = { live: "known", error: "lost" };
+
+function inOrder(agents: readonly OfficeAgent[]): OfficeAgent[] {
+  // (a copy sorted in place: the phone's engine has no toSorted)
+  return [...agents].sort(
+    (a, b) => RANK[dotTone(a)] - RANK[dotTone(b)] || agentTitle(a).localeCompare(agentTitle(b)),
+  );
+}
+
+/**
+ * Every host's agents, floor by floor: the office's own from its server, the others as the app
+ * reads them (`known`: a host's state and whether its list has come, by host id).
+ */
+export function hostGroups(
+  floors: readonly Floor[],
+  home: OfficeSnapshot,
+  known: ReadonlyMap<string, { state: OfficeSnapshot; status: string }>,
+): HostGroup[] {
+  return floors.map((floor) => {
+    if (floor.home) {
+      return { floor, state: "known", agents: inOrder(home.agents), waiting: waitingOn(home) };
+    }
+    const other = known.get(floor.id);
+    if (!floor.online || other === undefined) {
+      return { floor, state: floor.online ? "reading" : "offline", agents: [], waiting: 0 };
+    }
+    const state = STATE_OF[other.status] ?? "reading";
+    return { floor, state, agents: inOrder(other.state.agents), waiting: waitingOn(other.state) };
+  });
+}
+
+/** A host's line in the overview: how many agents it has and how many wait, or why none show. */
+export function hostGroupNote(group: HostGroup): string {
+  if (group.state === "offline") return "Offline";
+  if (group.state === "reading") return "Reading its agents...";
+  const count = group.agents.length;
+  const agents = count === 0 ? "No agents" : `${count} ${count === 1 ? "agent" : "agents"}`;
+  const waits =
+    group.waiting === 0 ? "" : ` · ${group.waiting} ${group.waiting === 1 ? "needs" : "need"} you`;
+  return group.state === "lost" ? `${agents}${waits} · not updating` : `${agents}${waits}`;
+}
+
+/** What an agent is at, in a word, as the overview's row says it. */
+export function agentStateWord(agent: OfficeAgent): string {
+  const reason = attentionReason(agent);
+  if (reason === "permission") return "Needs permission";
+  if (reason === "error") return "Error";
+  if (agent.status === "running") return "Working";
+  return agent.status === "initializing" ? "Starting" : "Resting";
 }
 
 /** How many of a floor's agents wait on the person: on a permission, or stopped on an error. */
