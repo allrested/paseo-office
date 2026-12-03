@@ -2130,7 +2130,7 @@ function useAllHostsJump(
   );
 }
 
-/** The floor, or in its place the page of every host's agents while that is chosen. */
+/** The floor, and over it the page of every host's agents while that is chosen. */
 function FloorOrAllHosts({
   choice,
   children,
@@ -2144,9 +2144,16 @@ function FloorOrAllHosts({
   onOpen(floorId: string, agentId: string): void;
   children: ReactNode;
 }) {
-  if (!choice.overview) return children;
-  return <AllHostsList floors={choice.floors} {...page} />;
+  // The floor stays mounted under the page: a 3D scene taken down is built again from nothing.
+  return (
+    <>
+      <View style={choice.overview ? page.styles.hidden : KEPT_FLOOR}>{children}</View>
+      {choice.overview ? <AllHostsList floors={choice.floors} {...page} /> : null}
+    </>
+  );
 }
+
+const KEPT_FLOOR = { flex: 1, minHeight: 0 } as const;
 
 /**
  * A session open on the floor left names an agent the floor shown has not: every one is closed.

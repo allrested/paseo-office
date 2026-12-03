@@ -8,6 +8,7 @@ import {
   floorName,
   hostGroupNote,
   hostGroups,
+  offlineLine,
   type Floor,
   type HostGroup,
 } from "./floors.js";
@@ -128,18 +129,27 @@ export function AllHostsList({
 }) {
   const known = useFloorOfficesKnown();
   const groups = useMemo(() => hostGroups(floors, home, known), [floors, home, known]);
+  // The hosts the app has lost have nothing to list: one line names them all.
+  const offline = useMemo(() => offlineLine(groups), [groups]);
+  const offlineStyle = useMemo(
+    () => [layout.note, { color: theme.colors.foregroundMuted }],
+    [theme.colors.foregroundMuted],
+  );
   return (
     <ScrollView accessibilityLabel="Agents on every host" contentContainerStyle={layout.page}>
-      {groups.map((group) => (
-        <Group
-          key={group.floor.id}
-          group={group}
-          touch={touch}
-          colors={theme.colors}
-          styles={styles}
-          onOpen={onOpen}
-        />
-      ))}
+      {groups
+        .filter((group) => group.state !== "offline")
+        .map((group) => (
+          <Group
+            key={group.floor.id}
+            group={group}
+            touch={touch}
+            colors={theme.colors}
+            styles={styles}
+            onOpen={onOpen}
+          />
+        ))}
+      {offline === null ? null : <Text style={offlineStyle}>{offline}</Text>}
     </ScrollView>
   );
 }

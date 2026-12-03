@@ -7,6 +7,7 @@ import {
   floorsOf,
   hostGroupNote,
   hostGroups,
+  offlineLine,
   shownFloor,
   waitingOn,
   type FloorHost,
@@ -165,4 +166,6 @@ test("the page of every host groups the agents by floor, who waits first, and sa
     "Reading its agents...",
     "2 agents · not updating",
   ]);
+  expect(offlineLine(groups)).toBe("Offline: 3 · pi");
+  expect(offlineLine(groups.filter((group) => group.state !== "offline"))).toBeNull();
 });

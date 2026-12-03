@@ -537,7 +537,7 @@ test("All hosts lists every host's agents on one page, and a row opens the agent
   expect(container.textContent).toContain("Floor 1 · Host");
   expect(container.textContent).toContain("Floor 2 · build-box");
   expect(container.textContent).toContain("1 agent · 1 needs you");
-  expect(container.textContent).toContain("Offline");
+  expect(container.textContent).toContain("Offline: 3 · pi");
   expect(page?.textContent).toContain("Ada");
   expect(labelled("Grace, Needs permission, Floor 2 · build-box")).not.toBeNull();
 
