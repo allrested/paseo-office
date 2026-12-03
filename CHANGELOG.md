@@ -4,6 +4,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- The 3D camera **goes back to the fitted floor** when an agent's card or a room's card closes.
+  An agent opened while the camera glided to its request left the camera at that agent's desk,
+  and a room's card left it at the room; on a phone that put half the office out of sight until
+  Overview was pressed. A tap that only chooses a person no longer unmarks Overview for good, and
+  the fitted view reads 100%.
 - An **image sent from the office shows in every chat** on Paseo 0.18.2 and later: the session's
   reply box and the team chat keep it in the host's uploads folder first and send it as that
   upload, as Paseo's own composer does, so the message's row names it. Sent as bytes it reached

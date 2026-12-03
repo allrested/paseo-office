@@ -391,6 +391,13 @@ moved in the last 30 seconds, someone walks the floor, a photo is taken or a car
 anything else that takes the camera (a view, a zoom, a drag) ends the glide. It is on by default.
 There is no setting for it: the `localStorage` key `office-autocam` set to `off` turns it off.
 
+An agent's card and a room's card take the camera to the person or the room. When the card closes
+the camera flies back to where it stood. Where that was Overview it is Overview again, fitted to
+the frame as it is then and marked on the camera bar; a tap that only chooses a person does not
+count as moving the camera. An agent opened during the 7-second glide goes back to where the glide
+began, not to that agent's desk. After a room's card the camera stays where a hand moved it while
+the card was open.
+
 Photo mode's bar holds the light for a photo: Auto follows the app's theme, Day and Night hold
 against it, and leaving photo mode puts the lights back. A theme change that reaches the scene
 lets go too; stock Paseo's web app starts the plugin's whole screen again on a theme change, so
