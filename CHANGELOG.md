@@ -2,6 +2,14 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## 0.6.1 (2026-12-03)
+
+- A session's chat draws the **images sent with a message on Paseo 0.18.2 and later**. Those hosts
+  keep a sent image as an upload in the Paseo home and name it in the message's `images`; Office
+  read only the older `imageUrls`, so the pictures were missing there. Both are read now, so an
+  older host keeps its pictures too. An image sent from the Office chat itself, or with
+  `paseo send --image`, is not kept by such a host and shows nowhere (getpaseo/paseo#4556) (#109).
+
 ## 0.6.0 (2026-12-03)
 
 - **Floors**: with more than one host in the app, the office has a floor per host. The office's
