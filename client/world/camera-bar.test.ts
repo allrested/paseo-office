@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   copy: vi.fn(),
   /** What the focus target's clone gives: where a glide goes back to. */
   clone: vi.fn(() => ({ home: true })),
+  /** How far the focus target is from a point, squared: 0 while the camera is where it was sent. */
+  distanceToSquared: vi.fn(() => 0),
   exitFp: vi.fn(),
   /** The walk's state: a test turns `on` to be walking. */
   fp: { on: false },
@@ -55,7 +57,12 @@ vi.mock("../../vendor/my-office/src/office/scene/renderer.js", async () => {
   };
 });
 vi.mock("../../vendor/my-office/src/office/core/loop.js", () => ({
-  focusTarget: { set: h.set, copy: h.copy, clone: h.clone },
+  focusTarget: {
+    set: h.set,
+    copy: h.copy,
+    clone: h.clone,
+    distanceToSquared: h.distanceToSquared,
+  },
 }));
 vi.mock("../../vendor/my-office/src/office/ui/session-drawer.js", () => ({
   closeSession: h.closeSession,
@@ -80,8 +87,11 @@ vi.mock("../../vendor/my-office/src/office/interact/first-person.js", () => ({
 import {
   autoCam,
   build,
+  cameraPlace,
+  cameraStill,
   goView,
   panTo,
+  returnTo,
   setView,
   setup,
   // @ts-expect-error vendored JavaScript has no declarations
@@ -174,6 +184,7 @@ beforeEach(() => {
   h.copy.mockReset();
   toggleFullscreen.mockClear();
   h.clone.mockClear();
+  h.distanceToSquared.mockReset().mockReturnValue(0);
   h.toast.mockReset();
   h.plan = "pro";
   h.photo = true;
@@ -877,6 +888,108 @@ test("a person chosen during the glide keeps the camera where it is when it ends
   state.selectedId = "a";
   vi.advanceTimersByTime(8_000);
   expect(h.copy).not.toHaveBeenCalled();
+});
+
+test("a person chosen during a glide to a request is left for where the glide began", () => {
+  open();
+  panTo(person);
+  const place = cameraPlace();
+  // the glide's start, not the person it looks at: choosing them must not make their desk the place to go back to
+  expect(place.target).toEqual({ home: true });
+  expect(place.home).toBe(true);
+});
+
+test("the fitted view is gone back to as the fitted view: fitted afresh and marked", () => {
+  open();
+  const fitted = camera.zoom;
+  const place = cameraPlace();
+  expect(place.home).toBe(true);
+  // a person is chosen: the view is unmarked and the camera flies to them
+  setView(null);
+  controls.target.x += 4;
+  camera.position.x += 4;
+  camera.zoom = 2;
+  camera.updateProjectionMatrix();
+  h.copy.mockClear();
+
+  returnTo(place);
+
+  expect(pressed()).toEqual(["home"]);
+  expect(state.zoomGoal).toBeCloseTo(fitted, 5);
+  // the glide's end is the fitted view's centre, 4 back along x from where the camera stands
+  const [[end]] = h.copy.mock.calls as unknown as [[{ x: number; z: number }]];
+  expect(end.x).toBeCloseTo(controls.target.x - 4, 5);
+  expect(end.z).toBeCloseTo(controls.target.z, 5);
+});
+
+test("a press that moved nothing leaves the fitted view the place to go back to", () => {
+  open();
+  // the press that chooses a person unmarks the view before the person is chosen (core/loop.js)
+  setView(null);
+  expect(cameraPlace().home).toBe(true);
+});
+
+test("a camera a hand moved is gone back to where it stood", () => {
+  open();
+  setView(null);
+  controls.target.x += 5;
+  camera.position.x += 5;
+  const place = cameraPlace();
+  expect(place.home).toBe(false);
+  h.copy.mockClear();
+
+  returnTo(place);
+
+  expect(h.copy).toHaveBeenCalledWith(place.target);
+  expect(state.zoomGoal).toBe(place.zoom);
+  expect(pressed()).toEqual([]);
+});
+
+test("a zoom away from the fitted one is not the fitted view", () => {
+  open();
+  setView(null);
+  camera.zoom *= 1.2;
+  expect(cameraPlace().home).toBe(false);
+});
+
+test("nothing to go back to changes nothing", () => {
+  open();
+  h.copy.mockClear();
+  returnTo(null);
+  expect(h.copy).not.toHaveBeenCalled();
+});
+
+test("the camera is still where a card sent it until a hand moves it or the zoom changes", () => {
+  open();
+  const place = { ...cameraPlace(), to: { x: 1, y: 0, z: 1 } };
+  const aim = (x: number) => h.distanceToSquared.mockReturnValue(x * x);
+  aim(0);
+  expect(cameraStill(place)).toBe(true);
+  aim(0.5);
+  expect(cameraStill(place)).toBe(true);
+  aim(3);
+  expect(cameraStill(place)).toBe(false);
+  aim(0);
+  camera.zoom *= 1.2;
+  expect(cameraStill(place)).toBe(false);
+});
+
+test("the fitted view reads 100% where a glide home stopped a hair off its zoom", () => {
+  open();
+  const fitted = camera.zoom;
+  camera.zoom = fitted + 0.004;
+  vi.advanceTimersByTime(200);
+  expect(camera.zoom).toBe(fitted);
+  expect(page("zoom-val").textContent).toBe("100%");
+});
+
+test("a zoom someone chose is left alone", () => {
+  open();
+  const fitted = camera.zoom;
+  setView(null);
+  camera.zoom = fitted + 0.004;
+  vi.advanceTimersByTime(200);
+  expect(camera.zoom).toBe(fitted + 0.004);
 });
 
 /** What a browser needs to record a clip: a recorder and a canvas that can be captured. */
