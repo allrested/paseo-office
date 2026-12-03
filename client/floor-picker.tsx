@@ -1,8 +1,8 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { memo, useCallback, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { OTHER_FLOOR_NOTE, floorName, type Floor } from "./floors.js";
-import type { FloorChoice } from "./use-floor.js";
+import { OTHER_FLOOR_NOTE, floorButtonLabel, type Floor } from "./floors.js";
+import { useFloorsWaiting, type FloorChoice } from "./use-floor.js";
 
 const layout = StyleSheet.create({
   bar: { gap: 4, paddingHorizontal: 12, paddingVertical: 6 },
@@ -19,11 +19,24 @@ const layout = StyleSheet.create({
   label: { fontSize: 12, lineHeight: 17, maxWidth: 160 },
   note: { fontSize: 12, lineHeight: 17 },
   off: { opacity: 0.5 },
+  waiting: {
+    minWidth: 18,
+    paddingHorizontal: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: "700",
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
 });
 
 interface FloorButtonProps {
   floor: Floor;
   shown: boolean;
+  /** How many of the floor's agents wait on the person. */
+  waiting: number;
   touch: boolean;
   colors: PluginTheme["colors"];
   choose(id: string): void;
@@ -32,6 +45,7 @@ interface FloorButtonProps {
 const FloorButton = memo(function FloorButton({
   floor,
   shown,
+  waiting,
   touch,
   colors,
   choose,
@@ -58,10 +72,15 @@ const FloorButton = memo(function FloorButton({
     () => [layout.label, { color: colors.foreground }],
     [colors.foreground],
   );
+  // The count is in the text colour on the page's ground: the accent falls short of contrast there.
+  const waitingStyle = useMemo(
+    () => [layout.waiting, { color: colors.foreground, borderColor: colors.foreground }],
+    [colors.foreground],
+  );
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={floor.online ? floorName(floor) : `${floorName(floor)}, offline`}
+      accessibilityLabel={floorButtonLabel(floor, waiting)}
       accessibilityState={state}
       disabled={!floor.online}
       onPress={press}
@@ -71,6 +90,11 @@ const FloorButton = memo(function FloorButton({
       <Text numberOfLines={1} style={labelStyle}>
         {floor.label}
       </Text>
+      {floor.online && waiting > 0 ? (
+        <Text accessible={false} style={waitingStyle}>
+          {waiting > 99 ? "99+" : waiting}
+        </Text>
+      ) : null}
     </Pressable>
   );
 });
@@ -81,10 +105,13 @@ const FloorButton = memo(function FloorButton({
  */
 export function FloorPicker({
   choice,
+  homeWaiting,
   touch,
   theme,
 }: {
   choice: FloorChoice;
+  /** How many of the office's own agents wait on the person; the other floors' come from their hosts. */
+  homeWaiting: number;
   touch: boolean;
   theme: PluginTheme;
 }) {
@@ -93,6 +120,7 @@ export function FloorPicker({
     () => [layout.note, { color: colors.foregroundMuted }],
     [colors.foregroundMuted],
   );
+  const waiting = useFloorsWaiting();
   if (choice.floors.length < 2) return null;
   return (
     <View accessibilityLabel="Floors" style={layout.bar}>
@@ -106,6 +134,7 @@ export function FloorPicker({
             key={floor.id}
             floor={floor}
             shown={floor.id === choice.floor.id}
+            waiting={floor.home ? homeWaiting : (waiting.get(floor.id) ?? 0)}
             touch={touch}
             colors={colors}
             choose={choice.choose}

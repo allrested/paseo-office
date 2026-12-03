@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   getPaseoClient,
   useHosts,
@@ -7,7 +15,8 @@ import {
 } from "@getpaseo/plugin/client";
 import { errorMessage } from "../shared/errors.js";
 import { openPaseoDirectory } from "../shared/paseo-directory.js";
-import { floorSnapshot, floorsOf, shownFloor, type Floor } from "./floors.js";
+import { floorSnapshot, floorsOf, shownFloor, waitingOn, type Floor } from "./floors.js";
+import { useDeviceSwitch } from "./use-device-switch.js";
 import { EMPTY_OFFICE } from "./office-state.js";
 import type { OfficeState } from "./use-office.js";
 
@@ -66,20 +75,32 @@ export interface FloorChoice {
   choose(id: string): void;
 }
 
-/** The floors of the app's hosts and the one this device looks at; the office's own at first. */
+/**
+ * The floors of the app's hosts and the one this device looks at: the one it looked at last
+ * (kept on the device), the office's own before any was chosen or while that host is offline.
+ */
 export function useFloors(home: { id: string; label: string }): FloorChoice {
   const hosts = useHosts();
-  const [chosen, choose] = useState<string | null>(null);
+  const kept = useDeviceSwitch("floor", "");
+  const [picked, pick] = useState<string | null>(null);
   const { id, label } = home;
   const floors = useMemo(() => floorsOf({ id, label }, hosts), [id, label, hosts]);
-  const floor = shownFloor(floors, chosen);
-  return useMemo(() => ({ floors, floor, choose }), [floors, floor]);
+  const floor = shownFloor(floors, picked ?? (kept.on || null));
+  const { set } = kept;
+  const choose = useCallback(
+    (next: string) => {
+      pick(next);
+      set(next === id ? "" : next);
+    },
+    [id, set],
+  );
+  return useMemo(() => ({ floors, floor, choose }), [floors, floor, choose]);
 }
 
 const CONNECTING: PluginSubscriptionState = { status: "connecting" };
 const LIVE: PluginSubscriptionState = { status: "live" };
 // Loaded and empty while the host is asked: the floor stays drawn, so the 3D scene is not built
-// again; the people of the floor left walk out and the other floor's walk in.
+// again.
 const WAITING: OfficeState = {
   state: EMPTY_OFFICE,
   loaded: true,
@@ -87,47 +108,118 @@ const WAITING: OfficeState = {
   chat: null,
 };
 
+/** The other hosts' floors, by host id, and a way to ask a host again whose list ended. */
+export interface FloorOffices {
+  offices: ReadonlyMap<string, OfficeState>;
+  reopen(serverId: string): void;
+}
+
+const NO_OFFICES: FloorOffices = { offices: new Map(), reopen: () => undefined };
+const FloorOfficesContext = createContext<FloorOffices>(NO_OFFICES);
+export const FloorOfficesProvider = FloorOfficesContext.Provider;
+
 /**
- * Another host's floor, read from that host by the app: its agents and workspaces as they change.
- * Null for the office's own floor, which its server sends. A list the host ends is an error: the
- * floor is opened again by choosing it again.
+ * Every other online host's floor, read from that host by the app while the office is open: its
+ * agents and workspaces as they change. Kept for all of them, not only the floor shown, so a
+ * floor's button can say who waits there and a change of floor finds its people already known.
+ * A list the host ends is an error: `reopen` asks that host again.
  */
-export function useFloorOffice(serverId: string | null): OfficeState | null {
-  const [office, setOffice] = useState<OfficeState>(WAITING);
+export function useFloorOffices(floors: readonly Floor[]): FloorOffices {
+  const [offices, setOffices] = useState<ReadonlyMap<string, OfficeState>>(NO_OFFICES.offices);
+  const latest = useRef(offices);
+  latest.current = offices;
+  const closers = useRef(new Map<string, () => void>());
+  const put = useCallback((serverId: string, change: (before: OfficeState) => OfficeState) => {
+    setOffices((all) => new Map(all).set(serverId, change(all.get(serverId) ?? WAITING)));
+  }, []);
+  const start = useCallback(
+    (serverId: string): (() => void) => {
+      let current = true;
+      let stop: (() => Promise<void>) | null = null;
+      const fail = (error: unknown) => {
+        if (!current) return;
+        put(serverId, (before) => ({
+          ...before,
+          subscription: { status: "error", error: new Error(errorMessage(error)) },
+        }));
+      };
+      const open = async () => {
+        try {
+          const opened = await openPaseoDirectory(
+            getPaseoClient(serverId),
+            (view) => {
+              if (!current) return;
+              put(serverId, () => ({
+                state: floorSnapshot(view),
+                loaded: true,
+                subscription: LIVE,
+                chat: null,
+              }));
+            },
+            () => undefined,
+            () => fail("the host stopped sending its agents"),
+          );
+          if (current) stop = opened;
+          else await opened().catch(() => undefined);
+        } catch (error) {
+          fail(error);
+        }
+      };
+      put(serverId, () => WAITING);
+      void open();
+      return () => {
+        current = false;
+        void stop?.().catch(() => undefined);
+      };
+    },
+    [put],
+  );
+  const wanted = floors
+    .filter((floor) => !floor.home && floor.online)
+    .map((floor) => floor.id)
+    .join("\n");
   useEffect(() => {
-    setOffice(WAITING);
-    if (serverId === null) return undefined;
-    let current = true;
-    let stop: (() => Promise<void>) | null = null;
-    const fail = (error: unknown) => {
-      if (!current) return;
-      setOffice((before) => ({
-        ...before,
-        subscription: { status: "error", error: new Error(errorMessage(error)) },
-      }));
-    };
-    const open = async () => {
-      try {
-        const opened = await openPaseoDirectory(
-          getPaseoClient(serverId),
-          (view) => {
-            if (!current) return;
-            setOffice({ state: floorSnapshot(view), loaded: true, subscription: LIVE, chat: null });
-          },
-          () => undefined,
-          () => fail("the host stopped sending its agents"),
-        );
-        if (current) stop = opened;
-        else await opened().catch(() => undefined);
-      } catch (error) {
-        fail(error);
-      }
-    };
-    void open();
+    const ids = new Set(wanted === "" ? [] : wanted.split("\n"));
+    const open = closers.current;
+    const gone = [...open.keys()].filter((serverId) => !ids.has(serverId));
+    for (const serverId of gone) {
+      open.get(serverId)?.();
+      open.delete(serverId);
+    }
+    if (gone.length > 0) {
+      setOffices((all) => new Map([...all].filter(([serverId]) => ids.has(serverId))));
+    }
+    for (const serverId of ids) if (!open.has(serverId)) open.set(serverId, start(serverId));
+  }, [wanted, start]);
+  useEffect(() => {
+    const open = closers.current;
     return () => {
-      current = false;
-      void stop?.().catch(() => undefined);
+      for (const close of open.values()) close();
+      open.clear();
     };
-  }, [serverId]);
-  return serverId === null ? null : office;
+  }, []);
+  const reopen = useCallback(
+    (serverId: string) => {
+      if (latest.current.get(serverId)?.subscription.status !== "error") return;
+      closers.current.get(serverId)?.();
+      closers.current.set(serverId, start(serverId));
+    },
+    [start],
+  );
+  return useMemo(() => ({ offices, reopen }), [offices, reopen]);
+}
+
+/** Another host's floor as the office's state; null for the office's own, which its server sends. */
+export function useFloorOffice(serverId: string | null): OfficeState | null {
+  const { offices } = useContext(FloorOfficesContext);
+  return serverId === null ? null : (offices.get(serverId) ?? WAITING);
+}
+
+/** How many agents wait on the person on each other host's floor, by host id. */
+export function useFloorsWaiting(): ReadonlyMap<string, number> {
+  const { offices } = useContext(FloorOfficesContext);
+  return useMemo(
+    () => new Map([...offices].map(([serverId, office]) => [serverId, waitingOn(office.state)])),
+    [offices],
+  );
 }

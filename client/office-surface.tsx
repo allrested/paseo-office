@@ -138,11 +138,14 @@ import {
 import { planNote } from "../shared/plan-usage.js";
 import { useOffice, type OfficeState } from "./use-office.js";
 import { FloorPicker } from "./floor-picker.js";
+import { waitingOn } from "./floors.js";
 import {
   FloorShownProvider,
   floorShownOf,
   useFloorHost,
+  FloorOfficesProvider,
   useFloorOffice,
+  useFloorOffices,
   useFloors,
   type FloorChoice,
 } from "./use-floor.js";
@@ -2042,9 +2045,25 @@ type OfficeSurfaceInput = OfficeSurfaceProps & {
 export function OfficeSurface(props: OfficeSurfaceInput) {
   const floors = useFloors(props.host);
   const shown = useMemo(() => floorShownOf(floors), [floors]);
+  const others = useFloorOffices(floors.floors);
+  const { reopen } = others;
+  const { choose } = floors;
+  // Choosing a floor whose host ended its list asks that host again.
+  const choice = useMemo(
+    () => ({
+      ...floors,
+      choose(id: string) {
+        reopen(id);
+        choose(id);
+      },
+    }),
+    [floors, reopen, choose],
+  );
   return (
     <FloorShownProvider value={shown}>
-      <OfficeFloorSurface {...props} floors={floors} />
+      <FloorOfficesProvider value={others}>
+        <OfficeFloorSurface {...props} floors={choice} />
+      </FloorOfficesProvider>
     </FloorShownProvider>
   );
 }
@@ -2061,7 +2080,8 @@ function useShownOffice() {
   const office = away ?? home;
   const floorLive =
     office.subscription.status !== "error" && office.subscription.status !== "closed";
-  return { office, floorHost, floorLive, live: floorLive && away === null };
+  const homeWaiting = useMemo(() => waitingOn(home.state), [home.state]);
+  return { office, floorHost, floorLive, live: floorLive && away === null, homeWaiting };
 }
 
 /**
@@ -2109,7 +2129,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const theme = fullscreenTheme(props.theme, full.integrated);
   const styles = useOfficeStyles(theme, layout.compact, touchScreen);
 
-  const { office, floorHost, floorLive, live } = useShownOffice();
+  const { office, floorHost, floorLive, live, homeWaiting } = useShownOffice();
   const actions = useAgentActions();
   const boardActions = useBoardActions();
   const startLine = useAutoStartLine(office.state.autoStart);
@@ -2291,17 +2311,22 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   // The strip's cards, each only while it has something to say. An incident comes first, then the
   // tasks that wait on an answer. The office's own cards with nothing to report (the janitor, the
   // stand-up, QA, the library) are icons in the toolbar of a docked office, so the strip there
-  // holds only what needs a look.
+  // holds only what needs a look. They work on this host's boards, so another host's floor has
+  // none of them.
   const shortcuts = useMemo(
     () =>
-      shortcutsOf([
-        [janitorEntry, "Brush"],
-        [standup.entry, "NotebookPen"],
-        [reviews.entry, "GitPullRequest"],
-        [qa.entry, "FlaskConical"],
-        [library.entry, "BookOpen"],
-      ]),
-    [janitorEntry, standup.entry, reviews.entry, qa.entry, library.entry],
+      shortcutsOf(
+        floorHost === null
+          ? [
+              [janitorEntry, "Brush"],
+              [standup.entry, "NotebookPen"],
+              [reviews.entry, "GitPullRequest"],
+              [qa.entry, "FlaskConical"],
+              [library.entry, "BookOpen"],
+            ]
+          : [],
+      ),
+    [floorHost, janitorEntry, standup.entry, reviews.entry, qa.entry, library.entry],
   );
   const cards = useMemo(
     () =>
@@ -2330,8 +2355,9 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   );
   const draft = useChatDraft();
   const newAgent = useNewAgentDraft();
+  // Who waits on you is read from the floor shown, another host's too; the cards are this host's.
   const { badges, attention } = useColumnContent({
-    live,
+    live: floorLive,
     problem: loadProblem(office.subscription),
     model,
     cards,
@@ -2431,7 +2457,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         styles={styles}
       />
       {panels.controlsAboveFloor && controls}
-      <FloorPicker choice={floors} touch={touchScreen} theme={theme} />
+      <FloorPicker choice={floors} homeWaiting={homeWaiting} touch={touchScreen} theme={theme} />
       <View style={styles.officeRow}>
         {panels.sessionsAvailable ? (
           <SessionsSidebar

@@ -2,6 +2,19 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- On another host's floor **Attention** counts and lists that floor's agents that wait on you, so
+  a permission there is answered from the tab as on the office's own floor. It said "Nothing
+  needs you" before. The stand-up, janitor, review, QA and library cards work on this host's
+  boards and are not offered there.
+- A floor's button shows **how many of its agents wait on you**, before the floor is opened. For
+  that the app reads every online host's agents while the office is open, not only the floor
+  shown; a change of floor finds its people already known, so the glass opens without waiting
+  for the host.
+- The **floor looked at last** is kept on the device and shown when the office opens again; the
+  office's own floor if that host is offline.
+
 ## 0.6.1 (2026-12-03)
 
 - A session's chat draws the **images sent with a message on Paseo 0.18.2 and later**. Those hosts
