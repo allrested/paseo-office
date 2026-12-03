@@ -145,7 +145,14 @@ vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
   // The device's view is the test's; the host's settings are the schema's defaults.
   useSettings: (settings: { id: string }) => {
     if (settings.id === "office-device") {
-      return { ...DEVICE, values: { ...DEVICE.values, view } };
+      return {
+        ...DEVICE,
+        values: { ...DEVICE.values, view, ...(keptFloor === null ? {} : { floor: keptFloor }) },
+        save: async (values: { floor?: string }) => {
+          savedFloors.push(values.floor);
+          return !floor.refuse;
+        },
+      };
     }
     if (settings.id === "office-column") {
       return { ...DEVICE, values: { width: 360, collapsed: columnCollapsed } };
@@ -260,6 +267,9 @@ let withNavigation: boolean;
 let opened: string[];
 /** What the device holds of the column. */
 let columnCollapsed: boolean;
+// The floor this device looked at last, as its settings hold it, and every save's.
+let keptFloor: string | null;
+let savedFloors: (string | undefined)[];
 /** True for the phone's layout, as the app mounts it narrow; false for the wide one. */
 let compact: boolean;
 let container: HTMLElement;
@@ -340,6 +350,8 @@ beforeEach(() => {
   withNavigation = true;
   opened = [];
   columnCollapsed = false;
+  keptFloor = null;
+  savedFloors = [];
   feedStore.reset();
   compact = true;
   // The test browser's AccessibilityInfo gives no subscription to remove; the 2D floor asks.
@@ -438,13 +450,16 @@ test("one host draws no floors; a second host is a second floor with its own age
   expect(labelled("Floors")).not.toBeNull();
   // A host the app has lost is listed and cannot be opened.
   expect(labelled("Floor 3 · pi, offline")?.getAttribute("aria-disabled")).toBe("true");
-  expect(other.asked).toEqual([]);
+  // Every online host is read while the office is open, so its button can say who waits there;
+  // the one the app has lost is not asked.
+  expect(other.asked).toEqual(["agents", "workspaces"]);
   const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
   expect(tab("Activity")).not.toBeNull();
   expect(tab("Chat")).not.toBeNull();
 
   await press("Floor 2 · build-box");
   await act(async () => undefined);
+  // Already known: the change of floor asks nothing more.
   expect(other.asked).toEqual(["agents", "workspaces"]);
   expect(container.textContent).toContain("Grace");
   expect(container.textContent).not.toContain("Ada");
@@ -468,6 +483,10 @@ test("one host draws no floors; a second host is a second floor with its own age
   expect(container.textContent).not.toContain("Grace");
   expect(tab("Activity")).not.toBeNull();
   expect(tab("Chat")).not.toBeNull();
+  // The other host's lists stay open for its button's count, and are let go with the office.
+  expect(other.released).toEqual([]);
+  await act(async () => root.unmount());
+  await act(async () => undefined);
   expect(other.released.toSorted()).toEqual(["agents", "workspaces"]);
 });
 
@@ -502,6 +521,41 @@ test("docked, another host's floor shows no feed, no Team chat and no Activity i
   expect(labelled("Team chat")).not.toBeNull();
 });
 
+test("the floor looked at last is kept on the device, and shown when the office opens again", async () => {
+  compact = false;
+  const other = hostWith({ id: "b1", title: "Grace" });
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+  ];
+  await mount();
+  await seeAda();
+  await press("Floor 2 · build-box");
+  await act(async () => undefined);
+  expect(savedFloors).toEqual(["h2"]);
+  // The office's own floor is kept as none, so a host renamed or replaced changes nothing.
+  await press("Floor 1 · Host");
+  await act(async () => undefined);
+  expect(savedFloors.at(-1)).toBe("");
+
+  await act(async () => root.unmount());
+  keptFloor = "h2";
+  root = createRoot(container);
+  await mount();
+  await act(async () => undefined);
+  expect(container.textContent).toContain("Grace");
+  expect(container.textContent).toContain("belong to each host's own office");
+  // A host the app has lost since: the office's own floor.
+  await act(async () => root.unmount());
+  HOSTS = [HOSTS[0], { serverId: "h2", label: "build-box", status: "offline" }];
+  root = createRoot(container);
+  await mount();
+  await act(async () => undefined);
+  expect(container.textContent).not.toContain("Grace");
+  expect(container.textContent).not.toContain("belong to each host's own office");
+});
+
 test("an agent waiting on a permission on another host's floor is counted and listed in Attention", async () => {
   compact = false;
   const waiting = [{ id: "p1", name: "Shell", kind: "tool" }];
@@ -517,7 +571,8 @@ test("an agent waiting on a permission on another host's floor is counted and li
   const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
   expect(tab("Attention")?.getAttribute("aria-label")).toBe("Attention");
 
-  await press("Floor 2 · build-box");
+  // The floor's button says so before the floor is opened.
+  await press("Floor 2 · build-box, 1 needs you");
   await act(async () => undefined);
   // Counted on the tab and listed in the column, which shows Attention on this floor.
   expect(tab("Attention")?.getAttribute("aria-label")).toBe("Attention, 1 new");

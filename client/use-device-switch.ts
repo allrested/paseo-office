@@ -35,6 +35,7 @@ interface Preferences {
   scene: OfficeScene;
   lighting: OfficeLighting;
   graphics: OfficeGraphics;
+  floor: string;
 }
 
 export function useDeviceSwitch<Field extends keyof Preferences>(

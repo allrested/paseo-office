@@ -1,5 +1,6 @@
 import type { OfficeSnapshot } from "../shared/contracts.js";
 import type { DirectoryView } from "../shared/paseo-directory.js";
+import { attentionReason } from "../shared/model.js";
 import { officeNames } from "../shared/subagent-names.js";
 import { EMPTY_OFFICE } from "./office-state.js";
 
@@ -55,6 +56,18 @@ export function floorsOf(
 export function shownFloor(floors: readonly Floor[], chosen: string | null): Floor {
   const found = floors.find((floor) => floor.id === chosen && floor.online);
   return found ?? floors[0];
+}
+
+/** How many of a floor's agents wait on the person: on a permission, or stopped on an error. */
+export function waitingOn(state: OfficeSnapshot): number {
+  return state.agents.filter((agent) => attentionReason(agent) !== null).length;
+}
+
+/** A floor's button, read out: its name, that it is offline, how many wait there. */
+export function floorButtonLabel(floor: Floor, waiting: number): string {
+  if (!floor.online) return `${floorName(floor)}, offline`;
+  if (waiting === 0) return floorName(floor);
+  return `${floorName(floor)}, ${waiting} ${waiting === 1 ? "needs" : "need"} you`;
 }
 
 /** "Floor 2 · build-box", as the picker and the header name a floor. */

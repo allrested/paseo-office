@@ -407,7 +407,8 @@ export type OfficeViewChoice = (typeof OFFICE_VIEWS)[number];
  * Earlier devices chose City or Plain with `street`. An explicit `scene` takes precedence.
  * `rungIncidents` is when this device rang its alarm for each incident, epoch ms by incident id.
  * `lastAgent` is the provider and model of the last agent started from the office, the next
- * form's start. Every save of this setting writes the document whole and carries it through.
+ * form's start. `floor` is the host whose floor this device looked at last; empty or absent for
+ * the office's own. Every save of this setting writes the document whole and carries it through.
  */
 export const officeDeviceSettings = defineSettings({
   id: "office-device",
@@ -424,6 +425,7 @@ export const officeDeviceSettings = defineSettings({
     rungIncidents: z.record(z.string(), z.number()).default({}),
     lastAgent: z.object({ provider: z.string(), model: z.string() }).optional(),
     sound: z.boolean().default(false),
+    floor: z.string().optional(),
   }),
   // Version 1 had no `rungIncidents`: its values stay, and the device has rung for none. An
   // additive optional field such as `lastAgent` takes no version bump: a client from before it

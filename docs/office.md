@@ -178,8 +178,12 @@ reviews, QA, library). On the 3D floor a change of floor is a ride between store
 glass and slides away (down when going up, up when going down), a card on the glass names the
 floor chosen beside the building's plates, and that floor slides in from the other side with its
 people at their desks. Nobody walks to or from the lift. The glass waits for the other host's
-list, three seconds at most. With reduced motion the floors cross-fade and nothing slides. The floor chosen is the device's, and is the office's
-own again each time the office is opened.
+list, three seconds at most. With reduced motion the floors cross-fade and nothing slides. The floor chosen is kept on the device: the office opens on the floor looked at last, or on its
+own floor when that host is offline.
+
+While the office is open the app reads the agents of every online host, not only the floor
+shown. A floor's button carries the number of its agents that wait on you, on a permission or
+stopped on an error, and a change of floor draws its people at once.
 
 ## Views
 
