@@ -293,6 +293,8 @@ export interface OfficeStyles {
   libraryPanel: ViewStyle;
   boardSection: ViewStyle;
   boardTitleRow: ViewStyle;
+  /** A board's heading and its buttons: the buttons go under the heading where both do not fit. */
+  boardTitleWrap: ViewStyle;
   /** The board's name and, beside it, that it is empty. */
   boardHeading: ViewStyle;
   boardTitle: TextStyle;
@@ -1334,6 +1336,14 @@ export function useOfficeStyles(
         alignItems: "center",
         justifyContent: "space-between",
         gap: 12,
+      },
+      boardTitleWrap: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        columnGap: 12,
+        rowGap: 8,
       },
       boardHeading: { flexDirection: "row", alignItems: "baseline", gap: 8, flexShrink: 1 },
       boardTitle: { ...small, color: colors.foregroundMuted, fontWeight: "500" },

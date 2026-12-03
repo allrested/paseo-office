@@ -162,3 +162,14 @@ test("a workspace card still previews its posts", async () => {
 
   expect(lines()).toEqual(["Board", "No posts", "Open board"]);
 });
+
+test("the lobby's two buttons go under its heading on a screen too narrow for both", async () => {
+  await mount(officeRoom("lobby", {}));
+  const heading = [...container.querySelectorAll<HTMLElement>("*")].find(
+    (element) => element.childElementCount === 0 && element.textContent === "To-do",
+  );
+  // The heading's own row holds its words; that row and the buttons share the one that wraps.
+  const row = heading?.parentElement?.parentElement;
+  expect(row?.querySelector('[aria-label="Duty board"]')).not.toBeNull();
+  expect(getComputedStyle(row as HTMLElement).flexWrap).toBe("wrap");
+});
