@@ -73,6 +73,9 @@ export interface FloorChoice {
   floors: readonly Floor[];
   floor: Floor;
   choose(id: string): void;
+  /** The page of every host's agents is shown in place of a floor; choosing a floor leaves it. */
+  overview: boolean;
+  showOverview(): void;
 }
 
 /**
@@ -83,6 +86,8 @@ export function useFloors(home: { id: string; label: string }): FloorChoice {
   const hosts = useHosts();
   const kept = useDeviceSwitch("floor", "");
   const [picked, pick] = useState<string | null>(null);
+  const [overview, setOverview] = useState(false);
+  const showOverview = useCallback(() => setOverview(true), []);
   const { id, label } = home;
   const floors = useMemo(() => floorsOf({ id, label }, hosts), [id, label, hosts]);
   const floor = shownFloor(floors, picked ?? (kept.on || null));
@@ -90,11 +95,15 @@ export function useFloors(home: { id: string; label: string }): FloorChoice {
   const choose = useCallback(
     (next: string) => {
       pick(next);
+      setOverview(false);
       set(next === id ? "" : next);
     },
     [id, set],
   );
-  return useMemo(() => ({ floors, floor, choose }), [floors, floor, choose]);
+  return useMemo(
+    () => ({ floors, floor, choose, overview: overview && floors.length > 1, showOverview }),
+    [floors, floor, choose, overview, showOverview],
+  );
 }
 
 const CONNECTING: PluginSubscriptionState = { status: "connecting" };
@@ -213,6 +222,24 @@ export function useFloorOffices(floors: readonly Floor[]): FloorOffices {
 export function useFloorOffice(serverId: string | null): OfficeState | null {
   const { offices } = useContext(FloorOfficesContext);
   return serverId === null ? null : (offices.get(serverId) ?? WAITING);
+}
+
+/** What is known of each other host, by host id: its state and whether its list has come. */
+export function useFloorOfficesKnown(): ReadonlyMap<
+  string,
+  { state: OfficeState["state"]; status: string }
+> {
+  const { offices } = useContext(FloorOfficesContext);
+  return useMemo(
+    () =>
+      new Map(
+        [...offices].map(([serverId, office]) => [
+          serverId,
+          { state: office.state, status: office.subscription.status },
+        ]),
+      ),
+    [offices],
+  );
 }
 
 /** How many agents wait on the person on each other host's floor, by host id. */

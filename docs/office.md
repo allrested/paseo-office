@@ -185,6 +185,12 @@ While the office is open the app reads the agents of every online host, not only
 shown. A floor's button carries the number of its agents that wait on you, on a permission or
 stopped on an error, and a change of floor draws its people at once.
 
+**All**, the first button of the row, shows every host's agents on one page in place of a floor:
+a group per floor, whoever waits on you first, then who works, then the rest. A host's line
+says how many agents it has and how many wait, that it is offline, or that its list stopped
+updating. A row goes to that agent's floor and opens the agent there. It is a list in every
+view: the 3D and 2D floors draw one host at a time.
+
 ## Views
 
 The office has three views: a 3D floor, a 2D floor and the list. A switch over the floor's top

@@ -521,6 +521,35 @@ test("docked, another host's floor shows no feed, no Team chat and no Activity i
   expect(labelled("Team chat")).not.toBeNull();
 });
 
+test("All hosts lists every host's agents on one page, and a row opens the agent on its floor", async () => {
+  compact = false;
+  const other = hostWith({ id: "b1", title: "Grace" }, [{ id: "p1", name: "Shell", kind: "tool" }]);
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+    { serverId: "h3", label: "pi", status: "offline" },
+  ];
+  await mount();
+  await seeAda();
+  await press("All hosts");
+  const page = labelled("Agents on every host");
+  expect(container.textContent).toContain("Floor 1 · Host");
+  expect(container.textContent).toContain("Floor 2 · build-box");
+  expect(container.textContent).toContain("1 agent · 1 needs you");
+  expect(container.textContent).toContain("Offline");
+  expect(page?.textContent).toContain("Ada");
+  expect(labelled("Grace, Needs permission, Floor 2 · build-box")).not.toBeNull();
+
+  // The row goes to that agent's floor and selects it there.
+  await press("Grace, Needs permission, Floor 2 · build-box");
+  await act(async () => undefined);
+  expect(labelled("Grace, Needs permission, Floor 2 · build-box")).toBeNull();
+  expect(container.textContent).toContain("belong to each host's own office");
+  expect(savedFloors.at(-1)).toBe("h2");
+  expect(labelled("Approve")).not.toBeNull();
+});
+
 test("the floor looked at last is kept on the device, and shown when the office opens again", async () => {
   compact = false;
   const other = hostWith({ id: "b1", title: "Grace" });
