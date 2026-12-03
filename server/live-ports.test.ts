@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
@@ -613,4 +613,60 @@ test("an agent's provider is the daemon's, and its last answer the newest assist
   expect(options).toMatchObject({ direction: "tail", wholeTurns: true });
   // Nothing ended after the claim: the answer before it is not this task's.
   expect(await live.lastAnswerOf("a", since("08:45"))).toBeNull();
+});
+
+const CHAT_IMAGE = {
+  mimeType: "image/jpeg" as const,
+  data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64"),
+};
+
+test("a chat image is kept in the host's uploads folder and sent as that upload", async () => {
+  const home = await mkdtemp(join(tmpdir(), "live-ports-uploads-"));
+  try {
+    const sent: Sent[] = [];
+    const uploads = join(home, "uploads");
+    await liveChatPorts(fakeHolder(sent), uploads).send("run", "1 image", [CHAT_IMAGE]);
+    const options = sent[0]?.options as { attachments: { id: string; path: string }[] };
+    const [upload] = options.attachments;
+    expect(sent).toEqual([
+      {
+        agentId: "run",
+        text: "1 image",
+        options: {
+          activeTurnBehavior: "steer",
+          attachments: [
+            {
+              type: "uploaded_file",
+              role: "image",
+              id: upload!.id,
+              fileName: "image-1.jpg",
+              mimeType: "image/jpeg",
+              size: 6,
+              path: join(uploads, upload!.id, "image-1.jpg"),
+            },
+          ],
+        },
+      },
+    ]);
+    expect((await readFile(upload!.path)).toString("base64")).toBe(CHAT_IMAGE.data);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("a chat image goes as bytes on a host without uploads, and when it cannot be kept", async () => {
+  const bytes = { activeTurnBehavior: "steer", images: [CHAT_IMAGE] };
+  const sent: Sent[] = [];
+  await liveChatPorts(fakeHolder(sent)).send("run", "1 image", [CHAT_IMAGE]);
+  // A file where the uploads folder should be: nothing can be written under it.
+  const home = await mkdtemp(join(tmpdir(), "live-ports-uploads-"));
+  try {
+    await writeFile(join(home, "uploads"), "");
+    await liveChatPorts(fakeHolder(sent), join(home, "uploads")).send("run", "1 image", [
+      CHAT_IMAGE,
+    ]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+  expect(sent.map(({ options }) => options)).toEqual([bytes, bytes]);
 });

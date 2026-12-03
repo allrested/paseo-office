@@ -13,7 +13,8 @@ import {
 } from "./chat-service.js";
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
-import type { WriterModes } from "../shared/contracts.js";
+import type { ChatImage, WriterModes } from "../shared/contracts.js";
+import { storeSentImages } from "./sent-upload.js";
 import {
   NO_ROSTER,
   ROSTER_MEMBER_KEY,
@@ -210,8 +211,24 @@ export function liveAgentPorts(
   };
 }
 
-/** The team chat's ports on the daemon's own API; the holder is set by every hook and handler. */
-export function liveChatPorts(holder: PaseoHolder): Pick<ChatServicePorts, "send" | "readTurn"> {
+/**
+ * The team chat's ports on the daemon's own API; the holder is set by every hook and handler.
+ * With the host's uploads folder, a sent image is kept there so the message's row names it.
+ */
+export function liveChatPorts(
+  holder: PaseoHolder,
+  uploads: string | null = null,
+): Pick<ChatServicePorts, "send" | "readTurn"> {
+  // An image that cannot be kept still goes to the agent, as bytes.
+  const sentWith = async (images: ChatImage[] | undefined) => {
+    if (!images) return {};
+    if (uploads === null) return { images };
+    try {
+      return { attachments: await storeSentImages(images, uploads) };
+    } catch {
+      return { images };
+    }
+  };
   return {
     async send(agentId, prompt, images, delivery) {
       const ref = holder.require().agents.ref(agentId);
@@ -223,7 +240,7 @@ export function liveChatPorts(holder: PaseoHolder): Pick<ChatServicePorts, "send
       await ref.send(prompt, {
         activeTurnBehavior: "steer",
         ...(delivery ? { messageId: delivery.messageId } : {}),
-        ...(images ? { images } : {}),
+        ...(await sentWith(images)),
       });
     },
     // The hook's own recipe (PluginHookEvents["agent.turn.after"]): the latest whole turn, kept

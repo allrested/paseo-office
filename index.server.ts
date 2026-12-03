@@ -1,5 +1,6 @@
 import { createLogoReader } from "./server/brand-logo.js";
 import { readSentImage } from "./server/sent-image.js";
+import { hostKeepsUploads, hostVersion, storeSentImages } from "./server/sent-upload.js";
 import { hostBrand } from "./shared/branding.js";
 import { createHash } from "node:crypto";
 import { execCommand } from "@getpaseo/plugin/server";
@@ -210,6 +211,7 @@ import {
   handOverRpc,
   updateRpc,
   sentImageRpc,
+  sessionUploadRpc,
   worldLogoRpc,
   worldRpc,
   streetRpc,
@@ -792,7 +794,11 @@ export function createOfficePlugin(
   function chatTr(key: string, vars?: object | null, as?: "list"): string | string[] {
     return as === "list" ? chatLines(key, vars ?? null, as) : chatLines(key, vars);
   }
-  const chatPorts = liveChatPorts(holder);
+  // Null on a host that would not show an upload: a sent image then goes as bytes.
+  const uploadsDir = hostKeepsUploads(hostVersion())
+    ? join(paseoHome(deps.env, homedir()), "uploads")
+    : null;
+  const chatPorts = liveChatPorts(holder, uploadsDir);
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,
@@ -969,6 +975,9 @@ export function createOfficePlugin(
   };
   server.handle(sentImageRpc, async ({ url }) => ({
     data: await readSentImage(url, sentImageRoots),
+  }));
+  server.handle(sessionUploadRpc, async ({ images }) => ({
+    uploads: uploadsDir === null ? null : await storeSentImages(images, uploadsDir),
   }));
   server.handle(worldRpc, () => guarded("world", () => deps.world.read()));
   server.handle(worldWordsRpc, (input) => guarded("words", () => deps.words.read(input.language)));

@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { useFloorPaseo } from "./use-floor.js";
+import { useRpc } from "@getpaseo/plugin/client";
+import { useFloorHost, useFloorPaseo } from "./use-floor.js";
+import { sessionUploadRpc, type ChatImage, type SentUpload } from "../shared/contracts.js";
 import { extra } from "../shared/host-extras.js";
 import type { AskResponse } from "./ask-form.js";
 import type { SessionCommand } from "./session-extras.js";
@@ -8,7 +10,24 @@ import type { SessionCommand } from "./session-extras.js";
 export interface SendOptions {
   activeTurnBehavior?: "steer" | "interrupt";
   /** Images that go with the prompt, as the team chat sends them. */
-  images?: { data: string; mimeType: string }[];
+  images?: ChatImage[];
+  /** The same images once the host keeps them as uploads: its row then names them. */
+  attachments?: SentUpload[];
+}
+
+/**
+ * The options with their images kept on the host as uploads, where it can: sent as bytes they
+ * reach the agent and no chat shows them. They stay bytes on a host that has no uploads, on
+ * another host's floor (this office's server cannot write there) and when keeping them fails.
+ */
+export async function withUploads(
+  options: SendOptions,
+  upload: ((images: ChatImage[]) => Promise<SentUpload[] | null>) | null,
+): Promise<SendOptions> {
+  const { images, ...rest } = options;
+  if (!images?.length || upload === null) return options;
+  const attachments = await upload(images).catch(() => null);
+  return attachments ? { ...rest, attachments } : options;
 }
 
 export interface AgentActions {
@@ -33,14 +52,19 @@ export interface AgentActions {
 
 export function useAgentActions(): AgentActions {
   const paseo = useFloorPaseo();
+  const ownFloor = useFloorHost() === null;
+  const keep = useRpc(sessionUploadRpc);
   return useMemo((): AgentActions => {
+    const upload = ownFloor
+      ? async (images: ChatImage[]) => (await keep({ images })).uploads
+      : null;
     // `agents.ref` sends nothing, so a made-up id is enough to ask whether the handle can cancel.
     const canCancel = extra(paseo.agents.ref("probe"), "cancel") !== null;
     return {
-      send: (agentId, text, options) =>
+      send: async (agentId, text, options) =>
         options === undefined
           ? paseo.agents.ref(agentId).send(text)
-          : paseo.agents.ref(agentId).send(text, options),
+          : paseo.agents.ref(agentId).send(text, await withUploads(options, upload)),
       respond: (agentId, requestId, allow) =>
         paseo.agents.ref(agentId).respondToPermission({
           requestId,
@@ -65,5 +89,5 @@ export function useAgentActions(): AgentActions {
       setOption: (agentId, key, value) => paseo.agents.ref(agentId).setOptions({ [key]: value }),
       cancel: canCancel ? (agentId) => extra(paseo.agents.ref(agentId), "cancel")!() : null,
     };
-  }, [paseo]);
+  }, [paseo, ownFloor, keep]);
 }
