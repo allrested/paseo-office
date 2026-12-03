@@ -112,6 +112,14 @@ export function hostGroupNote(group: HostGroup): string {
   return group.state === "lost" ? `${agents}${waits} · not updating` : `${agents}${waits}`;
 }
 
+/** The hosts the app is not connected to, in one line; null when every host is online. */
+export function offlineLine(groups: readonly HostGroup[]): string | null {
+  const lost = groups.filter((group) => group.state === "offline").map((group) => group.floor);
+  if (lost.length === 0) return null;
+  const names = lost.map((floor) => `${floor.number} · ${floor.label}`).join(", ");
+  return `Offline: ${names}`;
+}
+
 /** What an agent is at, in a word, as the overview's row says it. */
 export function agentStateWord(agent: OfficeAgent): string {
   const reason = attentionReason(agent);

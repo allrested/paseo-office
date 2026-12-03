@@ -1,6 +1,14 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { memo, useCallback, useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { memo, useCallback, useMemo, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+} from "react-native";
 import { OTHER_FLOOR_NOTE, floorButtonLabel, type Floor } from "./floors.js";
 import { useFloorsWaiting, type FloorChoice } from "./use-floor.js";
 
@@ -19,6 +27,8 @@ const layout = StyleSheet.create({
   label: { fontSize: 12, lineHeight: 17, maxWidth: 160 },
   note: { fontSize: 12, lineHeight: 17 },
   off: { opacity: 0.5 },
+  // A finger's 44 px, with the one line in the middle of it.
+  noteButton: { minHeight: 44, justifyContent: "center" },
   waiting: {
     minWidth: 18,
     paddingHorizontal: 5,
@@ -98,6 +108,30 @@ const FloorButton = memo(function FloorButton({
     </Pressable>
   );
 });
+
+/**
+ * What another host's floor shows and what it leaves to that host's own office. Under a finger
+ * it is one line that a tap opens: three lines above a phone's floor are a tenth of the floor.
+ */
+function FloorNote({ touch, style }: { touch: boolean; style: StyleProp<TextStyle> }) {
+  const [open, setOpen] = useState(false);
+  const toggle = useCallback(() => setOpen((value) => !value), []);
+  const state = useMemo(() => ({ expanded: open }), [open]);
+  if (!touch) return <Text style={style}>{OTHER_FLOOR_NOTE}</Text>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="About another host's floor"
+      accessibilityState={state}
+      onPress={toggle}
+      style={layout.noteButton}
+    >
+      <Text numberOfLines={open ? undefined : 1} style={style}>
+        {OTHER_FLOOR_NOTE}
+      </Text>
+    </Pressable>
+  );
+}
 
 /** Every host's agents on one page: the button before the floors. */
 const AllButton = memo(function AllButton({
@@ -188,7 +222,7 @@ export function FloorPicker({
           />
         ))}
       </ScrollView>
-      {!choice.floor.home && !choice.overview && <Text style={noteStyle}>{OTHER_FLOOR_NOTE}</Text>}
+      {!choice.floor.home && !choice.overview && <FloorNote touch={touch} style={noteStyle} />}
     </View>
   );
 }
