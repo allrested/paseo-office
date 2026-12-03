@@ -110,6 +110,62 @@ turn, and is offered only on a host whose SDK has an agent's
 "Open session" shows the session in the office's column (see below) in every app, and the card
 closes as it does. In walk-in mode, face an agent and press **E** or tap the on-screen prompt to open their workspace. The same action wakes a sleeping character. **Open in workspace** also opens the selected session’s Paseo workbench over the office. In the browser it uses the paired host’s own workspace, including files, diffs, terminals and session tools. **Office controls** offers session replies, permissions and the room board on native clients and when the workspace cannot be embedded. Closing the overlay returns to the same floor and camera.
 
+### Answering a request
+
+A tool's request shows **Approve** and **Deny** wherever the office shows it: the agent's card,
+the session and the agent's row of the List (`client/permission-actions.tsx`). An entry of
+Attention opens the agent's card. Three more things come from my-office's own request cards.
+
+**A risky command takes two presses.** A shell command, where the request names it, that matches one of my-office's patterns
+(`shared/upstream/danger.js`, imported unchanged) is marked in red, "Possibly dangerous", with
+the reason: it deletes whole folders without asking (`rm -rf`), overwrites or deletes a branch on
+the git server, throws away git changes, changes real infrastructure or a Kubernetes cluster,
+deletes Docker data, drops a table or a database, publishes or deletes something in public, pipes
+a script from the internet into a shell, touches system-level permissions or disks, runs as
+administrator, or mentions "prod". The whole command is read, not only the 300 characters the
+card shows. The first press of Approve sends nothing: the button reads "Press again to approve"
+for six seconds, and the second press approves. Deny takes one press. The patterns read the
+command's text and nothing else, so they are a prompt to read it, not a guard: a command that
+matches none can still do harm, and one that matches may be harmless.
+
+**Always allow** approves the request and the same from now on, where the agent's provider offers
+that. For Claude Code the office sends back the provider's own suggested rule with the approval,
+and Claude Code saves it; the office writes no file. The line under the buttons says what is
+saved and where, for example "Always allow saves: Bash(npm config \*) for this project (your
+machine)". The place is the rule's own: this session, this project on your machine
+(`.claude/settings.local.json` in the project), this project (`.claude/settings.json`) or every
+project (`~/.claude/settings.json`). Every rule of the suggestion is named, the first three in
+full and the rest counted. For a provider with its own lasting choice (OpenCode's "Allow always",
+an ACP agent's option of the kind `allow_always`, or an action named "always") the office
+answers with that choice, and the line says "The provider decides what Always allow covers."
+
+The button is not offered:
+
+- for a risky command, which is allowed once at a time;
+- for a command that reaches outside the project's folders. Claude Code then also suggests a
+  folder to add, Paseo passes a rule on but not a folder, and with the rule alone the same
+  command is asked again (seen on Paseo 0.19.0);
+- for a plan, a question or a change of mode;
+- where the provider suggests no rule that allows and has no lasting choice;
+- on a suggestion with a rule the office cannot read, since it could not name all it saves.
+
+The request is read again when the button is pressed, and the answer carries what it offers
+then. If it is gone or offers nothing by then, the card says "Unable to always allow: the request
+no longer offers it".
+
+**Answer keys.** In a browser and the desktop app, **Y** approves, **N** denies and **A** allows
+always. They answer one request at a time: the one in an open agent card or session, else the
+first one down the page. That request shows the letters on its buttons, "Approve (Y)"; no other
+does. A risky command still takes two presses of Y. A key answers nothing while a field has the
+focus, with Ctrl, Alt or the command key held, while it repeats, or in the first 0.8 seconds
+after a request got the letters, so a letter typed as a request appears, or the second press of
+a double tap, is not taken for an answer (`client/answer-keys.ts`). The 3D floor is a frame of
+its own: a key pressed there, as in walk-in mode, is the floor's. **Answer keys (Y, N, A)** under
+Office settings → Appearance turns them off or on for the device (`answerKeys` in the
+`office-device` setting). A device that never chose has them on, except a phone's or a tablet's
+browser, whose main pointer is a finger: its buttons carry no letters until the switch is turned
+on, as for a tablet with a keyboard. A phone or tablet app has no such keys and no switch.
+
 ## Team names
 
 A room is a workspace and goes by the workspace's name, which is often a branch or a ticket.
@@ -246,7 +302,7 @@ A lobby assignment shows the task and expands to reveal the original instruction
 office added to it is shown after the task's text, each under its own heading and never as part
 of the text: **It waited on** with the results of the tasks it waited on, and **So far on this
 task** with the notes under it.
-The session also shows requests with Approve and Deny, a reply box, and Stop while
+The session also shows requests with their answers (see [Answering a request](#answering-a-request)), a reply box, and Stop while
 a turn runs on a host that can stop one. A reply joins the running turn (it does not interrupt
 it); while a request waits, the daemon denies that request when the reply goes in, and the box
 says so. On the web the reply box has an **Attach images** button, the chat's own: up to four
@@ -1018,14 +1074,14 @@ Each saved value overrides its environment variable. On web, the name and logo c
 
 The gear in fullscreen opens **Office settings** over the floor. You can also open the plugin’s settings from Paseo settings or the Command Center.
 
-| Section    | Controls                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------- |
-| Appearance | Office view, floor plan, outdoor scene, lighting, boards, sound, scene language and shared branding. |
-| Teams      | The [team roster](#team-roster): teams, their teammates, and the switch for naming from it.          |
-| Automation | Agent wake-ups, agent tools, stand-up notes folder, time zone and scheduled days.                    |
-| Services   | Jira, Sentry and CloudWatch, and the optional weather service.                                       |
+| Section    | Controls                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| Appearance | Office view, floor plan, outdoor scene, lighting, boards, sound, answer keys, scene language and shared branding. |
+| Teams      | The [team roster](#team-roster): teams, their teammates, and the switch for naming from it.                       |
+| Automation | Agent wake-ups, agent tools, stand-up notes folder, time zone and scheduled days.                                 |
+| Services   | Jira, Sentry and CloudWatch, and the optional weather service.                                                    |
 
-View, board layout and sound preferences apply to the device. The host stores the floor plan, branding, automation and integration settings. The [branding defaults](#custom-branding) can also come from the daemon environment.
+View, board layout, sound and answer-key preferences apply to the device. The host stores the floor plan, branding, automation and integration settings. The [branding defaults](#custom-branding) can also come from the daemon environment.
 
 ## Timeline and the week
 

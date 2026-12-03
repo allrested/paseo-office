@@ -264,6 +264,7 @@ function Asks({ agent, actions, canOpenWorkspace, styles }: AsksProps) {
         permission={permission}
         actions={actions}
         styles={styles}
+        front
       />
     ) : (
       <AskCard
@@ -485,7 +486,9 @@ export function SessionPanel({
       </ScrollView>
       {agent === null ? null : (
         <>
-          {!nativeDialog && requests}
+          {!nativeDialog && agent.permissions.length > 0 ? (
+            <View style={styles.sessions.deskAsks}>{requests}</View>
+          ) : null}
           <Composer
             focused={focused}
             setFocused={setFocused}

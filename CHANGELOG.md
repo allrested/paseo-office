@@ -4,6 +4,25 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- A request for a **command that looks dangerous** says so in red, with the reason, and Approve
+  takes two presses: `rm -rf`, a forced push, `git reset --hard`, `terraform apply`,
+  `kubectl delete`, `npm publish`, a script piped from the internet, `sudo`, anything that
+  mentions "prod" and a few more. The patterns and their words are my-office's
+  (`shared/upstream/danger.js`). They read the command's text only, so they prompt a second
+  look and guard nothing.
+- **Always allow** on a request approves it and the same from now on, where the provider offers
+  that. For Claude Code the office sends the provider's own suggested rule back, and the line
+  under the buttons names every rule and where it is saved before the press: "Always allow saves:
+  Bash(npm config \*) for this project (your machine)". OpenCode and ACP agents answer with their
+  own lasting choice. It is not offered for a risky command, nor for a command that reaches
+  outside the project's folders, where the rule alone would not stop the asking.
+- **Y, N and A answer a request** in a browser and the desktop app: approve, deny, always allow.
+  They answer one request, the one in an open agent card or session before a row of the List,
+  and that one shows the letters on its buttons. Nothing is answered while a field has the focus
+  or in the first 0.8 seconds a request shows its letters. **Answer keys (Y, N, A)** in Office
+  settings turns them off for the device; a phone's browser starts with them off.
+- A request in a session **keeps the reply box's side margins**. Its title, its command and its
+  buttons stood against the edge of the column, and of the screen on a phone.
 - The 3D camera **goes back to the fitted floor** when an agent's card or a room's card closes.
   An agent opened while the camera glided to its request left the camera at that agent's desk,
   and a room's card left it at the room; on a phone that put half the office out of sight until

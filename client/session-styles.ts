@@ -151,6 +151,8 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       color: colors.foreground,
     },
     deskComposer: { ...rail, gap: 6, paddingHorizontal: touch ? 12 : 16, paddingVertical: 10 },
+    // The requests over the reply box, on its rail and with its margins.
+    deskAsks: { ...rail, gap: 12, paddingHorizontal: touch ? 12 : 16, paddingTop: 10 },
     // As tall as what they hold: the reply box's column gives the conversation the rest.
     options: { gap: 6 },
     option: { gap: 4 },

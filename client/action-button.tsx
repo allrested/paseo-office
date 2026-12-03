@@ -14,6 +14,10 @@ export interface ActionButtonProps {
   disabled?: boolean;
   /** Its name for a screen reader, where the label alone does not say what it acts on. */
   name?: string;
+  /** The element's id, where something finds the button by it (the answer keys). */
+  id?: string;
+  /** The key that presses it, shown after its label: "Approve (Y)". */
+  hint?: string;
 }
 
 // Same as server/errors.ts errorMessage; client code may not import server/.
@@ -56,6 +60,8 @@ export function ActionButton({
   primary = false,
   disabled = false,
   name,
+  id,
+  hint,
 }: ActionButtonProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,22 +102,24 @@ export function ActionButton({
   );
   const t = useT();
   const shown = t(pending ? pendingLabel : label);
+  const key = hint === undefined ? "" : ` (${hint})`;
   return (
     <View style={styles.actionButton}>
       <Pressable
+        nativeID={id}
         accessibilityRole="button"
-        accessibilityLabel={pending || name === undefined ? shown : t(name)}
+        accessibilityLabel={pending || name === undefined ? `${shown}${key}` : t(name)}
         disabled={dim}
         onPress={press}
         style={style}
       >
         {primary ? null : <View style={styles.buttonFill} />}
         <Text style={primary ? styles.buttonPrimaryText : styles.buttonText} numberOfLines={1}>
-          {shown}
+          {`${shown}${key}`}
         </Text>
         {/* "Approve" turning into "Approving..." would widen the button and move its neighbour. */}
         <Text aria-hidden style={styles.buttonSpacer} numberOfLines={1}>
-          {pending ? label : pendingLabel}
+          {`${t(pending ? label : pendingLabel)}${key}`}
         </Text>
       </Pressable>
       {error ? (

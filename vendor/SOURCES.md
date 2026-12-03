@@ -142,12 +142,21 @@ it under `standIns`). Each cut or change starts with `// PASEO:`. `paseo-entry.j
   and shows while an incident is open, not only for the 25 s.
 
 The importer takes the team chat engine (`src/shared/chat-engine.js`), the local prompt coach
-(`src/shared/prompt-coach.js`) and English chat strings (`src/i18n/locales/en/chat.js`) into
-`shared/upstream/`. It records their upstream hashes under `chat` in `MANIFEST.json`. The plugin
+(`src/shared/prompt-coach.js`), the risky-command patterns (`src/shared/danger.js`) and English
+chat strings (`src/i18n/locales/en/chat.js`) into `shared/upstream/`. It records their upstream hashes under `chat` in `MANIFEST.json`. The plugin
 compiler can bundle modules from this directory on web, native and server. Adjacent `.d.ts`
 files describe what the plugin uses. `server/chat-service.ts` runs the chat engine with
 `shared/chat-words.ts` for translations. The composer calls the coach directly on the current
 draft to suggest clearer directions before sending. The scene bundle loads separately.
+
+`danger.js` is taken whole and unchanged: the patterns of a shell command that deserves a second
+look, each with the key of its reason. Upstream adapted them from cubicle-crew (MIT), as the
+file's own first lines say. `shared/permission-answer.ts` reads them for a request's warning and
+keeps the reasons' English words, which are upstream's (`perm.danger` in its locales, with the
+Vietnamese and Thai in `shared/ui-words-vi.ts` and `-th.ts`). Upstream's request cards
+themselves (`ui/permissions.js`) are not taken: the office draws a request in
+`client/permission-actions.tsx`, and takes from them the second press for a risky command, the
+"Always allow" that sends the provider's own rule back, and the Y, N and A keys.
 
 The Headquarters wing (`src/office/world/pro/wing.js`) is imported from upstream. Its room plaques follow desk assignment. The camera uses the walk bounds for all three plans.
 

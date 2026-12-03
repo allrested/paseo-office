@@ -147,6 +147,7 @@ for (const rel of ["i18n/locales/en/common.js", "i18n/locales/en/time.js"]) visi
 const CHAT = new Map([
   ["shared/chat-engine.js", "chat-engine.js"],
   ["shared/prompt-coach.js", "prompt-coach.js"],
+  ["shared/danger.js", "danger.js"],
   ["i18n/locales/en/chat.js", "chat.js"],
 ]);
 const chatOut = (name) => path.join(HERE, "../../shared/upstream", name);

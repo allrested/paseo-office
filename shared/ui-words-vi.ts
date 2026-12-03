@@ -919,4 +919,33 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "To do hands the task to the next idle agent at once.":
     "Cần làm giao việc ngay cho agent rảnh kế tiếp.",
   Asked: "Đã hỏi",
+  // A request's answers: the risk of its command (my-office's words in Vietnamese and Thai), allowing always, the keys.
+  "Possibly dangerous": "Có thể nguy hiểm",
+  "Approve takes two presses.": "Duyệt cần bấm hai lần.",
+  "Press again to approve": "Bấm lần nữa để duyệt",
+  "Always allow": "Luôn cho phép",
+  "Allowing...": "Đang cho phép...",
+  "Always allow saves": "Luôn cho phép sẽ lưu",
+  "Answer keys (Y, N, A)": "Phím trả lời (Y, N, A)",
+  "deletes whole folders without asking": "xoá cả thư mục, không hỏi lại",
+  "overwrites or deletes a branch on the git server": "ghi đè hoặc xoá nhánh trên máy chủ git",
+  "throws away git changes you can't get back": "xoá thay đổi git không lấy lại được",
+  "changes real infrastructure": "thay đổi hạ tầng thật",
+  "changes a Kubernetes cluster": "thay đổi cụm Kubernetes",
+  "deletes Docker data": "xoá dữ liệu Docker",
+  "deletes a table or a database": "xoá bảng hoặc cơ sở dữ liệu",
+  "publishes or deletes something in public": "phát hành hoặc xoá công khai",
+  "runs a script straight from the internet": "chạy thẳng một đoạn script tải từ mạng",
+  "touches system-level permissions or disks": "đụng tới quyền hoặc ổ đĩa ở mức hệ thống",
+  "runs as administrator": "chạy với quyền quản trị",
+  'mentions "prod": it may touch a live environment': 'có chữ "prod": có thể đụng môi trường thật',
+  "may do harm that cannot be undone": "có thể gây hại không khôi phục được",
+  "The provider decides what Always allow covers.":
+    "Nhà cung cấp quyết định Luôn cho phép áp dụng cho những gì.",
+  "in this session": "trong phiên này",
+  "for this project (your machine)": "cho dự án này (máy bạn)",
+  "for this project": "cho dự án này",
+  "in every project": "ở mọi dự án",
+  "Unable to save the answer keys on this device.":
+    "Không lưu được phím trả lời trên thiết bị này.",
 };

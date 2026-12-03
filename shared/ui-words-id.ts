@@ -924,4 +924,34 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "To do hands the task to the next idle agent at once.":
     "Akan dikerjakan langsung menyerahkan tugas ke agen menganggur berikutnya.",
   Asked: "Sudah menanyai",
+  // A request's answers: the risk of its command (my-office's words in Vietnamese and Thai), allowing always, the keys.
+  "Possibly dangerous": "Mungkin berbahaya",
+  "Approve takes two presses.": "Setujui perlu ditekan dua kali.",
+  "Press again to approve": "Tekan lagi untuk menyetujui",
+  "Always allow": "Selalu izinkan",
+  "Allowing...": "Mengizinkan...",
+  "Always allow saves": "Selalu izinkan menyimpan",
+  "Answer keys (Y, N, A)": "Tombol jawab (Y, N, A)",
+  "deletes whole folders without asking": "menghapus seluruh folder tanpa bertanya",
+  "overwrites or deletes a branch on the git server": "menimpa atau menghapus branch di server git",
+  "throws away git changes you can't get back":
+    "membuang perubahan git yang tidak bisa dikembalikan",
+  "changes real infrastructure": "mengubah infrastruktur sungguhan",
+  "changes a Kubernetes cluster": "mengubah klaster Kubernetes",
+  "deletes Docker data": "menghapus data Docker",
+  "deletes a table or a database": "menghapus tabel atau basis data",
+  "publishes or deletes something in public": "menerbitkan atau menghapus sesuatu di ruang publik",
+  "runs a script straight from the internet": "menjalankan skrip langsung dari internet",
+  "touches system-level permissions or disks": "menyentuh izin atau disk tingkat sistem",
+  "runs as administrator": "berjalan sebagai administrator",
+  'mentions "prod": it may touch a live environment':
+    'menyebut "prod": bisa menyentuh lingkungan produksi',
+  "may do harm that cannot be undone": "bisa merusak dan tidak dapat dibatalkan",
+  "The provider decides what Always allow covers.": "Penyedia menentukan cakupan Selalu izinkan.",
+  "in this session": "di sesi ini",
+  "for this project (your machine)": "untuk proyek ini (mesin Anda)",
+  "for this project": "untuk proyek ini",
+  "in every project": "di setiap proyek",
+  "Unable to save the answer keys on this device.":
+    "Tidak dapat menyimpan tombol jawab di perangkat ini.",
 };

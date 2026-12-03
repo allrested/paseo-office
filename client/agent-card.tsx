@@ -143,6 +143,7 @@ function AgentCardBody({
           permission={permission}
           actions={actions}
           styles={styles}
+          front
         />
       ))}
       <View style={styles.sheetActions}>
