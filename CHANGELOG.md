@@ -11,6 +11,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   party. The host counts from this version on, while an office is open or Keep watching is on, in
   `office/trophies.json`; old transcripts are not read, and quick tool calls between two reads
   count as one. The cabinet stood empty before.
+- In the List view on a phone the lobby's **Open board and Duty board go under "To-do"**. Beside
+  it they left the label so little room that "To-do" and "No to-dos" broke at their hyphens.
 - A **desk gets messy** as its checkout's uncommitted files pile up, as in my-office, and is tidy
   again once the work is committed: a little from the first file, more from 6, 16 and 41. The
   host counts them with `git status` about once a minute while agents work there; only the count

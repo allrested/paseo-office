@@ -76,7 +76,7 @@ export function RoomBoard({
   );
   return (
     <View style={styles.boardSection}>
-      <View style={styles.boardTitleRow}>
+      <View style={styles.boardTitleWrap}>
         <View style={styles.boardHeading}>
           <Text style={styles.boardTitle}>{room.lobby ? "To-do" : "Board"}</Text>
           {preview.shown.length === 0 ? (
