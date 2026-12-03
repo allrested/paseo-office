@@ -35,20 +35,51 @@ const $ = (id) => document.getElementById(id);
 let home = false;
 /** The fitted view's zoom: the percent and the other views' factors are read from it. */
 let fitZoom = 0;
+/** Where the fitted view looks. */
+const fitTarget = new THREE.Vector3();
+/** How far from a place, along the floor and as a share of the zoom, a camera still counts as standing there: a press that only chose something moves it less. */
+const NEAR = 0.6, ZOOM_SLACK = 0.02;
+const zoomNear = (zoom) => Math.abs((state.zoomGoal ?? camera.zoom) / zoom - 1) < ZOOM_SLACK;
+/** The camera stands on the fitted view, marked or not: the press that chooses a person unmarks it first (core/loop.js, on the controls' start). */
+const atFit = () => fitZoom > 0 && zoomNear(fitZoom) && controls.target.distanceToSquared(fitTarget) < NEAR * NEAR;
 
 /* The automatic camera: upstream's ui/camera-bar.js lines 13 to 19, unchanged but for `endPan`. A permission asked glides
    the camera to the person for seven seconds, unless it is off, someone is walking, taking a photo or looking at a card, or
    the camera was moved in the last thirty. */
 let panBack = null;
 let panTimer = 0;
+/** PASEO: the glide began on the fitted view. */
+let panHome = false;
 export const autoCam = () => state.camAuto && !fp.on && !state.photo && !state.selectedId && performance.now() - state.lastUserCam > 30000;
 export function panTo(w) {
-  if (!panBack) panBack = focusTarget.clone();
+  if (!panBack) { panBack = focusTarget.clone(); panHome = home || atFit(); }
   focusTarget.set(w.pos.x, 0.9, w.pos.y);
   clearTimeout(panTimer); panTimer = setTimeout(() => { if (panBack && !state.selectedId) focusTarget.copy(panBack); panBack = null; }, 7000);
 }
 /** PASEO: upstream lets a glide's return undo a view the user chose meanwhile; here anything that takes the camera ends the glide. */
 function endPan() { panBack = null; clearTimeout(panTimer); }
+
+/**
+ * PASEO: the camera's place, kept while code takes it (a person chosen, a place's card) and gone back to after. A glide
+ * to a request under way has not moved it: where the glide began is the place, or choosing the person it looks at would
+ * leave the camera at their desk for good. `home` is whether the place is the fitted view.
+ */
+export function cameraPlace() {
+  return { target: panBack ?? focusTarget.clone(), zoom: state.zoomGoal ?? camera.zoom, home: panBack ? panHome : home || atFit() };
+}
+/** PASEO: the camera is still where a card sent it (`place.to`), flying there or arrived, at the zoom it had: no hand has moved it. */
+export function cameraStill(place) {
+  return focusTarget.distanceToSquared(place.to) < NEAR * NEAR && zoomNear(place.zoom);
+}
+/** PASEO: flies back to a kept place. The fitted view is fitted afresh (the frame may have changed shape meanwhile) and marked again. */
+export function returnTo(place) {
+  if (!place) return;
+  if (!place.home) { focusTarget.copy(place.target); state.zoomGoal = place.zoom; return; }
+  const fit = fitOf(); if (!fit) return;
+  fitTarget.copy(controls.target).add(fit.move); fitZoom = fit.zoom;
+  focusTarget.copy(fitTarget); state.zoomGoal = fit.zoom;
+  setView('home');
+}
 
 /**
  * Upstream's views by floor plan, each a place to look at and a factor of the fitted zoom (upstream's
@@ -234,9 +265,8 @@ export function setView(view) {
 
 const corner = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3();
 
-/** Looks at the floor: its box, seen from the camera's side, centred and as large as fits (see COVER). */
-export function fitFloor() {
-  endPan();
+/** Where the fitted view is from here: the move along the floor that centres the floor's box, and the zoom at which it is as large as fits (see COVER). Null while the frame has no size. */
+function fitOf() {
   const b = floorBounds();
   camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -244,17 +274,24 @@ export function fitFloor() {
     corner.set(x, y, z).project(camera);
     x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x); y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
   }
-  if (!Number.isFinite(x1 - x0) || x1 <= x0 || y1 <= y0) return;
+  if (!Number.isFinite(x1 - x0) || x1 <= x0 || y1 <= y0) return null;
   // the box's centre, from screen units to a move along the floor: sideways, and towards or away from the camera
   camera.matrixWorld.extractBasis(right, up, ahead);
   const halfW = (camera.right - camera.left) / 2 / camera.zoom, halfH = (camera.top - camera.bottom) / 2 / camera.zoom;
   ahead.set(up.x, 0, up.z).normalize();
   const move = right.multiplyScalar(((x0 + x1) / 2) * halfW).addScaledVector(ahead, (((y0 + y1) / 2) * halfH) / (ahead.dot(up) || 1));
-  controls.target.add(move); camera.position.add(move);
-  camera.zoom = THREE.MathUtils.clamp(camera.zoom * Math.min(2 / (y1 - y0), (2 / (x1 - x0)) * COVER) * FILL, controls.minZoom, controls.maxZoom);
+  return { move, zoom: THREE.MathUtils.clamp(camera.zoom * Math.min(2 / (y1 - y0), (2 / (x1 - x0)) * COVER) * FILL, controls.minZoom, controls.maxZoom) };
+}
+
+/** Looks at the floor: its box, seen from the camera's side, centred and as large as fits (see COVER). */
+export function fitFloor() {
+  endPan();
+  const fit = fitOf(); if (!fit) return;
+  controls.target.add(fit.move); camera.position.add(fit.move);
+  camera.zoom = fit.zoom;
   camera.updateProjectionMatrix(); controls.update();
   focusTarget.copy(controls.target); state.zoomGoal = null;
-  fitZoom = camera.zoom;
+  fitTarget.copy(controls.target); fitZoom = camera.zoom;
   home = true;
 }
 
@@ -364,7 +401,11 @@ export function setup(onToggleFullscreen) {
   sound.subscribe(showSound);
   showSound();
   // (while walking, the percent is the field of view's zoom over the start's 70)
-  setInterval(() => { const v = `${Math.round((fp.on ? 70 / fpCam.fov : camera.zoom / (fitZoom || 1)) * 100)}%`, z = $('zoom-val'); if (z.textContent !== v) z.textContent = v; }, 200);   // (written only when it changes: a write costs a style pass)
+  setInterval(() => {
+    // (the loop stops easing a zoom a hair off its goal, which reads 101% on a small frame: the fitted view is the fitted zoom)
+    if (home && !fp.on && state.zoomGoal === null && camera.zoom !== fitZoom && Math.abs(camera.zoom - fitZoom) < 0.006) { camera.zoom = fitZoom; camera.updateProjectionMatrix(); }
+    const v = `${Math.round((fp.on ? 70 / fpCam.fov : camera.zoom / (fitZoom || 1)) * 100)}%`, z = $('zoom-val'); if (z.textContent !== v) z.textContent = v;   // (written only when it changes: a write costs a style pass)
+  }, 200);
   // (made after the renderer's own observer, so the frustum already has the frame's new shape)
   new ResizeObserver(() => { if (home && !state.selectedId) fitFloor(); }).observe(document.getElementById('stage'));
   // Walk in needs keys: shown for a fine pointer only (a phone could only look around). The first-visit tour (ui/tips.js)

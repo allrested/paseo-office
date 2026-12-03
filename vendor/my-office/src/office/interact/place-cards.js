@@ -18,7 +18,7 @@ import { ROCKET_HOME } from '../world/furniture/rocket.js';
 import { availableInLounge, requestCoffee, requestLoungeAction } from '../paseo-leisure.js';
 import { cap, toast } from '../ui/activity.js';
 import { openSession } from '../ui/session-drawer.js';
-import { setView } from '../ui/camera-bar.js';
+import { cameraPlace, cameraStill, returnTo, setView } from '../ui/camera-bar.js';
 import { catToSofa, feedFish } from './props.js';
 import { EDIT_T, PLACES, READ_T, WEB_T, _a } from './place-chips.js';
 import { boardContent } from '../ui/whiteboard.js';
@@ -199,6 +199,10 @@ function scheduleDismissal() {
   dismissAnimation.onfinish = closePlace;
 }
 
+// PASEO: the camera's place before a card took it, and where the card sent it (`to`). Closing the card flies the camera
+// back, unless a hand has moved it since; upstream leaves it at the place, which on a phone is half the floor out of sight.
+let plcCam = null;
+function leavePlace() { const kept = plcCam; plcCam = null; if (kept && !fp.on && !state.selectedId && cameraStill(kept)) returnTo(kept); }
 export function openPlace(id, from = null) {
   if (PLACES[id]?.open) { PLACES[id].open(); return; }
   if (plcState.id === id) { renderPlace(); scheduleDismissal(); return; }
@@ -207,13 +211,17 @@ export function openPlace(id, from = null) {
   plc.dataset.place = id; plc.hidden = false;
   // glide the camera toward the place so its card has room (not in first person, not while following a session)
   const pl = PLACES[id], at = pl?.pos || from?.center;
-  if (at && !fp.on && !state.selectedId) { focusTarget.set(at.x * 0.75, Math.min(at.y, 1.5), at.z * 0.75); state.lastUserCam = performance.now(); setView(null); }
+  if (at && !fp.on && !state.selectedId) {
+    if (!plcCam) plcCam = cameraPlace();   // PASEO: kept before the camera leaves, and before the view is unmarked
+    focusTarget.set(at.x * 0.75, Math.min(at.y, 1.5), at.z * 0.75); state.lastUserCam = performance.now(); setView(null);
+    plcCam.to = focusTarget.clone();
+  }
   keyboardInside = false;
   renderPlace(true);
   pointerInside = matchMedia('(any-hover: hover)').matches && plc.matches(':hover');
   scheduleDismissal();
 }
-export function closePlace() { cancelDismissal(); if (!plcState.id) return; PLACES[plcState.id]?.el?.classList.remove('zone--open'); plcState.id = null; plc.hidden = true; }
+export function closePlace() { cancelDismissal(); if (!plcState.id) return; PLACES[plcState.id]?.el?.classList.remove('zone--open'); plcState.id = null; plc.hidden = true; leavePlace(); }
 export function renderPlace(first = false) {
   const id = plcState.id; if (!id) return;
   const c = placeContent(id); if (!c) { closePlace(); return; }

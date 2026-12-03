@@ -1,13 +1,17 @@
 // PASEO: stand-in for my-office's ui/session-drawer.js. Upstream opens its own drawer for a
 // chosen session; here the choice goes to Paseo, which shows its agent card.
 import { state } from '../core/state.js';
-import { BASE_ZOOM, camera } from '../scene/renderer.js';
+import { BASE_ZOOM } from '../scene/renderer.js';
 import { focusTarget } from '../core/loop.js';
 import { sessions, workers } from '../people/workers.js';
 import { host } from '../paseo-host.js';
-import { setView } from './camera-bar.js';
+import { cameraPlace, returnTo, setView } from './camera-bar.js';
 
-/** The camera's place before someone was chosen: it goes back there when nobody is. */
+/**
+ * The camera's place before someone was chosen: it goes back there when nobody is. Upstream keeps
+ * the focus target and the zoom; the camera bar's place also knows the fitted view and the start of
+ * a glide to a request (`cameraPlace`).
+ */
 let before = null;
 
 /**
@@ -19,7 +23,7 @@ export function openSession(id, opts = {}) {
   // Walk-in opens the workspace overlay without changing the scene selection or camera.
   if (opts.open && host.open) { host.open(id); return; }
   const same = state.selectedId === id;
-  if (!state.selectedId && focusTarget) before = { target: focusTarget.clone(), zoom: state.zoomGoal ?? camera.zoom };
+  if (!state.selectedId && focusTarget) before = cameraPlace();
   state.selectedId = id;
   setView(null);
   const waver = workers.get(id);
@@ -31,7 +35,7 @@ export function openSession(id, opts = {}) {
 export function closeSession(opts = {}) {
   if (!state.selectedId) return;
   state.selectedId = null;
-  if (before && focusTarget) { focusTarget.copy(before.target); state.zoomGoal = before.zoom; }
+  if (focusTarget) returnTo(before);
   before = null;
   if (opts.tell !== false) host.select(null);
 }

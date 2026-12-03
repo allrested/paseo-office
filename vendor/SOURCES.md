@@ -65,7 +65,9 @@ The following copied files include changes marked with `// PASEO:`.
   exported for the camera bar.
 - `src/office/interact/place-cards.js`: the lounge's card has a cup for its icon, not a sparkle,
   and the launch pad's card lists no repositories (a team is a workspace, and Paseo sends no
-  repository state). Floating place cards fade after five seconds away from the pointer.
+  repository state). Floating place cards fade after five seconds away from the pointer. A card
+  that took the camera gives it back when it closes (`cameraPlace` and `returnTo` of the camera
+  bar), unless a hand has moved the camera since; upstream leaves it at the place.
 - `src/office/life/weather.js` draws rain, storm flashes, fog and light. The host supplies readings through `setWeather`. The upstream city list, storage, chips, timer and Open-Meteo fetch are removed. `wx.city` stays empty.
 - `src/office/life/tests.js`: `clearRun` puts out the lamp of a test run whose end Paseo never
   learns.
@@ -161,9 +163,9 @@ with `// PASEO: stand-in`. Most export what is asked of them and do nothing. The
 | Stand-in                    | What it does                                                           |
 | --------------------------- | ---------------------------------------------------------------------- |
 | `i18n/index.js`             | Reads the selected dictionary at scene start, falls back to English, removes decorative emoji and applies the port’s own wording |
-| `ui/session-drawer.js`      | A chosen person is told to Paseo, which opens its agent card           |
+| `ui/session-drawer.js`      | A chosen person is told to Paseo, which opens its agent card; the camera goes back to the place the camera bar kept |
 | `ui/whiteboard.js`          | Draws Paseo's rows on the board; picks people and furniture            |
-| `ui/camera-bar.js`          | Builds upstream's toolbar and photo mode's bar; Overview is the floor fitted to the frame, the other three views are upstream's places for the floor plan in use; zoom and full screen, the Sound button, and Walk in with its overlay; the automatic camera: upstream's `autoCam` and `panTo`, copied, with a glide ending when anything else takes the camera; `state.isLocal` for the tour |
+| `ui/camera-bar.js`          | Builds upstream's toolbar and photo mode's bar; Overview is the floor fitted to the frame, the other three views are upstream's places for the floor plan in use; zoom and full screen, the Sound button, and Walk in with its overlay; the automatic camera: upstream's `autoCam` and `panTo`, copied, with a glide ending when anything else takes the camera; the camera's place kept while a person or a card has it (the fitted view, or a glide's start), and the way back; `state.isLocal` for the tour |
 | `ui/settings.js`            | `setTimeMode`: Auto is the app's theme, Day and Night are held for a photo or a clip (`world/backdrops/index.js` `holdNight`); `syncTimeBtns` marks photo mode's buttons; `togglePop` does nothing |
 | `ui/mac-drawer.js`          | Holds the host's readings Paseo sets; opens Paseo's panel when it has one |
 | `ui/activity.js`            | Passes the scene's toasts to Paseo; where Paseo gives none, `paseo-entry.js` shows them in a note over the floor |
