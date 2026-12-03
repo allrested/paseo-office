@@ -2,6 +2,13 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- On another host's floor **Attention** counts and lists that floor's agents that wait on you, so
+  a permission there is answered from the tab as on the office's own floor. It said "Nothing
+  needs you" before. The stand-up, janitor, review, QA and library cards work on this host's
+  boards and are not offered there.
+
 ## 0.6.0 (2026-12-03)
 
 - **Floors**: with more than one host in the app, the office has a floor per host. The office's

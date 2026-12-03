@@ -366,7 +366,7 @@ test("the page has no settings: no switch and no field", async () => {
 });
 
 /** A host that lists one agent in one workspace, and counts the lists it was asked for. */
-function hostWith(agent: { id: string; title: string }) {
+function hostWith(agent: { id: string; title: string }, pendingPermissions: unknown[] = []) {
   const asked: string[] = [];
   const released: string[] = [];
   const listed = (list: string, entries: unknown[]) => ({
@@ -404,7 +404,7 @@ function hostWith(agent: { id: string; title: string }) {
               status: "idle",
               workspaceId: "wb",
               createdAt: "2026-12-01T08:00:00.000Z",
-              pendingPermissions: [],
+              pendingPermissions,
             },
           },
         ]);
@@ -500,6 +500,31 @@ test("docked, another host's floor shows no feed, no Team chat and no Activity i
   await act(async () => undefined);
   expect(tab("Activity")).not.toBeNull();
   expect(labelled("Team chat")).not.toBeNull();
+});
+
+test("an agent waiting on a permission on another host's floor is counted and listed in Attention", async () => {
+  compact = false;
+  const waiting = [{ id: "p1", name: "Shell", kind: "tool" }];
+  const other = hostWith({ id: "b1", title: "Grace" }, waiting);
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+  ];
+  await mount({ layout: "fullscreen" });
+  await sizeSurface(1440);
+  await seeAda();
+  const tab = (name: string) => container.querySelector(`[role="tab"][aria-label^="${name}"]`);
+  expect(tab("Attention")?.getAttribute("aria-label")).toBe("Attention");
+
+  await press("Floor 2 · build-box");
+  await act(async () => undefined);
+  // Counted on the tab and listed in the column, which shows Attention on this floor.
+  expect(tab("Attention")?.getAttribute("aria-label")).toBe("Attention, 1 new");
+  expect(container.textContent).not.toContain("Nothing needs you.");
+  expect(container.textContent).toContain("Needs permission");
+  // The stand-up, the janitor and the other cards of this host's boards are not offered there.
+  expect(container.textContent).not.toContain("Stand-up");
 });
 
 test("Duty board is offered once the host has sent its duty list, not before", async () => {

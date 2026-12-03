@@ -2291,17 +2291,22 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   // The strip's cards, each only while it has something to say. An incident comes first, then the
   // tasks that wait on an answer. The office's own cards with nothing to report (the janitor, the
   // stand-up, QA, the library) are icons in the toolbar of a docked office, so the strip there
-  // holds only what needs a look.
+  // holds only what needs a look. They work on this host's boards, so another host's floor has
+  // none of them.
   const shortcuts = useMemo(
     () =>
-      shortcutsOf([
-        [janitorEntry, "Brush"],
-        [standup.entry, "NotebookPen"],
-        [reviews.entry, "GitPullRequest"],
-        [qa.entry, "FlaskConical"],
-        [library.entry, "BookOpen"],
-      ]),
-    [janitorEntry, standup.entry, reviews.entry, qa.entry, library.entry],
+      shortcutsOf(
+        floorHost === null
+          ? [
+              [janitorEntry, "Brush"],
+              [standup.entry, "NotebookPen"],
+              [reviews.entry, "GitPullRequest"],
+              [qa.entry, "FlaskConical"],
+              [library.entry, "BookOpen"],
+            ]
+          : [],
+      ),
+    [floorHost, janitorEntry, standup.entry, reviews.entry, qa.entry, library.entry],
   );
   const cards = useMemo(
     () =>
@@ -2330,8 +2335,9 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   );
   const draft = useChatDraft();
   const newAgent = useNewAgentDraft();
+  // Who waits on you is read from the floor shown, another host's too; the cards are this host's.
   const { badges, attention } = useColumnContent({
-    live,
+    live: floorLive,
     problem: loadProblem(office.subscription),
     model,
     cards,
