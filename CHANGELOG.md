@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.6.0 (2026-12-03)
 
 - **Floors**: with more than one host in the app, the office has a floor per host. The office's
   own host is floor 1; a button per other connected host opens that host's floor, with its
