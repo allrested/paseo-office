@@ -105,6 +105,7 @@ import { SESSION_RAIL_MIN, useOfficeStyles, type OfficeStyles } from "./styles.j
 import { useAgentActions, type AgentActions } from "./use-agent-actions.js";
 import { useBoardActions } from "./use-board-actions.js";
 import { useDeviceSwitch } from "./use-device-switch.js";
+import { keyboardLikely } from "./answer-keys.js";
 import { AnswerKeysContext } from "./permission-actions.js";
 import { fullscreenTheme } from "./fullscreen-theme.js";
 import { FullscreenHeader, type SidebarControls } from "./fullscreen-header.js";
@@ -2002,9 +2003,10 @@ export function OfficeSurface(props: OfficeSurfaceInput) {
     }),
     [floors, reopen, choose],
   );
-  // Y, N and A answer the first request on screen, on the web, unless this device turned them off.
+  // Y, N and A answer the first request on screen, on the web: on unless this device turned them
+  // off, and off on a phone's browser unless it turned them on.
   const answerKeys =
-    useDeviceSwitch("answerKeys", true).on === true && props.layout.platform === "web";
+    useDeviceSwitch("answerKeys", keyboardLikely()).on === true && props.layout.platform === "web";
   return (
     <FloorShownProvider value={shown}>
       <FloorOfficesProvider value={others}>

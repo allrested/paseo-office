@@ -161,8 +161,10 @@ focus, with Ctrl, Alt or the command key held, while it repeats, or in the first
 after a request got the letters, so a letter typed as a request appears, or the second press of
 a double tap, is not taken for an answer (`client/answer-keys.ts`). The 3D floor is a frame of
 its own: a key pressed there, as in walk-in mode, is the floor's. **Answer keys (Y, N, A)** under
-Office settings → Appearance turns them off for the device (`answerKeys` in the `office-device`
-setting; on unless turned off). A phone or tablet app has no such keys and no switch.
+Office settings → Appearance turns them off or on for the device (`answerKeys` in the
+`office-device` setting). A device that never chose has them on, except a phone's or a tablet's
+browser, whose main pointer is a finger: its buttons carry no letters until the switch is turned
+on, as for a tablet with a keyboard. A phone or tablet app has no such keys and no switch.
 
 ## Team names
 

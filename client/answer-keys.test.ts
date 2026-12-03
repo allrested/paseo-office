@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // The answer keys (client/answer-keys.ts): one request at a time has them, the first on screen.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { READY_MS, WATCH_MS, claimAnswerKeys, type AnswerTarget } from "./answer-keys.js";
+import {
+  READY_MS,
+  WATCH_MS,
+  claimAnswerKeys,
+  keyboardLikely,
+  type AnswerTarget,
+} from "./answer-keys.js";
 
 /** A request on the page: its holder and its buttons, with what was pressed. */
 function request(name: string, { front = false, always = true, shown = true } = {}) {
@@ -219,4 +225,21 @@ test("one press presses one button once, however many requests are claimed, and 
   releaseTwo();
   key("y");
   expect([...one.pressed, ...two.pressed]).toEqual(["approve"]);
+});
+
+test("the keys start on where the main pointer is not a finger, and where the browser cannot say", () => {
+  // jsdom has no matchMedia: a browser that cannot say is taken to have keys.
+  expect(keyboardLikely()).toBe(true);
+  const asked: string[] = [];
+  const media = (matches: boolean) =>
+    vi.stubGlobal("matchMedia", (query: string) => {
+      asked.push(query);
+      return { matches };
+    });
+  media(true);
+  expect(keyboardLikely()).toBe(false);
+  media(false);
+  expect(keyboardLikely()).toBe(true);
+  expect(asked).toEqual(Array(2).fill("(hover: none) and (pointer: coarse)"));
+  vi.unstubAllGlobals();
 });

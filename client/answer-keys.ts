@@ -23,6 +23,17 @@ export const WATCH_MS = 1000;
  */
 export const READY_MS = 800;
 
+/**
+ * Whether this device is likely to have keys to press: the keys' default. A phone's or a
+ * tablet's browser, whose main pointer is a finger, starts with them off, so its buttons carry
+ * no letters; the switch still turns them on there, for a tablet with a keyboard.
+ */
+export function keyboardLikely(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia !== "function") return true;
+  return !window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+}
+
 /** Where a key typed is the field's own. */
 const FIELD = 'input, textarea, select, [contenteditable="true"]';
 

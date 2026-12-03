@@ -1,6 +1,7 @@
 import { OfficeBrandContext } from "./office-brand-context.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
+import { keyboardLikely } from "./answer-keys.js";
 import { useDeviceSwitch } from "./use-device-switch.js";
 import { Text } from "./text.js";
 import { OfficeModal } from "./office-modal.js";
@@ -77,8 +78,9 @@ function OfficeSettingsFields({
   bounded,
 }: FieldsProps) {
   const language = useMemo(() => <LanguageSetting styles={styles} />, [styles]);
-  // Y, N and A answer the first request on screen (client/answer-keys.ts); on unless turned off.
-  const answerKeys = useDeviceSwitch("answerKeys", true);
+  // Y, N and A answer the first request on screen (client/answer-keys.ts): on where the device
+  // is likely to have keys, unless it chose.
+  const answerKeys = useDeviceSwitch("answerKeys", keyboardLikely());
   // Frozen data says nothing of the wakes: the switch is then not usable.
   const live = office.subscription.status !== "error" && office.subscription.status !== "closed";
   const rosterHolders = useMemo(() => holdersOf(office.state.agents), [office.state.agents]);

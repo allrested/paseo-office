@@ -409,7 +409,7 @@ export type OfficeViewChoice = (typeof OFFICE_VIEWS)[number];
  * `lastAgent` is the provider and model of the last agent started from the office, the next
  * form's start. `floor` is the host whose floor this device looked at last; empty or absent for
  * the office's own. `answerKeys` is whether Y, N and A answer the first request on screen; absent
- * is on. Every save of this setting writes the document whole and carries it through.
+ * is on where the device is likely to have keys (client/answer-keys.ts). Every save of this setting writes the document whole and carries it through.
  */
 export const officeDeviceSettings = defineSettings({
   id: "office-device",
