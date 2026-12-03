@@ -109,6 +109,25 @@ function cacheOf(
   };
 }
 
+/** What the scene reads of a person's repository: its checks, its first day, its uncommitted files. */
+function gitOf(
+  team: string,
+  checks: WorkspacePullRequest["checks"] | undefined,
+  born: Readonly<Record<string, string>>,
+  workspaceId: string | null,
+  dirty: Readonly<Record<string, number>>,
+): WorldSession["git"] {
+  return {
+    repo: team,
+    ...(checks === "failure" ? { ci: "red" as const } : {}),
+    ...(checks === "success" ? { ci: "green" as const } : {}),
+    ...(Object.hasOwn(born, team) ? { born: born[team] } : {}),
+    ...(workspaceId !== null && Object.hasOwn(dirty, workspaceId)
+      ? { dirty: dirty[workspaceId] }
+      : {}),
+  };
+}
+
 function toSession(
   row: OfficeRow,
   team: string,
@@ -116,6 +135,7 @@ function toSession(
   born: Readonly<Record<string, string>>,
   out: ReadonlyMap<string, string>,
   cacheClock: CacheClock,
+  dirty: Readonly<Record<string, number>>,
 ): WorldSession {
   const { agent } = row;
   const title = agentTitle(agent);
@@ -130,12 +150,7 @@ function toSession(
       : {}),
     title,
     dir: team,
-    git: {
-      repo: team,
-      ...(checks === "failure" ? { ci: "red" as const } : {}),
-      ...(checks === "success" ? { ci: "green" as const } : {}),
-      ...(Object.hasOwn(born, team) ? { born: born[team] } : {}),
-    },
+    git: gitOf(team, checks, born, agent.workspaceId, dirty),
     status,
     agent: markOf(agent.provider),
     ...(out.has(agent.provider) ? { acct: out.get(agent.provider) } : {}),
@@ -169,6 +184,7 @@ export function worldPeople(
   born: Readonly<Record<string, string>> = {},
   out: ReadonlyMap<string, string> = NOBODY_OUT,
   cacheClock: CacheClock = "off",
+  dirty: Readonly<Record<string, number>> = {},
 ): WorldPeople {
   const rows = model.rooms.flatMap((room) =>
     room.rows.map((row) => ({
@@ -179,7 +195,7 @@ export function worldPeople(
     })),
   );
   const all = rows.map(({ row, team, checks }) =>
-    toSession(row, team, checks, born, out, cacheClock),
+    toSession(row, team, checks, born, out, cacheClock, dirty),
   );
   const order = new Map(all.map((session, index) => [session.id, index]));
   const seated =

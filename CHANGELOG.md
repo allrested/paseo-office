@@ -4,6 +4,10 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- A **desk gets messy** as its checkout's uncommitted files pile up, as in my-office, and is tidy
+  again once the work is committed: a little from the first file, more from 6, 16 and 41. The
+  host counts them with `git status` about once a minute while agents work there; only the count
+  reaches the floor. The scene had the mess all along and was never told the count.
 - A request for a **command that looks dangerous** says so in red, with the reason, and Approve
   takes two presses: `rm -rf`, a forced push, `git reset --hard`, `terraform apply`,
   `kubectl delete`, `npm publish`, a script piped from the internet, `sudo`, anything that

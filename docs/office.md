@@ -2153,8 +2153,19 @@ can graduate after 20 turns over
 two days. A previously active team can have a farewell after 30 quiet days. The lift is serviced
 for three minutes at server start or five when the scene build has changed. Commits put letters in the post box and pushes send the postman to collect them. The other indoor scenes
 use the office clock and the people already seated. The `office.life` subscription carries
-repository birthdays, tenure and lift servicing. For a changed build, the lift receives the time
+repository birthdays, tenure, lift servicing and each checkout's count of uncommitted files. For a changed build, the lift receives the time
 remaining and a sticker containing its short build ID and the servicing timestamp.
+
+A desk gets messy as its checkout's uncommitted files pile up, as in my-office: a paper or two
+from the first file, more from 6, 16 and 41, and it is tidy again once the work is committed.
+Everyone who works in the same checkout has the same mess. The host counts the lines of
+`git status --porcelain` in each checkout an agent works in (`server/desk-mess.ts`), with
+`GIT_OPTIONAL_LOCKS=0` so that it never takes a lock an agent's own git waits for: when the
+checkout is first seen, and again at a change of the directory once the count is a minute old.
+Agents change the directory as they work, so a working checkout is counted about once a minute
+and a resting office runs no git. Only the count leaves the host, never a file's name, and the
+floor is told again only when a desk's mess changes step. A checkout git cannot read, and an
+agent without a workspace, has a tidy desk. The 2D floor and the List show no mess.
 
 | Chat sender            | Moments                                                                                                     |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
