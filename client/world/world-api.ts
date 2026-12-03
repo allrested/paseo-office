@@ -27,7 +27,8 @@ export interface WorldSession {
   title: string;
   /** The project's folder; the scene seats a project's people together. */
   dir: string;
-  git: { repo: string; ci?: "red" | "green"; born?: string };
+  /** `dirty`: the checkout's uncommitted files, which pile up on the desk; absent when clean. */
+  git: { repo: string; ci?: "red" | "green"; born?: string; dirty?: number };
   /** At work, waiting for the user's answer, or resting. */
   status: "work" | "wait" | "rest";
   /** The prompt cache's clock, guessed from the turn's end: the cup on a resting desk steams until `until` (epoch ms). */

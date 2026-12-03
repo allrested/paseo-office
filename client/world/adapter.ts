@@ -116,6 +116,7 @@ function toSession(
   born: Readonly<Record<string, string>>,
   out: ReadonlyMap<string, string>,
   cacheClock: CacheClock,
+  dirty: Readonly<Record<string, number>>,
 ): WorldSession {
   const { agent } = row;
   const title = agentTitle(agent);
@@ -135,6 +136,9 @@ function toSession(
       ...(checks === "failure" ? { ci: "red" as const } : {}),
       ...(checks === "success" ? { ci: "green" as const } : {}),
       ...(Object.hasOwn(born, team) ? { born: born[team] } : {}),
+      ...(agent.workspaceId !== null && Object.hasOwn(dirty, agent.workspaceId)
+        ? { dirty: dirty[agent.workspaceId] }
+        : {}),
     },
     status,
     agent: markOf(agent.provider),
@@ -169,6 +173,7 @@ export function worldPeople(
   born: Readonly<Record<string, string>> = {},
   out: ReadonlyMap<string, string> = NOBODY_OUT,
   cacheClock: CacheClock = "off",
+  dirty: Readonly<Record<string, number>> = {},
 ): WorldPeople {
   const rows = model.rooms.flatMap((room) =>
     room.rows.map((row) => ({
@@ -179,7 +184,7 @@ export function worldPeople(
     })),
   );
   const all = rows.map(({ row, team, checks }) =>
-    toSession(row, team, checks, born, out, cacheClock),
+    toSession(row, team, checks, born, out, cacheClock, dirty),
   );
   const order = new Map(all.map((session, index) => [session.id, index]));
   const seated =

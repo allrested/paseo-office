@@ -1260,6 +1260,11 @@ export const WorldTenureSchema = z.object({
 export const LifeEventSchema = z.object({
   type: z.literal("life"),
   born: z.record(z.string(), z.string()),
+  /**
+   * Uncommitted files by workspace, for the checkouts that have any: the mess on the desks of the
+   * agents that work there (server/desk-mess.ts).
+   */
+  dirty: z.record(z.string(), z.number().int().positive()),
   tenure: WorldTenureSchema,
   lift: z.object({
     left: z.number(),

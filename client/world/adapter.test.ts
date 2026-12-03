@@ -727,6 +727,17 @@ describe("what the staff scenes read of a person", () => {
     expect(sessions[0]?.git).toEqual({ repo: "shop-api", born: "2020-02-03" });
   });
 
+  it("carries a checkout's uncommitted files to the people who work in it, for the mess on their desks", () => {
+    const model = buildOfficeModel(
+      office([agent("1"), agent("2", { workspaceId: "w2" }), agent("3", { workspaceId: null })]),
+    );
+    const { sessions } = worldPeople(model, PLAN_DESKS.pro, {}, undefined, "off", { w1: 7 });
+    const dirty = Object.fromEntries(sessions.map((session) => [session.id, session.git.dirty]));
+    expect(dirty).toEqual({ "1": 7, "2": undefined, "3": undefined });
+    // A clean checkout says nothing: the scene reads a missing count as a tidy desk.
+    expect(sessions.find((session) => session.id === "2")?.git).not.toHaveProperty("dirty");
+  });
+
   it("tells the scene nothing it does not know", () => {
     const model = buildOfficeModel(
       office([agent("1", { context: { usedTokens: 10, maxTokens: 100 } }), agent("2")]),

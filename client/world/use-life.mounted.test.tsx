@@ -30,6 +30,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 const EVENT: LifeEvent = {
   type: "life",
   born: { api: "2020-02-03" },
+  dirty: {},
   tenure: { days: 30, choices: [30], projects: [] },
   lift: { left: 1000, total: 180_000, newBuild: false, sticker: null },
 };

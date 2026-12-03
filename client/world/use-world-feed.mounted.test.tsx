@@ -316,6 +316,7 @@ test("life reaches each started scene once across equivalent lift readings", asy
   const life = {
     type: "life" as const,
     born: {},
+    dirty: {},
     tenure: { days: 30, choices: [30], projects: [] },
     lift: { left: 1, total: 2, newBuild: false, sticker: null },
   };
@@ -336,6 +337,7 @@ test("the active floor explains a failed street kit", async () => {
 const LIFE = {
   type: "life" as const,
   born: {},
+  dirty: {},
   tenure: { days: 30, choices: [30], projects: [] },
   lift: { left: 60_000, total: 180_000, newBuild: false, sticker: null },
 };

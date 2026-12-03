@@ -34,6 +34,7 @@ const deps = (extra = {}) => ({
     forget: vi.fn(() => true),
   },
   age: vi.fn(async (_folder: string): Promise<string | null> => "2020-02-03"),
+  dirty: vi.fn(async (_folder: string): Promise<number | null> => 0),
   lift: { pub: () => ({ left: 1, total: 2, newBuild: false, sticker: null }) },
   days: () => ({ choices: [30], days: 30 }),
   now: () => Date.parse("2026-11-19T00:00:00Z"),
@@ -409,4 +410,39 @@ test("a workspace that takes a free name carries its tenure over", () => {
   expect(tenure.get("feature-x")).toBeNull();
   expect(tenure.get("PR-QA")).toEqual(intern);
   expect(tenure.list(new Set()).map((p) => p.name)).toEqual(["PR-QA"]);
+});
+
+test("a checkout's uncommitted files go out by workspace, and again only when the desk's mess changes level", async () => {
+  let count = 3;
+  const d = deps({ dirty: vi.fn(async () => count) });
+  let at = Date.parse("2026-11-19T00:00:00Z");
+  d.now = () => at;
+  const feed = createLifeFeed(d);
+  feed.view(view());
+  await feed.settled();
+  expect(d.dirty).toHaveBeenCalledWith("/work/api");
+  expect(feed.snapshot().dirty).toEqual({ w1: 3 });
+  const sent = d.emit.mock.calls.length;
+
+  // Five files are the same level as three: the count is kept, and nothing is sent.
+  count = 5;
+  at += 60_000;
+  feed.view(view());
+  await feed.settled();
+  expect(feed.snapshot().dirty).toEqual({ w1: 5 });
+  expect(d.emit).toHaveBeenCalledTimes(sent);
+
+  count = 20;
+  at += 60_000;
+  feed.view(view());
+  await feed.settled();
+  expect(d.emit).toHaveBeenCalledTimes(sent + 1);
+  expect(d.emit.mock.lastCall?.[0].dirty).toEqual({ w1: 20 });
+
+  // Committed: the next reading clears the desk.
+  count = 0;
+  at += 60_000;
+  feed.view(view());
+  await feed.settled();
+  expect(d.emit.mock.lastCall?.[0].dirty).toEqual({});
 });

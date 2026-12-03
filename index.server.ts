@@ -7,6 +7,7 @@ import { execCommand } from "@getpaseo/plugin/server";
 import { createTenure, TenureLedgerSchema, type TenureLedger } from "./server/tenure.js";
 import { createLiftService, LiftKeptSchema, type LiftKept } from "./server/lift-service.js";
 import { readRepoAge } from "./server/repo-age.js";
+import { readDirty } from "./server/desk-mess.js";
 import { createStreetWatch, streetReaders } from "./server/street-watch.js";
 import { streetSubscription } from "./shared/contracts.js";
 import { createLifeFeed } from "./server/life-feed.js";
@@ -769,6 +770,7 @@ export function createOfficePlugin(
       lift,
       days: () => ({ choices: [30], days: 30 }),
       age: (folder) => readRepoAge(folder, execCommand),
+      dirty: (folder) => readDirty(folder, execCommand),
       emit: (snapshot) => {
         for (const send of listeners.keys()) send({ type: "life", ...snapshot });
       },

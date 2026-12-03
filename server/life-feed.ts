@@ -1,4 +1,5 @@
 import type { LifeEvent } from "../shared/contracts.js";
+import { createDeskMess, messLevel } from "./desk-mess.js";
 import type { DirectoryView } from "./hub.js";
 import type { Tenure } from "./tenure.js";
 
@@ -6,6 +7,8 @@ type Snapshot = Omit<LifeEvent, "type">;
 export function createLifeFeed(deps: {
   tenure: Tenure;
   age(folder: string): Promise<string | null>;
+  /** A checkout's uncommitted files, for the mess on its agents' desks; null when git cannot say. */
+  dirty(folder: string): Promise<number | null>;
   lift: { pub(now: number): LifeEvent["lift"] };
   days(): { days: number; choices: number[] };
   now(): number;
@@ -22,6 +25,7 @@ export function createLifeFeed(deps: {
   /** Workspaces whose shown name's entry this feed made, while they went by it, in this run. */
   const made = new Set<string>();
   let queuedAge = Promise.resolve();
+  const mess = createDeskMess({ dirty: deps.dirty, now: deps.now, changed });
   function snapshot(): Snapshot {
     const born = new Map<string, string>();
     // Map insertion order keeps the first answer when workspaces share a team name.
@@ -31,6 +35,7 @@ export function createLifeFeed(deps: {
     }
     return {
       born: Object.fromEntries(born),
+      dirty: mess.pub(),
       tenure: { ...deps.days(), projects: deps.tenure.list(live) },
       lift: deps.lift.pub(deps.now()),
     };
@@ -45,7 +50,14 @@ export function createLifeFeed(deps: {
         JSON.stringify([p.name, p.due, p.farewell, p.back, p.intern, p.ready, p.official]),
       )
       .sort();
-    const key = JSON.stringify([next.born, projects, { ...next.lift, left: next.lift.left > 0 }]);
+    // A desk's mess is drawn in steps: a count that stays within one changes nothing on the floor.
+    const levels = Object.entries(next.dirty).map(([id, count]) => [id, messLevel(count)]);
+    const key = JSON.stringify([
+      next.born,
+      projects,
+      { ...next.lift, left: next.lift.left > 0 },
+      levels,
+    ]);
     if (key !== previous) {
       previous = key;
       deps.emit(next);
@@ -111,11 +123,13 @@ export function createLifeFeed(deps: {
     snapshot,
     async settled() {
       await Promise.all(pending.values());
+      await mess.settled();
     },
     view(view: DirectoryView | null) {
       live.clear();
       teams.clear();
       folderTeams.clear();
+      mess.view(view);
       connected = !!view;
       if (!view) {
         changed();

@@ -2300,6 +2300,7 @@ test("a page hears the staff scenes' data as it subscribes: the lift is serviced
     {
       type: "life",
       born: {},
+      dirty: {},
       tenure: { days: 30, choices: [30], projects: [] },
       lift: { left: 180_000, total: 180_000, newBuild: false, sticker: null },
     },
