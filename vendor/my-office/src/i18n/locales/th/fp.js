@@ -1,4 +1,5 @@
 // PASEO: names of real shops, apps and products are made-up ones (scripts/genericise-street.mjs).
+// PASEO: `watch` and `wake` say what the press does here: it opens the agent's workspace.
 // มุมมองบุคคลที่หนึ่ง: ตัวละครของคุณ และปุ่มสำหรับของตรงหน้า
 export default {
   you: 'คุณ',

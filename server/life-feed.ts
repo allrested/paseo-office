@@ -1,4 +1,5 @@
 import type { LifeEvent } from "../shared/contracts.js";
+import { trophyProgress, type Trophies } from "../shared/trophies.js";
 import { createDeskMess, messLevel } from "./desk-mess.js";
 import type { DirectoryView } from "./hub.js";
 import type { Tenure } from "./tenure.js";
@@ -9,6 +10,8 @@ export function createLifeFeed(deps: {
   age(folder: string): Promise<string | null>;
   /** A checkout's uncommitted files, for the mess on its agents' desks; null when git cannot say. */
   dirty(folder: string): Promise<number | null>;
+  /** The trophy shelf as it is now (server/trophies.ts). */
+  trophies(): Trophies;
   lift: { pub(now: number): LifeEvent["lift"] };
   days(): { days: number; choices: number[] };
   now(): number;
@@ -26,6 +29,8 @@ export function createLifeFeed(deps: {
   const made = new Set<string>();
   let queuedAge = Promise.resolve();
   const mess = createDeskMess({ dirty: deps.dirty, now: deps.now, changed });
+  /** Milestones reached and not yet told to the floor. */
+  let fresh: string[] = [];
   function snapshot(): Snapshot {
     const born = new Map<string, string>();
     // Map insertion order keeps the first answer when workspaces share a team name.
@@ -36,6 +41,7 @@ export function createLifeFeed(deps: {
     return {
       born: Object.fromEntries(born),
       dirty: mess.pub(),
+      trophies: deps.trophies(),
       tenure: { ...deps.days(), projects: deps.tenure.list(live) },
       lift: deps.lift.pub(deps.now()),
     };
@@ -57,10 +63,15 @@ export function createLifeFeed(deps: {
       projects,
       { ...next.lift, left: next.lift.left > 0 },
       levels,
+      // The totals rise at every tool call: the floor hears of a trophy, and of the way to the
+      // next one in twentieths.
+      Object.keys(next.trophies.earned),
+      trophyProgress(next.trophies),
     ]);
     if (key !== previous) {
       previous = key;
-      deps.emit(next);
+      deps.emit(fresh.length > 0 ? { ...next, fresh } : next);
+      fresh = [];
     }
   }
   async function readAge(folder: string) {
@@ -177,6 +188,11 @@ export function createLifeFeed(deps: {
         );
       for (const name of active) noteMade(name, deps.tenure.touch(name, { at }));
       readFolders(view, names);
+      changed();
+    },
+    /** Milestones were reached just now: the floor is told at once, for the party. */
+    earned(ids: readonly string[]) {
+      fresh.push(...ids);
       changed();
     },
     /** A team now goes by `to`: its tenure goes with it, before the directory says so. */

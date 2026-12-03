@@ -110,6 +110,11 @@ export function tenureFile(env: NodeJS.ProcessEnv, home: string) {
   return join(officeDir(env, home), "tenure.json");
 }
 
+/** The all-time totals behind the director's trophy shelf (server/trophies.ts). */
+export function trophiesFile(env: NodeJS.ProcessEnv, home: string) {
+  return join(officeDir(env, home), "trophies.json");
+}
+
 /** The owner's duty list; the day's duties are posts on the duty board in boards.json. */
 export function dutiesFile(env: NodeJS.ProcessEnv, home: string) {
   return join(officeDir(env, home), "duties.json");

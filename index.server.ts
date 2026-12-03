@@ -8,6 +8,12 @@ import { createTenure, TenureLedgerSchema, type TenureLedger } from "./server/te
 import { createLiftService, LiftKeptSchema, type LiftKept } from "./server/lift-service.js";
 import { readRepoAge } from "./server/repo-age.js";
 import { readDirty } from "./server/desk-mess.js";
+import {
+  TrophyFileSchema,
+  createTrophies,
+  type TrophyFile,
+  type TrophyShelf,
+} from "./server/trophies.js";
 import { createStreetWatch, streetReaders } from "./server/street-watch.js";
 import { streetSubscription } from "./shared/contracts.js";
 import { createLifeFeed } from "./server/life-feed.js";
@@ -18,6 +24,7 @@ import {
   liftFile,
   paseoHome,
   tenureFile,
+  trophiesFile,
   timelineFile,
   timelineLegacyFile,
   vaultDir,
@@ -241,6 +248,8 @@ export interface OfficePluginDeps {
   /** Where the history vault is kept; without it the vault lasts as long as the server. */
   vaultStore?: VaultStore;
   liftFile: LifeFile<LiftKept>;
+  /** The all-time totals behind the trophy shelf; without it they last as long as the server. */
+  trophiesFile?: LifeFile<TrophyFile>;
   /** The owner's duty list. */
   dutiesFile: LifeFile<DutiesFile>;
   /** How many backlog tasks the office started by itself today. */
@@ -360,11 +369,14 @@ export function createOfficePlugin(
   const hubPorts = liveHubPorts(holder, deps.clock, log, () => stepsNamed, watchers.tail);
   // Set once its file is read; what the office sees before that is not kept.
   let timeline: TimelineLog | null = null;
+  // The trophy shelf, set once its file is read; nothing is counted before that.
+  let trophies: TrophyShelf | null = null;
   const hub = createHub({
     ...hubPorts,
     startActivity: (running, onChange) =>
       hubPorts.startActivity(running, (activity, doing, ...rest) => {
         timeline?.steps(doing);
+        trophies?.steps(doing);
         onChange(activity, doing, ...rest);
       }),
   });
@@ -746,14 +758,26 @@ export function createOfficePlugin(
   const now = () => deps.clock.now();
   const listeners = new Map<(event: LifeEvent) => void, () => void>();
   const tenureSaves = createSaveQueue(deps.tenureFile, deps.clock, log);
+  const trophySaves = deps.trophiesFile
+    ? createSaveQueue(deps.trophiesFile, deps.clock, log)
+    : null;
   let liftSaved = Promise.resolve();
   let stopLife: (() => void) | undefined;
   async function startLife() {
-    const [ledger, kept, script] = await Promise.all([
+    const [ledger, kept, script, counted] = await Promise.all([
       deps.tenureFile.load(),
       deps.liftFile.load(),
       deps.world.read(),
+      deps.trophiesFile?.load() ?? null,
     ]);
+    const shelf = createTrophies(
+      {
+        now,
+        save: (file) => trophySaves?.save(file),
+        earned: (ids) => feed.earned(ids),
+      },
+      counted,
+    );
     const lift = createLiftService({
       last: kept,
       build: createHash("sha256").update(script).digest("hex").slice(0, 7),
@@ -771,11 +795,19 @@ export function createOfficePlugin(
       days: () => ({ choices: [30], days: 30 }),
       age: (folder) => readRepoAge(folder, execCommand),
       dirty: (folder) => readDirty(folder, execCommand),
+      trophies: () => shelf.pub(),
       emit: (snapshot) => {
         for (const send of listeners.keys()) send({ type: "life", ...snapshot });
       },
     });
-    stopLife = hub.watch(feed.view);
+    // The shelf counts before the feed looks: a trophy reached by this view goes out with it.
+    const stopShelf = hub.watch(shelf.view);
+    const stopFeed = hub.watch(feed.view);
+    trophies = shelf;
+    stopLife = () => {
+      stopShelf();
+      stopFeed();
+    };
     return feed;
   }
   const lifeReady = startLife().catch((error: unknown) => {
@@ -1491,7 +1523,7 @@ export function createOfficePlugin(
     await deps.vaultStore?.flush();
     await deps.timelineStore?.flush();
     for (const close of listeners.values()) close();
-    await Promise.all([tenureSaves.flush(), liftSaved]);
+    await Promise.all([tenureSaves.flush(), liftSaved, trophySaves?.flush()]);
     autoStart?.stop();
     planWatch.keep(false);
     machine.keep(false);
@@ -1537,6 +1569,7 @@ export default function contribute(server: PluginServerContext): () => Promise<v
       log,
     ),
     liftFile: createLifeFile(liftFile(process.env, homedir()), LiftKeptSchema),
+    trophiesFile: createLifeFile(trophiesFile(process.env, homedir()), TrophyFileSchema),
     dutiesFile: dutiesFileStore(dutiesFile(process.env, homedir()), { now: () => Date.now(), log }),
     autoStartFile: autoStartFileStore(autoStartFile(process.env, homedir())),
     intakeFile: intakeFileStore(intakeFile(process.env, homedir())),

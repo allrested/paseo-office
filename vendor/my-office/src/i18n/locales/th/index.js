@@ -13,6 +13,7 @@ import places from './places.js';
 import props from './props.js';
 import world from './world.js';
 import life from './life.js';
+import trophies from './trophies.js';
 import tips from './tips.js';
 
-export default { common, time, ui, settings, fp, drawer, activity, incident, events, people, places, props, world, life, tips };
+export default { common, time, ui, settings, fp, drawer, activity, incident, events, people, places, props, world, life, trophies, tips };

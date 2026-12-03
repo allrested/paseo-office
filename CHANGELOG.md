@@ -4,6 +4,13 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- The **director's trophy cabinet fills up**, as in my-office: a trophy for 100 prompts, 1,000
+  file edits, commands or code reads, the first deploy, 10 sessions and 7 working days, each in
+  bronze, silver and gold as the totals grow. A press on the cabinet lists what was reached and
+  how far the next is, and a trophy reached while the office is open gets a toast, confetti and a
+  party. The host counts from this version on, while an office is open or Keep watching is on, in
+  `office/trophies.json`; old transcripts are not read, and quick tool calls between two reads
+  count as one. The cabinet stood empty before.
 - A **desk gets messy** as its checkout's uncommitted files pile up, as in my-office, and is tidy
   again once the work is committed: a little from the first file, more from 6, 16 and 41. The
   host counts them with `git status` about once a minute while agents work there; only the count

@@ -35,6 +35,7 @@ const deps = (extra = {}) => ({
   },
   age: vi.fn(async (_folder: string): Promise<string | null> => "2020-02-03"),
   dirty: vi.fn(async (_folder: string): Promise<number | null> => 0),
+  trophies: vi.fn(() => ({ since: 1, totals: { prompts: 0 }, earned: { open: 1 } })),
   lift: { pub: () => ({ left: 1, total: 2, newBuild: false, sticker: null }) },
   days: () => ({ choices: [30], days: 30 }),
   now: () => Date.parse("2026-11-19T00:00:00Z"),
@@ -445,4 +446,43 @@ test("a checkout's uncommitted files go out by workspace, and again only when th
   feed.view(view());
   await feed.settled();
   expect(d.emit.mock.lastCall?.[0].dirty).toEqual({});
+});
+
+test("the trophy shelf goes out with the rest, and a milestone reached is told once, at once", () => {
+  let shelf = { since: 1, totals: { prompts: 99 }, earned: { open: 1 } as Record<string, number> };
+  const d = deps({ trophies: vi.fn(() => shelf) });
+  const feed = createLifeFeed(d);
+  feed.view(view());
+  expect(feed.snapshot().trophies).toEqual(shelf);
+  const sent = d.emit.mock.calls.length;
+  expect(d.emit.mock.lastCall?.[0]).not.toHaveProperty("fresh");
+
+  shelf = { since: 1, totals: { prompts: 100 }, earned: { open: 1, p100: 50 } };
+  feed.earned(["p100"]);
+  expect(d.emit).toHaveBeenCalledTimes(sent + 1);
+  expect(d.emit.mock.lastCall?.[0]).toMatchObject({ trophies: shelf, fresh: ["p100"] });
+
+  // The next event, and what a scene that starts later is told, carry no party.
+  shelf = { since: 1, totals: { prompts: 150 }, earned: { open: 1, p100: 50 } };
+  feed.view(view());
+  expect(d.emit).toHaveBeenCalledTimes(sent + 2);
+  expect(d.emit.mock.lastCall?.[0]).not.toHaveProperty("fresh");
+  expect(feed.snapshot()).not.toHaveProperty("fresh");
+});
+
+test("totals that rise within a twentieth of the next milestone send nothing; the next twentieth does", () => {
+  let prompts = 0;
+  const d = deps({
+    trophies: vi.fn(() => ({ since: 1, totals: { prompts }, earned: { open: 1 } })),
+  });
+  const feed = createLifeFeed(d);
+  feed.view(view());
+  const sent = d.emit.mock.calls.length;
+  prompts = 4;
+  feed.view(view());
+  expect(d.emit).toHaveBeenCalledTimes(sent);
+  prompts = 5;
+  feed.view(view());
+  expect(d.emit).toHaveBeenCalledTimes(sent + 1);
+  expect(d.emit.mock.lastCall?.[0].trophies.totals).toEqual({ prompts: 5 });
 });

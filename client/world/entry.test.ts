@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   photoRelease: vi.fn(),
   lookForUpgrade: vi.fn(),
   setTenure: vi.fn(),
+  setTrophies: vi.fn(),
   setLiftService: vi.fn(),
   setQuality: vi.fn(),
   onCommit: vi.fn(),
@@ -60,6 +61,9 @@ vi.mock("../../vendor/my-office/src/office/people/outings.js", () => ({
   lookForUpgrade: h.lookForUpgrade,
 }));
 vi.mock("../../vendor/my-office/src/office/people/farewell.js", () => ({ setTenure: h.setTenure }));
+vi.mock("../../vendor/my-office/src/office/life/trophies.js", () => ({
+  setTrophies: h.setTrophies,
+}));
 vi.mock("../../vendor/my-office/src/office/life/lift-service.js", () => ({
   setLiftService: h.setLiftService,
 }));
@@ -199,6 +203,7 @@ interface World {
   photoRelease(tag: string): void;
   setClaudeVersion(reading: { version: string; at: number } | null): void;
   setTenure(data: object): void;
+  setTrophies(data: object | null, fresh?: string[]): void;
   setLiftService(data: object): void;
   setMachine(machine: object | null): void;
   meet(): void;
@@ -785,6 +790,39 @@ test("no glide when the camera may not move, for a newcomer, or for a change tha
   h.workers.set("b", { id: "b", push() {} });
   world.setSessions([session("a"), { ...session("b"), status: "wait" }]); // b is new to the scene
   expect(h.panned).toEqual([]);
+});
+
+test("the trophy shelf reaches the scene with each milestone named in the scene's language", () => {
+  const defs = [
+    { id: "open", k: "open", n: 1, kind: "plaque", tier: 3 },
+    { id: "p1k", k: "prompts", n: 1000, kind: "cup", tier: 2 },
+    { id: "d1", k: "deploy", n: 1, kind: "rocket", tier: 1 },
+    { id: "d10", k: "deploy", n: 10, kind: "rocket", tier: 2 },
+  ];
+  const data = { since: 1, totals: { prompts: 120 }, earned: { open: 1 }, defs };
+  h.setTrophies.mockClear();
+  world.setTrophies(null);
+  expect(h.setTrophies).not.toHaveBeenCalled();
+  world.setTrophies(data, ["open"]);
+  const names = [
+    "Office opened",
+    `${(1000).toLocaleString(locale())} prompts`,
+    "First deploy",
+    "10 deploys",
+  ];
+  expect(h.setTrophies.mock.calls).toEqual([
+    [
+      {
+        ...data,
+        scanned: true,
+        defs: defs.map((one, index) => Object.assign({}, one, { name: names[index] })),
+      },
+      ["open"],
+    ],
+  ]);
+  // No party unless one is asked for.
+  world.setTrophies(data);
+  expect(h.setTrophies.mock.lastCall?.[1]).toEqual([]);
 });
 
 test("identical host readings draw once and clearing the sky draws none", () => {

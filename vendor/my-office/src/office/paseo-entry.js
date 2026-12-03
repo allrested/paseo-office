@@ -50,7 +50,8 @@ import { onTurnDone } from './life/your-turn.js';
 import * as lifeIncidents from './life/incidents.js';
 import { sfx } from './audio/sfx.js';
 import { setOn, sound, watchAudio } from './paseo-sound.js';
-import { lang, setLanguage, t as tr } from '../i18n/index.js';
+import { lang, num, setLanguage, t as tr } from '../i18n/index.js';
+import { setTrophies } from './life/trophies.js';
 
 const VERSION = 1;
 let started = false;
@@ -611,6 +612,16 @@ const api = {
   photoRelease(tag) { if (started && !stopped && host.street) photoRelease(tag); },
   setClaudeVersion(reading) { if (!started || stopped || !host.street) return; host.claudeReading = reading; lookForUpgrade(); },
   setTenure(data) { if (!started || stopped || !data) return; setTenure(data); },
+  /**
+   * The director's trophy shelf: { since, totals: { prompts, edit, read, cmd, web, deploy, sessions, days }, earned: { id: when },
+   * defs: [{ id, k, n, kind, tier }] }. The milestones' names are made here, in the scene's language, as upstream's server
+   * makes them (trophies.<k>). `fresh`: the ids reached just now, for the toast, the confetti and the party.
+   */
+  setTrophies(data, fresh = []) {
+    if (!started || stopped || !data) return;
+    const nameOf = (m) => (m.id === 'open' ? tr('trophies.open') : m.id === 'd1' ? tr('trophies.firstDeploy') : tr(`trophies.${m.k}`, { n: num(m.n) }));
+    setTrophies({ ...data, scanned: true, defs: data.defs.map((m) => ({ ...m, name: nameOf(m) })) }, fresh);
+  },
   /** The lift's servicing after the office's server started: { left (ms still to go), total, newBuild, sticker: { version, at, build } | null }. */
   setLiftService(info) { if (!started || stopped || !info) return; setLiftService(info); },
   /** The plans in use: [{ name, windows: [{ pct, resetsAt }] }]. One at its limit sends its resting people (sessions with that `acct`) on a break. */

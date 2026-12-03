@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { WeatherScene, IncidentsState, Machine } from "../../shared/contracts.js";
+import type { WeatherScene, IncidentsState, LifeEvent, Machine } from "../../shared/contracts.js";
+import { MILESTONES } from "../../shared/trophies.js";
 import type { OfficeModel } from "../../shared/model.js";
 import { onChatAct } from "../chat-acts.js";
 import type { FocusRequest } from "../focus-request.js";
@@ -31,7 +32,7 @@ import { useIncidentAlarm } from "./use-incident-alarm.js";
 import type { WorldApi } from "./world-api.js";
 
 export interface WorldFeedInput {
-  life?: import("../../shared/contracts.js").LifeEvent | null;
+  life?: LifeEvent | null;
   model: OfficeModel;
   theme: PluginTheme;
   /** The workspace tab's room; the view starts on its team's desks. */
@@ -189,6 +190,22 @@ export function useWorldFeed(
   useEffect(() => {
     if (life?.tenure) api?.setTenure?.(life.tenure);
   }, [life?.tenure, api]);
+  // The shelf goes to each started scene, and again when it changes. A party is held once: the
+  // event that told of the milestones is not told again to a scene that starts later.
+  const lastShelf = useRef<{ api: WorldApi; key: string } | null>(null);
+  const partied = useRef<LifeEvent | null>(null);
+  useEffect(() => {
+    if (!api || !life) {
+      lastShelf.current = null;
+      return;
+    }
+    const key = JSON.stringify(life.trophies);
+    if (lastShelf.current?.api === api && lastShelf.current.key === key) return;
+    const fresh = partied.current === life ? [] : (life.fresh ?? []);
+    partied.current = life;
+    api.setTrophies?.({ ...life.trophies, defs: MILESTONES }, fresh);
+    lastShelf.current = { api, key };
+  }, [life, api]);
   const lastLift = useRef<{ api: WorldApi; key: string } | null>(null);
   useEffect(() => {
     if (!api || !life) {

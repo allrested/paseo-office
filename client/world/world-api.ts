@@ -2,6 +2,7 @@ import type { Appearance } from "../../shared/appearance.js";
 import type { OfficeScene } from "../../shared/settings.js";
 import type { WordsLanguage } from "../../shared/scene-language.js";
 import type { DutyChore, LifeEvent } from "../../shared/contracts.js";
+import type { Milestone, Trophies } from "../../shared/trophies.js";
 import type { PluginTheme } from "@getpaseo/plugin";
 
 /**
@@ -175,6 +176,7 @@ export interface WorldBrand {
 }
 
 export type WorldTenure = LifeEvent["tenure"];
+export type WorldTrophies = Trophies & { defs: readonly Milestone[] };
 export type WorldTenureProject = WorldTenure["projects"][number];
 export type WorldLiftService = LifeEvent["lift"];
 
@@ -289,6 +291,11 @@ export interface WorldApi {
   photoRelease?(tag: string): void;
   setClaudeVersion?(reading: { version: string; at: number } | null): void;
   setTenure?(data: WorldTenure): void;
+  /**
+   * The director's trophy shelf, with my-office's milestones; the scene names each in its own
+   * language. `fresh`: the ids reached just now, which get a toast, confetti and a party.
+   */
+  setTrophies?(data: WorldTrophies, fresh?: readonly string[]): void;
   setLiftService?(info: WorldLiftService): void;
   setMachine(machine: WorldMachine | null): void;
   /** The plans' limits; one at 100% puts the board up and its resting people on a break. */

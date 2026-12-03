@@ -2301,6 +2301,12 @@ test("a page hears the staff scenes' data as it subscribes: the lift is serviced
       type: "life",
       born: {},
       dirty: {},
+      // No file to keep the totals in: the shelf starts with the server, the plaque earned.
+      trophies: {
+        since: expect.any(Number),
+        totals: { prompts: 0, edit: 0, read: 0, cmd: 0, web: 0, deploy: 0, sessions: 0, days: 0 },
+        earned: { open: expect.any(Number) },
+      },
       tenure: { days: 30, choices: [30], projects: [] },
       lift: { left: 180_000, total: 180_000, newBuild: false, sticker: null },
     },

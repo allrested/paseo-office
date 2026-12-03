@@ -96,6 +96,21 @@ The following copied files include changes marked with `// PASEO:`.
   More than five rows share the board's height, a host row's tick has no time, `none` is said with no row, and
   `BOARD_AT` is exported for the walk.
 - `src/office/people/staff.js` uses a plain parcel mark on the courier’s carton.
+- `src/office/paseo-entry.js` (the port's own entry) has `setTrophies`: it names each milestone
+  with the `trophies` area's words, as upstream's `server/trophies.mjs` does on its server, and
+  hands the shelf to `life/trophies.js`, which is upstream's unchanged. The importer takes the
+  `trophies` area for that, though no kept module names it. The milestones themselves are copied
+  into `shared/trophies.ts`, and `server/trophies.ts` keeps the totals in upstream's shape without
+  its reading of Claude Code's transcripts.
+- `src/office/people/errands.js`: upstream's coffee-machine errand (`coffeeMade`, its cup and its
+  imports) is cut; a coffee made at the machine is fetched by a resting session, in
+  `paseo-leisure.js`.
+- `src/office/world/pro/floor.js`: the meeting screen's frame and face are kept in
+  `PRO_FX.notesScreen`, so a press on them opens the stand-up notes (`interact/props.js`).
+- `src/i18n/locales/en/fp.js`, `vi/fp.js` and `th/fp.js`: `watch` and `wake` say that the press
+  opens the agent's workspace. These five carried their change without a note until 0.6.2, so an
+  import would have put upstream's text back over them; the importer's `--check` now reads
+  "would write: 0".
 
 ### Made-up names
 

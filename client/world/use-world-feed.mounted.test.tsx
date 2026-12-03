@@ -317,6 +317,7 @@ test("life reaches each started scene once across equivalent lift readings", asy
     type: "life" as const,
     born: {},
     dirty: {},
+    trophies: { since: 1, totals: {}, earned: { open: 1 } },
     tenure: { days: 30, choices: [30], projects: [] },
     lift: { left: 1, total: 2, newBuild: false, sticker: null },
   };
@@ -326,6 +327,40 @@ test("life reaches each started scene once across equivalent lift readings", asy
   );
   expect(calls.filter((call) => call.startsWith("setTenure:"))).toHaveLength(1);
   expect(calls.filter((call) => call.startsWith("setLiftService:"))).toHaveLength(1);
+});
+
+test("the trophy shelf reaches each started scene with the milestones, and a party is held once", async () => {
+  const first = fakeScene();
+  const shelf = (call: string) => JSON.parse(call.slice("setTrophies:".length)) as unknown[];
+  const sent = (calls: string[]) => calls.filter((call) => call.startsWith("setTrophies:"));
+  const earned = {
+    ...LIFE,
+    trophies: { since: 1, totals: { prompts: 100 }, earned: { open: 1, p100: 9 } },
+    fresh: ["p100"],
+  };
+  await act(async () => root.render(<Probe api={first.api} feed={input({ life: LIFE })} />));
+  expect(sent(first.calls)).toHaveLength(1);
+  const [data, fresh] = shelf(sent(first.calls)[0]!) as [
+    { defs: { id: string }[]; earned: object },
+    string[],
+  ];
+  expect(data.earned).toEqual({ open: 1 });
+  expect(data.defs.map((one) => one.id)).toContain("p100");
+  expect(data.defs).toHaveLength(22);
+  expect(fresh).toEqual([]);
+
+  // The same shelf again says nothing; a milestone is told with its party.
+  await act(async () => root.render(<Probe api={first.api} feed={input({ life: { ...LIFE } })} />));
+  expect(sent(first.calls)).toHaveLength(1);
+  await act(async () => root.render(<Probe api={first.api} feed={input({ life: earned })} />));
+  expect(sent(first.calls)).toHaveLength(2);
+  expect(shelf(sent(first.calls)[1]!)[1]).toEqual(["p100"]);
+
+  // A scene that starts later gets the shelf, and no second party for the same event.
+  const second = fakeScene();
+  await act(async () => root.render(<Probe api={second.api} feed={input({ life: earned })} />));
+  expect(sent(second.calls)).toHaveLength(1);
+  expect(shelf(sent(second.calls)[0]!)[1]).toEqual([]);
 });
 
 test("the active floor explains a failed street kit", async () => {
@@ -338,6 +373,7 @@ const LIFE = {
   type: "life" as const,
   born: {},
   dirty: {},
+  trophies: { since: 1, totals: {}, earned: { open: 1 } },
   tenure: { days: 30, choices: [30], projects: [] },
   lift: { left: 60_000, total: 180_000, newBuild: false, sticker: null },
 };

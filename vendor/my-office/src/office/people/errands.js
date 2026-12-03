@@ -2,6 +2,8 @@
 // back on; print a page and someone fetches it; the cat on a keyboard gets lifted
 // down; a thirsty plant gets watered; click someone at work and they look up. (Gatherings, the meeting bell and parties,
 // are in gatherings.js and use the helpers exported here.)
+// PASEO: upstream's coffee-machine errand (`coffeeMade`, its cup and its imports) is not here: a
+// coffee made at the machine is fetched by a resting session, in paseo-leisure.js.
 import * as THREE from '../../../three/three.module.min.js';
 import { state } from '../core/state.js';
 import { LAYOUT, PRO, rand, reduceMotion, replay } from '../core/env.js';
