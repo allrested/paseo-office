@@ -1,4 +1,5 @@
 // PASEO: names of real shops, apps and products are made-up ones (scripts/genericise-street.mjs).
+// PASEO: `watch` and `wake` say what the press does here: it opens the agent's workspace.
 // First person: your own character and the button for what is in front of you (src/office/interact/first-person.js).
 export default {
   you: 'Bạn',
