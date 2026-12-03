@@ -638,3 +638,26 @@ showing Sessions, and the saved sidebar choice survived a page reload.
 ### Fullscreen workspace and team chat
 
 Stock Paseo 0.16.2 in Chromium rendered the Countryside scene in daylight with a scratch workspace, two sessions and a local test provider. A message addressed through **Team chat → To** reached the selected session, which replied in the group. The embedded workspace opened its Explorer, showed a changed file and created a terminal. Closing the workbench at desktop width returned to the same fullscreen scene iframe. The workbench also opened at 390 px.
+
+## Floors per host
+
+Two stock Paseo 0.16.2 daemons on one machine, both connected in one app in Chromium, each with
+a scratch workspace and two sessions of a local test provider; the second daemon allowed the
+first's origin.
+
+At 1280 × 800 the floor row listed **All** and both hosts. Floor 2 drew the second host's agents
+in 3D, a reply typed there reached the second daemon only, and going back left no session of
+the other floor open. On floor 2 the Activity and Chat tabs, the Team chat button and the RAM
+button were absent, and they were back on floor 1. **All** listed both hosts' agents, a group
+per floor, and a row opened that agent's session on its floor with the 3D scene still mounted.
+
+At 390 × 844, with eight more hosts in the app that could not be reached, the floor row stayed
+one line that scrolls, the note about another host's floor was one line, and **All** named the
+eight in one line, "Offline: 3 · remote-3, ...".
+
+The change of floor was filmed frame by frame. That browser draws 3D on the CPU and stalls for
+seconds, so the glass's closing showed as one jump there; its motion at true speed was filmed
+over still pictures with the same styles and module.
+
+Not seen: the change of floor on a GPU, a permission answered on another host's floor on real
+daemons (a mounted test covers it), the native app, and ten hosts that are all online.
