@@ -172,7 +172,9 @@ app on that host. What this host's server keeps is not shown there: boards, the 
 chat, activity lines and checklists, roster names, cost and the Host card. Those belong to each
 host's own office, opened on that host. So the Activity and Chat tabs, the Team chat button and
 the host's RAM button are not drawn on another host's floor, and the column shows that floor's
-sessions. On the 3D floor a change of floor is a ride between storeys: the floor left turns to frosted
+sessions. **Attention** is that floor's too: it counts and lists its agents that wait on a
+permission or stopped on an error, without the cards of this host's boards (stand-up, janitor,
+reviews, QA, library). On the 3D floor a change of floor is a ride between storeys: the floor left turns to frosted
 glass and slides away (down when going up, up when going down), a card on the glass names the
 floor chosen beside the building's plates, and that floor slides in from the other side with its
 people at their desks. Nobody walks to or from the lift. The glass waits for the other host's
