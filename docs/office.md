@@ -454,6 +454,11 @@ count as moving the camera. An agent opened during the 7-second glide goes back 
 began, not to that agent's desk. After a room's card the camera stays where a hand moved it while
 the card was open.
 
+Where the device's main pointer can hover, a room's card begins to fade five seconds after it
+opens or the pointer leaves it, and closes three seconds later; a mouse over the card keeps it.
+Under a finger nothing can hover, so on a phone or a tablet the card stays until its Close button
+or another room's card closes it.
+
 Photo mode's bar holds the light for a photo: Auto follows the app's theme, Day and Night hold
 against it, and leaving photo mode puts the lights back. A theme change that reaches the scene
 lets go too; stock Paseo's web app starts the plugin's whole screen again on a theme change, so
