@@ -73,6 +73,8 @@ export interface NotesPorts {
   alive(agentId: string): Promise<boolean>;
   /** Whether the entry's header starts a line of its month's file directly in its folder. */
   hasEntry(entry: WriterEntry): Promise<boolean>;
+  /** The nearest month before `month` with a file directly in the folder; null when none. */
+  earlierMonth(entry: Pick<WriterEntry, "folder" | "month">): Promise<string | null>;
   load(): Promise<StoredNotes | null>;
   save(state: StoredNotes): Promise<void>;
   changed(state: NotesWriterState): void;
@@ -269,9 +271,11 @@ export function createNotesWriter(ports: NotesPorts): NotesWriter {
     if (folder === null) return null;
     const now = ports.now();
     const day = notesDay(now, notesTimeZone(settings, ports.hostTimeZone));
+    const earlier = await ports.earlierMonth({ folder, month: day.month });
     const prompt = notesPrompt({
       header: day.header,
       fileName: notesFileName(day.month),
+      earlierFileName: earlier === null ? null : notesFileName(earlier),
       report: standupReport(await ports.snapshot(), now),
     });
     endedWhileStarting = new Map();

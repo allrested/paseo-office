@@ -1830,6 +1830,16 @@ only when there are none does it write a `## DD Month YYYY` header and a short n
 done, what blocks it and what comes next. Either way the entry's header line is `## DD Month YYYY`,
 which is how the office finds it, and an entry already there is brought up to date in place.
 
+Nobody answers a request at 8:00, so the writer is also told that a step which asks for permission
+stops the run and leaves the day without a note. It is to read only files in the notes folder,
+with its file tools where it has them rather than shell commands, and not to look for or open
+`AGENTS.md` or `CLAUDE.md` files: the instructions it follows are the ones its provider loaded for
+the folder, so instructions in a file that provider does not load on its own are not looked up.
+The office names the two files worth reading: the month's own, and the nearest earlier month's
+file directly in the folder, whose entries show the shape to keep when the month has none yet.
+A Claude writer told less than this listed the folders above the notes with a shell loop and
+waited on that command.
+
 One writer runs at a time, and the office keeps it in `<PASEO_HOME>/office/notes-writer.json`, so a
 restart does not start a second. An entry counts as written only when its `## DD Month YYYY` header
 starts a line of the month's file after the writer's turn; the office then records the time and

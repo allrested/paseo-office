@@ -553,6 +553,24 @@ test("an entry is in the notes when its header starts a line of its month's file
   }
 });
 
+test("the nearest earlier month is one with a file directly in the folder", async () => {
+  const home = await mkdtemp(join(tmpdir(), "office-notes-earlier-"));
+  try {
+    await mkdir(join(home, "sub"));
+    await writeFile(join(home, "daily-standup-202609.md"), "## 01 September 2026\n", "utf8");
+    await writeFile(join(home, "daily-standup-202611.md"), "## 02 November 2026\n", "utf8");
+    await writeFile(join(home, "sub", "daily-standup-202610.md"), "## 01 October 2026\n", "utf8");
+    await writeFile(join(home, "notes-202610.md"), "", "utf8");
+    const ports = liveNotesPorts(notesHolder([], [], []), NO_HUB);
+    expect(await ports.earlierMonth({ folder: home, month: "202612" })).toBe("202611");
+    // The month's own file does not count, nor one in a subfolder or of another name.
+    expect(await ports.earlierMonth({ folder: home, month: "202611" })).toBe("202609");
+    expect(await ports.earlierMonth({ folder: home, month: "202609" })).toBeNull();
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test("an agent's cost is read from what the directory last had", () => {
   const costs = new Map([["a", 0.42]]);
   const ports = liveAgentPorts(fakeHolder([]), undefined, (id) => costs.get(id));
