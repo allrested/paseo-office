@@ -9,6 +9,7 @@ import {
   providerOptions,
   providersStarting,
   startingAgent,
+  startingWorkspace,
   workspaceOptions,
   type LastAgent,
   type NewAgentChoice,
@@ -136,6 +137,13 @@ export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
     }
   }, [loaded.status, workspaceId, workspaceListed, change]);
 
+  // Nothing chosen yet: the last agent's workspace, or the only one the host has.
+  const startWorkspace = startingWorkspace(loaded.workspaces, last);
+  useEffect(() => {
+    if (loaded.status !== "ready" || !settingRead || workspaceId !== null) return;
+    if (startWorkspace !== null) change({ workspaceId: startWorkspace });
+  }, [loaded.status, settingRead, workspaceId, startWorkspace, change]);
+
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
   const chooseProvider = useCallback(
     (provider: string) => {
@@ -163,7 +171,7 @@ export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
       ...(profile && { metadata: { [APPEARANCE_KEY]: profile } }),
     });
     if (revision !== null && values !== null && provider !== null && model !== null) {
-      const lastAgent: LastAgent = { provider, model };
+      const lastAgent: LastAgent = { provider, model, workspaceId: workspace.id };
       // The agent exists: a choice the device could not keep is not a failure to report.
       await save({ ...values, lastAgent }, revision);
     }

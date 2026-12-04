@@ -3,6 +3,7 @@ import { translatePattern } from "./ui-patterns-vi.js";
 
 test("lines built from data keep their data and take Vietnamese words", () => {
   const lines: [string, string][] = [
+    ["Starts in Shop / checkout.", "Bắt đầu trong Shop / checkout."],
     ["12 min ago", "12 phút trước"],
     [
       'Line 2: "0123" is not a Telegram user id',

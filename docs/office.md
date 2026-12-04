@@ -360,9 +360,12 @@ instead, each named with what its card would say.
   that workspace (not in a new one for its folder), closes the form and opens the agent's session
   as a tab. The workspaces and providers are read when the form opens, not when the office does; a
   provider still loading after five seconds is left out of the choices.
-  The provider and model start as the last agent's, kept in the `lastAgent` field of the
-  `office-device` setting, or the
-  first provider's default model when that choice is gone. A failure shows its reason with
+  The workspace, provider and model start as the last agent's, kept in the `lastAgent` field of
+  the `office-device` setting. The workspace is chosen while the host still lists it, and a
+  host's only workspace is chosen as well; with several and none remembered the form asks. The
+  provider and model fall back to the first provider's default model when that choice is gone.
+  Once nothing is missing, the line over Create says where the agent starts ("Starts in Shop /
+  checkout."), since a workspace chosen for you may have scrolled out of the list. A failure shows its reason with
   everything typed kept. Whether the form is open, the workspace, provider and model chosen and
   the prompt typed are the surface's, as the Chat box is: another tab, Back and a dismissed phone
   sheet keep them while the office is mounted, and a successful creation clears the name, character and prompt. A new project folder,

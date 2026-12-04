@@ -151,6 +151,7 @@ export const RULES: readonly Rule[] = [
   [/^(.+): show less$/, (name) => `${name}: thu gọn`],
   [/^(.+): show all of what it is for$/, (name) => `${name}: hiện toàn bộ công dụng`],
   [/^(.+) is still starting\.$/, (name) => `${name} vẫn đang khởi động.`],
+  [/^Starts in (.+)\.$/, (place) => `Bắt đầu trong ${place}.`],
   [/^(.+): (.+) in the last 30 minutes$/, (title, range) => `${title}: ${range} trong 30 phút qua`],
   [/^(\d+) people on the floor$/, (n) => `${n} người trên tầng`],
   [/^(\d+) times the clock$/, (n) => `${n} lần tốc độ đồng hồ`],

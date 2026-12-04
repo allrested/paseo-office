@@ -19,6 +19,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - In the List view on a phone an **empty lobby goes below the teams**: a lobby with no agent and
   no unfinished to-do was the first card, and the agents that wait on you began half a screen
   down.
+- **New agent starts in the last workspace**: the form opens with the workspace of the last
+  agent started from this device chosen, as the provider and model already were, and a host's
+  only workspace is chosen too. It asked for the workspace each time the office was opened. Once
+  nothing is missing, the line over Create says where the agent starts ("Starts in Shop /
+  checkout.").
 - On a phone the **settings tabs show their whole names**: each tab is its icon over its name
   and as wide as the name needs. The icon stood beside the name in four equal tabs, which left
   room for "Appear…" and "Autom…" only.

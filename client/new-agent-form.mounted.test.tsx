@@ -426,7 +426,7 @@ test("Create starts the agent in the chosen workspace, closes the form, keeps th
       values: {
         threeD: true,
         rungIncidents: {},
-        lastAgent: { provider: "codex", model: "gpt" },
+        lastAgent: { provider: "codex", model: "gpt", workspaceId: "w1" },
       },
       revision: "r1",
     },
@@ -639,4 +639,65 @@ test("a remembered workspace that is no longer listed is not shown as chosen", a
   expect(checked("main: /src/shop")).toBe("false");
   expect(container.textContent).toContain("Choose a workspace.");
   expect((labelled("First prompt") as HTMLInputElement).value).toBe("Kept text");
+});
+
+/** The device as it is after an agent was started from it in a workspace. */
+function deviceWithLast(workspaceId: string) {
+  return {
+    status: "ready",
+    values: {
+      threeD: true,
+      rungIncidents: {},
+      lastAgent: { provider: "claude", model: "sonnet", workspaceId },
+    },
+    revision: "r1",
+  };
+}
+
+test("the last workspace kept on the device is chosen when the form opens, and Create says where it starts", async () => {
+  host.device = deviceWithLast("w2");
+  await openForm();
+  expect(checked("checkout: /src/shop-checkout")).toBe("true");
+  expect(checked("main: /src/shop")).toBe("false");
+  // Only the prompt is missing; once it is written, the line beside Create names the workspace.
+  expect(container.textContent).toContain("Write the first prompt.");
+  expect(container.textContent).not.toContain("Starts in");
+  await type("First prompt", "Fix the cart");
+  expect(container.textContent).toContain("Starts in Shop / checkout.");
+  await press("Create");
+  await settle();
+  expect(host.created).toEqual([
+    { workspaceId: "w2", config: { provider: "claude/sonnet" }, prompt: "Fix the cart" },
+  ]);
+});
+
+test("a last workspace the host no longer lists is not chosen", async () => {
+  host.device = deviceWithLast("gone");
+  await openForm();
+  expect(checked("main: /src/shop")).toBe("false");
+  expect(checked("checkout: /src/shop-checkout")).toBe("false");
+  expect(checked("main: /src/blog")).toBe("false");
+  expect(container.textContent).toContain("Choose a workspace.");
+});
+
+test("a workspace already chosen in the form is not replaced by the device's last one", async () => {
+  startChoice = { ...EMPTY_CHOICE, workspaceId: "w3" };
+  host.device = deviceWithLast("w2");
+  act(() => root.render(null));
+  act(() => root.render(createElement(Harness)));
+  await openForm();
+  expect(checked("main: /src/blog")).toBe("true");
+  expect(checked("checkout: /src/shop-checkout")).toBe("false");
+});
+
+test("a host's only workspace is chosen without a press", async () => {
+  host.pages = [
+    {
+      entries: [workspace("w1", "main", "Shop", "/src/shop")],
+      pageInfo: { nextCursor: null, prevCursor: null, hasMore: false },
+    },
+  ];
+  await openForm();
+  expect(checked("main: /src/shop")).toBe("true");
+  expect(container.textContent).toContain("Write the first prompt.");
 });
