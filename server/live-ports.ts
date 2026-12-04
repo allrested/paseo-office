@@ -27,7 +27,7 @@ import {
 import type { Hub, HubPorts } from "./hub.js";
 import type { JanitorPorts } from "./janitor.js";
 import { wakeTargetOf } from "./mention-queue.js";
-import { entryWritten, nodeNotesFs } from "./notes-files.js";
+import { entryWritten, nodeNotesFs, readNotes } from "./notes-files.js";
 import { NOTES_WRITER_TITLE, type NotesPorts } from "./notes-writer.js";
 import type { OfficeAgentPorts } from "./office.js";
 import { openPaseoDirectory } from "./paseo-directory.js";
@@ -401,7 +401,10 @@ async function defaultAgentConfig(paseo: Paseo, cwd: string, wanted: string): Pr
 export function liveNotesPorts(
   holder: PaseoHolder,
   hub: Pick<Hub, "read">,
-): Pick<NotesPorts, "snapshot" | "isDirectory" | "startAgent" | "archive" | "alive" | "hasEntry"> {
+): Pick<
+  NotesPorts,
+  "snapshot" | "isDirectory" | "startAgent" | "archive" | "alive" | "hasEntry" | "earlierMonth"
+> {
   return {
     snapshot: () => hub.read(),
     isDirectory: (path) =>
@@ -425,5 +428,7 @@ export function liveNotesPorts(
       return result.agent.status === "running" || result.agent.status === "initializing";
     },
     hasEntry: ({ folder, ...day }) => entryWritten(folder, day, nodeNotesFs),
+    earlierMonth: ({ folder, month }) =>
+      readNotes(folder, month, nodeNotesFs).then((notes) => notes.previous),
   };
 }

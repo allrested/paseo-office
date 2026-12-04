@@ -62,6 +62,10 @@ interface FakePorts extends NotesPorts {
   checked: WriterEntry[];
   /** Runs inside a look for an entry before it answers, as a bell or a hook can. */
   duringCheck: (() => Promise<void>) | null;
+  /** The nearest earlier month with a file in the notes; null for none. */
+  earlier: string | null;
+  /** Every folder and month an earlier month was asked for, in order. */
+  askedEarlier: Pick<WriterEntry, "folder" | "month">[];
 }
 
 const entryKey = ({ folder, month, header }: WriterEntry) => `${folder} ${month} ${header}`;
@@ -82,6 +86,8 @@ function fakePorts(): FakePorts {
     entries: new Set(),
     checked: [],
     duringCheck: null,
+    earlier: null,
+    askedEarlier: [],
     hostTimeZone: "Asia/Riyadh",
     settings: async () => ({ ...ports.values }),
     snapshot: async () => SNAPSHOT,
@@ -104,6 +110,10 @@ function fakePorts(): FakePorts {
       ports.checked.push(entry);
       await ports.duringCheck?.();
       return ports.entries.has(entryKey(entry));
+    },
+    async earlierMonth(entry) {
+      ports.askedEarlier.push(entry);
+      return ports.earlier;
     },
     load: async () => ports.stored,
     save: async (state) => {
@@ -183,6 +193,21 @@ test("the writer is told the day in the notes time zone, else the host's, and ge
   await w.start();
   expect(ports.started[1].prompt).toContain("for 30 November 2026");
   expect(ports.started[1].prompt).toContain("daily-standup-202611.md");
+});
+
+test("the writer is told the nearest earlier month's file, for the shape its entries take", async () => {
+  ports.earlier = "202609";
+  await w.start();
+  expect(ports.askedEarlier).toEqual([{ folder: "/n", month: "202611" }]);
+  expect(ports.started[0].prompt).toContain(
+    "daily-standup-202611.md for what is written, and when it holds no earlier entry, daily-standup-202609.md for that shape.",
+  );
+});
+
+test("notes with no earlier month's file: the writer is told of none", async () => {
+  await w.start();
+  expect(ports.started[0].prompt).toContain("daily-standup-202611.md for what is written.");
+  expect(ports.started[0].prompt).not.toContain("for that shape");
 });
 
 test("a writer that ends well with its entry in the notes is recorded and archived", async () => {

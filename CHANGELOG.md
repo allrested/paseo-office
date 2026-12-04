@@ -4,6 +4,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **The stand-up writer no longer stops on a question nobody answers.** A Claude writer in its
+  mode that accepts edits went looking for instruction files in the folders above the notes with
+  a shell loop, and waited on that command's permission: at 8:00 no note was written. It is now
+  told that nobody watches the run, to read only files in the notes folder with its file tools
+  where it has them, and not to look for `AGENTS.md` or `CLAUDE.md` files, since the
+  instructions it follows are the ones already loaded for it. The office names the two files
+  worth reading: the month's own, and the nearest earlier month's for the shape of an entry
+  when the month has none yet.
 - **A session that waits for you says when it is about to go cold**, as my-office tells a phone.
   An agent that holds a request open is told of once, in the last minutes its prompt cache is
   taken to be warm (five of an hour, one of five minutes, by Cache clock): "Checkout goes cold in
