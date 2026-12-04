@@ -211,6 +211,7 @@ import {
   notesReadRpc,
   notesWriteRpc,
   officeStateSubscription,
+  wakeSubscription,
   postRpc,
   scriptLogRpc,
   setWakesPausedRpc,
@@ -996,6 +997,11 @@ export function createOfficePlugin(
     holder.remember(context.paseo);
     return hub.attach(context);
   });
+  // Paseo open on any screen: the API arrives, and nothing is read or sent for it. It returns
+  // nothing, so the subscription stays open with its client.
+  server.handle(wakeSubscription, (_input, context) => {
+    holder.remember(context.paseo);
+  });
   server.handle(streetRpc, () => guarded("street", () => deps.world.readStreet()));
   const readLogo = createLogoReader();
   server.handle(worldLogoRpc, async () => {
@@ -1109,11 +1115,11 @@ export function createOfficePlugin(
     return writer.start();
   });
   // On stock Paseo the API reaches the plugin only on a handler's or hook's context, so after a
-  // restart on a quiet host a run waits until the office is opened or an agent's turn moves.
+  // restart on a quiet host a run waits until Paseo is open somewhere or an agent's turn moves.
   async function paseoForRun(name: string): Promise<void> {
     if (!holder.held()) {
       log(
-        `[office] ${name} run is waiting for the Paseo API: open the office, or let an agent open or end a turn`,
+        `[office] ${name} run is waiting for the Paseo API: open Paseo, or let an agent open or end a turn`,
       );
     }
     await holder.wait();
