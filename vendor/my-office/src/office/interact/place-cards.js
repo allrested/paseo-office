@@ -190,9 +190,12 @@ function cancelDismissal() {
   dismissAnimation.cancel();
   dismissAnimation = null;
 }
+// PASEO: a card fades only where the main pointer can hover over it to keep it. Under a finger nothing can, and a
+// long card went while it was being read: there it stays until Close, Escape or another place's card.
+const canHover = () => matchMedia('(hover: hover)').matches;
 function scheduleDismissal() {
   cancelDismissal();
-  if (!plcState.id || pointerInside || keyboardInside) return;
+  if (!plcState.id || pointerInside || keyboardInside || !canHover()) return;
   dismissAnimation = plc.animate([{ opacity: 1 }, { opacity: 0 }], {
     delay: 5000, duration: 3000, easing: reduceMotion ? 'steps(1, end)' : 'linear', fill: 'forwards',
   });

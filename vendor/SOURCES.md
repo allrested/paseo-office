@@ -65,7 +65,8 @@ The following copied files include changes marked with `// PASEO:`.
   exported for the camera bar.
 - `src/office/interact/place-cards.js`: the lounge's card has a cup for its icon, not a sparkle,
   and the launch pad's card lists no repositories (a team is a workspace, and Paseo sends no
-  repository state). Floating place cards fade after five seconds away from the pointer. A card
+  repository state). Floating place cards fade after five seconds away from the pointer, where the
+  main pointer can hover (`(hover: hover)`); under a finger a card stays until it is closed. A card
   that took the camera gives it back when it closes (`cameraPlace` and `returnTo` of the camera
   bar), unless a hand has moved the camera since; upstream leaves it at the place.
 - `src/office/life/weather.js` draws rain, storm flashes, fog and light. The host supplies readings through `setWeather`. The upstream city list, storage, chips, timer and Open-Meteo fetch are removed. `wx.city` stays empty.
