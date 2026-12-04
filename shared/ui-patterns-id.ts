@@ -168,6 +168,22 @@ export const RULES: readonly Rule[] = [
     /^Prompt cache cold in about (\d+) min \(estimated\)$/,
     (n) => `Cache prompt kedaluwarsa sekitar ${n} menit lagi (perkiraan)`,
   ],
+  // The kept settings' offer (client/kept-settings.tsx). The line with a count comes first:
+  // the shape without one fits it too.
+  [
+    /^The office kept the settings of (.+)\. (\d+) of them (?:are back at their defaults|is back at its default) here\.$/,
+    (when, n) =>
+      `Kantor menyimpan pengaturan per ${when}. ${n} di antaranya kembali ke bawaan di sini.`,
+  ],
+  [
+    /^The office kept the settings of (.+)\.$/,
+    (when) => `Kantor menyimpan pengaturan per ${when}.`,
+  ],
+  [
+    /^The settings are back, except (\d+) this version no longer accepts: (.+)\.$/,
+    (n, names) =>
+      `Pengaturan sudah kembali, kecuali ${n} yang tidak lagi diterima versi ini: ${names}.`,
+  ],
   [
     /^(.+): (.+) in the last 30 minutes$/,
     (title, range) => `${title}: ${range} dalam 30 menit terakhir`,
@@ -356,10 +372,11 @@ export const RULES: readonly Rule[] = [
     (bot) => `Terhubung sebagai @${bot}. Pesan telah dikirim ke chat.`,
   ],
   [/^Messages from others ignored: (\d+)$/, (n) => `Pesan dari orang lain diabaikan: ${n}`],
-  // A failure reads "Unable to <the button>: <why>"; the why is the host's own, as it said it.
+  // A failure reads "Unable to <the button>: <why>". The why is the host's own, as it said it,
+  // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `Tidak dapat ${lower(what)}${why === undefined ? "" : `: ${why}`}`,
+    (what, why) => `Tidak dapat ${lower(what)}${why === undefined ? "" : `: ${UI_ID[why] ?? why}`}`,
   ],
 ];
 

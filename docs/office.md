@@ -1104,6 +1104,37 @@ The gear in fullscreen opens **Office settings** over the floor. You can also op
 
 View, board layout, sound and answer-key preferences apply to the device. The host stores the floor plan, branding, automation and integration settings. The [branding defaults](#custom-branding) can also come from the daemon environment.
 
+### The copy of the host settings
+
+The office keeps the host settings as they last were in `<PASEO_HOME>/office/settings-kept.json`
+(owner-only: a webhook address may hold a key). Paseo deletes a plugin's settings when the plugin
+is removed, and a document Paseo cannot read is saved over only after a reset to the defaults.
+Either way the notes folder, the schedules, the roster and the connections are gone at once, and
+nothing said so: the stand-up notes just stopped. The copy follows every save the office reads, so
+it holds the settings of just before.
+
+When the stored settings read as wiped, a notice says so over the office and under the settings'
+tabs: **These settings look reset**, with the day and time of the copy and how many of its
+settings are back at their defaults.
+
+- **Bring them back** saves the settings again with the lost ones from the copy. A setting changed
+  since keeps its new value. A setting this version no longer accepts is left out and named.
+- **Keep these** keeps the settings as they are: they become the copy, and the notice goes.
+
+A wipe is the stored document gone with at least one changed setting lost, or at least two
+settings, and at least half of the changed ones, back at their defaults from one save to the next.
+Less than that is an edit: the copy follows it and nothing is said. An open notice stays until it
+is answered or nothing of the copy is missing any more. It is part of the office's state
+(`settingsKept`), so an answer on one device ends it on every device.
+
+A document that cannot be read says **These settings cannot be read** and offers only Bring them
+back, which resets the document first and then saves the copy over it. That is the case after a
+change to an earlier version of the plugin: it refuses what a newer one saved.
+
+The copy is of the `office` document only. A device's own settings are kept by its app, and the
+tracker and Telegram tokens are in their own files, which a removal leaves alone. A host that
+never ran a version with the copy has nothing to bring back.
+
 ## Timeline and the week
 
 The **Timeline** button, in the toolbar of a wide office and at the top of the Activity tab, opens a card with a lane for each agent over the last hour,
@@ -2162,7 +2193,9 @@ The office keeps its files in `<PASEO_HOME>/office/`: `boards.json`, `duties.jso
 Telegram). Its settings are Paseo settings documents
 (`shared/settings.ts`): `office` for the host, and `office-device` and `office-column` for each
 device. The host's are in `<PASEO_HOME>/plugin-settings/office/office.json`; an earlier version of
-the plugin refuses a document a newer one has saved, and removing the plugin deletes it.
+the plugin refuses a document a newer one has saved, and removing the plugin deletes it. The
+office keeps them as they last were in `settings-kept.json` and offers them back after either
+(see [The copy of the host settings](#the-copy-of-the-host-settings)).
 With **Undo last turn** on, the office also writes git objects (blobs and trees, no ref) into the
 repositories agents work in, and a temporary index in the system's temporary folder while it
 does; nothing else of it is kept on disk, and the checkpoints (ten turns an agent) are only in

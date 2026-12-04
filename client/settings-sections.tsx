@@ -59,6 +59,8 @@ export const settingsLayout = StyleSheet.create({
     borderRadius: 8,
   },
   page: { padding: 18, gap: 20 },
+  /** A notice under the tabs: in line with the page's fields. */
+  notice: { paddingHorizontal: 18, paddingTop: 12 },
   block: { gap: 10 },
   strip: {
     flexDirection: "row",
@@ -111,6 +113,7 @@ export function SettingsSections({
   teams,
   automation,
   services,
+  notice,
   bounded = false,
   styles,
 }: {
@@ -123,6 +126,8 @@ export function SettingsSections({
   teams: ReactNode;
   automation: ReactNode;
   services: ReactNode;
+  /** Shown under the tabs whatever the section, outside its scroll. It brings its own padding. */
+  notice?: ReactNode;
   styles: OfficeStyles;
 }) {
   const [section, select] = useState<Section>("Appearance");
@@ -171,6 +176,7 @@ export function SettingsSections({
           />
         ))}
       </View>
+      {notice}
       {content}
     </View>
   );

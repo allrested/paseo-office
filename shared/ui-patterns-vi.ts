@@ -165,6 +165,22 @@ export const RULES: readonly Rule[] = [
     /^Prompt cache cold in about (\d+) min \(estimated\)$/,
     (n) => `Bộ nhớ đệm sẽ nguội sau khoảng ${n} phút (ước tính)`,
   ],
+  // The kept settings' offer (client/kept-settings.tsx). The line with a count comes first:
+  // the shape without one fits it too.
+  [
+    /^The office kept the settings of (.+)\. (\d+) of them (?:are back at their defaults|is back at its default) here\.$/,
+    (when, n) =>
+      `Văn phòng đã giữ lại cài đặt lúc ${when}. ${n} mục trong đó đã về mặc định ở đây.`,
+  ],
+  [
+    /^The office kept the settings of (.+)\.$/,
+    (when) => `Văn phòng đã giữ lại cài đặt lúc ${when}.`,
+  ],
+  [
+    /^The settings are back, except (\d+) this version no longer accepts: (.+)\.$/,
+    (n, names) =>
+      `Cài đặt đã được khôi phục, trừ ${n} mục mà phiên bản này không còn chấp nhận: ${names}.`,
+  ],
   [/^(.+): (.+) in the last 30 minutes$/, (title, range) => `${title}: ${range} trong 30 phút qua`],
   [/^(\d+) people on the floor$/, (n) => `${n} người trên tầng`],
   [/^(\d+) times the clock$/, (n) => `${n} lần tốc độ đồng hồ`],
@@ -340,10 +356,11 @@ export const RULES: readonly Rule[] = [
     (bot) => `Đã kết nối với tư cách @${bot}. Một tin nhắn đã được gửi vào cuộc trò chuyện.`,
   ],
   [/^Messages from others ignored: (\d+)$/, (n) => `Tin nhắn từ người khác bị bỏ qua: ${n}`],
-  // A failure reads "Unable to <the button>: <why>"; the why is the host's own, as it said it.
+  // A failure reads "Unable to <the button>: <why>". The why is the host's own, as it said it,
+  // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `Không thể ${lower(what)}${why === undefined ? "" : `: ${why}`}`,
+    (what, why) => `Không thể ${lower(what)}${why === undefined ? "" : `: ${UI_VI[why] ?? why}`}`,
   ],
 ];
 

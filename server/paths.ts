@@ -129,3 +129,12 @@ export function autoStartFile(env: NodeJS.ProcessEnv, home: string) {
 export function intakeFile(env: NodeJS.ProcessEnv, home: string) {
   return join(officeDir(env, home), "intake.json");
 }
+
+/**
+ * The host settings as they last were (server/settings-kept.ts). In the office's own folder,
+ * which Paseo leaves alone when it deletes a removed plugin's settings. Owner-only: a webhook
+ * address in it may hold a key.
+ */
+export function settingsKeptFile(env: NodeJS.ProcessEnv, home: string) {
+  return join(officeDir(env, home), "settings-kept.json");
+}

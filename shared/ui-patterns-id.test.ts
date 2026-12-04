@@ -112,6 +112,34 @@ test("a failure reads in Indonesian up to the host's own reason", () => {
   expect(translatePattern("Unable to load the office")).toBe("Tidak dapat memuat kantor");
 });
 
+test("a failure's reason is in Indonesian too when it is one of the office's own lines", () => {
+  expect(translatePattern("Unable to bring them back: The host refused the settings")).toBe(
+    "Tidak dapat kembalikan: Host menolak pengaturan itu",
+  );
+});
+
+test("the offer to bring kept settings back keeps the copy's day and its counts", () => {
+  const lines: [string, string][] = [
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14. 12 of them are back at their defaults here.",
+      "Kantor menyimpan pengaturan per 27 Nov 2026, 08:14. 12 di antaranya kembali ke bawaan di sini.",
+    ],
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14. 1 of them is back at its default here.",
+      "Kantor menyimpan pengaturan per 27 Nov 2026, 08:14. 1 di antaranya kembali ke bawaan di sini.",
+    ],
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14.",
+      "Kantor menyimpan pengaturan per 27 Nov 2026, 08:14.",
+    ],
+    [
+      "The settings are back, except 2 this version no longer accepts: telegramUsers, notifyUrl.",
+      "Pengaturan sudah kembali, kecuali 2 yang tidak lagi diterima versi ini: telegramUsers, notifyUrl.",
+    ],
+  ];
+  for (const [english, said] of lines) expect(translatePattern(english)).toBe(said);
+});
+
 test("a title, a message or a name that only ends like one of the office's lines is left alone", () => {
   for (const said of [
     "Check why the login failed",

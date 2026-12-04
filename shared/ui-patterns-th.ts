@@ -160,6 +160,17 @@ export const RULES: readonly Rule[] = [
     /^Prompt cache cold in about (\d+) min \(estimated\)$/,
     (n) => `Prompt cache จะเย็นในอีกประมาณ ${n} นาที (ประมาณ)`,
   ],
+  // The kept settings' offer (client/kept-settings.tsx). The line with a count comes first:
+  // the shape without one fits it too.
+  [
+    /^The office kept the settings of (.+)\. (\d+) of them (?:are back at their defaults|is back at its default) here\.$/,
+    (when, n) => `ออฟฟิศเก็บการตั้งค่าของ ${when} ไว้ มี ${n} รายการที่กลับเป็นค่าเริ่มต้นที่นี่`,
+  ],
+  [/^The office kept the settings of (.+)\.$/, (when) => `ออฟฟิศเก็บการตั้งค่าของ ${when} ไว้`],
+  [
+    /^The settings are back, except (\d+) this version no longer accepts: (.+)\.$/,
+    (n, names) => `การตั้งค่ากลับมาแล้ว ยกเว้น ${n} รายการที่เวอร์ชันนี้ไม่รับแล้ว: ${names}`,
+  ],
   [/^(.+): (.+) in the last 30 minutes$/, (title, range) => `${title}: ${range} ใน 30 นาทีที่ผ่านมา`],
   [/^(\d+) people on the floor$/, (n) => `${n} คนบนชั้น`],
   [/^(\d+) times the clock$/, (n) => `เร็วกว่านาฬิกา ${n} เท่า`],
@@ -326,10 +337,11 @@ export const RULES: readonly Rule[] = [
     (bot) => `เชื่อมต่อในชื่อ @${bot} แล้ว ส่งข้อความไปยังแชตแล้ว`,
   ],
   [/^Messages from others ignored: (\d+)$/, (n) => `ข้อความจากผู้อื่นที่ถูกเมิน: ${n}`],
-  // A failure reads "Unable to <the button>: <why>"; the why is the host's own, as it said it.
+  // A failure reads "Unable to <the button>: <why>". The why is the host's own, as it said it,
+  // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${why}`}`,
+    (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${UI_TH[why] ?? why}`}`,
   ],
 ];
 

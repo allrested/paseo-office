@@ -22,6 +22,7 @@ import {
   startRpc,
   handOverRpc,
   setWakesPausedRpc,
+  settingsKeptRestoreRpc,
   updateRpc,
   UpdateActionSchema,
   type OfficeSnapshot,
@@ -330,4 +331,29 @@ test("a hand-over takes a task's id and answers with the reopened task", () => {
   expect(handOverRpc.input.safeParse({ id: "p1" }).success).toBe(true);
   expect(handOverRpc.input.safeParse({ id: "" }).success).toBe(false);
   expect(handOverRpc.output.safeParse({ ok: false, error: "x" }).success).toBe(true);
+});
+
+test("the kept settings come with the reading they are to be saved over", () => {
+  const answer = {
+    ok: true,
+    values: { notesFolder: "/notes" },
+    dropped: [],
+    revision: "r2",
+    unreadable: false,
+  };
+  expect(settingsKeptRestoreRpc.output.parse(answer)).toEqual(answer);
+  const { revision: _revision, ...without } = answer;
+  expect(settingsKeptRestoreRpc.output.safeParse(without).success).toBe(false);
+  const refusal = { ok: false, problem: "Nothing is kept to bring back" };
+  expect(settingsKeptRestoreRpc.output.parse(refusal)).toEqual(refusal);
+});
+
+test("a snapshot carries the offer to bring kept settings back", () => {
+  const offer = { keptAt: 1_795_741_200_000, lost: 3, unreadable: false };
+  const parsed = OfficeSnapshotSchema.parse({ ...emptySnapshot(), settingsKept: offer });
+  expect(parsed.settingsKept).toEqual(offer);
+  expect(OfficeSnapshotSchema.parse(emptySnapshot()).settingsKept).toBeUndefined();
+  // An offer of nothing is no offer.
+  const none = { ...emptySnapshot(), settingsKept: { ...offer, lost: 0 } };
+  expect(OfficeSnapshotSchema.safeParse(none).success).toBe(false);
 });

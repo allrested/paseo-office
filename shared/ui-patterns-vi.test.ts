@@ -110,6 +110,34 @@ test("a failure reads in Vietnamese up to the host's own reason", () => {
   expect(translatePattern("Unable to load the office")).toBe("Không tải được văn phòng");
 });
 
+test("a failure's reason is in Vietnamese too when it is one of the office's own lines", () => {
+  expect(translatePattern("Unable to bring them back: The host refused the settings")).toBe(
+    "Không thể khôi phục: Host đã từ chối cài đặt",
+  );
+});
+
+test("the offer to bring kept settings back keeps the copy's day and its counts", () => {
+  const lines: [string, string][] = [
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14. 12 of them are back at their defaults here.",
+      "Văn phòng đã giữ lại cài đặt lúc 27 Nov 2026, 08:14. 12 mục trong đó đã về mặc định ở đây.",
+    ],
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14. 1 of them is back at its default here.",
+      "Văn phòng đã giữ lại cài đặt lúc 27 Nov 2026, 08:14. 1 mục trong đó đã về mặc định ở đây.",
+    ],
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14.",
+      "Văn phòng đã giữ lại cài đặt lúc 27 Nov 2026, 08:14.",
+    ],
+    [
+      "The settings are back, except 2 this version no longer accepts: telegramUsers, notifyUrl.",
+      "Cài đặt đã được khôi phục, trừ 2 mục mà phiên bản này không còn chấp nhận: telegramUsers, notifyUrl.",
+    ],
+  ];
+  for (const [english, said] of lines) expect(translatePattern(english)).toBe(said);
+});
+
 test("a title, a message or a name that only ends like one of the office's lines is left alone", () => {
   for (const said of [
     "Check why the login failed",
