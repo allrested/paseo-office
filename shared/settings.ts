@@ -406,9 +406,10 @@ export type OfficeViewChoice = (typeof OFFICE_VIEWS)[number];
  * save writes both. A client from before version 2 reads neither: it refuses the newer version.
  * Earlier devices chose City or Plain with `street`. An explicit `scene` takes precedence.
  * `rungIncidents` is when this device rang its alarm for each incident, epoch ms by incident id.
- * `lastAgent` is the provider and model of the last agent started from the office, the next
- * form's start. `floor` is the host whose floor this device looked at last; empty or absent for
- * the office's own. `answerKeys` is whether Y, N and A answer the first request on screen; absent
+ * `lastAgent` is the provider, model and workspace of the last agent started from the office,
+ * the next form's start; the workspace is used only while the floor's host lists it. `floor` is
+ * the host whose floor this device looked at last; empty or absent for the office's own.
+ * `answerKeys` is whether Y, N and A answer the first request on screen; absent
  * is on where the device is likely to have keys (client/answer-keys.ts). Every save of this setting writes the document whole and carries it through.
  */
 export const officeDeviceSettings = defineSettings({
@@ -424,7 +425,9 @@ export const officeDeviceSettings = defineSettings({
     sessionsHidden: z.boolean().optional(),
     view: z.enum(OFFICE_VIEWS).optional(),
     rungIncidents: z.record(z.string(), z.number()).default({}),
-    lastAgent: z.object({ provider: z.string(), model: z.string() }).optional(),
+    lastAgent: z
+      .object({ provider: z.string(), model: z.string(), workspaceId: z.string().optional() })
+      .optional(),
     sound: z.boolean().default(false),
     floor: z.string().optional(),
     answerKeys: z.boolean().optional(),

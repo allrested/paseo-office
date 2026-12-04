@@ -3,6 +3,7 @@ import { translatePattern } from "./ui-patterns-id.js";
 
 test("lines built from data keep their data and take Indonesian words", () => {
   const lines: [string, string][] = [
+    ["Starts in Shop / checkout.", "Mulai di Shop / checkout."],
     ["12 min ago", "12 mnt lalu"],
     [
       "acme/web: the first 20 matches are already imported: narrow the search",

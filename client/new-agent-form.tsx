@@ -8,7 +8,12 @@ import { TextInput } from "./text.js";
 import { Pill } from "./activity-panel.js";
 import { ActionButton } from "./action-button.js";
 import { Row as ChoiceRow } from "./agent-picker.js";
-import { newAgentProblem, workspaceGroups, type NewAgentChoice } from "./new-agent-model.js";
+import {
+  newAgentProblem,
+  startsIn,
+  workspaceGroups,
+  type NewAgentChoice,
+} from "./new-agent-model.js";
 import type { OfficeStyles } from "./styles.js";
 import { useNewAgent } from "./use-new-agent.js";
 
@@ -198,6 +203,8 @@ function ReadyBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps)
   const setPrompt = useCallback((prompt: string) => change({ prompt }), [change]);
   const submit = useCallback(async () => onCreated(await create()), [create, onCreated]);
   const problem = newAgentProblem(choice, agent.starting);
+  // What is still missing, or, once Create can be pressed, where it starts the agent.
+  const note = problem ?? startsIn(agent.workspaces, choice.workspaceId);
   const waiting = agent.starting.some((entry) => entry.id === choice.provider);
   const provider = agent.providers.find((entry) => entry.id === choice.provider);
   const models = provider?.models ?? [];
@@ -287,7 +294,7 @@ function ReadyBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps)
         </View>
       </ScrollView>
       <View style={styles.newAgentFooter}>
-        {problem === null ? null : <Text style={styles.muted}>{problem}</Text>}
+        {note === null ? null : <Text style={styles.muted}>{note}</Text>}
         <View style={styles.actions}>
           <ActionButton
             label="Create"

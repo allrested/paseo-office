@@ -4,6 +4,8 @@ import {
   providerOptions,
   providersStarting,
   startingAgent,
+  startingWorkspace,
+  startsIn,
   workspaceGroups,
   workspaceOptions,
   type ProviderOption,
@@ -180,4 +182,35 @@ test("a remembered provider that is still loading stays the start, with its mode
     provider: "claude",
     model: "opus",
   });
+});
+
+const LAST = { provider: "claude", model: "opus" };
+
+test("the last workspace is the start while the host still lists it", () => {
+  expect(startingWorkspace(WORKSPACES, { ...LAST, workspaceId: "2" })).toBe("2");
+});
+
+test("with several workspaces and no last one still listed, none is the start", () => {
+  expect(startingWorkspace(WORKSPACES, { ...LAST, workspaceId: "gone" })).toBeNull();
+  // An agent started before the workspace was kept left only its provider and model.
+  expect(startingWorkspace(WORKSPACES, LAST)).toBeNull();
+  expect(startingWorkspace(WORKSPACES, null)).toBeNull();
+  expect(startingWorkspace([], null)).toBeNull();
+});
+
+test("a host's only workspace is the start: there is nothing to choose between", () => {
+  const only = WORKSPACES.slice(0, 1);
+  expect(startingWorkspace(only, null)).toBe("1");
+  expect(startingWorkspace(only, { ...LAST, workspaceId: "gone" })).toBe("1");
+});
+
+test("the line beside Create names the project and the workspace the agent starts in", () => {
+  expect(startsIn(WORKSPACES, "2")).toBe("Starts in Acme API / Checkout.");
+  expect(startsIn(WORKSPACES, null)).toBeNull();
+  expect(startsIn(WORKSPACES, "gone")).toBeNull();
+});
+
+test("a workspace named as its project is said once", () => {
+  const same = { id: "9", name: "blog", projectId: "p9", projectName: "blog", directory: "/b" };
+  expect(startsIn([same], "9")).toBe("Starts in blog.");
 });

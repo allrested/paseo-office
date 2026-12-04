@@ -40,10 +40,12 @@ export interface ProviderOption {
   models: ModelOption[];
 }
 
-/** The provider and model kept on the device from the last agent started here. */
+/** The provider, model and workspace kept on the device from the last agent started here. */
 export interface LastAgent {
   provider: string;
   model: string;
+  /** Absent on a device whose last agent was started before the workspace was kept. */
+  workspaceId?: string;
 }
 
 /** A provider that is enabled but still loading: not yet offered, and not gone. */
@@ -121,6 +123,33 @@ export function startingAgent(
   const first = providers.find((entry) => entry.models.length > 0);
   if (first === undefined) return { provider: null, model: null };
   return { provider: first.id, model: defaultModel(first.models) };
+}
+
+/**
+ * The workspace to start with: the last agent's while the host still lists it, else the only one
+ * the host has. With several and none remembered it is nobody's guess: the form asks.
+ */
+export function startingWorkspace(
+  workspaces: readonly WorkspaceOption[],
+  last: LastAgent | null,
+): string | null {
+  const kept = workspaces.find((entry) => entry.id === last?.workspaceId);
+  if (kept !== undefined) return kept.id;
+  return workspaces.length === 1 ? (workspaces[0]?.id ?? null) : null;
+}
+
+/**
+ * Where Create starts the agent, said beside the button: a workspace chosen for somebody is in a
+ * list that may have scrolled away. Null while no listed workspace is chosen.
+ */
+export function startsIn(
+  workspaces: readonly WorkspaceOption[],
+  workspaceId: string | null,
+): string | null {
+  const workspace = workspaces.find((entry) => entry.id === workspaceId);
+  if (workspace === undefined) return null;
+  const { name, projectName } = workspace;
+  return `Starts in ${name === projectName ? name : `${projectName} / ${name}`}.`;
 }
 
 function modelOption(model: AgentModelDefinition): ModelOption {

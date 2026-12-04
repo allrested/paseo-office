@@ -153,6 +153,7 @@ export const RULES: readonly Rule[] = [
   [/^(.+): show less$/, (name) => `${name}: tampilkan lebih sedikit`],
   [/^(.+): show all of what it is for$/, (name) => `${name}: tampilkan seluruh kegunaannya`],
   [/^(.+) is still starting\.$/, (name) => `${name} masih memulai.`],
+  [/^Starts in (.+)\.$/, (place) => `Mulai di ${place}.`],
   [
     /^(.+): (.+) in the last 30 minutes$/,
     (title, range) => `${title}: ${range} dalam 30 menit terakhir`,
