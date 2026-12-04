@@ -93,6 +93,34 @@ test("a failure reads in Thai up to the host's own reason", () => {
   expect(translatePattern("Unable to load the office")).toBe("โหลดออฟฟิศไม่ได้");
 });
 
+test("a failure's reason is in Thai too when it is one of the office's own lines", () => {
+  expect(translatePattern("Unable to bring them back: The host refused the settings")).toBe(
+    "ไม่สามารถนำกลับมา: host ปฏิเสธการตั้งค่านี้",
+  );
+});
+
+test("the offer to bring kept settings back keeps the copy's day and its counts", () => {
+  const lines: [string, string][] = [
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14. 12 of them are back at their defaults here.",
+      "ออฟฟิศเก็บการตั้งค่าของ 27 Nov 2026, 08:14 ไว้ มี 12 รายการที่กลับเป็นค่าเริ่มต้นที่นี่",
+    ],
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14. 1 of them is back at its default here.",
+      "ออฟฟิศเก็บการตั้งค่าของ 27 Nov 2026, 08:14 ไว้ มี 1 รายการที่กลับเป็นค่าเริ่มต้นที่นี่",
+    ],
+    [
+      "The office kept the settings of 27 Nov 2026, 08:14.",
+      "ออฟฟิศเก็บการตั้งค่าของ 27 Nov 2026, 08:14 ไว้",
+    ],
+    [
+      "The settings are back, except 2 this version no longer accepts: telegramUsers, notifyUrl.",
+      "การตั้งค่ากลับมาแล้ว ยกเว้น 2 รายการที่เวอร์ชันนี้ไม่รับแล้ว: telegramUsers, notifyUrl",
+    ],
+  ];
+  for (const [english, said] of lines) expect(translatePattern(english)).toBe(said);
+});
+
 test("a title, a message or a name that only ends like one of the office's lines is left alone", () => {
   for (const said of [
     "Check why the login failed",

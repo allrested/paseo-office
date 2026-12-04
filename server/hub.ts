@@ -4,6 +4,7 @@ import type {
   ChatSnapshot,
   IncidentsState,
   IntakeState,
+  KeptOffer,
   TelegramState,
   WeatherState,
   Checklists,
@@ -92,6 +93,8 @@ export interface Hub {
   setTelegram(telegram: TelegramState): void;
   /** The open incidents and the trackers' state; the same state again sends nothing. */
   setIncidents(incidents: IncidentsState): void;
+  /** The offer to bring kept host settings back, null for none; the same again sends nothing. */
+  setSettingsKept(offer: KeptOffer | null): void;
   /** A changed sky or service status is sent to every subscriber. */
   setBrand(brand: OfficeSnapshot["brand"]): void;
   /** The roster names follow from now on; what is open is planned and named again at once. */
@@ -175,6 +178,7 @@ export function createHub(ports: HubPorts): Hub {
   let telegram: TelegramState | null = null;
   let sentTelegram = "";
   let incidents: IncidentsState | null = null;
+  let settingsKept: KeptOffer | null = null;
   let brand: OfficeSnapshot["brand"];
   let weather: WeatherState | null = null;
   let sentWeather = "";
@@ -214,6 +218,7 @@ export function createHub(ports: HubPorts): Hub {
       ...(autoStart === null ? {} : { autoStart: { ...autoStart } }),
       ...(intake === null ? {} : { intake: structuredClone(intake) }),
       ...(telegram === null ? {} : { telegram: { ...telegram } }),
+      ...(settingsKept === null ? {} : { settingsKept: { ...settingsKept } }),
     };
   }
 
@@ -652,6 +657,11 @@ export function createHub(ports: HubPorts): Hub {
       sentTelegram = text;
       telegram = { ...next };
       broadcast({ type: "telegram", telegram: { ...next } });
+    },
+    setSettingsKept(next) {
+      if (JSON.stringify(settingsKept) === JSON.stringify(next)) return;
+      settingsKept = next;
+      broadcast({ type: "snapshot", state: snapshot() });
     },
     setBrand(next) {
       if (JSON.stringify(brand) === JSON.stringify(next)) return;

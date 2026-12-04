@@ -7,6 +7,7 @@ import { Text } from "./text.js";
 import { OfficeModal } from "./office-modal.js";
 import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { HostSwitches } from "./host-switches.js";
+import { KeptSettingsBanner } from "./kept-settings.js";
 import { settingsLayout } from "./settings-sections.js";
 import { LanguageSetting } from "./language-switch.js";
 import { LabeledSwitch } from "./labeled-switch.js";
@@ -78,6 +79,12 @@ function OfficeSettingsFields({
   bounded,
 }: FieldsProps) {
   const language = useMemo(() => <LanguageSetting styles={styles} />, [styles]);
+  // The office's offer to bring back the settings it kept, where the settings read as wiped.
+  const offer = office.state.settingsKept ?? null;
+  const kept = useMemo(
+    () => <KeptSettingsBanner offer={offer} styles={styles} slotStyle={settingsLayout.notice} />,
+    [offer, styles],
+  );
   // Y, N and A answer the first request on screen (client/answer-keys.ts): on where the device
   // is likely to have keys, unless it chose.
   const answerKeys = useDeviceSwitch("answerKeys", keyboardLikely());
@@ -88,6 +95,7 @@ function OfficeSettingsFields({
     <OfficeBrandContext.Provider value={office.state.brand}>
       <HostSwitches
         bounded={bounded}
+        notice={kept}
         rosterHolders={rosterHolders}
         language={language}
         wake={office.loaded && live ? office.state.wake : null}

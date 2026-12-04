@@ -950,4 +950,11 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "in every project": "ở mọi dự án",
   "Unable to save the answer keys on this device.":
     "Không lưu được phím trả lời trên thiết bị này.",
+  "These settings look reset": "Các cài đặt này có vẻ đã bị đặt lại",
+  "These settings cannot be read": "Không đọc được các cài đặt này",
+  "Bring them back": "Khôi phục",
+  "Bringing them back...": "Đang khôi phục...",
+  "Keep these": "Giữ các cài đặt này",
+  "The host refused the settings": "Host đã từ chối cài đặt",
+  "Nothing is kept to bring back": "Không có bản lưu nào để khôi phục",
 };

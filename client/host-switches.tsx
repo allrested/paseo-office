@@ -132,6 +132,8 @@ export interface HostSwitchesProps {
   language?: ReactNode;
   /** In a dialog: the sections scroll inside its body. */
   bounded?: boolean;
+  /** Shown under the sections' tabs, whatever the section. */
+  notice?: ReactNode;
   children?: ReactNode;
 }
 
@@ -154,6 +156,7 @@ export function HostSwitches({
   rosterHolders,
   language,
   bounded,
+  notice,
   children,
 }: HostSwitchesProps) {
   const settings = useSettings(officeHostSettings);
@@ -263,6 +266,7 @@ export function HostSwitches({
   return (
     <SettingsSections
       bounded={bounded}
+      notice={notice}
       styles={styles}
       appearance={
         <>

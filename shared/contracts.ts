@@ -649,6 +649,20 @@ export const TelegramStateSchema = z.object({
 });
 export type TelegramState = z.output<typeof TelegramStateSchema>;
 
+/**
+ * The host settings the office kept and offers to bring back, after a wipe of the stored ones
+ * (server/settings-kept.ts).
+ */
+export const KeptOfferSchema = z.object({
+  /** Epoch ms the copy was taken. */
+  keptAt: z.number(),
+  /** How many settings the copy holds that are back at their defaults. */
+  lost: z.number().int().positive(),
+  /** The stored settings cannot be read at all, so nothing of them is kept by bringing the copy back. */
+  unreadable: z.boolean(),
+});
+export type KeptOffer = z.output<typeof KeptOfferSchema>;
+
 export const OfficeSnapshotSchema = z.object({
   brand: BrandingSchema.optional(),
   agents: z.array(OfficeAgentSchema),
@@ -679,6 +693,8 @@ export const OfficeSnapshotSchema = z.object({
   intake: IntakeStateSchema.optional(),
   /** The Telegram bridge; absent until the office's server has read its token. */
   telegram: TelegramStateSchema.optional(),
+  /** The offer to bring kept host settings back; absent while nothing is offered. */
+  settingsKept: KeptOfferSchema.optional(),
 });
 export type OfficeSnapshot = z.output<typeof OfficeSnapshotSchema>;
 
@@ -1094,6 +1110,34 @@ export const WriterModesSchema = z.object({
   fellBack: z.boolean(),
 });
 export type WriterModes = z.output<typeof WriterModesSchema>;
+
+/**
+ * The settings to save to bring the copy back: the settings as they are with the lost ones put
+ * back. `dropped` names those this build no longer accepts, which stay as they are. `revision`
+ * is the reading they were built on, the one the save goes against; with `unreadable` that
+ * reading cannot be read, and Paseo saves over it only once it is reset.
+ */
+export const settingsKeptRestoreRpc = defineRpc({
+  name: "office.settings.kept.restore.request",
+  input: z.object({}),
+  output: z.union([
+    z.object({
+      ok: z.literal(true),
+      values: z.record(z.string(), z.unknown()),
+      dropped: z.array(z.string()),
+      revision: z.string(),
+      unreadable: z.boolean(),
+    }),
+    z.object({ ok: z.literal(false), problem: z.string() }),
+  ]),
+});
+
+/** Keeps the settings as they are now, which closes the offer. */
+export const settingsKeptDismissRpc = defineRpc({
+  name: "office.settings.kept.dismiss.request",
+  input: z.object({}),
+  output: z.object({ ok: z.literal(true) }),
+});
 
 /**
  * The modes the stand-up writer can start in, for the settings. `problem` when no provider is

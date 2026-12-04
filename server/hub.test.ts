@@ -554,6 +554,33 @@ test("setIncidents broadcasts a snapshot carrying incidents; the same state send
   await subscriber.done;
 });
 
+test("the offer to bring kept settings back is in the snapshot while it is open; the same offer sends nothing", async () => {
+  const harness = startHarness({ agents: [], workspaces: [] });
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  expect(subscriber.events).toHaveLength(1);
+  const offer = { keptAt: 1_795_741_200_000, lost: 3, unreadable: false };
+  harness.hub.setSettingsKept(offer);
+  expect(subscriber.events.at(-1)).toMatchObject({
+    type: "snapshot",
+    state: { settingsKept: offer },
+  });
+  harness.hub.setSettingsKept({ ...offer });
+  expect(subscriber.events).toHaveLength(2);
+  // Answered: the next snapshot has none, on every device.
+  harness.hub.setSettingsKept(null);
+  expect(subscriber.events).toHaveLength(3);
+  expect((subscriber.events.at(-1) as { state: object }).state).not.toHaveProperty("settingsKept");
+  // A page that opens later is told too.
+  harness.hub.setSettingsKept(offer);
+  const late = subscribe(harness.hub);
+  await settle();
+  expect(late.events[0]).toMatchObject({ type: "snapshot", state: { settingsKept: offer } });
+  subscriber.controller.abort();
+  late.controller.abort();
+  await Promise.all([subscriber.done, late.done]);
+});
+
 test("a chat source is in the next snapshot and subscribers get one when it is set", async () => {
   const harness = startHarness({ agents: [], workspaces: [] });
   const first = subscribe(harness.hub);

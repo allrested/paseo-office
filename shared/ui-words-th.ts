@@ -920,4 +920,11 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "for this project": "สำหรับโปรเจกต์นี้",
   "in every project": "ในทุกโปรเจกต์",
   "Unable to save the answer keys on this device.": "บันทึกปุ่มตอบบนอุปกรณ์นี้ไม่ได้",
+  "These settings look reset": "การตั้งค่านี้ดูเหมือนถูกรีเซ็ต",
+  "These settings cannot be read": "อ่านการตั้งค่านี้ไม่ได้",
+  "Bring them back": "นำกลับมา",
+  "Bringing them back...": "กำลังนำกลับมา...",
+  "Keep these": "เก็บค่าปัจจุบันไว้",
+  "The host refused the settings": "host ปฏิเสธการตั้งค่านี้",
+  "Nothing is kept to bring back": "ไม่มีสำเนาที่เก็บไว้ให้นำกลับมา",
 };

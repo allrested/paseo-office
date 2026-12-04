@@ -956,4 +956,11 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "in every project": "di setiap proyek",
   "Unable to save the answer keys on this device.":
     "Tidak dapat menyimpan tombol jawab di perangkat ini.",
+  "These settings look reset": "Pengaturan ini tampaknya diatur ulang",
+  "These settings cannot be read": "Pengaturan ini tidak dapat dibaca",
+  "Bring them back": "Kembalikan",
+  "Bringing them back...": "Mengembalikan...",
+  "Keep these": "Pertahankan yang ini",
+  "The host refused the settings": "Host menolak pengaturan itu",
+  "Nothing is kept to bring back": "Tidak ada simpanan untuk dikembalikan",
 };

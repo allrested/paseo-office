@@ -30,11 +30,12 @@ const THEME = { colors: new Proxy({}, { get: () => "#808080" }) } as unknown as 
 let container: HTMLElement;
 let root: Root;
 
-function Sections({ bounded }: { bounded: boolean }) {
+function Sections({ bounded, notice }: { bounded: boolean; notice?: ReactNode }) {
   const styles = useOfficeStyles(THEME, true, true);
   return createElement(SettingsSections, {
     bounded,
     styles,
+    notice,
     appearance: createElement("p", null, "Branding"),
     teams: createElement("p", null, "Roster"),
     automation: null,
@@ -67,6 +68,22 @@ test("in a dialog each section scrolls under the tabs, which stay outside the sc
   await act(async () => tab("Teams").click());
   expect(page("Roster").closest("[data-scroll]")).not.toBeNull();
   expect(tab("Teams").getAttribute("aria-pressed")).toBe("true");
+});
+
+test("a notice sits under the tabs and stays while the sections change", async () => {
+  await act(async () =>
+    root.render(
+      createElement(Sections, { bounded: true, notice: createElement("aside", null, "Look") }),
+    ),
+  );
+  const notice = container.querySelector("aside") as HTMLElement;
+  expect(notice.closest("[data-scroll]")).toBeNull();
+  // After the tabs in the page's order, so it reads and focuses after them.
+  expect(
+    tab("Services").compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).not.toBe(0);
+  await act(async () => tab("Teams").click());
+  expect(container.querySelector("aside")?.textContent).toBe("Look");
 });
 
 test("on the settings screen, which scrolls as a whole, the sections add no scroll of their own", async () => {

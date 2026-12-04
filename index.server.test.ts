@@ -29,6 +29,8 @@ import {
   type IncidentsStore,
 } from "./server/incidents-store.js";
 import type { NotesStore, StoredNotes } from "./server/notes-writer.js";
+import type { SettingsKept } from "./server/settings-kept.js";
+import type { LifeFile } from "./server/life-store.js";
 import type { DutiesFile } from "./server/duty-service.js";
 import type { RunGh } from "./server/intake-github.js";
 import {
@@ -531,6 +533,8 @@ function setup(
     runGh?: RunGh;
     /** The Telegram bot's saved token and the bridge's state; none by default. */
     telegramStore?: ReturnType<typeof memoryTelegramStore>;
+    /** Where the copy of the host settings is kept; none by default, so no copy is taken. */
+    settingsKept?: LifeFile<SettingsKept>;
   } = {},
 ) {
   const recorded: Recorded = {
@@ -582,6 +586,7 @@ function setup(
       },
     },
     ...(options.runGh === undefined ? {} : { runGh: options.runGh }),
+    ...(options.settingsKept === undefined ? {} : { settingsKeptFile: options.settingsKept }),
     intakeFile: {
       load: async () => structuredClone(intakeKept.value) as never,
       save: async (seen) => {
@@ -782,6 +787,64 @@ function notesSettings(
     },
   };
 }
+
+test("the office keeps the host settings and offers them back after a wipe", async () => {
+  let kept: SettingsKept | null = null;
+  const file: LifeFile<SettingsKept> = {
+    load: async () => kept,
+    save: async (data) => {
+      kept = data;
+    },
+  };
+  const { recorded, context, clock, stop } = setup(
+    async () => notesSettings("/notes", "Asia/Riyadh"),
+    { settingsKept: file },
+  );
+  const ask = (name: string) => recorded.handlers.get(name)?.({}, context);
+  const office = openOffice(recorded, context);
+  const offered = () => office.events.at(-1)?.state?.settingsKept;
+  await settle();
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 18 });
+  expect(offered()).toBeUndefined();
+
+  // The plugin was removed and installed again: the stored document is gone, and every
+  // follower reads the defaults.
+  const takenAt = clock.now();
+  const wiped: SettingsState = {
+    ...notesSettings("", "", [1, 2, 3, 4, 5]),
+    revision: "missing",
+  };
+  await Promise.all([...recorded.listeners].map((listener) => listener(wiped)));
+  await settle();
+  // The folder, the zone and the days were the host's own. An open office is told at once.
+  expect(offered()).toEqual({ keptAt: takenAt, lost: 3, unreadable: false });
+  expect(await ask("office.settings.kept.restore.request")).toMatchObject({
+    ok: true,
+    values: { notesFolder: "/notes", notesTimeZone: "Asia/Riyadh", notesDays: [0, 1, 2, 3, 4] },
+    dropped: [],
+    // The reading a save of them goes over, and it can be read.
+    revision: "missing",
+    unreadable: false,
+  });
+
+  // "Keep these": the copy becomes the settings as they are, and nothing is offered.
+  expect(await ask("office.settings.kept.dismiss.request")).toEqual({ ok: true });
+  expect(offered()).toBeUndefined();
+  expect(kept).toMatchObject({ values: { notesFolder: "" } });
+  await office.leave();
+  await stop();
+});
+
+test("with nowhere to keep a copy the office offers nothing back", async () => {
+  const { recorded, context, stop } = setup(async () => notesSettings("/notes", "Asia/Riyadh"));
+  await settle();
+  const ask = (name: string) => recorded.handlers.get(name)?.({}, context);
+  expect(await ask("office.settings.kept.restore.request")).toEqual({
+    ok: false,
+    problem: "Nothing is kept to bring back",
+  });
+  await stop();
+});
 
 test("the notes schedule follows the host settings from load and on each save, until the office stops", async () => {
   const { recorded, stop } = setup(async () => notesSettings("/notes", ""));
@@ -1131,6 +1194,8 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.plan.usage.request",
     "office.team.rename.request",
     "office.notes.modes.request",
+    "office.settings.kept.restore.request",
+    "office.settings.kept.dismiss.request",
     "office.trackers.save.request",
     "office.trackers.test.request",
     "office.telegram.save.request",
@@ -1168,7 +1233,11 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
 
 /** Subscribes to office.state as a page does; `events` records what it is pushed. */
 function openOffice(recorded: Recorded, context: PluginHandlerContext) {
-  const events: { type: string; state?: { chat?: unknown }; change?: ChatChange }[] = [];
+  const events: {
+    type: string;
+    state?: { chat?: unknown; settingsKept?: unknown };
+    change?: ChatChange;
+  }[] = [];
   const leaving = new AbortController();
   const done = recorded.handlers.get("office.state")?.({}, {
     ...context,

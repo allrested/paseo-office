@@ -4,6 +4,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Host settings that were wiped can be brought back.** Paseo deletes a plugin's settings when
+  the plugin is removed, and a document it cannot read is saved over only after a reset: the notes
+  folder, the schedules and the connections were gone at once and nothing said so, so the
+  stand-up notes just stopped. The office now keeps the host settings as they last were in
+  `office/settings-kept.json`, and when the stored ones read as wiped or cannot be read, a notice
+  over the office and in the settings says since when and how many are gone. Bring them back
+  saves the lost ones again and keeps what was set since; Keep these keeps the settings as they
+  are. A host gets its first copy when this version first reads its settings.
 - The **director's trophy cabinet fills up**, as in my-office: a trophy for 100 prompts, 1,000
   file edits, commands or code reads, the first deploy, 10 sessions and 7 working days, each in
   bronze, silver and gold as the totals grow. A press on the cabinet lists what was reached and

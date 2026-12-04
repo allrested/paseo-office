@@ -23,6 +23,7 @@ import {
   intakeFile,
   liftFile,
   paseoHome,
+  settingsKeptFile,
   tenureFile,
   trophiesFile,
   timelineFile,
@@ -157,6 +158,11 @@ import {
 import { createNotesStore, createNotesWriter, type NotesStore } from "./server/notes-writer.js";
 import { createLocalSchedules, type LocalSchedules } from "./server/local-schedules.js";
 import {
+  SettingsKeptSchema,
+  createSettingsKeeper,
+  type SettingsKept,
+} from "./server/settings-kept.js";
+import {
   DUTY_SCHEDULE,
   createDutyService,
   dutiesFileStore,
@@ -190,6 +196,8 @@ import {
   intakeRunRpc,
   notifyTestRpc,
   notesModesRpc,
+  settingsKeptDismissRpc,
+  settingsKeptRestoreRpc,
   planUsageRpc,
   timelineRpc,
   alertDismissRpc,
@@ -257,6 +265,8 @@ export interface OfficePluginDeps {
   autoStartFile: AutoStartCountFile;
   /** The tickets the intake posted. */
   intakeFile: IntakeSeenFile;
+  /** Where the copy of the host settings is kept; without it no copy is taken. */
+  settingsKeptFile?: LifeFile<SettingsKept>;
   /** The host's `gh`; tests stand in for it. */
   runGh?: RunGh;
   /** The daemon's environment: a tracker with no saved connection takes its token from it. */
@@ -604,6 +614,27 @@ export function createOfficePlugin(
   const skillsPorts = liveSkillsPorts(holder, hub, deps.skillFolders, () => deps.clock.now(), log);
 
   const settings = server.registerSettings(officeHostSettings);
+  // The settings as they last were, in the office's own folder: Paseo deletes a removed plugin's
+  // settings, and the copy is what the office offers back when it reads a wipe.
+  const keeper =
+    deps.settingsKeptFile === undefined
+      ? null
+      : createSettingsKeeper({
+          file: deps.settingsKeptFile,
+          defaults: officeHostSettings.schema.parse({}),
+          version: officeHostSettings.version,
+          parse: (values) => {
+            const parsed = officeHostSettings.schema.safeParse(values);
+            if (parsed.success) return { ok: true, values: parsed.data };
+            return { ok: false, keys: parsed.error.issues.map((issue) => String(issue.path[0])) };
+          },
+          now: () => deps.clock.now(),
+          log,
+        });
+  // The offer as it stands once every reading given so far was followed, to every open office.
+  async function pushKept(): Promise<void> {
+    if (keeper !== null) hub.setSettingsKept(await keeper.offer());
+  }
   // COMPAT(officeStoredSchedules): a host that kept plugin schedules stored two for an earlier version of
   // this plugin; this removes them. Delete once no such host runs the office.
   if ("schedules" in server) {
@@ -899,6 +930,10 @@ export function createOfficePlugin(
   async function followSettings(
     state: PluginSettingsState<typeof officeHostSettings.schema>,
   ): Promise<void> {
+    // First, and before anything is awaited: an answer about the copy asked for after this save
+    // then comes after the save was followed.
+    void keeper?.follow(state);
+    void pushKept();
     if (state.status !== "ready") {
       settingsUnreadable(state.error);
       return;
@@ -1268,6 +1303,18 @@ export function createOfficePlugin(
       return { ok: false as const, problem: errorMessage(error) };
     }
   });
+  server.handle(settingsKeptRestoreRpc, async (_input, context) => {
+    holder.remember(context.paseo);
+    const back = (await keeper?.restore()) ?? null;
+    if (back === null) return { ok: false as const, problem: "Nothing is kept to bring back" };
+    return { ok: true as const, ...back };
+  });
+  server.handle(settingsKeptDismissRpc, async (_input, context) => {
+    holder.remember(context.paseo);
+    await keeper?.dismiss();
+    await pushKept();
+    return { ok: true as const };
+  });
   // One save at a time: each starts from what the one before it kept.
   let trackerSaves: Promise<unknown> = Promise.resolve();
   server.handle(trackersSaveRpc, (input) => {
@@ -1579,6 +1626,7 @@ export default function contribute(server: PluginServerContext): () => Promise<v
     dutiesFile: dutiesFileStore(dutiesFile(process.env, homedir()), { now: () => Date.now(), log }),
     autoStartFile: autoStartFileStore(autoStartFile(process.env, homedir())),
     intakeFile: intakeFileStore(intakeFile(process.env, homedir())),
+    settingsKeptFile: createLifeFile(settingsKeptFile(process.env, homedir()), SettingsKeptSchema),
     telegramStore: createTelegramStore({
       tokenFile: telegramFile(process.env, homedir()),
       stateFile: telegramStateFile(process.env, homedir()),

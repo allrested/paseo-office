@@ -27,6 +27,7 @@ import {
   type WeatherScene,
   type AutoStartState,
   type IncidentsState,
+  type KeptOffer,
   type Machine,
 } from "../shared/contracts.js";
 import {
@@ -94,6 +95,7 @@ import { OfficeCardsDialog, type OfficeCard } from "./office-cards.js";
 import { OfficeDialogs } from "./office-modal.js";
 import { useBoardLayoutChoices } from "./use-board-layouts.js";
 import { FullscreenSettings, useOfficeSettingsDialog } from "./office-settings.js";
+import { KeptSettingsBanner } from "./kept-settings.js";
 import { OfficeColumn, type ColumnBadges, type ColumnSession } from "./office-column.js";
 import { EMPTY_CHOICE, type NewAgentChoice } from "./new-agent-model.js";
 import type { ChatDraft, ColumnPanelProps, NewAgentDraft, OfficeLink } from "./office-link.js";
@@ -576,12 +578,15 @@ function SceneProblem({ message, onRetry, styles }: SceneProblemProps) {
 }
 
 function SurfaceNotices({
+  settingsKept,
   fullscreenError,
   choice,
   sceneProblem,
   retryScene,
   styles,
 }: {
+  /** The host's offer to bring back the settings it kept; null for none. */
+  settingsKept: KeptOffer | null;
   fullscreenError: boolean;
   choice: OfficeViewChoice | null;
   sceneProblem: string | null;
@@ -590,6 +595,7 @@ function SurfaceNotices({
 }) {
   return (
     <>
+      <KeptSettingsBanner offer={settingsKept} styles={styles} slotStyle={styles.bannerSlot} />
       {fullscreenError ? (
         <ProblemBanner text="The browser could not switch full screen." styles={styles} />
       ) : null}
@@ -2361,6 +2367,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const surface = (
     <View ref={full.root} style={styles.screen} onLayout={onSurfaceLayout}>
       <SurfaceNotices
+        settingsKept={office.state.settingsKept ?? null}
         fullscreenError={full.error}
         choice={viewChoice.choice}
         sceneProblem={sceneProblem}

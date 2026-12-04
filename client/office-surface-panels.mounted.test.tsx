@@ -723,6 +723,17 @@ test("with no way to the settings, a broken schedule draws no Settings card", as
   expect(settingsCard()).toBeUndefined();
 });
 
+test("the office says over its floor when it kept settings it can bring back", async () => {
+  await mount();
+  const settingsKept = { keptAt: Date.UTC(2026, 10, 27, 1, 14), lost: 12, unreadable: false };
+  await act(async () => deliver?.({ type: "snapshot", state: { ...EMPTY_OFFICE, settingsKept } }));
+  expect(container.textContent).toContain("These settings look reset");
+  expect(container.textContent).toContain("12 of them are back at their defaults here.");
+  // Answered on any device: the next snapshot has no offer, and the notice goes.
+  await act(async () => deliver?.({ type: "snapshot", state: EMPTY_OFFICE }));
+  expect(container.textContent).not.toContain("These settings look reset");
+});
+
 test("the corner has an Office settings button that opens the settings", async () => {
   await mount();
 
