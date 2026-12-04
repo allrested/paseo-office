@@ -97,9 +97,11 @@ import { promptReport } from "./shared/vault.js";
 import { pinnedNote } from "./shared/alerts.js";
 import { extra } from "./shared/host-extras.js";
 import { createWatchers } from "./server/watchers.js";
+import { createColdWatch } from "./server/cold-watch.js";
 import { createNotifier } from "./server/notify.js";
 import {
   alertNotice,
+  coldNotice,
   hostNotice,
   incidentNotice,
   planNotice,
@@ -107,7 +109,7 @@ import {
   wanted,
   type Notice,
 } from "./shared/notify.js";
-import type { NotifyLevel } from "./shared/settings.js";
+import type { CacheClock, NotifyLevel } from "./shared/settings.js";
 import { readForgotten, type Checkout } from "./server/forgotten-work.js";
 import { createUndo } from "./server/undo-turn.js";
 import { VAULT_TAIL_LIMIT, createVault, type Vault } from "./server/vault.js";
@@ -420,6 +422,15 @@ export function createOfficePlugin(
     stopVault = hub.watch(vault.view);
   })().catch((error: unknown) => log(`[office] history vault unavailable: ${errorMessage(error)}`));
   const stopWatchers = hub.watch(watchers.view);
+  // The host's Prompt cache setting; off until the settings are read, and nothing is told of then.
+  let cacheClock: CacheClock = "off";
+  // A session that waits for an answer, in its cache's last minutes: an answer now is cheaper.
+  const coldWatch = createColdWatch({
+    clock: deps.clock,
+    cacheClock: () => cacheClock,
+    soon: (soon) => tell(coldNotice(soon, deps.clock.now(), officeName)),
+  });
+  const stopColdWatch = hub.watch(coldWatch.view);
   // The workspaces' folders as the directory last reported them, for the forgotten-work read.
   let checkouts: Checkout[] = [];
   const stopCheckouts = hub.watch((view) => {
@@ -910,6 +921,8 @@ export function createOfficePlugin(
     handOverOn = false;
     loopGuard = false;
     undoOn = false;
+    cacheClock = "off";
+    coldWatch.settingsChanged();
     followWatching();
     office.setPickupEnabled(false);
     autoStart?.settingsChanged(null);
@@ -954,6 +967,8 @@ export function createOfficePlugin(
     handOverOn = state.values.handOverWhenOut;
     loopGuard = state.values.loopGuard;
     undoOn = state.values.undoTurn;
+    cacheClock = state.values.cacheClock;
+    coldWatch.settingsChanged();
     followWatching();
     office.setPickupEnabled(agentToolsOn && holder.held());
     autoStart?.settingsChanged({
@@ -978,6 +993,7 @@ export function createOfficePlugin(
       done: state.values.telegramDone,
       incidents: state.values.telegramIncidents,
       plan: state.values.telegramPlan,
+      cold: state.values.telegramCold,
       lands: state.values.telegramLands,
     });
     await trackersLoaded;
@@ -1568,6 +1584,8 @@ export function createOfficePlugin(
     stopLife?.();
     stopTimeline?.();
     stopWatchers();
+    stopColdWatch();
+    coldWatch.stop();
     stopCheckouts();
     stopCosts();
     stopTelegramAgents();

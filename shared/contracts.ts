@@ -87,7 +87,10 @@ export const OfficeAgentSchema = z.object({
    * earliest. Absent for any other status: a running agent's time moves with every step.
    */
   idleSince: z.string().optional(),
-  /** When the host flagged the currently pending permission. */
+  /**
+   * Since when the agent waits on its pending request: the host's flag for it, or where the host
+   * flags none, when anything about the agent last changed.
+   */
   permissionSince: z.string().optional(),
   /** What the agent's turns have cost so far; absent when its provider says no cost. */
   costUsd: z.number().nonnegative().optional(),

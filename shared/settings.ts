@@ -169,6 +169,7 @@ const HostValuesSchema = z.object({
   telegramDone: z.boolean().default(true),
   telegramIncidents: z.boolean().default(true),
   telegramPlan: z.boolean().default(true),
+  telegramCold: z.boolean().default(false),
   telegramLands: z.enum(INTAKE_LANDS).default("backlog"),
   handOverWhenOut: z.boolean().default(false),
 });
@@ -338,7 +339,8 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * `telegramChat` is the Telegram chat the office's bot writes to, empty for none, and
  * `telegramUsers` the Telegram user ids it hears, in that chat or in a private chat with each;
  * the bot's token is no setting. `telegramNeeds`, `telegramStalled`, `telegramDone`,
- * `telegramIncidents` and `telegramPlan` each send one kind of message there; a task posted with
+ * `telegramIncidents`, `telegramPlan` and `telegramCold` (a session that waits for an answer is
+ * about to go cold, by `cacheClock`) each send one kind of message there; a task posted with
  * `/task` lands where `telegramLands` says. `handOverWhenOut` on has the office hand over the
  * lobby tasks held by a provider's agents not in a turn when its closest limit reads Out, to an
  * agent of another provider; it needs `keepWatching`, which reads the limits.
@@ -346,7 +348,7 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
 export const officeHostSettings = defineSettings({
   id: "office",
   scope: "host",
-  version: 18,
+  version: 19,
   schema: HostValuesSchema.superRefine(refuseBadTrackerValues)
     .superRefine(refuseBadAwsValues)
     .superRefine(refuseBadGithubValues)
@@ -381,7 +383,7 @@ export const officeHostSettings = defineSettings({
   // Version 16 adds `githubIntakeRepos`, none, and `githubIntakeSearch`, "label:agent is:open".
   // Version 17 adds `telegramChat`, empty, `telegramUsers`, none, `telegramNeeds`, `telegramDone`,
   // `telegramIncidents` and `telegramPlan`, on, `telegramStalled`, off, and `telegramLands`, backlog.
-  // Version 18 adds `handOverWhenOut`, off.
+  // Version 18 adds `handOverWhenOut`, off. Version 19 adds `telegramCold`, off.
   migrate: (values, fromVersion) =>
     fromVersion < 4 && typeof values === "object" && values !== null
       ? { notesDays: SUNDAY_TO_THURSDAY, ...values }

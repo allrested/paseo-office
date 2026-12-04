@@ -4,6 +4,18 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **A session that waits for you says when it is about to go cold**, as my-office tells a phone.
+  An agent that holds a request open is told of once, in the last minutes its prompt cache is
+  taken to be warm (five of an hour, one of five minutes, by Cache clock): "Checkout goes cold in
+  about 5 min", with what the next message re-reads once it is cold. The webhook gets it as a
+  `cold` warning, so with Notify for on **Warning and danger**; Telegram gets it with the new
+  switch **A waiting session about to go cold**, off until you turn it on. It needs the office
+  open on some device or Keep watching on, and nothing is told with Cache clock off. Host settings
+  are version 19: an earlier version of the plugin refuses a document this one saved.
+- A row that **waits on you says for how long** ("Waiting 12m"), and its prompt cache's words
+  follow that time. Paseo flags no time for a request, so since 0.6.0 the row had none, and the
+  cache line of a waiting session never showed. The office now counts from the agent's last
+  change on the host, which is the request or the step just before it.
 - **Host settings that were wiped can be brought back.** Paseo deletes a plugin's settings when
   the plugin is removed, and a document it cannot read is saved over only after a reset: the notes
   folder, the schedules and the connections were gone at once and nothing said so, so the

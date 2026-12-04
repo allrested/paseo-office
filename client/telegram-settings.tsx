@@ -20,6 +20,7 @@ export type TelegramSetting =
   | "A task is done"
   | "Incidents"
   | "Plan warnings"
+  | "A waiting session about to go cold"
   | "Tasks from Telegram go to";
 
 const LANDS: readonly { value: HostValues["telegramLands"]; label: string }[] = [
@@ -37,18 +38,32 @@ const TODO_HINT = "To do hands the task to the next idle agent at once.";
 const USERS_HINT =
   "Only these Telegram user ids are heard. A message that reaches an agent can make it run commands, so list yourself and people you trust.";
 
+// The times are the host's (shared/cache-window.ts), and the directory is read only then.
+const COLD_HINT =
+  "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.";
+
 const SWITCHES: readonly {
   label:
     | Extract<TelegramSetting, "A task needs you" | "A claim stalled" | "A task is done">
     | "Incidents"
-    | "Plan warnings";
-  key: "telegramNeeds" | "telegramStalled" | "telegramDone" | "telegramIncidents" | "telegramPlan";
+    | "Plan warnings"
+    | "A waiting session about to go cold";
+  key:
+    | "telegramNeeds"
+    | "telegramStalled"
+    | "telegramDone"
+    | "telegramIncidents"
+    | "telegramPlan"
+    | "telegramCold";
+  /** What the switch sends, where its name does not say it all. */
+  hint?: string;
 }[] = [
   { label: "A task needs you", key: "telegramNeeds" },
   { label: "A claim stalled", key: "telegramStalled" },
   { label: "A task is done", key: "telegramDone" },
   { label: "Incidents", key: "telegramIncidents" },
   { label: "Plan warnings", key: "telegramPlan" },
+  { label: "A waiting session about to go cold", key: "telegramCold", hint: COLD_HINT },
 ];
 
 /** Where the token comes from, as the line under its field says it; none before the host has said. */
@@ -282,11 +297,12 @@ export function TelegramSettings({ values, telegram, change, saveProblem, styles
         styles={styles}
       />
       <Text style={styles.sheetLabel}>What is sent</Text>
-      {SWITCHES.map(({ label, key }) => (
+      {SWITCHES.map(({ label, key, hint }) => (
         <TelegramSwitch
           key={key}
           label={label}
           field={key}
+          hint={hint}
           value={values?.[key] ?? null}
           problem={saveProblem(label)}
           change={change}
@@ -310,6 +326,7 @@ export function TelegramSettings({ values, telegram, change, saveProblem, styles
 function TelegramSwitch({
   label,
   field,
+  hint,
   value,
   problem,
   change,
@@ -317,6 +334,7 @@ function TelegramSwitch({
 }: {
   label: TelegramSetting;
   field: (typeof SWITCHES)[number]["key"];
+  hint: string | undefined;
   value: boolean | null;
   problem: string | null;
   change: Props["change"];
@@ -329,6 +347,7 @@ function TelegramSwitch({
   return (
     <View style={styles.headerField}>
       <LabeledSwitch label={label} value={value} onChange={toggle} styles={styles} />
+      {hint === undefined ? null : <Text style={styles.fieldHint}>{hint}</Text>}
       {problem === null ? null : (
         <Text accessibilityRole="alert" style={styles.actionError}>
           {problem}

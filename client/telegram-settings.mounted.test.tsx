@@ -13,6 +13,7 @@ import { officeHostSettings } from "../shared/settings.js";
 import type { HostValues } from "./host-switches.js";
 import { useOfficeStyles } from "./styles.js";
 import { TelegramSettings, type TelegramSetting } from "./telegram-settings.js";
+import { translate } from "./ui-language.js";
 
 let sent: { name: string; input: unknown }[];
 let answers: Record<string, unknown>;
@@ -249,7 +250,7 @@ test("a user id the schema would refuse is told by its line and is not saved", a
   expect(saved).toEqual([{ telegramUsers: ["42"] }]);
 });
 
-test("the five switches show their settings in order and each saves its own", async () => {
+test("the six switches show their settings in order and each saves its own", async () => {
   await mount();
   const names = [
     "A task needs you",
@@ -257,6 +258,7 @@ test("the five switches show their settings in order and each saves its own", as
     "A task is done",
     "Incidents",
     "Plan warnings",
+    "A waiting session about to go cold",
   ];
   expect(names.map((name) => switchNamed(name)?.getAttribute("aria-checked"))).toEqual([
     "true",
@@ -264,6 +266,7 @@ test("the five switches show their settings in order and each saves its own", as
     "true",
     "true",
     "true",
+    "false",
   ]);
   const text = container.textContent ?? "";
   expect(text).toContain("What is sent");
@@ -276,7 +279,27 @@ test("the five switches show their settings in order and each saves its own", as
     { telegramDone: false },
     { telegramIncidents: false },
     { telegramPlan: false },
+    { telegramCold: true },
   ]);
+});
+
+test("what is said of a session about to go cold is in the interface's language", () => {
+  const lines = [
+    "A waiting session about to go cold",
+    "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.",
+    "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.",
+  ];
+  for (const language of ["id", "vi", "th"] as const) {
+    for (const line of lines)
+      expect(translate(language, line), `${language}: ${line}`).not.toBe(line);
+  }
+});
+
+test("the switch for a session about to go cold says what it follows", async () => {
+  await mount();
+  expect(container.textContent).toContain(
+    "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.",
+  );
 });
 
 test("Tasks from Telegram go to Backlog or To do, the stored one pressed, and a press saves it", async () => {

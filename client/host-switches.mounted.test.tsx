@@ -179,6 +179,7 @@ beforeEach(() => {
     telegramDone: true,
     telegramIncidents: true,
     telegramPlan: true,
+    telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
     notifyUrl: "",
@@ -271,6 +272,7 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         telegramDone: true,
         telegramIncidents: true,
         telegramPlan: true,
+        telegramCold: false,
         telegramLands: "backlog",
         handOverWhenOut: false,
         notifyUrl: "",
@@ -362,6 +364,7 @@ test("the switch keeps the notes settings when it saves", async () => {
       telegramDone: true,
       telegramIncidents: true,
       telegramPlan: true,
+      telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
       notifyUrl: "",
@@ -831,6 +834,13 @@ test("the webhook address is saved, and a test message is sent only once there i
   await press("Send a test message to the webhook");
   expect(alerts()).toEqual(["Unable to send a test: The webhook answered 403"]);
   expect(container.textContent).not.toContain("The webhook took the test message");
+});
+
+test("the webhook's levels say that a session about to go cold is a warning", async () => {
+  await mount();
+  expect(container.textContent).toContain(
+    "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.",
+  );
 });
 
 test("Start backlog tasks is off at first and saves autoStart, with the hint about Keep watching", async () => {

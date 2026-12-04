@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import type { Post, PostResult, TelegramState } from "../shared/contracts.js";
-import { incidentNotice, planNotice, testNotice } from "../shared/notify.js";
+import { coldNotice, incidentNotice, planNotice, testNotice } from "../shared/notify.js";
 import { EMPTY_BOARDS, type BoardStore, type BoardsFile } from "./board-store.js";
 import { createFakeClock, settle, type FakeClock } from "./fake-clock.js";
 import { createOffice, type Office } from "./office.js";
@@ -37,6 +37,7 @@ const SETTINGS: TelegramSettings = {
   done: true,
   incidents: true,
   plan: true,
+  cold: false,
   lands: "backlog",
 };
 
@@ -695,6 +696,22 @@ describe("what goes out", () => {
     await settle();
     expect(harness.telegram.texts()).toEqual([
       "Office 3D: Incident SHOP-1\nDown\nhttps://x.test/1",
+    ]);
+  });
+
+  test("a session about to go cold is sent only while its switch is on", async () => {
+    const soon = (agent: string) =>
+      coldNotice({ agent, left: 5 * 60_000, tokens: 120_400 }, NOW, "Office 3D");
+    const harness = setup();
+    await started(harness);
+    // Off, as a host that never chose has it.
+    harness.bridge.tell(soon("Acme search"));
+    harness.bridge.settingsChanged({ ...SETTINGS, cold: true });
+    harness.bridge.tell(soon("Acme billing"));
+    await until(() => harness.telegram.sent.length === 1);
+    await settle();
+    expect(harness.telegram.texts()).toEqual([
+      "Office 3D: Acme billing goes cold in about 5 min\nIt waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads about 120k tokens (estimated).",
     ]);
   });
 

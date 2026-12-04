@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   alertNotice,
+  coldNotice,
   hostNotice,
   incidentNotice,
   planNotice,
@@ -154,4 +155,31 @@ test("a plan limit is a warning at 80 and 95 and danger at 100, and a host is da
   expect(wanted(host, "danger")).toBe(true);
   expect(wanted(plan, "danger")).toBe(false);
   expect(wanted(plan, "warning")).toBe(true);
+});
+
+test("a session about to go cold is a warning that names it, the minutes left and what a late answer re-reads", () => {
+  const cold = coldNotice({ agent: "Acme billing", left: 5 * 60_000, tokens: 120_400 }, 9, "Acme");
+  expect(cold).toEqual({
+    source: "paseo-office",
+    kind: "cold",
+    severity: "warning",
+    title: "Acme billing goes cold in about 5 min",
+    detail:
+      "It waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads about 120k tokens (estimated).",
+    agent: "Acme billing",
+    at: 9,
+    text: "Acme: Acme billing goes cold in about 5 min\nIt waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads about 120k tokens (estimated).",
+  });
+  expect(wanted(cold, "danger")).toBe(false);
+  expect(wanted(cold, "warning")).toBe(true);
+});
+
+test("the minutes left are rounded up and never under one, and a session of unknown size re-reads its context", () => {
+  const title = (left: number) => coldNotice({ agent: "Jo", left, tokens: 0 }, 9, "Acme").title;
+  expect(title(61_000)).toBe("Jo goes cold in about 2 min");
+  expect(title(60_000)).toBe("Jo goes cold in about 1 min");
+  expect(title(900)).toBe("Jo goes cold in about 1 min");
+  expect(coldNotice({ agent: "Jo", left: 60_000, tokens: 0 }, 9, "Acme").detail).toBe(
+    "It waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads its whole context (estimated).",
+  );
 });

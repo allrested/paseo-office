@@ -76,6 +76,7 @@ function ready(notesFolder: string, notesTimeZone: string): SettingsState {
       telegramDone: true,
       telegramIncidents: true,
       telegramPlan: true,
+      telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
       notifyUrl: "",

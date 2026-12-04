@@ -1213,7 +1213,7 @@ opens an incident:
 }
 ```
 
-`kind` is `loop`, `refused`, `clash`, `port`, `checks`, `incident`, `plan`, `host` or `test`;
+`kind` is `loop`, `refused`, `clash`, `port`, `checks`, `incident`, `plan`, `host`, `cold` or `test`;
 `severity` is `danger` for a loop, an incident, a plan limit used up and memory nearly full, and
 `warning` for the rest; an incident carries its tracker
 page as `url`. `text` is the whole message as lines, which is what Slack's incoming webhooks show;
@@ -1223,7 +1223,36 @@ is never sent.
 
 **Notify for** chooses what is sent: **Danger only**, the default, is a loop, an incident, a plan
 limit used up and memory nearly full; **Warning and danger** adds the rest, among them a plan
-limit at 80% and at 95%.
+limit at 80% and at 95% and a session about to go cold.
+
+A **session about to go cold** is a `cold` message, a warning, as my-office tells a phone
+(`server/cold-watch.ts`). An agent that waits for your answer (a permission, a question, a plan)
+is told of once, in the last minutes its prompt cache is taken to be warm: an answer then lets it
+go on cheaply, and one a few minutes later has the provider read the whole context again.
+
+```json
+{
+  "source": "paseo-office",
+  "text": "Acme Studio: Checkout goes cold in about 5 min\nIt waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads about 120k tokens (estimated).",
+  "kind": "cold",
+  "severity": "warning",
+  "title": "Checkout goes cold in about 5 min",
+  "detail": "It waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads about 120k tokens (estimated).",
+  "agent": "Checkout",
+  "at": 1795770000000
+}
+```
+
+The times are the List's own (`shared/cache-window.ts`): the cache counts from when the request
+was asked, for the time **Cache clock** says, and its last minutes are five of an hour and one of
+five minutes. With Cache clock off nothing is told. Paseo reports no cache, so this is an
+estimate. Paseo flags no time for a request either (0.16 to 0.19), so the wait counts from the
+agent's last change on the host, which is the request or the step just before it
+(`stateTimes` in `shared/directory.ts`); a title or a label changed while it waits moves that
+time later. The List's "Waiting 12m" on a row is the same time. Each wait is told once: an answer ends it, and the agent's next request is a wait of
+its own. A wait first seen in its last minutes is told at once with what is left, and one already
+cold is not told. Like the alerts, it needs the office to read the agents: an office open on some
+device, or **Keep watching**.
 
 With **Keep watching** on, the office tells of a plan limit and of the host's memory too
 (`server/plan-watch.ts`, `server/host-alert.ts`). A provider's closest limit sends one `plan`
@@ -1272,9 +1301,9 @@ The office can speak in a Telegram chat through a bot you make (`server/telegram
    office is connected." to the chat, and shows "Connected as @<bot>. A message was sent to the
    chat." or what went wrong; it is off while there is no token or no chat.
 
-**What is sent** in the settings holds the five switches (`telegramNeeds`, `telegramStalled`,
-`telegramDone`, `telegramIncidents`, `telegramPlan`, described below), and **Tasks from Telegram go
-to** is `telegramLands`, Backlog or To do. Its hint follows the choice: "Backlog holds a task until
+**What is sent** in the settings holds the six switches (`telegramNeeds`, `telegramStalled`,
+`telegramDone`, `telegramIncidents`, `telegramPlan`, `telegramCold`, described below), and
+**Tasks from Telegram go to** is `telegramLands`, Backlog or To do. Its hint follows the choice: "Backlog holds a task until
 you start it, or until Start backlog tasks starts it." (the gate starts a held task from Telegram
 as it starts one of yours), or "To do hands the task to the next idle agent at once." The line at
 the bottom of the section says "Off: needs a token, a chat and at least one user id." while the
@@ -1299,6 +1328,10 @@ and the task's text, cut to 200 characters, on a second line:
   pretend ones are acted out every day. A duty blocked or stalled is told like any task.
 - `telegramIncidents` and `telegramPlan` (on): an incident and a plan warning, as the webhook gets
   them (the notice's `text`), whatever **Notify for** says.
+- `telegramCold` (off), **A waiting session about to go cold**: a session of any board or none
+  that waits for your answer, once, in its prompt cache's last minutes, as the webhook gets it
+  (see [Notifications](#notifications)), whatever **Notify for** says. It needs the agents'
+  requests, which the office has only while an office is open or **Keep watching** is on.
 
 Tasks of every board are told; a lobby task and its copy on its holder's board are one task, told
 as the lobby task. Each event is told once. When the bridge starts (or comes on) it first looks

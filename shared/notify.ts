@@ -2,6 +2,7 @@ import type { Alert, AlertKind } from "./alerts.js";
 import type { Incident } from "./contracts.js";
 import { PLAN_OUT_PCT } from "./plan-usage.js";
 import type { NotifyLevel } from "./settings.js";
+import { formatTokens } from "./tokens.js";
 
 /** What the office sends to the owner's webhook when it raises something that needs a look. */
 export interface Notice {
@@ -9,7 +10,7 @@ export interface Notice {
   source: "paseo-office";
   /** One line a chat can show as it is. */
   text: string;
-  kind: AlertKind | "incident" | "plan" | "host" | "test";
+  kind: AlertKind | "incident" | "plan" | "host" | "cold" | "test";
   severity: "warning" | "danger";
   title: string;
   detail: string;
@@ -67,6 +68,25 @@ export function planNotice(
 export function hostNotice(percent: number, at: number, office: string): Notice {
   const detail = `${percent}% of memory is in use`;
   return build({ kind: "host", title: "The host is low on memory", detail, at }, office, "danger");
+}
+
+/** A session that waits for an answer, in the last minutes its prompt cache is taken to be warm. */
+export interface ColdSoon {
+  /** The session, by the name the office shows. */
+  agent: string;
+  /** How long the cache has left, in ms. */
+  left: number;
+  /** What its context holds, which a message sent once it is cold reads again; 0 when unknown. */
+  tokens: number;
+}
+
+/** An answer now is cheaper than one in a few minutes: a warning, as nothing is broken. */
+export function coldNotice(soon: ColdSoon, at: number, office: string): Notice {
+  const minutes = Math.max(1, Math.ceil(soon.left / 60_000));
+  const again = soon.tokens > 0 ? `about ${formatTokens(soon.tokens)} tokens` : "its whole context";
+  const detail = `It waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads ${again} (estimated).`;
+  const title = `${soon.agent} goes cold in about ${minutes} min`;
+  return build({ kind: "cold", title, detail, agent: soon.agent, at }, office);
 }
 
 export function testNotice(at: number, office: string): Notice {

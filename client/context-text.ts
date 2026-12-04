@@ -1,6 +1,7 @@
 import type { JanitorAction, OfficeAgent } from "../shared/contracts.js";
 import type { HostNote, HostTone } from "../shared/machine-text.js";
 import { agentTitle, waitingOnText } from "../shared/model.js";
+import { formatTokens } from "../shared/tokens.js";
 
 /** From this share of its window a context is nearly full: the desk's red flag in both offices. */
 export const NEARLY_FULL = 85;
@@ -18,12 +19,7 @@ export function contextTone(percent: number | null): HostTone {
   return percent >= FULL ? "danger" : "warning";
 }
 
-export function formatTokens(tokens: number): string {
-  const short = (value: number, unit: string) =>
-    `${value < 10 ? String(Math.round(value * 10) / 10) : String(Math.round(value))}${unit}`;
-  if (tokens >= 1_000_000) return short(tokens / 1_000_000, "M");
-  return tokens >= 1000 ? short(tokens / 1000, "k") : String(Math.round(tokens));
-}
+export { formatTokens };
 
 /** The tokens a context holds of its window; who reports none is named. */
 function contextDetail(agent: Pick<OfficeAgent, "context" | "provider">): string {

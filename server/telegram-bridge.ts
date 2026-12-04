@@ -76,6 +76,8 @@ export interface TelegramSettings {
   done: boolean;
   incidents: boolean;
   plan: boolean;
+  /** A session that waits for an answer is about to go cold (server/cold-watch.ts). */
+  cold: boolean;
   lands: (typeof INTAKE_LANDS)[number];
 }
 
@@ -111,7 +113,10 @@ export interface TelegramBridge {
   settingsChanged(settings: TelegramSettings | null): void;
   /** After any board's change: what is newly blocked or done is told. */
   boardChanged(): void;
-  /** A notice the webhook gets; incidents and plan warnings go out by their switches. */
+  /**
+   * A notice the webhook gets; incidents, plan warnings and sessions about to go cold go out by
+   * their switches.
+   */
   tell(notice: Notice): void;
   /** Saves the token (empty removes it); rejects for one of another shape. */
   save(token: string): Promise<TelegramState>;
@@ -662,7 +667,8 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
     tell(notice) {
       const wanted =
         (notice.kind === "incident" && settings?.incidents) ||
-        (notice.kind === "plan" && settings?.plan);
+        (notice.kind === "plan" && settings?.plan) ||
+        (notice.kind === "cold" && settings?.cold);
       if (wanted) announce(notice.text);
     },
     save(token) {
