@@ -5,6 +5,9 @@ import { EMPTY_OFFICE } from "./office-state.js";
 import {
   NO_AGENTS,
   avatarInitials,
+  countsWithHome,
+  homeSessions,
+  homeShown,
   sessionDetail,
   sessionRows,
   sessionSections,
@@ -206,4 +209,16 @@ test("agents at home are sessions of their own section, under All and Resting, t
   expect(sessionSections(model, "all", "blog").home.map((entry) => entry.row.agent.id)).toEqual([
     "late",
   ]);
+
+  // The List view draws the same ones from the same lists, and both count them the same way.
+  const home = homeSessions(model);
+  expect(home.map((entry) => entry.row.agent.id)).toEqual(["late", "early"]);
+  expect(homeShown(home, "resting", "shop").map((entry) => entry.row.agent.id)).toEqual(["early"]);
+  expect(homeShown(home, "attention", "")).toEqual([]);
+  expect(countsWithHome({ all: 1, attention: 0, working: 0, resting: 1 }, home.length)).toEqual({
+    all: 3,
+    attention: 0,
+    working: 0,
+    resting: 3,
+  });
 });

@@ -444,6 +444,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   Tour: "ลำดับการอ่าน",
   "Fewer lines": "แสดงน้อยลง",
   "At home · a task or a reply brings it back": "อยู่บ้าน · งานหรือคำตอบจะเรียกกลับมา",
+  "A task or a reply brings one back": "งานหรือคำตอบจะเรียกกลับมา",
   "Attach image": "แนบรูปภาพ",
   "Automatic gender": "เพศอัตโนมัติ",
   "Automatic pickup resumes when you turn on Wake agents.":

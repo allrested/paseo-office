@@ -109,6 +109,17 @@ export function filterRooms(
   return shown;
 }
 
+/**
+ * The cards' order on a phone, where the first screen is for the agents: a lobby that holds no
+ * agent and no unfinished to-do goes after the other rooms. It keeps its place once it holds
+ * either.
+ */
+export function quietLobbyLast(rooms: readonly OfficeRoom[]): OfficeRoom[] {
+  const quiet = (room: OfficeRoom) =>
+    room.lobby && room.rows.length === 0 && room.todos.every((post) => post.state === "done");
+  return [...rooms.filter((room) => !quiet(room)), ...rooms.filter(quiet)];
+}
+
 /** Under an agent's name: `provider · model`, then the branch when the room has one. */
 export function secondLine(agent: OfficeAgent, room: OfficeRoom): string {
   const branch = room.workspace?.branch;
@@ -156,7 +167,8 @@ export function timeText(row: OfficeRow, now: number): string | null {
   if (agent.permissions.length) return agoText(agent.permissionSince, now, true);
   if (attentionReason(agent) !== null) return null;
   if (agent.status === "running") return clockText(agent.promptedAt, now);
-  if (agent.status === "idle") return agoText(agent.idleSince, now);
+  // One at home rested before it left: how long ago its last turn ended.
+  if (agent.status === "idle" || agent.status === "closed") return agoText(agent.idleSince, now);
   return null;
 }
 

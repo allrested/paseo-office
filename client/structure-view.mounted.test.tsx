@@ -9,6 +9,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OfficeAgent, Post } from "../shared/contracts.js";
 import type { OfficeRoom, OfficeRow } from "../shared/model.js";
+import type { SessionRow } from "./sessions-text.js";
 import { StructureView } from "./structure-view.js";
 import { useOfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
@@ -115,17 +116,36 @@ const ACTIONS: AgentActions = {
   cancel: async () => undefined,
 };
 
-function Harness({ rooms }: { rooms: readonly OfficeRoom[] }) {
+// What a press on a row chose, and which session a press opened.
+let selected: string[] = [];
+let opened: string[] = [];
+const select = (agentId: string) => {
+  selected.push(agentId);
+};
+const open = (agentId: string) => {
+  opened.push(agentId);
+};
+const NOBODY_HOME: readonly SessionRow[] = [];
+
+interface HarnessProps {
+  rooms: readonly OfficeRoom[];
+  home?: readonly SessionRow[];
+  compact?: boolean;
+}
+
+function Harness({ rooms, home = NOBODY_HOME, compact = false }: HarnessProps) {
   const styles = useOfficeStyles(THEME, false, false);
   return (
     <StructureView
       rooms={rooms}
+      home={home}
       styles={styles}
       actions={ACTIONS}
       name={nameOf}
       teamName={teamIdOf}
-      compact={false}
-      onSelectAgent={ignore}
+      compact={compact}
+      onSelectAgent={select}
+      onOpenSession={open}
       onOpenBoard={ignore}
       onOpenDuties={ignore}
     />
@@ -135,6 +155,8 @@ function Harness({ rooms }: { rooms: readonly OfficeRoom[] }) {
 let container: HTMLElement;
 let root: Root;
 beforeEach(() => {
+  selected = [];
+  opened = [];
   // The row's clock reads the time and ticks on an interval: both are the test's.
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(AT);
@@ -148,8 +170,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const mount = (rooms: readonly OfficeRoom[]) =>
-  act(async () => root.render(<Harness rooms={rooms} />));
+const mount = (rooms: readonly OfficeRoom[], rest: Omit<HarnessProps, "rooms"> = {}) =>
+  act(async () => root.render(<Harness rooms={rooms} {...rest} />));
 
 /** Every line of text the view shows, in order; the button's hidden width spacer is left out. */
 function lines(): string[] {
@@ -389,4 +411,110 @@ test("a team that goes by its own name says which workspace it is, and a refused
     "Unable to save team name: This host does not keep plugin data on workspaces",
   );
   expect(container.querySelector('input[aria-label="Team name"]')).not.toBeNull();
+});
+
+/** The cards' titles, in the order they are drawn. */
+const cards = () => lines().filter((line) => ["Lobby", "shop-api", "At home"].includes(line));
+
+test("on a phone a lobby with no agent and no unfinished to-do goes below the teams", async () => {
+  const done: Post = {
+    id: "p1",
+    seq: 1,
+    board: "lobby",
+    kind: "task",
+    text: "Old",
+    author: "user",
+    state: "done",
+    createdAt: ago(60),
+    updatedAt: ago(60),
+  };
+  const team = shop([ALI, SARA]);
+  await mount([{ ...lobby([]), todos: [done] }, team], { compact: true });
+  expect(cards()).toEqual(["shop-api", "Lobby"]);
+
+  // It holds something to read or someone to answer: first, as on a desktop.
+  await mount([{ ...lobby([]), todos: [{ ...done, state: "open" }] }, team], { compact: true });
+  expect(cards()).toEqual(["Lobby", "shop-api"]);
+  await mount([lobby([BOB]), team], { compact: true });
+  expect(cards()).toEqual(["Lobby", "shop-api"]);
+  await mount([lobby([]), team]);
+  expect(cards()).toEqual(["Lobby", "shop-api"]);
+});
+
+const ZED = row({
+  id: "z1",
+  title: "Zed",
+  status: "closed",
+  idleSince: ago(3 * 3600),
+  context: { usedTokens: 40, maxTokens: 100 },
+});
+const home = (...rows: OfficeRow[]): SessionRow[] =>
+  rows.map((each) => ({ row: each, room: shop([]) }));
+
+test("the sessions at home have a card of their own after the rooms, counted under All and Resting", async () => {
+  await mount(OFFICE, { home: home(ZED) });
+  expect(labelled("All (4)").getAttribute("aria-selected")).toBe("true");
+  expect(labelled("Resting (2)")).toBeTruthy();
+  expect(cards()).toEqual(["Lobby", "shop-api", "At home"]);
+  const at = lines().indexOf("At home");
+  expect(lines().slice(at)).toEqual([
+    "At home",
+    "A task or a reply brings one back",
+    "Zed",
+    "shop-api · claude · feat/cart",
+    "40%",
+    "3h ago",
+  ]);
+  expect(labelled("Zed: At home, context 40%, 3h ago").getAttribute("role")).toBe("button");
+
+  // They rest: Resting keeps the card, Needs you and Working leave it out.
+  await act(async () => labelled("Resting (2)").click());
+  expect(cards()).toEqual(["shop-api", "At home"]);
+  await act(async () => labelled("Working (1)").click());
+  expect(cards()).toEqual(["shop-api"]);
+  await act(async () => labelled("Needs you (1)").click());
+  expect(cards()).toEqual(["Lobby"]);
+});
+
+test("a press on a session at home opens its session, where a reply brings it back", async () => {
+  await mount(OFFICE, { home: home(ZED) });
+  await act(async () => labelled("Zed: At home, context 40%, 3h ago").click());
+  expect(opened).toEqual(["z1"]);
+  expect(selected).toEqual([]);
+  // A seated agent's row still chooses the agent.
+  await act(async () => labelled("Sara: Idle, 5m ago").click());
+  expect(selected).toEqual(["a2"]);
+});
+
+test("a search finds a session at home by its name or its team, and one found alone shows no room", async () => {
+  await mount(OFFICE, { home: home(ZED) });
+  await type("zed");
+  expect(cards()).toEqual(["At home"]);
+  await type("nobody");
+  expect(lines()).toContain("No agent matches.");
+  expect(cards()).toEqual([]);
+});
+
+test("the card shows the five whose turn ended last, and Show all the rest", async () => {
+  const many = Array.from({ length: 7 }, (_, index) =>
+    row({
+      id: `h${index}`,
+      title: `Home ${index}`,
+      status: "closed",
+      idleSince: ago(3600 * (index + 1)),
+    }),
+  );
+  await mount(OFFICE, { home: home(...many) });
+  const names = () => lines().filter((line) => line.startsWith("Home "));
+  expect(names()).toEqual(["Home 0", "Home 1", "Home 2", "Home 3", "Home 4"]);
+  await act(async () => labelled("Show all 7").click());
+  expect(names()).toHaveLength(7);
+  await act(async () => labelled("Show fewer").click());
+  expect(names()).toHaveLength(5);
+});
+
+test("an office with nobody seated still shows who is at home", async () => {
+  await mount([lobby([]), shop([])], { home: home(ZED) });
+  expect(labelled("All (1)")).toBeTruthy();
+  expect(cards()).toEqual(["Lobby", "shop-api", "At home"]);
 });

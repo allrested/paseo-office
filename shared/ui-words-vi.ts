@@ -454,6 +454,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Tour: "Thứ tự đọc",
   "Fewer lines": "Ít dòng hơn",
   "At home · a task or a reply brings it back": "Ở nhà · có việc hoặc có phản hồi sẽ gọi về",
+  "A task or a reply brings one back": "Có việc hoặc có phản hồi sẽ gọi về",
   "Attach image": "Đính kèm ảnh",
   "Automatic gender": "Giới tính tự động",
   "Automatic pickup resumes when you turn on Wake agents.":

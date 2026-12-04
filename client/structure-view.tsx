@@ -19,6 +19,7 @@ import {
   contextLevel,
   costText,
   filterRooms,
+  quietLobbyLast,
   rowLabel,
   secondLine,
   tabCounts,
@@ -37,6 +38,8 @@ import type { DutyRow } from "../shared/duties.js";
 import { PermissionActions } from "./permission-actions.js";
 import { allPosts, type TeamNamer } from "./board-text.js";
 import { RoomBoard } from "./room-board.js";
+import { countsWithHome, homeShown, type SessionRow } from "./sessions-text.js";
+import { ThreadButton } from "./task-card.js";
 import type { OfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
 import { listenForSlash, listenForSpace } from "./web-env.web.js";
@@ -46,13 +49,17 @@ const SEARCH_ID = "office-list-search";
 const NO_DUTIES: readonly DutyRow[] = [];
 const SECOND = 1000;
 const MINUTE = 60_000;
+/** The most sessions at home their card lists before Show all. */
+const HOME_SHOWN = 5;
+const NOBODY_HOME: readonly SessionRow[] = [];
 
 /**
  * How often the shown rows' times change: every second while a prompted turn's clock runs, every
  * minute while only resting agents show how long they have rested, never when no row shows a time.
  */
-function clockInterval(rooms: readonly OfficeRoom[]): number | null {
-  let interval: number | null = null;
+function clockInterval(rooms: readonly OfficeRoom[], home: number): number | null {
+  // One at home shows how long ago its last turn ended.
+  let interval: number | null = home > 0 ? MINUTE : null;
   for (const room of rooms) {
     for (const { agent } of room.rows) {
       if (agent.permissions.length && agent.permissionSince) interval = MINUTE;
@@ -64,9 +71,12 @@ function clockInterval(rooms: readonly OfficeRoom[]): number | null {
   return interval;
 }
 
-/** The time now, read again every `intervalMs`; kept as it was while that is null. */
-export function useRowClock(rooms: readonly OfficeRoom[]): number {
-  const intervalMs = clockInterval(rooms);
+/**
+ * The time now, read again every `intervalMs`; kept as it was while that is null. `home` is how
+ * many sessions at home are shown beside the rooms' rows.
+ */
+export function useRowClock(rooms: readonly OfficeRoom[], home = 0): number {
+  const intervalMs = clockInterval(rooms, home);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (intervalMs === null) return undefined;
@@ -145,8 +155,11 @@ function AgentRow({
 }: AgentRowProps) {
   const { agent } = row;
   const child = row.depth === 1;
-  const press = useCallback(() => onSelect(agent.id), [agent.id, onSelect]);
+  // One at home has no card to choose: its session opens, where a reply brings it back.
+  const home = agent.status === "closed";
+  const select = useCallback(() => onSelect(agent.id), [agent.id, onSelect]);
   const openSession = useCallback(() => onOpenSession?.(agent.id), [agent.id, onOpenSession]);
+  const press = home && onOpenSession ? openSession : select;
   // The row styles itself and holds no other pressable: its requests sit beside it, not in it.
   const [hovered, setHovered] = useState(false);
   const hoverIn = useCallback(() => setHovered(true), []);
@@ -157,7 +170,9 @@ function AgentRow({
   const lit = pressed || hovered;
   const title = agentTitle(agent);
   const tone = dotTone(agent);
-  const state = stateLabel(agent);
+  const state = home ? "At home" : stateLabel(agent);
+  // Its card holds every team's: the team comes first on its line.
+  const meta = home ? `${room.name} · ${secondLine(agent, room)}` : secondLine(agent, room);
   return (
     <View style={wrapperStyle(styles, child, endsGroup)}>
       <Pressable
@@ -183,7 +198,7 @@ function AgentRow({
             {tone === "idle" ? null : <Text style={styles.rowState[tone]}>{state}</Text>}
           </View>
           <Text style={styles.rowMeta} numberOfLines={1}>
-            {secondLine(agent, room)}
+            {meta}
           </Text>
           {compact ? <RowFacts row={row} now={now} styles={styles} /> : null}
           {row.activity ? (
@@ -279,6 +294,68 @@ function RoomCard({
         onOpenBoard={onOpenBoard}
         onOpenDuties={onOpenDuties}
       />
+    </View>
+  );
+}
+
+interface HomeCardProps {
+  home: readonly SessionRow[];
+  styles: OfficeStyles;
+  compact: boolean;
+  now: number;
+  actions: AgentActions;
+  onSelectAgent(agentId: string): void;
+  onOpenSession: ((agentId: string) => void) | undefined;
+}
+
+/**
+ * The sessions at home, after the rooms: they have no desk, and the List left them out, so its
+ * counts fell short of the Sessions panel's. The few whose turn ended last show; Show all lists
+ * the rest, since a host keeps old sessions for weeks.
+ */
+function HomeCard({
+  home,
+  styles,
+  compact,
+  now,
+  actions,
+  onSelectAgent,
+  onOpenSession,
+}: HomeCardProps) {
+  const [everything, setEverything] = useState(false);
+  const toggle = useCallback(() => setEverything((current) => !current), []);
+  const limited = home.length > HOME_SHOWN;
+  const shown = limited && !everything ? home.slice(0, HOME_SHOWN) : home;
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>At home</Text>
+        <Text style={styles.cardSubtitle}>A task or a reply brings one back</Text>
+      </View>
+      {shown.map(({ row, room }) => (
+        <AgentRow
+          key={row.agent.id}
+          row={row}
+          room={room}
+          endsGroup={false}
+          styles={styles}
+          compact={compact}
+          now={now}
+          actions={actions}
+          onSelect={onSelectAgent}
+          onOpenSession={onOpenSession}
+        />
+      ))}
+      {limited ? (
+        <View style={styles.cardFoot}>
+          <ThreadButton
+            label={everything ? "Show fewer" : `Show all ${home.length}`}
+            expanded={everything}
+            onPress={toggle}
+            styles={styles}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -385,6 +462,8 @@ function ListBar({ counts, tab, onTab, query, onQuery, compact, styles }: ListBa
 
 export interface StructureViewProps {
   rooms: readonly OfficeRoom[];
+  /** The sessions at home, the one whose turn ended last first (`homeSessions`). */
+  home?: readonly SessionRow[];
   styles: OfficeStyles;
   /** The phone's layout: the bar stacks, and a row's context, time and cost go under its text. */
   compact: boolean;
@@ -404,11 +483,13 @@ export interface StructureViewProps {
 }
 
 /**
- * The office as cards: one per room, the lobby first (or the tab's own room), under a bar that
- * filters them by tab and by search.
+ * The office as cards: one per room, the lobby first (or the tab's own room), then one for the
+ * sessions at home, under a bar that filters them by tab and by search. On a phone a lobby with
+ * nothing in it goes after the other rooms.
  */
 export function StructureView({
   rooms,
+  home = NOBODY_HOME,
   styles,
   compact,
   actions,
@@ -421,14 +502,22 @@ export function StructureView({
 }: StructureViewProps) {
   const [tab, setTab] = useState<ListTab>("all");
   const [query, setQuery] = useState("");
-  const counts = useMemo(() => tabCounts(rooms.flatMap((room) => room.rows)), [rooms]);
-  const shown = useMemo(() => filterRooms(rooms, tab, query), [rooms, tab, query]);
+  const counts = useMemo(
+    () => countsWithHome(tabCounts(rooms.flatMap((room) => room.rows)), home.length),
+    [rooms, home.length],
+  );
+  const shown = useMemo(() => {
+    // With nobody at all, every room shows its own "No agents" under any tab.
+    const found = counts.all === 0 ? [...rooms] : filterRooms(rooms, tab, query);
+    return compact ? quietLobbyLast(found) : found;
+  }, [rooms, tab, query, counts.all, compact]);
+  const atHome = useMemo(() => homeShown(home, tab, query), [home, tab, query]);
   // Every room's, also one the filter hides: the lobby holds the tickets of the rooms' copies.
   const all = useMemo(() => allPosts(rooms, NO_DUTIES), [rooms]);
-  const now = useRowClock(shown);
+  const now = useRowClock(shown, atHome.length);
   useEffect(() => (Platform.OS === "web" ? listenForSlash(SEARCH_ID) : undefined), []);
   // An office without agents keeps its rooms' own "No agents"; a filter that finds none says so.
-  const found = counts.all === 0 || shown.some((room) => room.rows.length > 0);
+  const found = counts.all === 0 || atHome.length > 0 || shown.some((room) => room.rows.length > 0);
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <ListBar
@@ -441,7 +530,7 @@ export function StructureView({
         styles={styles}
       />
       {found ? null : <Text style={styles.muted}>{NO_MATCH}</Text>}
-      {(counts.all === 0 ? rooms : shown).map((room) => (
+      {shown.map((room) => (
         <RoomCard
           key={room.id}
           room={room}
@@ -458,6 +547,17 @@ export function StructureView({
           onOpenDuties={onOpenDuties}
         />
       ))}
+      {atHome.length > 0 ? (
+        <HomeCard
+          home={atHome}
+          styles={styles}
+          compact={compact}
+          now={now}
+          actions={actions}
+          onSelectAgent={onSelectAgent}
+          onOpenSession={onOpenSession}
+        />
+      ) : null}
     </ScrollView>
   );
 }

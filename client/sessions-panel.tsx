@@ -16,6 +16,7 @@ import type { ColumnPanelProps, OfficeLink } from "./office-link.js";
 import {
   NO_AGENTS,
   avatarInitials,
+  countsWithHome,
   sessionDetail,
   sessionMeter,
   sessionSections,
@@ -312,15 +313,13 @@ function SessionList({
   const toggleResting = useCallback(() => setRestingExpanded((value) => !value), []);
   const [query, setQuery] = useState("");
   const model = useMemo(() => buildOfficeModel(state), [state]);
-  const now = useRowClock(model.rooms);
-  // The counts ignore the search, as the List view's do.
-  const counts = useMemo(() => {
-    const seated = tabCounts(model.rooms.flatMap((room) => room.rows));
-    // Those at home are sessions too, and they rest.
-    const home = model.home.size;
-    return { ...seated, all: seated.all + home, resting: seated.resting + home };
-  }, [model]);
+  // The counts ignore the search, as the List view's do, and are counted as its are.
+  const counts = useMemo(
+    () => countsWithHome(tabCounts(model.rooms.flatMap((room) => room.rows)), model.home.size),
+    [model],
+  );
   const shown = useMemo(() => sessionSections(model, tab, query), [model, tab, query]);
+  const now = useRowClock(model.rooms, shown.home.length);
   const filtered = tab !== "all" || query.length > 0;
   const reset = useCallback(() => {
     setTab("all");
