@@ -105,9 +105,15 @@ An archived session is gone from the office, as before, and so is a sub-agent th
 ## The agent card
 
 Tapping a row, a desk or a person opens the agent's card. It opens the session, sends a prompt,
-and answers a tool, mode or other permission. A plan or a question is not answered on the card:
-it says "Answer in the session", and the card's own "Open session" is the way there. A row of the
-List or an Activity card puts an "Open session" button beside it instead. Stop ends the running
+and answers a tool, mode or other permission. A plan is answered there too, and in a row of the
+List (`client/plan-answer.tsx`): its first five lines as plain words,
+"N more lines in the session" when it goes on, and the request's own answers (Implement and
+Dismiss for Claude Code; Approve plan and Keep planning where the request names none). A refusal
+from there carries no words: the session has the whole plan and the line for what to change, and
+a row keeps "Open session" beside the answers. A question is not answered on the card: it says
+"Answer in the session", and the card's own "Open session" is the way there; a row puts an
+"Open session" button beside it. So does a plan while it is read, and on a host or for a request
+it cannot be read from. An Activity card has "Open session" for either. Stop ends the running
 turn, and is offered only on a host whose SDK has an agent's
 `cancel()` (`shared/host-extras.ts`); stock Paseo 0.16 does not.
 

@@ -3,6 +3,8 @@ import { translatePattern } from "./ui-patterns-id.js";
 
 test("lines built from data keep their data and take Indonesian words", () => {
   const lines: [string, string][] = [
+    ["2 more lines in the session", "2 baris lagi di sesi"],
+    ["1 more line in the session", "1 baris lagi di sesi"],
     ["Starts in Shop / checkout.", "Mulai di Shop / checkout."],
     ["12 min ago", "12 mnt lalu"],
     [

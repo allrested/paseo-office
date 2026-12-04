@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { Text } from "./text.js";
 import { Markdown } from "@getpaseo/plugin/client/ui";
@@ -11,14 +11,12 @@ import {
   answerResponse,
   answered,
   pick,
-  planResponse,
-  readAsk,
   type Ask,
-  type AskAction,
   type AskPicks,
   type AskQuestion,
   type AskResponse,
 } from "./ask-form.js";
+import { PlanAction, useAsk, useSend } from "./plan-answer.js";
 import { SegmentPill } from "./segment-pill.js";
 import type { OfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
@@ -26,56 +24,10 @@ import type { AgentActions } from "./use-agent-actions.js";
 export const PLAN_CUT = "The plan goes on: the workspace has the rest.";
 export const FEEDBACK_HINT = "What to change, sent with a refusal";
 
-/** The request behind a plan or a question; null while it is read, and where it cannot be. */
-function useAsk(agentId: string, requestId: string, actions: AgentActions): Ask | null {
-  const [ask, setAsk] = useState<Ask | null>(null);
-  const { pending } = actions;
-  useEffect(() => {
-    let current = true;
-    setAsk(null);
-    if (pending === undefined) return undefined;
-    void (async () => {
-      try {
-        const request = await pending(agentId, requestId);
-        if (current) setAsk(readAsk(request));
-      } catch {
-        // Left unread: the card keeps the words that say where to answer it.
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, [agentId, requestId, pending]);
-  return ask;
-}
-
 interface PlanProps {
   ask: Extract<Ask, { kind: "plan" }>;
   send(response: AskResponse): Promise<void>;
   styles: OfficeStyles;
-}
-
-function PlanAction({
-  action,
-  feedback,
-  send,
-  styles,
-}: {
-  action: AskAction;
-  feedback: string;
-  send: PlanProps["send"];
-  styles: OfficeStyles;
-}) {
-  const press = useCallback(() => send(planResponse(action, feedback)), [send, action, feedback]);
-  return (
-    <ActionButton
-      label={action.label}
-      pendingLabel={action.label}
-      onPress={press}
-      primary={action.behavior === "allow"}
-      styles={styles}
-    />
-  );
 }
 
 function PlanForm({ ask, send, styles }: PlanProps) {
@@ -223,20 +175,7 @@ export interface AskCardProps {
 export function AskCard({ agentId, permission, actions, fallback, styles }: AskCardProps) {
   const ask = useAsk(agentId, permission.id, actions);
   const { answer } = actions;
-  // One answer per request, as Approve and Deny: a second press while one is on its way does nothing.
-  const sending = useRef(false);
-  const send = useCallback(
-    async (response: AskResponse) => {
-      if (answer === undefined || sending.current) return;
-      sending.current = true;
-      try {
-        await answer(agentId, permission.id, response);
-      } finally {
-        sending.current = false;
-      }
-    },
-    [answer, agentId, permission.id],
-  );
+  const send = useSend(agentId, permission.id, actions);
   const form = ask !== null && answer !== undefined;
   return (
     <View style={styles.permission}>

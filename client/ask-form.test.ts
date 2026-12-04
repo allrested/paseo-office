@@ -5,6 +5,7 @@ import {
   answerResponse,
   answered,
   pick,
+  planLines,
   planResponse,
   readAsk,
   type Ask,
@@ -121,4 +122,31 @@ test("a plan's refusal carries what to change; its approval names the action", (
     message: "Keep the old table",
   });
   expect(planResponse(refuse, " ")).toEqual({ behavior: "deny", selectedActionId: "reject" });
+});
+
+test("a row shows a plan's first lines as plain words and counts the rest", () => {
+  const plan = [
+    "# Checkout fix",
+    "",
+    "1. Read the cart reducer",
+    "2. **Add** the `total` guard",
+    "- [ ] Run the tests",
+    "```sh",
+    "npm test",
+    "```",
+    "---",
+    "> Note the flag",
+    "Ship it",
+  ].join("\n");
+  expect(planLines(plan, 5)).toEqual({
+    lines: [
+      "Checkout fix",
+      "Read the cart reducer",
+      "Add the total guard",
+      "Run the tests",
+      "npm test",
+    ],
+    more: 2,
+  });
+  expect(planLines("One step", 5)).toEqual({ lines: ["One step"], more: 0 });
 });
