@@ -147,6 +147,7 @@ export const RULES: readonly Rule[] = [
   [/^(.+): show all of what it is for$/, (name) => `${name}: แสดงทั้งหมดว่าใช้ทำอะไร`],
   [/^(.+) is still starting\.$/, (name) => `${name} ยังเริ่มต้นอยู่`],
   [/^Starts in (.+)\.$/, (place) => `เริ่มใน ${place}`],
+  [/^(\d+) more lines? in the session$/, (n) => `อีก ${n} บรรทัดใน session`],
   [/^(.+): (.+) in the last 30 minutes$/, (title, range) => `${title}: ${range} ใน 30 นาทีที่ผ่านมา`],
   [/^(\d+) people on the floor$/, (n) => `${n} คนบนชั้น`],
   [/^(\d+) times the clock$/, (n) => `เร็วกว่านาฬิกา ${n} เท่า`],

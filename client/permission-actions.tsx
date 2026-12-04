@@ -4,6 +4,7 @@ import { Text } from "./text.js";
 import type { OfficePermission } from "../shared/contracts.js";
 import { ActionButton, failureText } from "./action-button.js";
 import { claimAnswerKeys } from "./answer-keys.js";
+import { PlanAnswer, usePlan, type PlanInPlace } from "./plan-answer.js";
 import { answerableInOffice } from "../shared/model.js";
 import { riskWords } from "../shared/permission-answer.js";
 import type { OfficeStyles } from "./styles.js";
@@ -33,13 +34,21 @@ export interface PermissionActionsProps {
   front?: boolean;
 }
 
-interface SessionAnswerProps {
+interface OtherAnswerProps {
   styles: OfficeStyles;
   onOpenSession: (() => void) | undefined;
+  /** A plan read off its request; null for a question, and for a plan that cannot be read here. */
+  plan: PlanInPlace | null;
 }
 
-/** A plan or a question is answered in the session: the way there, or the words for it. */
-function SessionAnswer({ styles, onOpenSession }: SessionAnswerProps) {
+/**
+ * A request Approve and Deny do not answer. A plan is answered here from its first lines; a
+ * question, and a plan that cannot be read, in the session: the way there, or the words for it.
+ */
+function OtherAnswer({ styles, onOpenSession, plan }: OtherAnswerProps) {
+  if (plan !== null) {
+    return <PlanAnswer plan={plan} onOpenSession={onOpenSession} styles={styles} />;
+  }
   if (!onOpenSession) return <Text style={styles.muted}>Answer in the session</Text>;
   return (
     <View style={styles.actions}>
@@ -161,6 +170,8 @@ export function PermissionActions({
   const allowAlways = useCallback(() => answer("always"), [answer]);
 
   const answerable = answerableInOffice(permission.kind);
+  // A plan is answered here too, from its first lines; a question's form is the session's.
+  const plan = usePlan(agentId, permission, actions);
   const risky = permission.risk !== undefined;
   // A risky command is allowed once at a time; the directory offers it no rule either.
   const offersAlways = !risky && permission.always !== undefined && always !== undefined;
@@ -172,7 +183,8 @@ export function PermissionActions({
       <Text style={styles.permissionTitle} numberOfLines={2}>
         {permission.title}
       </Text>
-      {permission.detail === undefined ? null : (
+      {/* A plan's own lines stand where the request's general line would. */}
+      {permission.detail === undefined || plan !== null ? null : (
         <Text style={styles.permissionDetail} numberOfLines={4}>
           {permission.detail}
         </Text>
@@ -230,7 +242,7 @@ export function PermissionActions({
           />
         </View>
       ) : (
-        <SessionAnswer styles={styles} onOpenSession={onOpenSession} />
+        <OtherAnswer styles={styles} onOpenSession={onOpenSession} plan={plan} />
       )}
       {offersAlways ? (
         <Text style={styles.permissionNote}>{savedBy(permission.always, t)}</Text>

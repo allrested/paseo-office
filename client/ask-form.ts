@@ -7,6 +7,9 @@
 /** The most of a plan the office draws; the workspace has the rest. */
 export const PLAN_TEXT_MAX = 12_000;
 
+/** The most lines of a plan a list's row shows; the session has the whole plan. */
+export const PLAN_ROW_LINES = 5;
+
 export interface AskAction {
   id: string;
   label: string;
@@ -110,6 +113,29 @@ export function readAsk(request: unknown): Ask | null {
     cut: text.length > PLAN_TEXT_MAX,
     actions: actions.length > 0 ? actions : PLAN_ACTIONS,
   };
+}
+
+/**
+ * A plan's first lines as plain words, for a place too small for its markdown: a heading's, a
+ * list's, a quote's and a task's marks are dropped, as are bold marks and backticks, and empty
+ * lines, rules and code fences are skipped. `more` is how many lines are left out.
+ */
+export function planLines(plan: string, max = PLAN_ROW_LINES): { lines: string[]; more: number } {
+  const lines = plan
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => !/^(?:`{3,}|~{3,}|-{3,}$|\*{3,}$|_{3,}$)/.test(line))
+    .map((line) =>
+      line
+        .replace(/^(?:>\s*)+/, "")
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/^(?:[-*+]|\d+[.)])\s+/, "")
+        .replace(/^\[[ xX]\]\s+/, "")
+        .replace(/\*\*|__|`/g, "")
+        .trim(),
+    )
+    .filter((line) => line !== "");
+  return { lines: lines.slice(0, max), more: Math.max(0, lines.length - max) };
 }
 
 /** The options chosen for each question, by its place, and what was typed for it. */

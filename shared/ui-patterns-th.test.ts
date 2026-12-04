@@ -3,6 +3,8 @@ import { translatePattern } from "./ui-patterns-th.js";
 
 test("lines built from data keep their data and take Thai words", () => {
   const lines: [string, string][] = [
+    ["2 more lines in the session", "อีก 2 บรรทัดใน session"],
+    ["1 more line in the session", "อีก 1 บรรทัดใน session"],
     ["Starts in Shop / checkout.", "เริ่มใน Shop / checkout"],
     ["12 min ago", "12 นาทีที่แล้ว"],
     ['Line 2: "0123" is not a Telegram user id', 'บรรทัด 2: "0123" ไม่ใช่ไอดีผู้ใช้ Telegram'],

@@ -254,6 +254,9 @@ export interface OfficeStyles {
   permission: ViewStyle;
   permissionTitle: TextStyle;
   permissionDetail: TextStyle;
+  /** A plan's first lines under its title, where its request is listed. */
+  planLines: ViewStyle;
+  planLine: TextStyle;
   /** Why a command deserves a second look, in the danger colour. */
   permissionRisk: TextStyle;
   /** What "Always allow" would save. */
@@ -1247,6 +1250,9 @@ export function useOfficeStyles(
       permissionTitle: { ...base, color: colors.foreground },
       // The command or the file under the title: read before answering, so not the muted grey.
       permissionDetail: { ...small, color: colors.foreground, marginTop: -4 },
+      // As the detail: read before answering, and tucked under the title as it is.
+      planLines: { gap: 2, marginTop: -4 },
+      planLine: { ...small, color: colors.foreground },
       permissionRisk: { ...small, color: colors.statusDanger },
       permissionNote: { ...small, color: colors.foregroundMuted },
       actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

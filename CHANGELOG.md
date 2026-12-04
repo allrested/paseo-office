@@ -19,6 +19,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - In the List view on a phone an **empty lobby goes below the teams**: a lobby with no agent and
   no unfinished to-do was the first card, and the agents that wait on you began half a screen
   down.
+- **A plan is answered where it is listed.** A row of the List and the agent's card show a
+  plan's first five lines with the request's own answers, Implement and Dismiss for Claude Code,
+  where they had only the way to the session. The session still has the whole plan and the line
+  for what to change, and a row keeps "Open session" beside the answers. A question is answered
+  in the session as before.
 - **A scheduled run no longer waits for the office to be opened.** After a daemon or plugin
   restart the stand-up notes, the incidents check, Keep watching and the lobby's pickup waited
   until the office was opened or an agent's turn moved, since Paseo hands a plugin its API only

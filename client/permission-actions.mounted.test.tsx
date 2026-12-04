@@ -19,15 +19,23 @@ const REQUEST: OfficePermission = { id: "r1", kind: "tool", title: "Bash", detai
 
 let respond: ReturnType<typeof vi.fn<AgentActions["respond"]>>;
 let always: ReturnType<typeof vi.fn<NonNullable<AgentActions["always"]>>>;
+let answer: ReturnType<typeof vi.fn<NonNullable<AgentActions["answer"]>>>;
+let openSession: ReturnType<typeof vi.fn<() => void>>;
 
 function Harness({
   permission,
   keys = false,
   canAlways = true,
+  pending,
+  row = false,
 }: {
   permission: OfficePermission;
   keys?: boolean;
   canAlways?: boolean;
+  /** The provider's own request, as a host that can read requests gives it. */
+  pending?: AgentActions["pending"];
+  /** In a list's row, which has a way to the session beside the request. */
+  row?: boolean;
 }) {
   const styles = useOfficeStyles(THEME, false, false);
   const actions = useMemo<AgentActions>(
@@ -36,12 +44,19 @@ function Harness({
       respond,
       cancel: null,
       ...(canAlways ? { always } : {}),
+      ...(pending ? { pending, answer } : {}),
     }),
-    [canAlways],
+    [canAlways, pending],
   );
   return (
     <AnswerKeysContext.Provider value={keys}>
-      <PermissionActions agentId="a1" permission={permission} actions={actions} styles={styles} />
+      <PermissionActions
+        agentId="a1"
+        permission={permission}
+        actions={actions}
+        styles={styles}
+        {...(row ? { onOpenSession: openSession } : {})}
+      />
     </AnswerKeysContext.Provider>
   );
 }
@@ -53,6 +68,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   respond = vi.fn<AgentActions["respond"]>(async () => undefined);
   always = vi.fn<NonNullable<AgentActions["always"]>>(async () => undefined);
+  answer = vi.fn<NonNullable<AgentActions["answer"]>>(async () => undefined);
+  openSession = vi.fn<() => void>();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -176,6 +193,94 @@ test("a plan is answered in the session: no keys, no Approve", () => {
   mount({ permission: { id: "p1", kind: "plan", title: "Plan" }, keys: true });
   expect(container.textContent).toContain("Answer in the session");
   expect(container.textContent).not.toContain("(Y)");
+});
+
+const PLAN: OfficePermission = {
+  id: "p1",
+  kind: "plan",
+  title: "Plan",
+  detail: "Review the proposed plan before implementation starts.",
+};
+/** The request as Paseo holds it: the plan's text and the provider's own two answers. */
+const PLAN_REQUEST = {
+  id: "p1",
+  kind: "plan",
+  input: {
+    plan: "# Fix the cart\n- Read the reducer\n- Add the guard\n- Run the tests\n- Open a PR\n- Tell the team\n- Close the ticket",
+  },
+  actions: [
+    { id: "implement", label: "Implement", behavior: "allow" },
+    { id: "dismiss", label: "Dismiss", behavior: "deny" },
+  ],
+};
+const read = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+
+test("a plan in a row shows its first lines with the request's own answers, and a press answers it", async () => {
+  mount({ permission: PLAN, row: true, pending: async () => PLAN_REQUEST });
+  // While the plan is read the row has only the way to the session.
+  expect(buttons()).toEqual(["Open session"]);
+  await read();
+  const text = container.textContent ?? "";
+  for (const line of [
+    "Fix the cart",
+    "Read the reducer",
+    "Add the guard",
+    "Run the tests",
+    "Open a PR",
+  ]) {
+    expect(text).toContain(line);
+  }
+  expect(text).not.toContain("Tell the team");
+  expect(text).toContain("2 more lines in the session");
+  // The plan's own lines stand where the request's general line stood.
+  expect(text).not.toContain("Review the proposed plan");
+  expect(buttons()).toEqual(["Implement", "Dismiss", "Open session"]);
+  await press("Implement");
+  expect(answer.mock.calls).toEqual([
+    ["a1", "p1", { behavior: "allow", selectedActionId: "implement" }],
+  ]);
+  expect(respond).not.toHaveBeenCalled();
+});
+
+test("Dismiss in a row refuses the plan without words, and the session is still a press away", async () => {
+  mount({ permission: PLAN, row: true, pending: async () => PLAN_REQUEST });
+  await read();
+  await press("Dismiss");
+  expect(answer.mock.calls).toEqual([
+    ["a1", "p1", { behavior: "deny", selectedActionId: "dismiss" }],
+  ]);
+  await press("Open session");
+  expect(openSession).toHaveBeenCalledTimes(1);
+});
+
+test("a short plan says nothing of more lines", async () => {
+  const short = { ...PLAN_REQUEST, input: { plan: "Rename the flag" } };
+  mount({ permission: PLAN, row: true, pending: async () => short });
+  await read();
+  expect(container.textContent).toContain("Rename the flag");
+  expect(container.textContent).not.toContain("in the session");
+});
+
+test("a plan that cannot be read keeps its line and the way to the session", async () => {
+  mount({ permission: PLAN, row: true, pending: async () => null });
+  await read();
+  expect(container.textContent).toContain("Review the proposed plan");
+  expect(buttons()).toEqual(["Open session"]);
+});
+
+test("in an agent's card a plan has its answers too, and no second way to the session", async () => {
+  mount({ permission: PLAN, pending: async () => PLAN_REQUEST });
+  await read();
+  expect(buttons()).toEqual(["Implement", "Dismiss"]);
+  expect(container.textContent).not.toContain("Answer in the session");
+});
+
+test("a question is not read for a row: its form is the session's", async () => {
+  const pending = vi.fn<NonNullable<AgentActions["pending"]>>(async () => null);
+  mount({ permission: { id: "q1", kind: "question", title: "Question" }, row: true, pending });
+  await read();
+  expect(pending).not.toHaveBeenCalled();
+  expect(buttons()).toEqual(["Open session"]);
 });
 
 /** jsdom lays nothing out: every element then counts as on screen. */
