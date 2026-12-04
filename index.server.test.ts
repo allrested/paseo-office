@@ -1093,6 +1093,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
   await settle();
   expect([...recorded.handlers.keys()]).toEqual([
     "office.state",
+    "office.wake",
     "office.world.street",
     "office.world.logo",
     "office.session.image",
@@ -1622,7 +1623,7 @@ test("the 8:00 run starts the writer with the run's Paseo API", async () => {
 });
 
 const NOTES_WAITING =
-  "[office] standup-notes run is waiting for the Paseo API: open the office, or let an agent open or end a turn";
+  "[office] standup-notes run is waiting for the Paseo API: open Paseo, or let an agent open or end a turn";
 
 test("a run due before any handler brought the Paseo API says so once and waits for it", async () => {
   const { recorded, writers, logs, clock, open, stop } = setup(async () => NOTES, {
@@ -1638,6 +1639,23 @@ test("a run due before any handler brought the Paseo API says so once and waits 
   await run;
   expect(writers.created).toHaveLength(1);
   expect(logs.filter((line) => line === NOTES_WAITING)).toHaveLength(1);
+  await stop();
+});
+
+test("Paseo open on any screen brings the Paseo API: a waiting run starts with no office open", async () => {
+  const { recorded, writers, clock, context, stop } = setup(async () => NOTES, {
+    start: BEFORE_EIGHT,
+  });
+  await settle();
+  const run = recorded.scheduleRuns.get("standup-notes")?.(clock.now());
+  await settle();
+  expect(writers.created).toHaveLength(0);
+  // The app is open somewhere and shows no office: only its wake subscription arrives.
+  const answer = recorded.handlers.get("office.wake")?.({}, context);
+  await run;
+  expect(writers.created).toHaveLength(1);
+  // The handler returns nothing, so the subscription stays open for as long as its client does.
+  expect(answer).toBeUndefined();
   await stop();
 });
 

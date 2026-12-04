@@ -1781,6 +1781,50 @@ async function registerOffice() {
   return { Office, Row, cleanup };
 }
 
+test("while the plugin is loaded it holds the wake subscription open, on whatever screen", async () => {
+  const { default: contribute } = await import("../index.client.js");
+  const remove = () => undefined;
+  const release = vi.fn();
+  const subscribe = vi.fn(() => Object.assign(release, { ready: Promise.resolve(), release }));
+  const cleanup = contribute({
+    addScreen: () => remove,
+    addSidebarHeaderItem: () => remove,
+    addWorkspacePanel: () => remove,
+    addSettingsScreen: () => remove,
+    addCommandCenterItem: () => remove,
+    subscribe,
+  } as unknown as PluginClientContext);
+  // Opened by the plugin itself as it loads: no screen of the office is mounted.
+  expect(subscribe).toHaveBeenCalledTimes(1);
+  expect(subscribe.mock.calls[0]?.slice(0, 2)).toEqual([
+    expect.objectContaining({ name: "office.wake" }),
+    {},
+  ]);
+  expect(release).not.toHaveBeenCalled();
+  cleanup();
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
+test("a host that refuses the wake subscription leaves the plugin as it was", async () => {
+  const { default: contribute } = await import("../index.client.js");
+  const remove = () => undefined;
+  const release = vi.fn();
+  // An office from before the subscription, on a host not yet updated, refuses it.
+  const ready = Promise.reject(new Error("Unknown subscription: office.wake"));
+  const cleanup = contribute({
+    addScreen: () => remove,
+    addSidebarHeaderItem: () => remove,
+    addWorkspacePanel: () => remove,
+    addSettingsScreen: () => remove,
+    addCommandCenterItem: () => remove,
+    subscribe: () => Object.assign(release, { ready, release }),
+  } as unknown as PluginClientContext);
+  // The refusal is the plugin's to swallow: an unhandled rejection would fail this test.
+  await ready.catch(() => undefined);
+  await Promise.resolve();
+  cleanup();
+});
+
 test("the registered Office 3D row opens the screen once and expands the visible office in place", async () => {
   const { Office, Row, cleanup } = await registerOffice();
   const anotherHost = await registerOffice();

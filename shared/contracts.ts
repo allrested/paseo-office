@@ -880,6 +880,18 @@ export const officeStateSubscription = defineSubscription({
   event: OfficeEventSchema,
 });
 
+/**
+ * Open for as long as a Paseo client has the plugin loaded, on whatever screen, and never sends
+ * an event. Opening it brings the host side the Paseo API, which stock Paseo gives a plugin only
+ * with a client's call or an agent's hook: a run that came due after a restart then does not
+ * wait for the office itself to be opened.
+ */
+export const wakeSubscription = defineSubscription({
+  name: "office.wake",
+  input: z.object({}),
+  event: z.object({}),
+});
+
 export const postRpc = defineRpc({
   name: "office.post.request",
   input: z.object({

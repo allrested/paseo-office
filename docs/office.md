@@ -1139,8 +1139,8 @@ those hours out, the vault misses turns, and nothing below is noticed overnight.
 (`keepOpen` in `server/hub.ts`). The reads then come every 15 seconds, not every 5, and are back
 at 5 as soon as an office opens. What is read is what an open office reads: each running agent's
 newest timeline entries, and with the History vault on, what was said after each turn. Nothing new
-is stored or sent. After a daemon restart the watching starts when the first agent opens or ends
-a turn, or an office is opened: an installed plugin gets the Paseo API only then.
+is stored or sent. After a daemon restart the watching starts when Paseo is open on any screen,
+or the first agent opens or ends a turn: an installed plugin gets the Paseo API only then.
 
 It also does two things for the [webhook](#notifications), which the open office does not need
 from the server. The plan limits are read from Paseo every 5 minutes (`server/plan-watch.ts`),
@@ -1793,9 +1793,13 @@ office sets them from its settings each time it starts and at each save, and sto
   `## DD Month YYYY` entry is not in the notes, the day's run is made up at once, and waits for the
   Paseo API like any run. It starts nothing while a writer is at work, so a day never has two
   entries, and it follows the rule below when it could only start on a later day.
-- After a daemon restart, a run waits until the office is opened or an agent opens or ends a turn.
-  An installed plugin gets the Paseo API only on a handler's or a hook's context, and a run needs
-  it. The plugin's log says when a run is waiting.
+- After a daemon or plugin restart, a run waits until Paseo is open on some device, on any
+  screen, or an agent opens or ends a turn. An installed plugin gets the Paseo API only on a
+  handler's or a hook's context, and a run needs it, so the plugin holds a small subscription
+  (`office.wake`, no events) open while a client has it loaded; the office itself need not be
+  opened. With no client connected and no agent at work a run still waits, and the plugin's log
+  says so. Paseo's own schedules cannot stand in: the plugin SDK has no call for them, and one
+  only starts a new agent with a fixed prompt.
 - A notes run that could only start on a later day than it was due is dropped, so no entry is
   written for the wrong day.
 - The duty board's run needs no Paseo API: it posts at once, and only handing a duty to an idle

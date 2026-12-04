@@ -4,6 +4,7 @@ import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { OfficeSettings } from "./client/office-settings.js";
 import { createOfficeSurface } from "./client/office-surface.js";
 import { createSidebarLauncher } from "./client/sidebar-launcher.js";
+import { wakeSubscription } from "./shared/contracts.js";
 
 const SCREEN_ID = "office";
 const PANEL_ID = "office";
@@ -60,6 +61,14 @@ export default function contribute(client: PluginClientContext) {
       },
     }),
   ];
+  // Held on every screen, not only the office's: opening it brings the host side the Paseo API,
+  // so a run that came due after a restart starts once Paseo is open anywhere. A Paseo from before
+  // client subscriptions has none, and a host not yet updated refuses it: both leave things as they were.
+  if (typeof client.subscribe === "function") {
+    const wake = client.subscribe(wakeSubscription, {}, () => undefined);
+    wake.ready.catch(() => undefined);
+    removers.push(wake);
+  }
   return () => {
     for (const remove of removers) void remove();
   };
