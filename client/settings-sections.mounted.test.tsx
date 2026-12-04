@@ -9,6 +9,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsSections } from "./settings-sections.js";
 import { useOfficeStyles } from "./styles.js";
 
+/** The window's width as react-native reads it. jsdom lays nothing out, so a test names the screen. */
+const screen = vi.hoisted(() => ({ width: 390 }));
+vi.mock("react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-native")>()),
+  useWindowDimensions: () => ({ width: screen.width, height: 800, scale: 1, fontScale: 1 }),
+}));
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { View } = await import("react-native");
   return {
@@ -43,6 +49,7 @@ const page = (text: string) =>
 const tab = (name: string) => container.querySelector(`[aria-label="${name}"]`) as HTMLElement;
 
 beforeEach(() => {
+  screen.width = 390;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -65,4 +72,22 @@ test("in a dialog each section scrolls under the tabs, which stay outside the sc
 test("on the settings screen, which scrolls as a whole, the sections add no scroll of their own", async () => {
   await mount(false);
   expect(page("Branding").closest("[data-scroll]")).toBeNull();
+});
+
+test("on a phone each tab is its icon over its name, and as wide as its name needs", async () => {
+  await mount(true);
+  for (const name of ["Appearance", "Teams", "Automation", "Services"]) {
+    const style = getComputedStyle(tab(name));
+    expect(style.flexDirection, name).toBe("column");
+    // Sized from its name, not as a quarter of the row: a quarter cuts the two long names.
+    expect([style.flexBasis, style.flexGrow, style.flexShrink], name).toEqual(["auto", "1", "1"]);
+  }
+});
+
+test("on a wider screen the icon stands beside the name", async () => {
+  screen.width = 900;
+  await mount(true);
+  for (const name of ["Appearance", "Teams", "Automation", "Services"]) {
+    expect(getComputedStyle(tab(name)).flexDirection, name).toBe("row");
+  }
 });

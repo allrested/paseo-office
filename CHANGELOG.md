@@ -19,6 +19,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - In the List view on a phone an **empty lobby goes below the teams**: a lobby with no agent and
   no unfinished to-do was the first card, and the agents that wait on you began half a screen
   down.
+- On a phone the **settings tabs show their whole names**: each tab is its icon over its name
+  and as wide as the name needs. The icon stood beside the name in four equal tabs, which left
+  room for "Appear…" and "Autom…" only.
 - On a phone or a tablet a **room's card stays open** until it is closed. It faded five seconds
   after the last touch, as it does once a mouse leaves it, and a long card went while it was
   being read: a finger cannot hover to keep it.
