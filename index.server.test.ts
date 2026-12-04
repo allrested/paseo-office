@@ -130,6 +130,7 @@ const ON: SettingsState = {
     telegramDone: true,
     telegramIncidents: true,
     telegramPlan: true,
+    telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
     notifyUrl: "",
@@ -176,6 +177,7 @@ const OFF: SettingsState = {
     telegramDone: true,
     telegramIncidents: true,
     telegramPlan: true,
+    telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
     notifyUrl: "",
@@ -779,6 +781,7 @@ function notesSettings(
       telegramDone: true,
       telegramIncidents: true,
       telegramPlan: true,
+      telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
       notifyUrl: "",
@@ -804,7 +807,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 18 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 19 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1478,6 +1481,7 @@ const NOTES: SettingsState = {
     telegramDone: true,
     telegramIncidents: true,
     telegramPlan: true,
+    telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
     notifyUrl: "",
@@ -1622,6 +1626,7 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       telegramDone: true,
       telegramIncidents: true,
       telegramPlan: true,
+      telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
       notifyUrl: "",
@@ -2122,6 +2127,7 @@ const JIRA_ON: SettingsState = {
     telegramDone: true,
     telegramIncidents: true,
     telegramPlan: true,
+    telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
     notifyUrl: "",
@@ -2583,6 +2589,93 @@ test("with Keep watching on, a plan limit reaching a threshold is posted once, w
   await settle();
   expect(bodies().at(-1)).toMatchObject({ kind: "plan", severity: "danger" });
   expect(fetchFn).toHaveBeenCalledTimes(2);
+  await stop();
+});
+
+/** An agent that asked for a command at `since` and waits for the answer, as the daemon lists it. */
+function askingAgent(id: string, title: string, since: number): object {
+  return {
+    ...listedAgent(id, title),
+    status: "running",
+    pendingPermissions: [{ id: "r1", kind: "tool", name: "Bash" }],
+    attentionReason: "permission",
+    attentionTimestamp: new Date(since).toISOString(),
+    lastUsage: { contextWindowUsedTokens: 120_400, contextWindowMaxTokens: 200_000 },
+  };
+}
+
+test("a session that waits is posted to the webhook once, five minutes before its cache goes cold", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = {
+    ...ON.values,
+    notifyUrl: "https://hooks.test/in/KEY",
+    notifyLevel: "warning" as const,
+  };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+  });
+  directory.agents.push(askingAgent("a1", "Acme billing", clock.now()));
+  const office = openOffice(recorded, context);
+  await settle();
+  const cold = () =>
+    fetchFn.mock.calls
+      .map((call) => JSON.parse((call as unknown as [string, RequestInit])[1].body as string))
+      .filter((body) => body.kind === "cold");
+  clock.advance(55 * 60_000 - 1);
+  await settle();
+  expect(cold()).toEqual([]);
+  clock.advance(1);
+  await settle();
+  expect(cold()).toMatchObject([
+    {
+      severity: "warning",
+      title: "Acme billing goes cold in about 5 min",
+      agent: "Acme billing",
+      at: clock.now(),
+    },
+  ]);
+  expect(cold()[0].detail).toContain("re-reads about 120k tokens");
+  clock.advance(10 * 60_000);
+  await settle();
+  expect(cold()).toHaveLength(1);
+  await office.leave();
+  await stop();
+});
+
+test("a session about to go cold is no danger: the default level posts nothing of it", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = { ...ON.values, notifyUrl: "https://hooks.test/in/KEY" };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+  });
+  directory.agents.push(askingAgent("a1", "Acme billing", clock.now()));
+  const office = openOffice(recorded, context);
+  await settle();
+  clock.advance(56 * 60_000);
+  await settle();
+  expect(fetchFn).not.toHaveBeenCalled();
+  await office.leave();
+  await stop();
+});
+
+test("with the Prompt cache setting off no session is told of as going cold", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = {
+    ...ON.values,
+    cacheClock: "off" as const,
+    notifyUrl: "https://hooks.test/in/KEY",
+    notifyLevel: "warning" as const,
+  };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+  });
+  directory.agents.push(askingAgent("a1", "Acme billing", clock.now()));
+  const office = openOffice(recorded, context);
+  await settle();
+  clock.advance(56 * 60_000);
+  await settle();
+  expect(fetchFn).not.toHaveBeenCalled();
+  await office.leave();
   await stop();
 });
 

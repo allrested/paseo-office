@@ -497,8 +497,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Confirm reset": "Konfirmasi reset",
   "Cozy room": "Ruang nyaman",
   "Customize character": "Sesuaikan karakter",
-  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks and a plan limit at 80% or 95%.":
-    "Bahaya adalah perulangan, insiden, batas paket yang habis, dan memori yang hampir penuh. Peringatan menambah panggilan yang ditolak, dua agen di satu berkas, port yang terpakai, pemeriksaan yang gagal, dan batas paket di 80% atau 95%.",
+  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.":
+    "Bahaya adalah perulangan, insiden, batas paket yang habis, dan memori yang hampir penuh. Peringatan menambah panggilan yang ditolak, dua agen di satu berkas, port yang terpakai, pemeriksaan yang gagal, batas paket di 80% atau 95%, dan sesi yang menunggu Anda saat cache prompt-nya hampir kedaluwarsa.",
   "Delete 1 finished to-do?": "Hapus 1 tugas yang selesai?",
   "Describe the goal": "Jelaskan tujuannya",
   "Dictate message": "Dikte pesan",
@@ -910,6 +910,9 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A claim stalled": "Klaim macet",
   "A task is done": "Tugas selesai",
   "Plan warnings": "Peringatan paket",
+  "A waiting session about to go cold": "Sesi menunggu yang hampir kedaluwarsa",
+  "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.":
+    "Dikirim sekali untuk sesi yang menunggu jawaban Anda, di menit-menit terakhir cache prompt-nya: lima menit terakhir dari satu jam, satu menit terakhir dari lima menit. Mengikuti pengaturan Jam cache, dan memerlukan kantor terbuka atau Tetap memantau menyala.",
   "Tasks from Telegram go to": "Tugas dari Telegram masuk ke",
   "Off: needs a token, a chat and at least one user id.":
     "Mati: perlu token, chat, dan setidaknya satu ID pengguna.",

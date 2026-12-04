@@ -1,11 +1,9 @@
+import { CACHE_SOON_MS as SOON_MS, CACHE_TTL_MS as TTL_MS } from "../shared/cache-window.js";
 import type { OfficeAgent } from "../shared/contracts.js";
 import type { CacheClock } from "../shared/settings.js";
 import { formatTokens } from "./context-text.js";
 
 const MINUTE = 60_000;
-const TTL_MS = { "5m": 5 * MINUTE, "1h": 60 * MINUTE } as const;
-/** How long before it goes cold a session that waits on its owner says so. */
-const SOON_MS = { "5m": MINUTE, "1h": 5 * MINUTE } as const;
 
 /**
  * What a session's prompt cache is taken to be, as my-office's drawer says it. The host reports

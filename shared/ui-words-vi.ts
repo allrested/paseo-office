@@ -495,8 +495,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Confirm reset": "Xác nhận đặt lại",
   "Cozy room": "Phòng ấm cúng",
   "Customize character": "Tuỳ chỉnh nhân vật",
-  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks and a plan limit at 80% or 95%.":
-    "Nguy hiểm gồm vòng lặp, sự cố, giới hạn gói đã dùng hết và bộ nhớ gần đầy. Cảnh báo thêm lệnh gọi bị từ chối, hai agent trong một tệp, cổng đã bị chiếm, kiểm tra thất bại và giới hạn gói ở mức 80% hoặc 95%.",
+  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.":
+    "Nguy hiểm gồm vòng lặp, sự cố, giới hạn gói đã dùng hết và bộ nhớ gần đầy. Cảnh báo thêm lệnh gọi bị từ chối, hai agent trong một tệp, cổng đã bị chiếm, kiểm tra thất bại, giới hạn gói ở mức 80% hoặc 95% và phiên đang chờ bạn khi bộ nhớ đệm của nó sắp nguội.",
   "Delete 1 finished to-do?": "Xoá 1 việc đã xong?",
   "Describe the goal": "Mô tả mục tiêu",
   "Dictate message": "Đọc chính tả tin nhắn",
@@ -905,6 +905,9 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "A claim stalled": "Một yêu cầu bị kẹt",
   "A task is done": "Một tác vụ đã xong",
   "Plan warnings": "Cảnh báo gói",
+  "A waiting session about to go cold": "Phiên đang chờ sắp nguội",
+  "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.":
+    "Gửi một lần cho phiên đang chờ bạn trả lời, trong những phút cuối của bộ nhớ đệm prompt: năm phút cuối của một giờ, một phút cuối của năm phút. Theo cài đặt Đồng hồ cache, và cần văn phòng đang mở hoặc bật Tiếp tục theo dõi.",
   "Tasks from Telegram go to": "Tác vụ từ Telegram vào",
   "Off: needs a token, a chat and at least one user id.":
     "Tắt: cần token, một cuộc trò chuyện và ít nhất một ID người dùng.",

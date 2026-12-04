@@ -484,8 +484,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Confirm reset": "ยืนยันการรีเซ็ต",
   "Cozy room": "ห้องเล็ก",
   "Customize character": "ปรับแต่งตัวละคร",
-  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks and a plan limit at 80% or 95%.":
-    "ระดับอันตรายคือลูป เหตุขัดข้อง ลิมิตแพลนที่ใช้หมด และหน่วยความจำที่เกือบเต็ม ระดับเตือนเพิ่มการเรียกที่ถูกปฏิเสธ agent สองตัวในไฟล์เดียวกัน พอร์ตที่ถูกใช้แล้ว check ที่ล้มเหลว และลิมิตแพลนที่ 80% หรือ 95%",
+  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.":
+    "ระดับอันตรายคือลูป เหตุขัดข้อง ลิมิตแพลนที่ใช้หมด และหน่วยความจำที่เกือบเต็ม ระดับเตือนเพิ่มการเรียกที่ถูกปฏิเสธ agent สองตัวในไฟล์เดียวกัน พอร์ตที่ถูกใช้แล้ว check ที่ล้มเหลว ลิมิตแพลนที่ 80% หรือ 95% และ session ที่รอคุณอยู่ซึ่ง prompt cache ใกล้จะเย็น",
   "Delete 1 finished to-do?": "ลบงานที่เสร็จแล้ว 1 รายการหรือไม่?",
   "Describe the goal": "อธิบายเป้าหมาย",
   "Dictate message": "พูดเพื่อพิมพ์ข้อความ",
@@ -878,6 +878,9 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "A claim stalled": "คำขอที่ค้าง",
   "A task is done": "งานที่เสร็จแล้ว",
   "Plan warnings": "คำเตือนแพ็กเกจ",
+  "A waiting session about to go cold": "session ที่รออยู่ใกล้จะเย็น",
+  "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.":
+    "ส่งครั้งเดียวสำหรับ session ที่รอคำตอบของคุณ ในช่วงนาทีสุดท้ายของ prompt cache: ห้านาทีสุดท้ายของหนึ่งชั่วโมง หรือหนึ่งนาทีสุดท้ายของห้านาที เป็นไปตามการตั้งค่านาฬิกา cache และต้องเปิดออฟฟิศไว้หรือเปิดเฝ้าดูต่อ",
   "Tasks from Telegram go to": "งานจาก Telegram ไปที่",
   "Off: needs a token, a chat and at least one user id.":
     "ปิด: ต้องมีโทเค็น แชต และไอดีผู้ใช้อย่างน้อยหนึ่งรายการ",
