@@ -616,15 +616,36 @@ test("the first complete directory view includes the workspace folder", async ()
   await stop();
 });
 
-test("only a current permission wait gets the host's attention timestamp", () => {
+test("a host that flags a permission wait is taken at its word for when it began", () => {
   const input = agentInput({
     pendingPermissions: [{ id: "p", name: "Bash", kind: "tool" }],
     attentionReason: "permission",
     attentionTimestamp: "2026-11-19T14:00:00Z",
+    updatedAt: "2026-11-19T14:00:05Z",
   });
   expect(projectAgent(input)?.permissionSince).toBe(input.attentionTimestamp);
   expect(projectAgent({ ...input, pendingPermissions: [] })?.permissionSince).toBeUndefined();
-  expect(projectAgent({ ...input, attentionReason: "finished" })?.permissionSince).toBeUndefined();
+});
+
+test("a permission wait Paseo does not flag is timed from the host's last word of the agent", () => {
+  // Paseo 0.16 to 0.19 broadcast a request and flag no attention for it; the agent's last
+  // change is then the request itself, or the step just before it.
+  const input = agentInput({
+    status: "running",
+    pendingPermissions: [{ id: "p", name: "Bash", kind: "tool" }],
+    updatedAt: "2026-11-19T14:00:05Z",
+  });
+  expect(projectAgent(input)?.permissionSince).toBe("2026-11-19T14:00:05Z");
+  // An attention of another kind is of before the request: its time is not the wait's.
+  const finished = {
+    ...input,
+    attentionReason: "finished",
+    attentionTimestamp: "2026-11-19T13:00:00Z",
+  };
+  expect(projectAgent(finished)?.permissionSince).toBe("2026-11-19T14:00:05Z");
+  // No request, no wait; and no time from the host, none here.
+  expect(projectAgent({ ...input, pendingPermissions: [] })?.permissionSince).toBeUndefined();
+  expect(projectAgent({ ...input, updatedAt: undefined })?.permissionSince).toBeUndefined();
 });
 
 test("reads a saved Office appearance, ignoring cleared and invalid profiles", () => {

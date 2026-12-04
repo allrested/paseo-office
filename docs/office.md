@@ -1246,7 +1246,10 @@ go on cheaply, and one a few minutes later has the provider read the whole conte
 The times are the List's own (`shared/cache-window.ts`): the cache counts from when the request
 was asked, for the time **Cache clock** says, and its last minutes are five of an hour and one of
 five minutes. With Cache clock off nothing is told. Paseo reports no cache, so this is an
-estimate. Each wait is told once: an answer ends it, and the agent's next request is a wait of
+estimate. Paseo flags no time for a request either (0.16 to 0.19), so the wait counts from the
+agent's last change on the host, which is the request or the step just before it
+(`stateTimes` in `shared/directory.ts`); a title or a label changed while it waits moves that
+time later. The List's "Waiting 12m" on a row is the same time. Each wait is told once: an answer ends it, and the agent's next request is a wait of
 its own. A wait first seen in its last minutes is told at once with what is left, and one already
 cold is not told. Like the alerts, it needs the office to read the agents: an office open on some
 device, or **Keep watching**.

@@ -266,12 +266,14 @@ function stateTimes(
   if ((status === "running" || status === "initializing") && agent.lastUserMessageAt)
     times.promptedAt = agent.lastUserMessageAt;
   if (status === "idle" && agent.updatedAt) times.idleSince = agent.updatedAt;
-  if (
-    agent.pendingPermissions.length &&
-    agent.attentionReason === "permission" &&
-    agent.attentionTimestamp
-  )
-    times.permissionSince = agent.attentionTimestamp;
+  if (agent.pendingPermissions.length) {
+    // Paseo (0.16 to 0.19) broadcasts a request and flags no attention for it, so the agent's
+    // last change stands in: the request itself, or the step just before it. A change made
+    // while it waits (a new title, a label) moves that time later.
+    const flagged = agent.attentionReason === "permission" ? agent.attentionTimestamp : null;
+    const since = flagged || agent.updatedAt;
+    if (since) times.permissionSince = since;
+  }
   return times;
 }
 

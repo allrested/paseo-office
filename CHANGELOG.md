@@ -12,6 +12,10 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   switch **A waiting session about to go cold**, off until you turn it on. It needs the office
   open on some device or Keep watching on, and nothing is told with Cache clock off. Host settings
   are version 19: an earlier version of the plugin refuses a document this one saved.
+- A row that **waits on you says for how long** ("Waiting 12m"), and its prompt cache's words
+  follow that time. Paseo flags no time for a request, so since 0.6.0 the row had none, and the
+  cache line of a waiting session never showed. The office now counts from the agent's last
+  change on the host, which is the request or the step just before it.
 - **Host settings that were wiped can be brought back.** Paseo deletes a plugin's settings when
   the plugin is removed, and a document it cannot read is saved over only after a reset: the notes
   folder, the schedules and the connections were gone at once and nothing said so, so the

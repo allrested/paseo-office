@@ -2592,14 +2592,16 @@ test("with Keep watching on, a plan limit reaching a threshold is posted once, w
   await stop();
 });
 
-/** An agent that asked for a command at `since` and waits for the answer, as the daemon lists it. */
+/**
+ * An agent that asked for a command at `since` and waits for the answer, as the daemon lists it:
+ * Paseo flags no attention for a request, and the agent's last change is the request.
+ */
 function askingAgent(id: string, title: string, since: number): object {
   return {
     ...listedAgent(id, title),
     status: "running",
     pendingPermissions: [{ id: "r1", kind: "tool", name: "Bash" }],
-    attentionReason: "permission",
-    attentionTimestamp: new Date(since).toISOString(),
+    updatedAt: new Date(since).toISOString(),
     lastUsage: { contextWindowUsedTokens: 120_400, contextWindowMaxTokens: 200_000 },
   };
 }
