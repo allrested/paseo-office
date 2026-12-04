@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import type { OfficeAgent } from "../shared/contracts.js";
 import type { ConversationRow } from "./conversation-model.js";
 import { SessionPanel, type ReplyDraft, type SessionPanelProps } from "./session-panel.js";
+import { CacheClockContext } from "./cache-clock-context.js";
 import { useOfficeStyles } from "./styles.js";
 import type { Conversation } from "./use-conversation.js";
 import type { AgentActions } from "./use-agent-actions.js";
@@ -1011,4 +1012,24 @@ test("a session with nothing to change says so, and a host that cannot read opti
   await draw({ actions: { send, respond, cancel, controls, setOption } });
   await press("Session options");
   expect(container.textContent).toContain("This session has no options to change here.");
+});
+
+test("a resting session says how long its prompt cache stays warm, when the host's setting is on", async () => {
+  const idleSince = new Date(Date.now() - 18 * 60_000).toISOString();
+  await act(async () =>
+    root.render(
+      createElement(
+        CacheClockContext.Provider,
+        { value: "1h" },
+        createElement(Harness, { agent: { ...AGENT, idleSince } }),
+      ),
+    ),
+  );
+  expect(container.textContent).toContain("Prompt cache still warm for about 42 min (estimated)");
+});
+
+test("with the setting off a session says nothing of its prompt cache", async () => {
+  const idleSince = new Date(Date.now() - 18 * 60_000).toISOString();
+  await draw({ agent: { ...AGENT, idleSince } });
+  expect(container.textContent).not.toContain("Prompt cache");
 });

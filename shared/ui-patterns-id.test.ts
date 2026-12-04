@@ -3,6 +3,18 @@ import { translatePattern } from "./ui-patterns-id.js";
 
 test("lines built from data keep their data and take Indonesian words", () => {
   const lines: [string, string][] = [
+    [
+      "Prompt cache still warm for about 42 min (estimated)",
+      "Cache prompt masih aktif selama sekitar 42 menit (perkiraan)",
+    ],
+    [
+      "Prompt cache gone cold: the next message re-reads about 120k tokens (estimated)",
+      "Cache prompt sudah kedaluwarsa: pesan berikutnya membaca ulang sekitar 120k token (perkiraan)",
+    ],
+    [
+      "Prompt cache cold in about 4 min (estimated)",
+      "Cache prompt kedaluwarsa sekitar 4 menit lagi (perkiraan)",
+    ],
     ["2 more lines in the session", "2 baris lagi di sesi"],
     ["1 more line in the session", "1 baris lagi di sesi"],
     ["Starts in Shop / checkout.", "Mulai di Shop / checkout."],

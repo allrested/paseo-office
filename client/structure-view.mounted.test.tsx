@@ -11,6 +11,7 @@ import type { OfficeAgent, Post } from "../shared/contracts.js";
 import type { OfficeRoom, OfficeRow } from "../shared/model.js";
 import type { SessionRow } from "./sessions-text.js";
 import { StructureView } from "./structure-view.js";
+import { CacheClockContext } from "./cache-clock-context.js";
 import { useOfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
 
@@ -517,4 +518,34 @@ test("an office with nobody seated still shows who is at home", async () => {
   await mount([lobby([]), shop([])], { home: home(ZED) });
   expect(labelled("All (1)")).toBeTruthy();
   expect(cards()).toEqual(["Lobby", "shop-api", "At home"]);
+});
+
+const WAITING = { id: "p1", kind: "tool", title: "Bash", detail: "npm test" } as const;
+const asked = (minutesAgo: number) =>
+  row({
+    status: "running",
+    permissions: [WAITING],
+    permissionSince: new Date(AT - minutesAgo * 60_000).toISOString(),
+  });
+
+/** The list with the host's Prompt cache setting given, as the surface gives it. */
+const withCache = (rooms: OfficeRoom[], on: boolean) =>
+  act(async () =>
+    root.render(
+      <CacheClockContext.Provider value={on ? "1h" : "off"}>
+        <Harness rooms={rooms} />
+      </CacheClockContext.Provider>,
+    ),
+  );
+
+test("a row that waits on its owner says when its prompt cache is about to go cold", async () => {
+  await withCache([shop([asked(56)])], true);
+  expect(container.textContent).toContain("Prompt cache cold in about 4 min (estimated)");
+});
+
+test("a waiting row says nothing of the cache with time to spare, or with the host's setting off", async () => {
+  await withCache([shop([asked(20)])], true);
+  expect(container.textContent).not.toContain("Prompt cache");
+  await withCache([shop([asked(56)])], false);
+  expect(container.textContent).not.toContain("Prompt cache");
 });

@@ -108,6 +108,7 @@ import { useBoardActions } from "./use-board-actions.js";
 import { useDeviceSwitch } from "./use-device-switch.js";
 import { keyboardLikely } from "./answer-keys.js";
 import { AnswerKeysContext } from "./permission-actions.js";
+import { CacheClockContext, useHostCacheClock } from "./cache-clock-context.js";
 import { fullscreenTheme } from "./fullscreen-theme.js";
 import { FullscreenHeader, type SidebarControls } from "./fullscreen-header.js";
 import type { ColumnState } from "./use-column.js";
@@ -2011,11 +2012,14 @@ export function OfficeSurface(props: OfficeSurfaceInput) {
   // off, and off on a phone's browser unless it turned them on.
   const answerKeys =
     useDeviceSwitch("answerKeys", keyboardLikely()).on === true && props.layout.platform === "web";
+  const cacheClock = useHostCacheClock();
   return (
     <FloorShownProvider value={shown}>
       <FloorOfficesProvider value={others}>
         <AnswerKeysContext.Provider value={answerKeys}>
-          <OfficeFloorSurface {...props} floors={choice} />
+          <CacheClockContext.Provider value={cacheClock}>
+            <OfficeFloorSurface {...props} floors={choice} />
+          </CacheClockContext.Provider>
         </AnswerKeysContext.Provider>
       </FloorOfficesProvider>
     </FloorShownProvider>

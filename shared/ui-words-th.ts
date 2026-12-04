@@ -307,6 +307,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   Agents: "Agent",
   Answer: "ตอบ",
   "Answer in the session": "ตอบใน session",
+  "Prompt cache gone cold (estimated)": "Prompt cache เย็นแล้ว (ประมาณ)",
   Auto: "อัตโนมัติ",
   "Auto picks for this device and steps down when frames come late. Low draws no shadows, at 30 frames a second.":
     "โหมดอัตโนมัติจะเลือกให้เหมาะกับอุปกรณ์นี้ และลดคุณภาพเมื่อเฟรมช้า โหมดต่ำไม่วาดเงา ที่ 30 เฟรมต่อวินาที",

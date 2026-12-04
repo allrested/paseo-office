@@ -153,6 +153,18 @@ export const RULES: readonly Rule[] = [
   [/^(.+) is still starting\.$/, (name) => `${name} vẫn đang khởi động.`],
   [/^Starts in (.+)\.$/, (place) => `Bắt đầu trong ${place}.`],
   [/^(\d+) more lines? in the session$/, (n) => `Còn ${n} dòng trong phiên`],
+  [
+    /^Prompt cache still warm for about (\d+) min \(estimated\)$/,
+    (n) => `Bộ nhớ đệm còn ấm khoảng ${n} phút (ước tính)`,
+  ],
+  [
+    /^Prompt cache gone cold: the next message re-reads about (.+) tokens \(estimated\)$/,
+    (tokens) => `Bộ nhớ đệm đã nguội: nhắn tiếp sẽ đọc lại khoảng ${tokens} token (ước tính)`,
+  ],
+  [
+    /^Prompt cache cold in about (\d+) min \(estimated\)$/,
+    (n) => `Bộ nhớ đệm sẽ nguội sau khoảng ${n} phút (ước tính)`,
+  ],
   [/^(.+): (.+) in the last 30 minutes$/, (title, range) => `${title}: ${range} trong 30 phút qua`],
   [/^(\d+) people on the floor$/, (n) => `${n} người trên tầng`],
   [/^(\d+) times the clock$/, (n) => `${n} lần tốc độ đồng hồ`],

@@ -148,6 +148,18 @@ export const RULES: readonly Rule[] = [
   [/^(.+) is still starting\.$/, (name) => `${name} ยังเริ่มต้นอยู่`],
   [/^Starts in (.+)\.$/, (place) => `เริ่มใน ${place}`],
   [/^(\d+) more lines? in the session$/, (n) => `อีก ${n} บรรทัดใน session`],
+  [
+    /^Prompt cache still warm for about (\d+) min \(estimated\)$/,
+    (n) => `Prompt cache ยังอุ่นอีกประมาณ ${n} นาที (ประมาณ)`,
+  ],
+  [
+    /^Prompt cache gone cold: the next message re-reads about (.+) tokens \(estimated\)$/,
+    (tokens) => `Prompt cache เย็นแล้ว: ข้อความถัดไปจะอ่านใหม่ประมาณ ${tokens} token (ประมาณ)`,
+  ],
+  [
+    /^Prompt cache cold in about (\d+) min \(estimated\)$/,
+    (n) => `Prompt cache จะเย็นในอีกประมาณ ${n} นาที (ประมาณ)`,
+  ],
   [/^(.+): (.+) in the last 30 minutes$/, (title, range) => `${title}: ${range} ใน 30 นาทีที่ผ่านมา`],
   [/^(\d+) people on the floor$/, (n) => `${n} คนบนชั้น`],
   [/^(\d+) times the clock$/, (n) => `เร็วกว่านาฬิกา ${n} เท่า`],

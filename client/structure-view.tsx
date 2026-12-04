@@ -1,5 +1,5 @@
 import { TeamName } from "./team-name.js";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -36,6 +36,8 @@ import {
 import type { Post } from "../shared/contracts.js";
 import type { DutyRow } from "../shared/duties.js";
 import { PermissionActions } from "./permission-actions.js";
+import { CacheClockContext } from "./cache-clock-context.js";
+import { coldSoon } from "./cache-text.js";
 import { allPosts, type TeamNamer } from "./board-text.js";
 import { RoomBoard } from "./room-board.js";
 import { countsWithHome, homeShown, type SessionRow } from "./sessions-text.js";
@@ -169,6 +171,8 @@ function AgentRow({
   const pressOut = useCallback(() => setPressed(false), []);
   const lit = pressed || hovered;
   const title = agentTitle(agent);
+  // A session that waits on its owner says when its prompt cache is about to go cold.
+  const goingCold = coldSoon(agent, useContext(CacheClockContext), now);
   const tone = dotTone(agent);
   const state = home ? "At home" : stateLabel(agent);
   // Its card holds every team's: the team comes first on its line.
@@ -211,6 +215,7 @@ function AgentRow({
       </Pressable>
       {agent.permissions.length > 0 ? (
         <View style={child ? styles.rowChildPermissions : styles.rowPermissions}>
+          {goingCold === null ? null : <Text style={styles.cacheSoon}>{goingCold}</Text>}
           {agent.permissions.map((permission) => (
             <PermissionActions
               key={permission.id}

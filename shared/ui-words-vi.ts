@@ -311,6 +311,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Agents: "Agent",
   Answer: "Trả lời",
   "Answer in the session": "Trả lời trong phiên",
+  "Prompt cache gone cold (estimated)": "Bộ nhớ đệm đã nguội (ước tính)",
   Auto: "Tự động",
   "Auto picks for this device and steps down when frames come late. Low draws no shadows, at 30 frames a second.":
     "Tự động chọn theo thiết bị này và hạ mức khi khung hình bị trễ. Thấp không vẽ bóng, ở 30 khung hình mỗi giây.",

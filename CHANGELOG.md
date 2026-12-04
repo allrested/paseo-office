@@ -19,6 +19,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - In the List view on a phone an **empty lobby goes below the teams**: a lobby with no agent and
   no unfinished to-do was the first card, and the agents that wait on you began half a screen
   down.
+- **A session says how long a reply stays cheap**, as my-office's drawer does: "Prompt cache
+  still warm for about 42 min (estimated)" over its composer, then "Prompt cache gone cold: the
+  next message re-reads about 120k tokens (estimated)". In the List, a session that waits on you
+  says "Prompt cache cold in about 4 min (estimated)" in the cache's last minutes. It is the
+  estimate the 3D floor's cup already draws, and follows the same setting; Paseo reports no
+  cache. Nothing is sent while the office is closed.
 - **A plan is answered where it is listed.** A row of the List and the agent's card show a
   plan's first five lines with the request's own answers, Implement and Dismiss for Claude Code,
   where they had only the way to the session. The session still has the whole plan and the line

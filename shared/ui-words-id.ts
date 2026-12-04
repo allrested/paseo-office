@@ -311,6 +311,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Agents: "Agen",
   Answer: "Jawab",
   "Answer in the session": "Jawab di sesi",
+  "Prompt cache gone cold (estimated)": "Cache prompt sudah kedaluwarsa (perkiraan)",
   Auto: "Otomatis",
   "Auto picks for this device and steps down when frames come late. Low draws no shadows, at 30 frames a second.":
     "Otomatis memilih untuk perangkat ini dan menurunkan kualitas saat frame terlambat. Rendah tidak menggambar bayangan, pada 30 frame per detik.",

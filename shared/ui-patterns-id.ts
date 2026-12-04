@@ -156,6 +156,19 @@ export const RULES: readonly Rule[] = [
   [/^Starts in (.+)\.$/, (place) => `Mulai di ${place}.`],
   [/^(\d+) more lines? in the session$/, (n) => `${n} baris lagi di sesi`],
   [
+    /^Prompt cache still warm for about (\d+) min \(estimated\)$/,
+    (n) => `Cache prompt masih aktif selama sekitar ${n} menit (perkiraan)`,
+  ],
+  [
+    /^Prompt cache gone cold: the next message re-reads about (.+) tokens \(estimated\)$/,
+    (tokens) =>
+      `Cache prompt sudah kedaluwarsa: pesan berikutnya membaca ulang sekitar ${tokens} token (perkiraan)`,
+  ],
+  [
+    /^Prompt cache cold in about (\d+) min \(estimated\)$/,
+    (n) => `Cache prompt kedaluwarsa sekitar ${n} menit lagi (perkiraan)`,
+  ],
+  [
     /^(.+): (.+) in the last 30 minutes$/,
     (title, range) => `${title}: ${range} dalam 30 menit terakhir`,
   ],
