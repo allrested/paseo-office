@@ -16,10 +16,17 @@ export const settingsLayout = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   /** A dialog's body that holds the sections: they fill it and scroll inside it. */
   body: { flex: 1, minHeight: 0, padding: 0, gap: 0 },
-  /** A phone's tab: the icon over its name, so all four read alike at any width. */
+  /**
+   * A phone's tab: the icon over its name. Each is as wide as its name and takes an equal share
+   * of what is left: four equal tabs gave "Appearance" 78 px of the 81 it needs at 390 px.
+   */
   tabStacked: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
     minWidth: 0,
+    // Said outright: the button's own style is a row, and a row cut the long names shorter still.
+    flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
