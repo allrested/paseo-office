@@ -1,5 +1,14 @@
 import { AppearanceEditor } from "./agent-appearance.js";
-import { useCallback, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import {
   View,
   type LayoutChangeEvent,
@@ -29,6 +38,8 @@ import {
   type ReplyImages,
 } from "./reply-send.js";
 import { AskCard } from "./ask-card.js";
+import { CacheClockContext } from "./cache-clock-context.js";
+import { cacheLine } from "./cache-text.js";
 import { CommandList, SessionOptions } from "./session-extras-view.js";
 import { UndoTurn } from "./undo-turn.js";
 import {
@@ -243,6 +254,29 @@ function Rows({ conversation, steps, name, appearance, uiCards, styles }: RowsPr
         styles={styles}
       />
     </>
+  );
+}
+
+/**
+ * What the session says of its prompt cache over its composer, read again each minute: how long
+ * a reply stays cheap, or what the next message reads again. Nothing with the host's setting off
+ * and for an agent at work.
+ */
+function CacheNote({ agent, styles }: { agent: OfficeAgent; styles: OfficeStyles }) {
+  const cacheClock = useContext(CacheClockContext);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (cacheClock === "off") return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [cacheClock]);
+  const line = cacheLine(agent, cacheClock, now);
+  if (line === null) return null;
+  return (
+    <View style={styles.sessions.cacheRail}>
+      <Text style={line.soon ? styles.cacheSoon : styles.cacheNote}>{line.text}</Text>
+    </View>
   );
 }
 
@@ -489,6 +523,7 @@ export function SessionPanel({
           {!nativeDialog && agent.permissions.length > 0 ? (
             <View style={styles.sessions.deskAsks}>{requests}</View>
           ) : null}
+          <CacheNote agent={agent} styles={styles} />
           <Composer
             focused={focused}
             setFocused={setFocused}

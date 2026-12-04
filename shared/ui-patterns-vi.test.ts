@@ -3,6 +3,18 @@ import { translatePattern } from "./ui-patterns-vi.js";
 
 test("lines built from data keep their data and take Vietnamese words", () => {
   const lines: [string, string][] = [
+    [
+      "Prompt cache still warm for about 42 min (estimated)",
+      "Bộ nhớ đệm còn ấm khoảng 42 phút (ước tính)",
+    ],
+    [
+      "Prompt cache gone cold: the next message re-reads about 120k tokens (estimated)",
+      "Bộ nhớ đệm đã nguội: nhắn tiếp sẽ đọc lại khoảng 120k token (ước tính)",
+    ],
+    [
+      "Prompt cache cold in about 4 min (estimated)",
+      "Bộ nhớ đệm sẽ nguội sau khoảng 4 phút (ước tính)",
+    ],
     ["2 more lines in the session", "Còn 2 dòng trong phiên"],
     ["1 more line in the session", "Còn 1 dòng trong phiên"],
     ["Starts in Shop / checkout.", "Bắt đầu trong Shop / checkout."],

@@ -1499,7 +1499,15 @@ moments of a turn may already be in its before tree, and is then not undone.
 - **The cache clock.** On the 3D floor a resting desk has a cup that steams while the session's
   prompt cache is taken to be warm, and stands cold after. Paseo does not report the cache, so
   it is an estimate from the end of the last turn: an hour by default, five minutes or no cup in
-  Settings.
+  Settings. The same estimate is said in words, as my-office's drawer says it
+  (`client/cache-text.ts`). A session that rests, is at home or waits on you has a line over its
+  composer: "Prompt cache still warm for about 42 min (estimated)", then "Prompt cache gone cold:
+  the next message re-reads about 120k tokens (estimated)", without the size where the provider
+  reports no context. A session that waits on you counts from when it asked, and in the List its
+  row says "Prompt cache cold in about 4 min (estimated)" in the cache's last five minutes (the
+  last minute of a five-minute cache): an answer then is cheaper than one a little later. With
+  the setting on "No cup" nothing is said. The office tells nobody of it while it is closed: no
+  webhook or Telegram message.
 - **Accounts.** The Host card's plan limits are per provider. Switching accounts is the
   `account-switcher` plugin's; the office handles no sign-in.
 

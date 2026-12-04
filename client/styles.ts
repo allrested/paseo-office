@@ -261,6 +261,9 @@ export interface OfficeStyles {
   permissionRisk: TextStyle;
   /** What "Always allow" would save. */
   permissionNote: TextStyle;
+  /** What a session says of its prompt cache; in the warning colour in its last minutes. */
+  cacheNote: TextStyle;
+  cacheSoon: TextStyle;
   actions: ViewStyle;
   dot: Record<DotTone, ViewStyle>;
   /** Holds a button and the error under it. */
@@ -1255,6 +1258,8 @@ export function useOfficeStyles(
       planLine: { ...small, color: colors.foreground },
       permissionRisk: { ...small, color: colors.statusDanger },
       permissionNote: { ...small, color: colors.foregroundMuted },
+      cacheNote: { ...small, color: colors.foregroundMuted },
+      cacheSoon: { ...small, color: colors.statusWarning },
       actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
       dot: {
         // Not the accent: on the default dark theme that is 2.8:1 against a card, dimmer than idle.

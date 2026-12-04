@@ -3,6 +3,15 @@ import { translatePattern } from "./ui-patterns-th.js";
 
 test("lines built from data keep their data and take Thai words", () => {
   const lines: [string, string][] = [
+    [
+      "Prompt cache still warm for about 42 min (estimated)",
+      "Prompt cache ยังอุ่นอีกประมาณ 42 นาที (ประมาณ)",
+    ],
+    [
+      "Prompt cache gone cold: the next message re-reads about 120k tokens (estimated)",
+      "Prompt cache เย็นแล้ว: ข้อความถัดไปจะอ่านใหม่ประมาณ 120k token (ประมาณ)",
+    ],
+    ["Prompt cache cold in about 4 min (estimated)", "Prompt cache จะเย็นในอีกประมาณ 4 นาที (ประมาณ)"],
     ["2 more lines in the session", "อีก 2 บรรทัดใน session"],
     ["1 more line in the session", "อีก 1 บรรทัดใน session"],
     ["Starts in Shop / checkout.", "เริ่มใน Shop / checkout"],
