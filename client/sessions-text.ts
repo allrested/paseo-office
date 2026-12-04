@@ -85,6 +85,39 @@ export interface GroupedSession extends SessionRow {
   parentTitle: string | null;
 }
 
+/**
+ * The sessions at home, the one whose turn ended last first, each with its team's room (the
+ * lobby for one whose room is gone). They are in no room's rows.
+ */
+export function homeSessions(model: OfficeModel): SessionRow[] {
+  const lobby = model.rooms.find((room) => room.lobby);
+  const home: SessionRow[] = [];
+  for (const agent of model.home.values()) {
+    const roomId = model.roomOfAgent.get(agent.id);
+    const room = model.rooms.find((candidate) => candidate.id === roomId) ?? lobby;
+    if (room === undefined) continue;
+    home.push({ row: { agent, depth: 0, activity: null, step: null, waitingOn: 0 }, room });
+  }
+  return home.sort((left, right) => changedAt(right.row) - changedAt(left.row));
+}
+
+/** Those at home a tab and a search show: they rest, so All and Resting list them. */
+export function homeShown(home: readonly SessionRow[], tab: ListTab, query: string): SessionRow[] {
+  if (tab !== "all" && tab !== "resting") return [];
+  return home.filter(({ row, room }) => matchesQuery(row, room, query));
+}
+
+/**
+ * The tabs' counts with those at home, who are sessions too and rest. The Sessions panel and the
+ * List view both count with this, so the two say the same numbers.
+ */
+export function countsWithHome(
+  seated: Record<ListTab, number>,
+  home: number,
+): Record<ListTab, number> {
+  return { ...seated, all: seated.all + home, resting: seated.resting + home };
+}
+
 /** Keep approvals ahead of other work even when a sub-agent's parent has a different status. */
 export function sessionSections(model: OfficeModel, tab: ListTab, query: string) {
   const sections: Record<SessionGroup, GroupedSession[]> = {
@@ -105,19 +138,8 @@ export function sessionSections(model: OfficeModel, tab: ListTab, query: string)
     sections[group].push({ ...entry, level, parentTitle });
     levels.set(entry.row.agent.id, { group, level });
   }
-  // Those at home are in no room's rows. They rest, so All and Resting list them, the one that
-  // left last first.
-  if (tab === "all" || tab === "resting") {
-    const lobby = model.rooms.find((room) => room.lobby);
-    for (const agent of model.home.values()) {
-      const roomId = model.roomOfAgent.get(agent.id);
-      const room = model.rooms.find((candidate) => candidate.id === roomId) ?? lobby;
-      if (room === undefined) continue;
-      const row: OfficeRow = { agent, depth: 0, activity: null, step: null, waitingOn: 0 };
-      if (!matchesQuery(row, room, query)) continue;
-      sections.home.push({ row, room, level: 0, parentTitle: null });
-    }
-    sections.home.sort((left, right) => changedAt(right.row) - changedAt(left.row));
+  for (const entry of homeShown(homeSessions(model), tab, query)) {
+    sections.home.push({ ...entry, level: 0, parentTitle: null });
   }
   return sections;
 }

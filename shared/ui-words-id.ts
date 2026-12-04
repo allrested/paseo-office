@@ -455,6 +455,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Fewer lines": "Lebih sedikit baris",
   "At home · a task or a reply brings it back":
     "Di rumah · tugas atau balasan memanggilnya kembali",
+  "A task or a reply brings one back": "Tugas atau balasan memanggilnya kembali",
   "Attach image": "Lampirkan gambar",
   "Automatic gender": "Gender otomatis",
   "Automatic pickup resumes when you turn on Wake agents.":

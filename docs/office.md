@@ -88,7 +88,11 @@ Paseo closes the runtime of a session that has been idle for a while. The sessio
 unarchived, and its next prompt starts it again: the office takes such an agent to be at home. It
 has no desk on either floor and is in no room's rows, so the boards, the stand-up and the Janitor
 leave it alone; the Sessions list keeps it, in an **At home** section under Resting,
-and counts it in All and Resting. Selecting it opens its conversation, and a reply brings it back.
+and counts it in All and Resting. The List view keeps it too, in an **At home** card after the
+rooms, and counts it the same way (`countsWithHome` in `client/sessions-text.ts`), so the two
+lists say the same numbers. The card names each one's team and how long ago its last turn ended,
+shows the five that ended last, and lists the rest behind Show all. Selecting one opens its
+conversation, and a reply brings it back.
 
 A task brings it back too. The lobby's to-dos and the duties with instructions go to the idle
 agents first; when none is free, the agents at home are next, the one that left last first, so a
@@ -272,7 +276,10 @@ off wherever the screen is touch.
 
 The list's bar filters the room cards by tab (All, Needs you, Working, Resting) and by a search
 that `/` focuses on the web. Each row adds its context, its turn's clock or how long it has
-rested, and its cost (`client/list-text.ts`).
+rested, and its cost (`client/list-text.ts`). The lobby's card comes first, or the workspace
+tab's own room and then the lobby. On a phone a lobby with no agent and no unfinished to-do goes
+after the other rooms, so the first screen holds the agents; it keeps its place once it holds
+either. The sessions at home have the last card (see Agents at home).
 
 In browsers that support fullscreen, the Full screen button beside the view switch expands the
 office. Wide screens show Sessions on the left, the floor in the center, and Activity or an open conversation on the right. **Team chat** opens a floating messenger over the floor. Select an agent to read the conversation, reply, or answer a

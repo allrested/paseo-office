@@ -9,6 +9,7 @@ import {
   costText,
   filterRooms,
   matchesQuery,
+  quietLobbyLast,
   rowLabel,
   secondLine,
   tabCounts,
@@ -251,6 +252,25 @@ test("a resting agent's ago", () => {
   ]);
   // A host clock ahead of this device's is still "now".
   expect(timeText(r, AT - 5_000)).toBe("now");
+  // One at home says how long ago its last turn ended, as it did while it rested.
+  const gone = row({ status: "closed", idleSince: "2026-11-17T09:00:00Z" });
+  expect(timeText(gone, AT + 72e5)).toBe("2h ago");
+  expect(timeText(row({ status: "closed" }), AT)).toBeNull();
+});
+
+test("on a phone a lobby with nothing in it goes after the other rooms", () => {
+  const post = (state: "open" | "done") =>
+    ({ id: state, kind: "task", state }) as OfficeRoom["todos"][number];
+  const shop = room({ rows: [row()] });
+  const blog = room({ id: "w2", name: "blog", rows: [] });
+  const ids = (rooms: OfficeRoom[]) => quietLobbyLast(rooms).map((each) => each.id);
+  expect(ids([lobby(), shop, blog])).toEqual(["w1", "w2", "lobby"]);
+  // Finished to-dos are nothing to read.
+  expect(ids([{ ...lobby(), todos: [post("done")] }, shop])).toEqual(["w1", "lobby"]);
+  // An agent or an unfinished to-do keeps it where it was, and no other room moves.
+  expect(ids([lobby([row()]), shop, blog])).toEqual(["lobby", "w1", "w2"]);
+  expect(ids([{ ...lobby(), todos: [post("open")] }, shop])).toEqual(["lobby", "w1"]);
+  expect(ids([shop, lobby(), blog])).toEqual(["w1", "w2", "lobby"]);
 });
 
 test("no time while it needs you, starts or has stopped", () => {

@@ -11,6 +11,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   party. The host counts from this version on, while an office is open or Keep watching is on, in
   `office/trophies.json`; old transcripts are not read, and quick tool calls between two reads
   count as one. The cabinet stood empty before.
+- The **List view shows the sessions at home**, in an At home card after the rooms, and counts
+  them under All and Resting as the Sessions panel does. It left them out, so one screen said
+  "All 6" over the list and "All sessions · 10" in the panel. A press on one opens its session,
+  where a reply brings it back. The Sessions panel's rows at home now say how long ago their
+  last turn ended.
+- In the List view on a phone an **empty lobby goes below the teams**: a lobby with no agent and
+  no unfinished to-do was the first card, and the agents that wait on you began half a screen
+  down.
 - On a phone or a tablet a **room's card stays open** until it is closed. It faded five seconds
   after the last touch, as it does once a mouse leaves it, and a long card went while it was
   being read: a finger cannot hover to keep it.

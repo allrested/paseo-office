@@ -100,6 +100,7 @@ import type { ChatDraft, ColumnPanelProps, NewAgentDraft, OfficeLink } from "./o
 import type { SidebarLauncher } from "./sidebar-launcher.js";
 import { SessionsPanel } from "./sessions-panel.js";
 import { PixelOffice } from "./pixel/pixel-office.js";
+import { homeSessions } from "./sessions-text.js";
 import { StructureView } from "./structure-view.js";
 import { SESSION_RAIL_MIN, useOfficeStyles, type OfficeStyles } from "./styles.js";
 import { useAgentActions, type AgentActions } from "./use-agent-actions.js";
@@ -783,6 +784,8 @@ function SurfaceBody({
   street,
 }: SurfaceBodyProps) {
   const plan = useFloorPlan();
+  // The List's last card: the sessions with no desk.
+  const home = useMemo(() => homeSessions(model), [model]);
   if (office.subscription.status === "error") {
     const { message } = office.subscription.error;
     return (
@@ -864,6 +867,7 @@ function SurfaceBody({
   return (
     <StructureView
       rooms={rooms}
+      home={home}
       styles={styles}
       compact={compact}
       actions={actions}

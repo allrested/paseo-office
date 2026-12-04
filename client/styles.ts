@@ -215,6 +215,8 @@ export interface OfficeStyles {
   cardHeader: ViewStyle;
   cardTitle: TextStyle;
   cardSubtitle: TextStyle;
+  /** Under a card's rows: a small text button, as far in as the rows' text. */
+  cardFoot: ViewStyle;
   empty: TextStyle;
   /** The hairline above a top-level agent. A child has none, so it reads as part of its parent. */
   rowDivider: ViewStyle;
@@ -1158,6 +1160,12 @@ export function useOfficeStyles(
       cardHeader: { paddingVertical: 12, paddingHorizontal: pad, gap: 2 },
       cardTitle: { ...base, color: colors.foreground, fontWeight: "500" },
       cardSubtitle: { ...small, color: colors.foregroundMuted },
+      cardFoot: {
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+        paddingHorizontal: pad - 4,
+        paddingVertical: 4,
+      },
       empty: { ...base, color: colors.foregroundMuted, paddingHorizontal: pad, paddingBottom: 12 },
       rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
       // A child row has 8 px under it and a top-level row 12.
