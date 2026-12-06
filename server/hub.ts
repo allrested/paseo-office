@@ -1,4 +1,5 @@
 import type {
+  AgentFacts,
   AutoStartState,
   ChatChange,
   ChatSnapshot,
@@ -25,6 +26,7 @@ import { settleResets } from "./directory.js";
 import type { DirectoryView } from "../shared/paseo-directory.js";
 import { errorMessage } from "./errors.js";
 import type { Timers } from "./timers.js";
+import { ASKED_KEY, FACTS_KEY, askedText, rosterText } from "../shared/agent-facts.js";
 import { NO_ROSTER, ROSTER_MEMBER_KEY, type Roster, type RosterMark } from "../shared/roster.js";
 import { byChance, planRoster, rosterNames } from "./roster.js";
 import { NEXT_KEY, NUMBER_KEY, officeNames, planNumbers } from "./subagent-names.js";
@@ -40,6 +42,12 @@ export interface HubSubscriber {
   push(event: OfficeEvent): Promise<void>;
   signal: AbortSignal;
 }
+
+/** What the office stores on an agent, by key; null takes a key off. */
+export type AgentMetadataPatch = Record<
+  string,
+  string | number | Pick<AgentFacts, "name" | "team"> | Record<string, number> | null
+>;
 
 export interface HubPorts {
   /**
@@ -64,8 +72,11 @@ export interface HubPorts {
   ): () => void;
   timers: Timers;
   log(message: string): void;
-  /** Stores data on an agent; the office keeps its sub-agent numbers there. */
-  setAgentMetadata?(agentId: string, patch: Record<string, string | number>): Promise<void>;
+  /**
+   * Stores data on an agent, a key removed by null: the office keeps its sub-agent numbers and
+   * roster marks there, and what it says of the agent to an office on another host.
+   */
+  setAgentMetadata?(agentId: string, patch: AgentMetadataPatch): Promise<void>;
   /** The chance a teammate is picked by, a number in [0, 1); Math.random when absent. */
   random?(): number;
   /** Whether this host's office can stop a running turn; the snapshot then says so. */
@@ -164,7 +175,7 @@ export function createHub(ports: HubPorts): Hub {
   // The directory's own view, and the context each reset agent had; see settleResets.
   let reported = EMPTY_VIEW;
   let resets: ReadonlyMap<string, number> = new Map();
-  const asked = createAskedTimes();
+  const requests = createAskedTimes();
   let sentAgents = "";
   let sentWorkspaces = "";
   let activity: ActivityLines = {};
@@ -369,7 +380,8 @@ export function createHub(ports: HubPorts): Hub {
 
   /**
    * The agents under their office names, each with the roster team its teammate is of. A team
-   * name typed on the workspace stays the team of everyone in it.
+   * name typed on the workspace stays the team of everyone in it. The facts stored on an agent
+   * are left behind: they are for an office elsewhere (see writeFacts).
    */
   function named(source: DirectoryView, agents: readonly OfficeAgent[]): OfficeAgent[] {
     const given = rosterNames(roster, source.agents);
@@ -379,16 +391,87 @@ export function createHub(ports: HubPorts): Hub {
         .filter((workspace) => workspace.workspaceName !== undefined)
         .map((workspace) => workspace.id),
     );
-    return agents.map((agent) => {
+    return agents.map(({ facts: _stored, ...agent }) => {
       const name = names.get(agent.id);
       const team = typed.has(agent.workspaceId ?? "") ? undefined : given.teams.get(agent.id);
-      if (name === undefined && team === undefined) return agent;
       return {
         ...agent,
         ...(name === undefined ? {} : { name }),
         ...(team === undefined ? {} : { team }),
       };
     });
+  }
+
+  // What was sent to be stored on an agent and is not yet reported back, and what the host
+  // refused, as text by agent and key. Neither is sent again: the first until the directory
+  // reports it stored, the second until there is something else to say or the directory is
+  // opened again.
+  const sentFacts = new Map<string, string>();
+  const refusedFacts = new Map<string, string>();
+
+  /**
+   * Stores `value` on an agent under `key`, unless `stored` (what the directory reports there,
+   * null when nobody knows) says it is there already. `said` is the value as text; "" takes the
+   * key off.
+   */
+  function store(
+    agentId: string,
+    key: string,
+    value: AgentMetadataPatch[string],
+    said: string,
+    stored: string | null,
+  ): void {
+    const write = ports.setAgentMetadata;
+    if (write === undefined) return;
+    const slot = `${agentId} ${key}`;
+    if (said === stored) {
+      sentFacts.delete(slot);
+      return;
+    }
+    if (sentFacts.get(slot) === said || refusedFacts.get(slot) === said) return;
+    sentFacts.set(slot, said);
+    refusedFacts.delete(slot);
+    void write(agentId, { [key]: said === "" ? null : value }).catch((error: unknown) => {
+      // Something later for the same key may be out already: that stands.
+      if (sentFacts.get(slot) === said) {
+        sentFacts.delete(slot);
+        refusedFacts.set(slot, said);
+      }
+      ports.log(`[office] agent facts failed: ${errorMessage(error)}`);
+    });
+  }
+
+  /**
+   * Stores on each agent what this office says of it, for an office on another host, which
+   * cannot ask this one (shared/agent-facts.ts): the roster's name and team for it, and when
+   * each of its pending requests was asked. Written only where it differs from what the
+   * directory reports stored, so an answered request's time is taken off here too.
+   *
+   * A write moves the agent's last change on the host (seen on Paseo 0.19). That is the time an
+   * agent at rest rests from, and the time a wait counts from when nobody heard its request
+   * asked, so neither agent is written to: its facts follow when it works again.
+   */
+  function writeFacts(source: DirectoryView, shown: readonly OfficeAgent[]): void {
+    if (ports.setAgentMetadata === undefined) return;
+    const { members } = rosterNames(roster, source.agents);
+    const teams = new Map(shown.map((agent) => [agent.id, agent.team]));
+    for (const agent of source.agents) {
+      const asked = requests.pending(agent);
+      const untimed = agent.permissions.length > 0 && Object.keys(asked).length === 0;
+      if (agent.status === "idle" || untimed) continue;
+      const name = members.get(agent.id);
+      const team = teams.get(agent.id);
+      const given = {
+        ...(name === undefined ? {} : { name }),
+        ...(team === undefined ? {} : { team }),
+      };
+      store(agent.id, FACTS_KEY, given, rosterText(given), rosterText(agent.facts));
+      store(agent.id, ASKED_KEY, asked, askedText(asked), askedText(agent.facts?.asked));
+    }
+    const listed = new Set(source.agents.map((agent) => agent.id));
+    for (const slots of [sentFacts, refusedFacts]) {
+      for (const slot of slots.keys()) if (!listed.has(slot.split(" ", 1)[0]!)) slots.delete(slot);
+    }
   }
 
   function activityEvent(): OfficeEvent {
@@ -423,10 +506,11 @@ export function createHub(ports: HubPorts): Hub {
     const settled = settleResets(next.agents, resets);
     resets = settled.resets;
     view = {
-      agents: named(next, asked.settle(resets.size === 0 ? next.agents : settled.agents)),
+      agents: named(next, requests.settle(resets.size === 0 ? next.agents : settled.agents)),
       workspaces: next.workspaces,
       folders: next.folders,
     };
+    writeFacts(next, view.agents);
     tell(view);
     // Until the start finished, the first snapshot carries the view.
     if (stopDirectory === null || cancelFlush !== null) return;
@@ -473,6 +557,7 @@ export function createHub(ports: HubPorts): Hub {
     generation += 1;
     const mine = generation;
     failedRoster.clear();
+    refusedFacts.clear();
     const stop = await ports.openDirectory(onDirectory, () => onDirectoryEnd(mine));
     if (!wanted() || mine !== generation) {
       view = EMPTY_VIEW;
@@ -727,7 +812,7 @@ export function createHub(ports: HubPorts): Hub {
       }
       return {
         ...snapshot(),
-        agents: named(latest, asked.settle(latest.agents)),
+        agents: named(latest, requests.settle(latest.agents)),
         workspaces: [...latest.workspaces],
       };
     },
@@ -745,9 +830,16 @@ export function createHub(ports: HubPorts): Hub {
       onDirectory(reported);
     },
     permissionAsked(agentId, requestId, at) {
-      asked.heard(agentId, requestId, at);
+      requests.heard(agentId, requestId, at);
       // The directory may have told of the request already, and tells nothing more while it waits.
-      if (stopDirectory !== null) onDirectory(reported);
+      if (stopDirectory !== null) {
+        onDirectory(reported);
+        return;
+      }
+      // With no directory open nobody says which requests still wait, and another host's floor
+      // counts this wait all the same: every time kept for the agent is stored at once.
+      const kept = requests.kept(agentId);
+      store(agentId, ASKED_KEY, kept, askedText(kept), null);
     },
     async stop() {
       resets = new Map();

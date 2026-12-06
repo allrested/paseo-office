@@ -152,16 +152,26 @@ export const OTHER_FLOOR_NOTE =
   "and reply to them. Boards, team chat and host readings belong to each host's own office.";
 
 /**
- * Another host's floor as the office's state: its agents and workspaces, under the names the
- * office gives a sub-agent, and nothing of what this host's server keeps.
+ * Another host's floor as the office's state: its agents and workspaces, and nothing of what
+ * this host's server keeps. An agent goes by the name that host's roster gives it and is of its
+ * roster team, where that host's office stored them on the agent (`facts`); a sub-agent goes by
+ * the name the office gives one.
  */
 export function floorSnapshot(view: DirectoryView): OfficeSnapshot {
-  const names = officeNames(view.agents);
+  const given = new Map<string, string>();
+  for (const agent of view.agents) {
+    if (agent.facts?.name !== undefined) given.set(agent.id, agent.facts.name);
+  }
+  const names = officeNames(view.agents, given);
   return {
     ...EMPTY_OFFICE,
-    agents: view.agents.map((agent) => {
+    agents: view.agents.map(({ facts, ...agent }) => {
       const name = names.get(agent.id);
-      return name === undefined ? agent : { ...agent, name };
+      return {
+        ...agent,
+        ...(name === undefined ? {} : { name }),
+        ...(facts?.team === undefined ? {} : { team: facts.team }),
+      };
     }),
     workspaces: [...view.workspaces],
   };

@@ -4,6 +4,7 @@ import {
   type OfficeAgent,
   type OfficeWorkspace,
 } from "../shared/contracts.js";
+import { ASKED_KEY, FACTS_KEY } from "../shared/agent-facts.js";
 import { ROSTER_MEMBER_KEY, ROSTER_TEAM_KEY } from "../shared/roster.js";
 import {
   agentsFromSnapshot,
@@ -678,4 +679,38 @@ test("a workspace carries when it was made, and no team mark of 0.2.13", () => {
   expect(made?.name).toBe("main");
   expect(made).not.toHaveProperty("workspaceName");
   expect(projectWorkspace(workspaceInput({ createdAt: null }))).not.toHaveProperty("createdAt");
+});
+
+test("the facts a host's office stored on an agent are read with it, and time its wait", () => {
+  const asked = Date.parse("2026-11-19T13:58:00Z");
+  const input = agentInput({
+    status: "running",
+    pendingPermissions: [{ id: "p", name: "Bash", kind: "tool" }],
+    updatedAt: "2026-11-19T14:00:05Z",
+    metadata: { [FACTS_KEY]: { name: "Ada", team: "Platform" }, [ASKED_KEY]: { p: asked } },
+  });
+  const agent = projectAgent(input);
+  expect(agent?.facts).toEqual({ name: "Ada", team: "Platform", asked: { p: asked } });
+  // The request's own moment, not the agent's last change; and before the host's flag, as the
+  // office's own count is on its own floor.
+  expect(agent?.permissionSince).toBe("2026-11-19T13:58:00.000Z");
+  const flagged = {
+    ...input,
+    attentionReason: "permission",
+    attentionTimestamp: "2026-11-19T14:00:00Z",
+  };
+  expect(projectAgent(flagged)?.permissionSince).toBe("2026-11-19T13:58:00.000Z");
+  // A time for a request that waits no more says nothing of this one: the host's word stands.
+  const other = { ...input, metadata: { [ASKED_KEY]: { answered: asked } } };
+  expect(projectAgent(other)?.permissionSince).toBe("2026-11-19T14:00:05Z");
+  // No request, no wait, whatever is stored.
+  expect(projectAgent({ ...input, pendingPermissions: [] })?.permissionSince).toBeUndefined();
+});
+
+test("what is stored under the facts' keys and is no fact is not read", () => {
+  const read = (metadata: Record<string, unknown>) => projectAgent(agentInput({ metadata }))?.facts;
+  expect(read({ [FACTS_KEY]: "Ada" })).toBeUndefined();
+  expect(read({ [FACTS_KEY]: { name: 7 } })).toBeUndefined();
+  expect(read({ [ASKED_KEY]: { r1: "soon" } })).toBeUndefined();
+  expect("facts" in (projectAgent(agentInput({})) ?? {})).toBe(false);
 });

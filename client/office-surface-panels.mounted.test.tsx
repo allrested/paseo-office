@@ -379,7 +379,7 @@ test("the page has no settings: no switch and no field", async () => {
 
 /** A host that lists one agent in one workspace, and counts the lists it was asked for. */
 function hostWith(
-  agent: { id: string; title: string; status?: string },
+  agent: { id: string; title: string; status?: string; metadata?: Record<string, unknown> },
   pendingPermissions: unknown[] = [],
   /** The newest items of its agent's timeline. */
   tail: unknown[] = [],
@@ -527,6 +527,31 @@ test("another host's floor says what its running agents are at, read from that h
   await press("Floor 1 · Host");
   await act(async () => undefined);
   expect(container.textContent).not.toContain("Running Bash");
+});
+
+test("another host's floor names an agent as that host's roster does, and counts its wait from the request", async () => {
+  compact = false;
+  // What that host's office stored on its agent: the roster's name, and when the request was asked.
+  const metadata = {
+    "office.facts": { name: "Lovelace", team: "Platform" },
+    "office.asked": { p1: Date.now() - 12 * 60_000 },
+  };
+  const other = hostWith({ id: "b1", title: "Grace", metadata }, [
+    { id: "p1", name: "Shell", kind: "tool" },
+  ]);
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+  ];
+  await mount();
+  await seeAda();
+  // Its button already says who waits there.
+  await press("Floor 2 · build-box, 1 needs you");
+  await act(async () => undefined);
+  expect(container.textContent).toContain("Lovelace");
+  expect(container.textContent).not.toContain("Grace");
+  expect(container.textContent).toContain("Waiting 12m");
 });
 
 test("docked, another host's floor shows no feed, no Team chat and no Activity icon", async () => {

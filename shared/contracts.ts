@@ -58,6 +58,18 @@ export const AgentContextSchema = z.object({
 });
 export type AgentContext = z.output<typeof AgentContextSchema>;
 
+/**
+ * What a host's office says of an agent on the agent itself (shared/agent-facts.ts), for an
+ * office on another host: the roster's name and team for it, and when each of its pending
+ * requests was asked, in ms by request id.
+ */
+export const AgentFactsSchema = z.object({
+  name: z.string().optional(),
+  team: z.string().optional(),
+  asked: z.record(z.string(), z.number()).optional(),
+});
+export type AgentFacts = z.output<typeof AgentFactsSchema>;
+
 export const OfficeAgentSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
@@ -96,6 +108,12 @@ export const OfficeAgentSchema = z.object({
   costUsd: z.number().nonnegative().optional(),
   /** When the agent was last prompted; on a running or starting agent only. */
   promptedAt: z.string().optional(),
+  /**
+   * The facts stored on the agent, as the directory read them. The host's own office compares
+   * them with what it knows and takes them off before it sends its floor; another host's floor
+   * takes its roster names from them.
+   */
+  facts: AgentFactsSchema.optional(),
 });
 export type OfficeAgent = z.output<typeof OfficeAgentSchema>;
 

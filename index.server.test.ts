@@ -2641,6 +2641,22 @@ test("a request heard at the permission hook times its row from then, whatever c
 /** The request `r1` of `askingAgent`, as the permission hook hears it. */
 const ASKED_R1 = { id: "r1", provider: "claude", kind: "tool", name: "Bash" };
 
+test("the moment a request was heard is stored on its agent, with no office open on this host", async () => {
+  const { recorded, clock, context, directory, stop } = setup(async () => ON);
+  const asked = clock.now();
+  directory.agents.push(askingAgent("a1", "Acme billing", asked));
+  await settle();
+  expect(directory.agentMetadata).toBeUndefined();
+  // An office on another host may be the only one looking at this agent: it reads the time there.
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  await settle();
+  expect(directory.agentMetadata).toEqual({ a1: { "office.asked": { r1: asked } } });
+  await stop();
+});
+
 test("a request nobody answered for a minute is posted to the webhook as a warning, with no office open", async () => {
   const fetchFn = vi.fn(async () => new Response("ok"));
   const values = {

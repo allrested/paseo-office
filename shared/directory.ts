@@ -12,6 +12,7 @@ import {
   type WorkspaceScript,
   type WorkspaceTicket,
 } from "./contracts.js";
+import { askedSince, storedFacts } from "./agent-facts.js";
 import { ROSTER_MEMBER_KEY, storedRosterMark } from "./roster.js";
 import { APPEARANCE_KEY, AppearanceSchema } from "./appearance.js";
 import { storedTeamName } from "./team-name.js";
@@ -270,7 +271,8 @@ function stateTimes(
     // Paseo (0.16 to 0.19) broadcasts a request and flags no attention for it, so the agent's
     // last change stands in: the request itself, or the step just before it. A change made
     // while it waits (a new title, a label) moves that time later. The host's office puts the
-    // moment it heard the request in its place (server/asked-times.ts).
+    // moment it heard the request in its place (server/asked-times.ts), and stores it on the
+    // agent for an office elsewhere (projectAgent reads it).
     const flagged = agent.attentionReason === "permission" ? agent.attentionTimestamp : null;
     const since = flagged || agent.updatedAt;
     if (since) times.permissionSince = since;
@@ -290,6 +292,20 @@ function rosterField(value: unknown): { roster?: string | number } {
  */
 function leftForGood(status: AgentStatus, parent: string): boolean {
   return status === "closed" && parent !== "";
+}
+
+/**
+ * What the host's office stored on the agent, as fields to spread, with the wait's own start
+ * where it is stored: the moment the office heard the request asked, in place of the host's.
+ */
+function factsFields(agent: DirectoryAgentInput): Pick<OfficeAgent, "facts" | "permissionSince"> {
+  const facts = storedFacts(agent.metadata);
+  if (facts === undefined) return {};
+  const asked = askedSince(
+    facts,
+    agent.pendingPermissions.map((request) => request.id),
+  );
+  return asked === undefined ? { facts } : { facts, permissionSince: asked };
 }
 
 /** The office's view of an agent, or null when the office does not show it. */
@@ -325,6 +341,7 @@ export function projectAgent(agent: DirectoryAgentInput): OfficeAgent | null {
     }),
     createdAt: agent.createdAt,
     ...stateTimes(agent, status.data),
+    ...factsFields(agent),
     ...(appearance.success ? { appearance: appearance.data } : {}),
     ...(context === undefined ? {} : { context }),
     ...(number === undefined ? {} : { number }),
