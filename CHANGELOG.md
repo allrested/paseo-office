@@ -4,6 +4,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **The List's four filters fit a phone in every language.** In Indonesian the last one,
+  Istirahat, and its count sat past the screen's edge until the row was swiped. On a phone the
+  filters now share the row's width; a row too narrow for them still scrolls sideways.
 - **The Sessions column says where a person away from the desk is**, as my-office's session
   list does. While the 3D view is open, a row that would name only its branch or model reads
   "Gone home", "Fetching the lunch" or "Popping out to" a shop, in the scene's own words and

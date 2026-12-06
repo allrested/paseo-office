@@ -135,7 +135,7 @@ interface HarnessProps {
 }
 
 function Harness({ rooms, home = NOBODY_HOME, compact = false }: HarnessProps) {
-  const styles = useOfficeStyles(THEME, false, false);
+  const styles = useOfficeStyles(THEME, compact, false);
   return (
     <StructureView
       rooms={rooms}
@@ -548,4 +548,33 @@ test("a waiting row says nothing of the cache with time to spare, or with the ho
   expect(container.textContent).not.toContain("Prompt cache");
   await withCache([shop([asked(56)])], false);
   expect(container.textContent).not.toContain("Prompt cache");
+});
+
+const filters = () => [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
+
+test("on a phone the four filters share the row's width, so none sits past its edge", async () => {
+  await mount(OFFICE, { compact: true });
+  const list = container.querySelector<HTMLElement>('[role="tablist"]')!;
+  expect(filters()).toHaveLength(4);
+  for (const filter of filters()) {
+    const style = getComputedStyle(filter);
+    expect(style.flexGrow).toBe("1");
+    expect(style.paddingLeft).toBe("4px");
+    expect(style.paddingRight).toBe("4px");
+    // (still a finger's target)
+    expect(style.minHeight).toBe("44px");
+    expect(style.minWidth).toBe("44px");
+  }
+  // The row fills the strip it scrolls in; a strip too narrow for it still scrolls sideways.
+  expect(getComputedStyle(list).flexGrow).toBe("1");
+  expect(getComputedStyle(list.parentElement!).flexGrow).toBe("1");
+});
+
+test("on a desktop the filters keep their own width beside the search", async () => {
+  await mount(OFFICE);
+  for (const filter of filters()) {
+    const style = getComputedStyle(filter);
+    expect(style.flexGrow).not.toBe("1");
+    expect(style.paddingLeft).toBe("12px");
+  }
 });

@@ -445,7 +445,12 @@ function ListBar({ counts, tab, onTab, query, onQuery, compact, styles }: ListBa
   return (
     <View style={styles.listBar}>
       {compact ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.listTabScroll}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.listTabScroll}
+          contentContainerStyle={styles.listTabScrollContent}
+        >
           {tabs}
         </ScrollView>
       ) : (
