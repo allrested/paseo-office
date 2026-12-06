@@ -281,7 +281,8 @@ Photo mode is off in an app, since a WebView cannot keep a download, and so are 
 off wherever the screen is touch.
 
 The list's bar filters the room cards by tab (All, Needs you, Working, Resting) and by a search
-that `/` focuses on the web. Each row adds its context, its turn's clock or how long it has
+that `/` focuses on the web. On a phone the four tabs share the row's width, so a language with
+longer words keeps the last one in sight; a row too narrow for them scrolls sideways. Each row adds its context, its turn's clock or how long it has
 rested, and its cost (`client/list-text.ts`). The lobby's card comes first, or the workspace
 tab's own room and then the lobby. On a phone a lobby with no agent and no unfinished to-do goes
 after the other rooms, so the first screen holds the agents; it keeps its place once it holds

@@ -241,6 +241,7 @@ export interface OfficeStyles {
   listBar: ViewStyle;
   /** The tabs' scroller on a phone, out to the screen's edges, and the row of tabs in it. */
   listTabScroll: ViewStyle;
+  listTabScrollContent: ViewStyle;
   listTabs: ViewStyle;
   listTab: ViewStyle;
   listTabCount: TextStyle;
@@ -505,6 +506,12 @@ export interface OfficeStyles {
 const CORNER_PAD = 4;
 const CORNER_BORDER = 1;
 const TOUCH_CONTROL = 44;
+// The List's filter pills. On a phone the four share the row's width, so a longer language's
+// words (Butuh Anda, Istirahat) fit 360 px; beside the search on a desktop each keeps its own.
+const LIST_TABS = {
+  phone: { between: 2, gap: 4, paddingHorizontal: 4, flexGrow: 1 },
+  wide: { between: 4, gap: 6, paddingHorizontal: 12, flexGrow: 0 },
+} as const;
 const POINTER_CONTROL = 32;
 // The app's two switch sizes (SWITCH_TOUCH and SWITCH_POINTER in the same file).
 const TOUCH_SWITCH = { width: 44, height: 26, thumb: 22 };
@@ -542,6 +549,7 @@ export function useOfficeStyles(
     // layout or on a touch screen, so a tablet with the sidebar docked keeps 44 px controls.
     const touch = compact || touchScreen;
     const controlHeight = touch ? TOUCH_CONTROL : POINTER_CONTROL;
+    const listTabs = compact ? LIST_TABS.phone : LIST_TABS.wide;
     const base: TextStyle = { fontSize: 14, lineHeight: 20 };
     const small: TextStyle = { fontSize: 12, lineHeight: 16 };
     // The prompt is content text, not chrome: the app's content sizes (docs/design.md section 3).
@@ -1210,23 +1218,28 @@ export function useOfficeStyles(
         ? { gap: 8 }
         : { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
       listTabScroll: { marginHorizontal: -pad },
+      // On a phone the filters fill the strip, so the last one is not past its edge; a strip too
+      // narrow for them (large text, long counts) still scrolls sideways.
+      listTabScrollContent: { flexGrow: 1 },
       listTabs: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
+        gap: listTabs.between,
         paddingHorizontal: compact ? pad : 0,
+        flexGrow: listTabs.flexGrow,
       },
       // A view switch's pill with its count beside the label; the fill is the segment's.
       listTab: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 6,
+        gap: listTabs.gap,
         minHeight: controlHeight,
         minWidth: TOUCH_CONTROL,
-        paddingHorizontal: 12,
+        paddingHorizontal: listTabs.paddingHorizontal,
         borderRadius: 9999,
         overflow: "hidden",
+        flexGrow: listTabs.flexGrow,
       },
       listTabCount: { ...base, color: colors.foregroundMuted, fontVariant: ["tabular-nums"] },
       listSearch: compact ? lineInput : { ...lineInput, flexGrow: 1, flexBasis: 200 },
