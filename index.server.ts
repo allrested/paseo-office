@@ -1272,8 +1272,10 @@ export function createOfficePlugin(
       return state;
     }),
   );
+  // At once, not in its turn: the call has 30 seconds, and a hermes that does not answer may
+  // hold the line for longer.
   server.handle(hermesTestRpc, () =>
-    hermes.send(testNotice(deps.clock.now(), officeName, "The office can reach this chat.")),
+    hermes.sendNow(testNotice(deps.clock.now(), officeName, "The office can reach this chat.")),
   );
   server.handle(agentStopRpc, async ({ agentId }, context) => {
     holder.remember(context.paseo);

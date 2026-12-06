@@ -1387,7 +1387,7 @@ platform and a chat, a channel by its name, or a chat and its thread
 shell is used and the text is never an argument. Hermes sends with its own credentials, without
 a model and without a running gateway; the office keeps none of them. The messages are the
 webhook's, at the same **Notify for** level, and the webhook address may stay empty. One
-`hermes` runs at a time, in the order the messages were raised. Each has 30 seconds, then it is
+`hermes` runs at a time, in the order the messages were raised. Each has 20 seconds, then it is
 ended for good (`SIGKILL`), so one that hangs cannot hold the rest. With 20 in line, the one
 being sent among them, the next is dropped and logged.
 
@@ -1402,7 +1402,9 @@ chat reads the office's messages when it is next spoken to. With streamer mode o
 commands and file names as agents wrote them. A channel kept for alerts is the better target,
 and streamer mode on keeps those out of the messages.
 
-**Send a test** under the target runs one send and says what came back. A failure is said in
+**Send a test** under the target runs one send and says what came back. It runs at once,
+beside any message in line, since Paseo gives a plugin's call 30 seconds: a `hermes` that does
+not answer is said as "hermes send did not finish in 20 seconds". A failure is said in
 Hermes' own words where it gave them (its `hermes send:` line) and as its exit code otherwise:
 anything else it printed is not passed on, since a traceback may name a token. "The hermes
 command is not installed on this host" means the daemon's user has no `hermes` on its PATH or in

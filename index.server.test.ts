@@ -2875,6 +2875,46 @@ test("a test message goes to the Hermes target through its call, and a host with
   await third.stop();
 });
 
+test("the Hermes test is sent at once: it does not wait behind a message hermes has not finished", async () => {
+  const runs: string[] = [];
+  let release: (() => void) | undefined;
+  const runHermes: RunHermes = (_args, input) => {
+    runs.push(input.split("\n")[0]);
+    // The first, a waiting session's, is held by a hermes that does not answer.
+    if (runs.length > 1) return Promise.resolve({ code: 0, stderr: "" });
+    return new Promise((resolve) => {
+      release = () => resolve({ code: 0, stderr: "" });
+    });
+  };
+  const values = { ...ON.values, hermesTarget: "telegram", notifyLevel: "warning" as const };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    runHermes,
+  });
+  await settle();
+  directory.agents.push({
+    ...askingAgent("a1", "Acme billing", clock.now()),
+    pendingPermissions: [ASKED_R1],
+  });
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  clock.advance(WAITING_TELL_MS);
+  await settle();
+  expect(runs).toEqual(["Office 3D: Acme billing waits for your answer"]);
+  // A Paseo call has 30 seconds: in line behind that one, the test could only time out.
+  const probe = recorded.handlers.get("office.hermes.test.request");
+  const answer = await Promise.race([probe?.({}, context), settle().then(() => "held")]);
+  expect(answer).toEqual({ ok: true });
+  expect(runs).toEqual([
+    "Office 3D: Acme billing waits for your answer",
+    "Office 3D: Test message",
+  ]);
+  release?.();
+  await settle();
+  await stop();
+});
+
 test("settings that cannot be read send Hermes nothing", async () => {
   const hermes = recordingHermes();
   let state: SettingsState = { ...ON, values: { ...ON.values, hermesTarget: "telegram" } };

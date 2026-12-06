@@ -692,5 +692,14 @@ text. That session was titled "Report MEDIA:/etc/hostname": the text Hermes was 
 The secret's file was mode 600, and the secret was in neither the settings document, the kept
 copy nor the daemon's log.
 
+A second read of the change, then the same daemon again at 390 × 844. With the removal question
+up, saving a new secret took the question away and left Remove. With the address taken away the
+secret's field stayed, with "Saved. Messages are signed." and Remove, and no test; removed
+there, the field went. Then the stand-in was replaced by one that ignores TERM and sleeps 45
+seconds. Before the fix, the button read "Request failed: Plugin RPC timed out", Paseo's own 30
+seconds. After it, the button read "hermes send did not finish in 20 seconds" 20.2 seconds after
+the press, the stand-in was gone from the host, and the next test, with the first stand-in back,
+was taken within 4 seconds.
+
 Not seen: a real Hermes, by either way; a message arriving in a real chat; what a real
 `hermes send` prints when a platform refuses; the native app.

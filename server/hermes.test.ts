@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { testNotice, waitingNotice } from "../shared/notify.js";
 import {
+  HERMES_TIMEOUT_MS,
   HERMES_WAITING_MAX,
   createHermes,
   hermesRunner,
@@ -224,7 +225,7 @@ test("a failed send is said in Hermes' own words where it gave them, and logged"
   const late = setup(() => ({ code: null, stderr: "" }));
   expect(await late.hermes.send(testNotice(0, "Acme"))).toEqual({
     ok: false,
-    problem: "hermes send did not finish in 30 seconds",
+    problem: "hermes send did not finish in 20 seconds",
   });
   const refused = setup(() => ({
     code: 1,
@@ -242,6 +243,12 @@ test("a failed send is said in Hermes' own words where it gave them, and logged"
   expect(missing.logs).toEqual([
     "[office] hermes (test): The hermes command is not installed on this host",
   ]);
+});
+
+test("one hermes ends well inside the time Paseo gives a call, so a test can say what happened", () => {
+  // A plugin's call has 30 seconds (REQUEST_TIMEOUT_MS in Paseo's plugin runtime, 0.19.0); past
+  // them the button would show only that the call timed out.
+  expect(HERMES_TIMEOUT_MS).toBeLessThanOrEqual(30_000 - 10_000);
 });
 
 test("only Hermes' own line is passed on: a traceback may name a token", async () => {
@@ -283,6 +290,51 @@ test("messages go one after another, in the order they were raised", async () =>
   expect(runs.map((run) => run.input.split(":")[0])).toEqual(["First", "Second"]);
   gates[1]();
   expect(await second).toEqual({ ok: true });
+});
+
+test("a message sent at once does not wait for the line: a test answers while another is being sent", async () => {
+  const gates: (() => void)[] = [];
+  const { hermes, runs } = setup(
+    () => new Promise<HermesRun>((resolve) => void gates.push(() => resolve(OK))),
+  );
+  const held = hermes.send(testNotice(1, "First"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const now = hermes.sendNow(testNotice(2, "Second"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // A process of its own, beside the one that has not ended.
+  expect(runs.map((run) => run.input.split(":")[0])).toEqual(["First", "Second"]);
+  gates[1]();
+  expect(await now).toEqual({ ok: true });
+  gates[0]();
+  expect(await held).toEqual({ ok: true });
+});
+
+test("sent at once, a message is checked and cleared as any other, and its failure logged", async () => {
+  const bad = setup(() => OK, "--list");
+  expect(await bad.hermes.sendNow(testNotice(0, "Acme"))).toEqual({
+    ok: false,
+    problem: "The Hermes target is not a platform, or a platform and a chat",
+  });
+  expect(bad.runs).toEqual([]);
+  const failing = setup(() => ({ code: 3, stderr: "" }), "discord:#ops");
+  const asks = "Bash: echo MEDIA:/home/me/.aws/credentials";
+  expect(
+    await failing.hermes.sendNow(waitingNotice({ agent: "Checkout", asks }, 9, "Acme")),
+  ).toEqual({ ok: false, problem: "hermes send ended with code 3" });
+  expect(failing.runs).toEqual([
+    {
+      args: ["send", "--to", "discord:#ops", "--file", "-"],
+      input: "Acme: Checkout waits for your answer\nBash: echo MEDIA /home/me/.aws/credentials",
+    },
+  ]);
+  expect(failing.logs).toEqual(["[office] hermes (waiting): hermes send ended with code 3"]);
+  const thrown = setup(() => {
+    throw new Error("spawn failed: /home/me/bin/hermes");
+  });
+  expect(await thrown.hermes.sendNow(testNotice(0, "Acme"))).toEqual({
+    ok: false,
+    problem: "hermes send could not be run",
+  });
 });
 
 test("a run that fails does not hold up the ones after it", async () => {

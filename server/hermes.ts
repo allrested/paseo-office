@@ -4,8 +4,11 @@ import type { Notice } from "../shared/notify.js";
 import { HERMES_TARGET } from "../shared/settings.js";
 import type { NotifyResult } from "./notify.js";
 
-/** How long one `hermes send` may take: it starts a Python process, then makes one request. */
-export const HERMES_TIMEOUT_MS = 30_000;
+/**
+ * How long one `hermes send` may take: it starts a Python process, then makes one request. Well
+ * inside the 30 seconds Paseo gives a plugin's call, so a test still says what happened.
+ */
+export const HERMES_TIMEOUT_MS = 20_000;
 /** The most messages in line, the one being sent among them; the next is dropped. */
 export const HERMES_WAITING_MAX = 20;
 const SAID_MAX = 300;
@@ -90,8 +93,13 @@ export interface HermesPorts {
 }
 
 export interface Hermes {
-  /** Sends one message. Never rejects. */
+  /** Sends one message in its turn, after the ones raised before it. Never rejects. */
   send(notice: Notice): Promise<NotifyResult>;
+  /**
+   * Sends one at once, beside the line: for a person who waits for the answer, which a Paseo
+   * call must give in its 30 seconds. Never rejects.
+   */
+  sendNow(notice: Notice): Promise<NotifyResult>;
 }
 
 const OWN = "hermes send: ";
@@ -126,36 +134,46 @@ export function createHermes(ports: HermesPorts): Hermes {
   let last: Promise<unknown> = Promise.resolve();
   let waiting = 0;
 
-  async function run(target: string, text: string): Promise<string | null> {
-    if (waiting >= HERMES_WAITING_MAX) return "Too many messages wait for Hermes";
-    waiting += 1;
-    const turn = last.then(() => ports.run(["send", "--to", target, "--file", "-"], text));
-    last = turn.catch(() => undefined);
+  /** One `hermes send`, and what was wrong with it. Never rejects. */
+  async function once(target: string, text: string): Promise<string | null> {
     try {
-      const ended = await turn;
+      const ended = await ports.run(["send", "--to", target, "--file", "-"], text);
       return ended.code === 0 ? null : problemOf(ended);
     } catch {
       // Only that it failed: an error's message may hold a path or what was sent.
       return "hermes send could not be run";
+    }
+  }
+
+  async function inTurn(target: string, text: string): Promise<string | null> {
+    if (waiting >= HERMES_WAITING_MAX) return "Too many messages wait for Hermes";
+    waiting += 1;
+    const turn = last.then(() => once(target, text));
+    last = turn;
+    try {
+      return await turn;
     } finally {
       waiting -= 1;
     }
   }
 
+  async function deliver(notice: Notice, how: typeof once): Promise<NotifyResult> {
+    const target = ports.target().trim();
+    if (target === "") return { ok: false, problem: "No Hermes target is set" };
+    if (!HERMES_TARGET.test(target)) {
+      return {
+        ok: false,
+        problem: "The Hermes target is not a platform, or a platform and a chat",
+      };
+    }
+    const problem = await how(target, hermesText(notice.text));
+    if (problem === null) return { ok: true };
+    ports.log(`[office] hermes (${notice.kind}): ${problem}`);
+    return { ok: false, problem };
+  }
+
   return {
-    async send(notice) {
-      const target = ports.target().trim();
-      if (target === "") return { ok: false, problem: "No Hermes target is set" };
-      if (!HERMES_TARGET.test(target)) {
-        return {
-          ok: false,
-          problem: "The Hermes target is not a platform, or a platform and a chat",
-        };
-      }
-      const problem = await run(target, hermesText(notice.text));
-      if (problem === null) return { ok: true };
-      ports.log(`[office] hermes (${notice.kind}): ${problem}`);
-      return { ok: false, problem };
-    },
+    send: (notice) => deliver(notice, inTurn),
+    sendNow: (notice) => deliver(notice, once),
   };
 }
