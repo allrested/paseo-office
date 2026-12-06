@@ -13,6 +13,7 @@ import type { WorldPlan } from "./adapter.js";
 import { WorldViewNative } from "./world-view-native.js";
 
 import type { SceneWords } from "./use-scene-words.js";
+import { readWhereabouts } from "./whereabouts.js";
 const words = vi.hoisted(() => ({ current: {} as SceneWords }));
 vi.mock("./use-scene-words.js", () => ({ useSceneWords: () => words.current }));
 
@@ -182,6 +183,20 @@ test("a problem the page posts, and a frame error, reach the surface", async () 
   act(() => h.props?.onMessage(JSON.stringify({ problem: "WebGL2 is not available" })));
   act(() => h.props?.onError?.("The page's process ended"));
   expect(onProblem.mock.calls).toEqual([["WebGL2 is not available"], ["The page's process ended"]]);
+});
+
+test("what the page says of who is where is kept while the view is open, and gone when it closes", async () => {
+  await mount();
+  expect((calls()[0].args[0] as { callbacks: string[] }).callbacks).toContain("onWhereabouts");
+  act(() =>
+    h.props?.onMessage(
+      JSON.stringify({ callback: "onWhereabouts", args: [{ a1: "Fetching the lunch" }] }),
+    ),
+  );
+  expect(readWhereabouts()).toEqual({ a1: "Fetching the lunch" });
+  act(() => root.unmount());
+  expect(readWhereabouts()).toEqual({});
+  root = createRoot(container);
 });
 
 test("closing the view tells the page to stop", async () => {

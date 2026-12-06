@@ -15,6 +15,7 @@ import type { WorldApi, WorldStartOptions } from "./world-api.js";
 import { WorldView } from "./world-view.js";
 
 import type { SceneWords } from "./use-scene-words.js";
+import { readWhereabouts } from "./whereabouts.js";
 const words = vi.hoisted(() => ({ current: {} as SceneWords }));
 vi.mock("./use-scene-words.js", () => ({ useSceneWords: () => words.current }));
 
@@ -305,6 +306,15 @@ test.each([
   expect(note.bottom).toBeUndefined();
   expect(note.left).toBe(probed.viewCorner.right);
   expect(Number(note.top)).toBeGreaterThan(cornerBottom(probed));
+});
+
+test("what the scene says of who is where is kept while the view is open, and gone when it closes", async () => {
+  const options = await startedOffice(ignore);
+  act(() => options.onWhereabouts?.({ a1: "Fetching the lunch" }));
+  expect(readWhereabouts()).toEqual({ a1: "Fetching the lunch" });
+  act(() => root.unmount());
+  expect(readWhereabouts()).toEqual({});
+  root = createRoot(container);
 });
 
 test("the start gives the scene a Sound callback", async () => {

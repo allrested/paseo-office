@@ -359,7 +359,7 @@ its tab in the column and, pressed again, closes the column. There the Attention
 the cards that need a look; Janitor, Stand-up, Reviews, QA and Library are icons in the toolbar
 instead, each named with what its card would say.
 
-- **Sessions** groups agents by status. Green marks working agents, amber marks agents that need you and gray marks resting agents. Task bars count completed checklist items. When only context usage is available it has its own label. Searching and status filters work together. Its "New agent"
+- **Sessions** groups agents by status. Green marks working agents, amber marks agents that need you and gray marks resting agents. Task bars count completed checklist items. When only context usage is available it has its own label. While the 3D view is open, a row whose line would name only the branch or the model says where its person is when away from the desk, in the scene's own words, as my-office's session list does: "Gone home", "Fetching the lunch", "Popping out to" a shop (`client/world/whereabouts.ts`; the scene tells it through `onWhereabouts`). A request, a step, a task and a session at home keep their own line, and with the 3D view closed no row says it. Searching and status filters work together. Its "New agent"
   button opens a form in the tab's place (`client/new-agent-form.tsx`, `client/use-new-agent.ts`):
   enter an optional agent name and open **Customize character** to choose gender, avatar and color.
   Choose a workspace, provider and model, then enter the first prompt. Create starts the agent in

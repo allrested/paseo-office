@@ -32,7 +32,7 @@ import { SIGN, drawSign } from './paseo-sign.js';
 import { followHostFocus } from './paseo-focus.js';
 import { ringWithEveryone, updateLeisure } from './paseo-leisure.js';
 import { everyFrame } from './ui/activity.js';
-import { lookForUpgrade } from './people/outings.js';
+import { lookForUpgrade, whereabouts } from './people/outings.js';
 import { photoRelease } from './people/photobooth.js';
 import { setTenure } from './people/farewell.js';
 import { setLiftService } from './life/lift-service.js';
@@ -69,6 +69,19 @@ let boardRows = [];
 let problem = () => {};
 let onMachine = null;
 let stopped = false;
+// Where each person who is away from their desk is ("Fetching the lunch"), as upstream's session list said it
+// (people/outings.js whereabouts): looked at once a second of the scene's clock, and told to the host when it changes.
+let whereAt = 0, whereShown = '{}';
+function tellWhereabouts(tell) {
+  if (state.sim < whereAt) return;
+  whereAt = state.sim + 1;
+  const where = {};
+  for (const w of workers.values()) { const now = whereabouts(w); if (now?.text) where[w.id] = String(now.text); }
+  const text = JSON.stringify(where);
+  if (text === whereShown) return;
+  whereShown = text;
+  tell(where);
+}
 let weatherKey = '';
 let stopWatchingAudio = () => {};
 let noteTimer = 0;
@@ -429,7 +442,9 @@ const api = {
     }
     const clock = PROPS.get('clock');
     if (clock) { clock.act = () => {}; clock.hint = tr('paseo.clock.hint'); }
-    everyFrame(updateLeisure);
+    const onWhereabouts = typeof options.onWhereabouts === 'function' ? options.onWhereabouts : null;
+    whereAt = 0; whereShown = '{}';
+    everyFrame(onWhereabouts ? () => { updateLeisure(); if (!stopped) tellWhereabouts(onWhereabouts); } : updateLeisure);
     showMachine(false);
     showBrand(options.brand);
     host.brandName = options.brand?.name || '';

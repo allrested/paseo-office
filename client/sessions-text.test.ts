@@ -222,3 +222,26 @@ test("agents at home are sessions of their own section, under All and Resting, t
     resting: 3,
   });
 });
+
+test("a resting person who is away from the desk says where, and what needs a look still comes first", () => {
+  const resting = sessionSections(buildOfficeModel(office([agent("a")])), "all", "").resting[0]!;
+  expect(sessionDetail(resting, "Fetching the lunch")).toBe("Fetching the lunch");
+  expect(sessionDetail(resting)).toBe("");
+
+  const asking = office([agent("a", { permissions: [{ id: "p", kind: "tool", title: "Bash" }] })]);
+  const attention = sessionSections(buildOfficeModel(asking), "all", "").attention[0]!;
+  expect(sessionDetail(attention, "Fetching the lunch")).toBe("Needs permission: Bash");
+
+  const working = office([agent("a", { status: "running" })]);
+  const entry = sessionSections(buildOfficeModel(working), "all", "").working[0]!;
+  expect(
+    sessionDetail({ ...entry, row: { ...entry.row, activity: "search" } }, "Fetching the lunch"),
+  ).toBe("Searching");
+});
+
+test("a session at home keeps its own line, which says how it comes back", () => {
+  const home = homeSessions(buildOfficeModel(office([agent("a", { status: "closed" })])))[0]!;
+  expect(sessionDetail({ ...home, level: 0, parentTitle: null }, "Gone home")).toBe(
+    "At home · a task or a reply brings it back",
+  );
+});

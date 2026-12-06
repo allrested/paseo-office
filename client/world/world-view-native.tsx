@@ -6,6 +6,7 @@ import { worldBrand, type WorldPlan } from "./adapter.js";
 import { kitScriptFrame, type ScriptFrameHandle } from "./script-frame-kit.js";
 import { StreetEvents } from "./street-events.js";
 import { useLife } from "./use-life.js";
+import { tellWhereabouts } from "./whereabouts.js";
 import { useStreetStart } from "./use-street-kit.js";
 import { useSceneWords } from "./use-scene-words.js";
 import { useWorldFeed } from "./use-world-feed.js";
@@ -71,6 +72,8 @@ function WorldViewNativeScene({
   const Frame = kitScriptFrame();
   const onBell = useStandupBell();
   const onWentHome = useHomeDeparture();
+  // With the 3D view closed nobody is anywhere the scene could say.
+  useEffect(() => () => tellWhereabouts({}), []);
   const { life, say: onLife, tell: onTenure } = useLife();
   const words = useSceneWords();
   const brand = useSceneBrand();

@@ -25,6 +25,7 @@ import {
 } from "./sessions-text.js";
 import type { OfficeStyles } from "./styles.js";
 import { useT } from "./ui-language.js";
+import { useWhereabouts } from "./world/whereabouts.js";
 
 interface AgentRowProps {
   now: number;
@@ -125,7 +126,7 @@ function AgentRow({ entry, link, styles, now, progress }: AgentRowProps) {
       ? "running"
       : dotTone(agent);
   const state = stateLabel(agent);
-  const text = sessionDetail(entry);
+  const text = sessionDetail(entry, useWhereabouts()[agent.id]);
   const time = timeText(row, now);
   const meter = sessionMeter(agent, progress);
   const press = useCallback(() => link.select(agent.id), [link, agent.id]);

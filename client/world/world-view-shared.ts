@@ -7,6 +7,7 @@ import type { OfficeModel } from "../../shared/model.js";
 import { isWordsLanguage, type SceneLanguage } from "../../shared/scene-language.js";
 import { failureText } from "../action-button.js";
 import { boardRoom, isDarkTheme, type WorldPlan } from "./adapter.js";
+import { tellWhereabouts } from "./whereabouts.js";
 import type { WorldBrand, WorldStartOptions } from "./world-api.js";
 import { sharedWorldLoader } from "./world-loader.js";
 
@@ -113,6 +114,7 @@ export function worldStartOptions(
         }),
     onWentHome: (id, idleSince) => latest.current.onWentHome?.(id, idleSince),
     onLife: (kind, vars) => latest.current.onLife?.(kind, vars),
+    onWhereabouts: tellWhereabouts,
     onTenure: (op) => latest.current.onTenure?.(op),
     onBell: () => void latest.current.onBell(),
     onSound: (on) => latest.current.onSound(on),
