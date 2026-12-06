@@ -70,8 +70,8 @@ test("lines built from data keep their data and take Thai words", () => {
     ["Jira SHOP-12: Checkout fails · 2 more open", "Jira SHOP-12: Checkout fails · เปิดอยู่อีก 2"],
     ["Checkout is stuck in a loop", "Checkout ติดลูป"],
     ["Task · claimed by Builder", "งาน · Builder รับแล้ว"],
-    ["Team QA-PR", "ทีม QA-PR"],
-    ["for team QA-PR", "สำหรับทีม QA-PR"],
+    ["Team QA-GO", "ทีม QA-GO"],
+    ["for team QA-GO", "สำหรับทีม QA-GO"],
     [
       "Hand p12 over to an agent of another provider? Builder loses it, and a note says where it was left.",
       "ส่งต่อ p12 ให้เอเจนต์ของผู้ให้บริการรายอื่น? Builder จะเสียงานนี้ไป และโน้ตจะบอกว่าทิ้งไว้ตรงไหน",
@@ -215,16 +215,16 @@ test("a done task's time and cost line takes the language, its dollar amount as 
 test("a meta line joined with · is translated part by part, whatever follows the claim", () => {
   const lines: [string, string][] = [
     [
-      "claimed by Planner · for team QA-PR · not for Codex · on Planner's board",
-      "Planner รับแล้ว · สำหรับทีม QA-PR · ไม่ใช่สำหรับ Codex · บนบอร์ดของ Planner",
+      "claimed by Planner · for team QA-GO · not for Codex · on Planner's board",
+      "Planner รับแล้ว · สำหรับทีม QA-GO · ไม่ใช่สำหรับ Codex · บนบอร์ดของ Planner",
     ],
     [
-      "claimed by Planner · for Planner · for team QA-PR · not for Codex",
-      "Planner รับแล้ว · สำหรับ Planner · สำหรับทีม QA-PR · ไม่ใช่สำหรับ Codex",
+      "claimed by Planner · for Planner · for team QA-GO · not for Codex",
+      "Planner รับแล้ว · สำหรับ Planner · สำหรับทีม QA-GO · ไม่ใช่สำหรับ Codex",
     ],
     [
-      "Task · claimed by Planner · You → Planner · for team QA-PR · not for Codex · from lobby task p12",
-      "งาน · Planner รับแล้ว · You → Planner · สำหรับทีม QA-PR · ไม่ใช่สำหรับ Codex · จากงานของล็อบบี้ p12",
+      "Task · claimed by Planner · You → Planner · for team QA-GO · not for Codex · from lobby task p12",
+      "งาน · Planner รับแล้ว · You → Planner · สำหรับทีม QA-GO · ไม่ใช่สำหรับ Codex · จากงานของล็อบบี้ p12",
     ],
     ["claimed by Planner · not for Codex", "Planner รับแล้ว · ไม่ใช่สำหรับ Codex"],
   ];

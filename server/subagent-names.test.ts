@@ -135,13 +135,13 @@ test("a roster name is an agent's office name, under a hand-typed one", () => {
   const helper = agent("helper", "Explore", { parent: "lead", number: 1 });
   const named = { ...agent("typed", "Fix"), appearance: { name: "Boss" } };
   const given = new Map([
-    ["lead", "Tze Jun Tan"],
+    ["lead", "Rui Bin Lim"],
     ["typed", "Rosalyn"],
   ]);
   const names = officeNames([lead, helper, named], given);
-  expect(names.get("lead")).toBe("Tze Jun Tan");
+  expect(names.get("lead")).toBe("Rui Bin Lim");
   // A passed-over sub-agent is named after its parent's roster name.
-  expect(names.get("helper")).toBe("Tze Jun Tan-1");
+  expect(names.get("helper")).toBe("Rui Bin Lim-1");
   expect(names.get("typed")).toBe("Boss");
 });
 

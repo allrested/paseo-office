@@ -81,8 +81,8 @@ test("lines built from data keep their data and take Vietnamese words", () => {
     ["Jira SHOP-12: Checkout fails · 2 more open", "Jira SHOP-12: Checkout fails · 2 đang mở nữa"],
     ["Checkout is stuck in a loop", "Checkout bị kẹt trong vòng lặp"],
     ["Task · claimed by Builder", "Việc · Builder đã nhận"],
-    ["Team QA-PR", "Nhóm QA-PR"],
-    ["for team QA-PR", "cho nhóm QA-PR"],
+    ["Team QA-GO", "Nhóm QA-GO"],
+    ["for team QA-GO", "cho nhóm QA-GO"],
     [
       "Hand p12 over to an agent of another provider? Builder loses it, and a note says where it was left.",
       "Giao p12 cho agent của nhà cung cấp khác? Builder sẽ mất việc này, và một ghi chú nói rõ đã dừng ở đâu.",
@@ -244,16 +244,16 @@ test("a done task's time and cost line takes the language, its dollar amount as 
 test("a meta line joined with · is translated part by part, whatever follows the claim", () => {
   const lines: [string, string][] = [
     [
-      "claimed by Planner · for team QA-PR · not for Codex · on Planner's board",
-      "Planner đã nhận · cho nhóm QA-PR · không dành cho Codex · trên bảng của Planner",
+      "claimed by Planner · for team QA-GO · not for Codex · on Planner's board",
+      "Planner đã nhận · cho nhóm QA-GO · không dành cho Codex · trên bảng của Planner",
     ],
     [
-      "claimed by Planner · for Planner · for team QA-PR · not for Codex",
-      "Planner đã nhận · cho Planner · cho nhóm QA-PR · không dành cho Codex",
+      "claimed by Planner · for Planner · for team QA-GO · not for Codex",
+      "Planner đã nhận · cho Planner · cho nhóm QA-GO · không dành cho Codex",
     ],
     [
-      "Task · claimed by Planner · You → Planner · for team QA-PR · not for Codex · from lobby task p12",
-      "Việc · Planner đã nhận · You → Planner · cho nhóm QA-PR · không dành cho Codex · từ việc ở sảnh p12",
+      "Task · claimed by Planner · You → Planner · for team QA-GO · not for Codex · from lobby task p12",
+      "Việc · Planner đã nhận · You → Planner · cho nhóm QA-GO · không dành cho Codex · từ việc ở sảnh p12",
     ],
     ["claimed by Planner · not for Codex", "Planner đã nhận · không dành cho Codex"],
   ];

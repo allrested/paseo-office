@@ -661,7 +661,7 @@ test("reads a saved Office appearance, ignoring cleared and invalid profiles", (
 test("an agent carries its roster mark, an id or the edition it was passed over at", () => {
   const marked = (mark: unknown) =>
     projectAgent(agentInput({ metadata: { [ROSTER_MEMBER_KEY]: mark } }));
-  expect(marked("tj")?.roster).toBe("tj");
+  expect(marked("rb")?.roster).toBe("rb");
   expect(marked(2)?.roster).toBe(2);
   expect(marked(false)).not.toHaveProperty("roster");
   expect(projectAgent(agentInput({}))).not.toHaveProperty("roster");

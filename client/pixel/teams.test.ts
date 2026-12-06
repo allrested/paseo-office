@@ -26,10 +26,10 @@ test("without a roster a team is a room, and only who has a desk sits", () => {
 
 test("a roster team sits together across rooms, and its plate opens its first member's board", () => {
   const rooms = [room("w1", "shop-api", ["a", "b"]), room("w2", "blog", ["c", "d"])];
-  const seated = people({ a: "PR-DEV", b: "QA-PR", c: "PR-DEV", d: "blog" });
+  const seated = people({ a: "GO-DEV", b: "QA-GO", c: "GO-DEV", d: "blog" });
   expect(teamsOf(rooms, seated)).toEqual([
-    { id: "team:PR-DEV", board: "w1", name: "PR-DEV", members: ["a", "c"] },
-    { id: "team:QA-PR", board: "w1", name: "QA-PR", members: ["b"] },
+    { id: "team:GO-DEV", board: "w1", name: "GO-DEV", members: ["a", "c"] },
+    { id: "team:QA-GO", board: "w1", name: "QA-GO", members: ["b"] },
     { id: "w2", board: "w2", name: "blog", members: ["d"] },
   ]);
 });

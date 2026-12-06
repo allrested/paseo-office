@@ -64,7 +64,7 @@ interface Listeners {
 
 type TeamPorts = Pick<BoardServicePorts, "teamOf" | "findTeam" | "teamName">;
 
-/** The roster's teams by id, and the team each agent's teammate is of: Alice in PR-DEV, Bob in QA-PR. */
+/** The roster's teams by id, and the team each agent's teammate is of: Alice in GO-DEV, Bob in QA-GO. */
 const SEATS = new Map([
   ["a", "t1"],
   ["b", "t2"],
@@ -88,8 +88,8 @@ function teamPorts(teams: Map<string, string>): TeamPorts {
 
 function rosterTeams(): Map<string, string> {
   return new Map([
-    ["t1", "PR-DEV"],
-    ["t2", "QA-PR"],
+    ["t1", "GO-DEV"],
+    ["t2", "QA-GO"],
   ]);
 }
 
@@ -1406,7 +1406,7 @@ test("a lobby task for a team keeps the team's id, found by its id or its name i
     kind: "task",
     text: "Test the release",
     author: "user",
-    team: " qa-pr ",
+    team: " qa-go ",
   });
   expect(byName.ok && byName.post).toMatchObject({ id: "p1", state: "open", team: "t2" });
   expect(byName.ok && byName.post).not.toHaveProperty("to");
@@ -1429,7 +1429,7 @@ test("a team takes only a lobby task, never with to, and only one the roster has
     const result = await service.post(input);
     return result.ok ? "" : result.error;
   };
-  const base = { board: "lobby", kind: "task" as const, text: "x", author: "user", team: "QA-PR" };
+  const base = { board: "lobby", kind: "task" as const, text: "x", author: "user", team: "QA-GO" };
   expect(await refused({ ...base, to: "b" })).toBe("Unable to post: give to or team, not both");
   expect(await refused({ ...base, kind: "note" })).toBe(
     "Unable to post: only a lobby task goes to a team",
@@ -1461,7 +1461,7 @@ test("an agent claims a team's task only from that team; the user claims any", a
   await service.post({ board: "lobby", kind: "task", text: "More", author: "user", team: "t2" });
   expect(await service.update({ id: "p1", action: "claim", actor: "a" })).toEqual({
     ok: false,
-    error: "Unable to claim p1: it is for team QA-PR",
+    error: "Unable to claim p1: it is for team QA-GO",
   });
   expect(await service.update({ id: "p1", action: "claim", actor: "b" })).toMatchObject({
     ok: true,
@@ -2044,7 +2044,7 @@ describe("the backlog", () => {
     expect(plain).toMatchObject({ ok: true, post: { state: "open", backlog: true } });
     const named = await service.post(held("For Bob", { to: "b" }));
     expect(named).toMatchObject({ ok: true, post: { backlog: true, to: "b", namedPickup: true } });
-    const team = await service.post(held("For QA", { team: "QA-PR" }));
+    const team = await service.post(held("For QA", { team: "QA-GO" }));
     expect(team).toMatchObject({ ok: true, post: { backlog: true, team: "t2" } });
     const waits = await service.post(held("After", { after: ["p1"] }));
     expect(waits).toMatchObject({ ok: true, post: { backlog: true, after: ["p1"] } });

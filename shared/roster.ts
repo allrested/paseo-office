@@ -32,7 +32,7 @@ export const RosterTeamsSchema = z.array(RosterTeamSchema).max(ROSTER_TEAMS_MAX)
 export type RosterTeam = z.output<typeof RosterTeamSchema>;
 export type RosterMember = z.output<typeof RosterMemberSchema>;
 
-/** A name is the same name whatever its capitals: nobody tells "TJ" from "tj" on the floor. */
+/** A name is the same name whatever its capitals: nobody tells "RB" from "rb" on the floor. */
 const same = (name: string) => name.toLowerCase();
 
 /** Two teams of one name, two teammates of one name in a team, and an id used twice. */
