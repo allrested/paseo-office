@@ -965,4 +965,10 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Agents on every host": "agent บนทุกโฮสต์",
   Offline: "ออฟไลน์",
   "Reading its agents...": "กำลังอ่าน agent...",
+  Steps: "ขั้นตอน",
+  Subagents: "Subagent",
+  "Session chat": "แชตของ session",
+  "Session steps": "ขั้นตอนของ session",
+  "Session subagents": "Subagent ของ session",
+  "Plan to review": "แผน",
 };

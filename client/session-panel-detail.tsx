@@ -11,6 +11,7 @@ import { costText } from "./list-text.js";
 import { avatarInitials } from "./sessions-text.js";
 import { statusLine } from "./session-text.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 
 export function SessionHeading({
   agent,
@@ -182,6 +183,7 @@ function DetailTab({
   count?: number;
   styles: OfficeStyles;
 }) {
+  const t = useT();
   const press = useCallback(() => onSelect(item.id), [item.id, onSelect]);
   const tabStyle = useMemo(
     () => [styles.sessions.detailTab, selected && styles.sessions.detailTabActive],
@@ -191,15 +193,15 @@ function DetailTab({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Session ${item.id}`}
+      accessibilityLabel={t(`Session ${item.id}`)}
       aria-pressed={selected}
       onPress={press}
       style={tabStyle}
     >
       <Icon name={item.icon} size={14} color={String(label.color)} />
       <Text numberOfLines={1} style={label}>
-        {item.label}
-        {count ? ` · ${count}` : ""}
+        {/* One string, so it is drawn as it is: the word is translated before the count joins it. */}
+        {`${t(item.label)}${count ? ` · ${count}` : ""}`}
       </Text>
     </Pressable>
   );

@@ -115,6 +115,21 @@ function savedBy(always: OfficePermission["always"], t: (english: string) => str
   return `${t("Always allow saves")}: ${always.rule}${where}`;
 }
 
+/** What a plan request is called in the office's own words, where Paseo's title is only "Plan". */
+const PLAN_TITLE = "Plan to review";
+
+/**
+ * A request's title as the office shows it. A plan's is Paseo's own word for the kind, so it is
+ * put in the interface's language; English keeps Paseo's title. Any other request's title is a
+ * tool's own name and is shown as it is.
+ */
+function usePermissionTitle(permission: OfficePermission): string {
+  const t = useT();
+  if (permission.kind !== "plan") return permission.title;
+  const words = t(PLAN_TITLE);
+  return words === PLAN_TITLE ? permission.title : words;
+}
+
 /** One request and its answer. The caller places it: a row's text rail, or the card. */
 export function PermissionActions({
   agentId,
@@ -172,6 +187,7 @@ export function PermissionActions({
   const answerable = answerableInOffice(permission.kind);
   // A plan is answered here too, from its first lines; a question's form is the session's.
   const plan = usePlan(agentId, permission, actions);
+  const title = usePermissionTitle(permission);
   const risky = permission.risk !== undefined;
   // A risky command is allowed once at a time; the directory offers it no rule either.
   const offersAlways = !risky && permission.always !== undefined && always !== undefined;
@@ -181,7 +197,7 @@ export function PermissionActions({
   return (
     <View nativeID={`${id}h`} style={styles.permission}>
       <Text style={styles.permissionTitle} numberOfLines={2}>
-        {permission.title}
+        {title}
       </Text>
       {/* A plan's own lines stand where the request's general line would. */}
       {permission.detail === undefined || plan !== null ? null : (

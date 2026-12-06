@@ -20,6 +20,7 @@ import {
 import { SentImages } from "./sent-images.js";
 import { avatarInitials } from "./sessions-text.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 
 type Tool = Extract<ConversationRow, { kind: "tool" }>;
 interface RowProps {
@@ -323,9 +324,18 @@ const Row = memo(function Row({ row, name, appearance, uiCards, styles }: RowPro
   }
 }, sameRow);
 
-function ToolRun({ rows, name, styles }: { rows: Tool[]; name: string; styles: OfficeStyles }) {
+export function ToolRun({
+  rows,
+  name,
+  styles,
+}: {
+  rows: Tool[];
+  name: string;
+  styles: OfficeStyles;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const t = useT();
   const toggle = useCallback(() => setExpanded((current) => !current), []);
   const enter = useCallback(() => setHovered(true), []);
   const leave = useCallback(() => setHovered(false), []);
@@ -334,7 +344,7 @@ function ToolRun({ rows, name, styles }: { rows: Tool[]; name: string; styles: O
     <View style={s.steps}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${rows.length} tool steps`}
+        accessibilityLabel={t(`${rows.length} tool steps`)}
         aria-expanded={expanded}
         onPress={toggle}
         onHoverIn={enter}
@@ -342,7 +352,7 @@ function ToolRun({ rows, name, styles }: { rows: Tool[]; name: string; styles: O
         style={hovered ? StyleSheet.compose(s.stepButton, s.pressed) : s.stepButton}
       >
         <Icon name="Terminal" size={14} color={styles.placeholderColor} />
-        <Text style={s.stepTitle}>{rows.length} tool steps</Text>
+        <Text style={s.stepTitle}>{`${rows.length} tool steps`}</Text>
         <Icon
           name={expanded ? "ChevronUp" : "ChevronDown"}
           size={14}

@@ -1002,4 +1002,10 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Agents on every host": "Agen di setiap host",
   Offline: "Luring",
   "Reading its agents...": "Membaca agennya...",
+  Steps: "Langkah",
+  Subagents: "Sub-agen",
+  "Session chat": "Obrolan sesi",
+  "Session steps": "Langkah sesi",
+  "Session subagents": "Sub-agen sesi",
+  "Plan to review": "Rencana",
 };

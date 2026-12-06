@@ -995,4 +995,10 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Agents on every host": "Agent trên mọi host",
   Offline: "Ngoại tuyến",
   "Reading its agents...": "Đang đọc các agent...",
+  Steps: "Các bước",
+  Subagents: "Subagent",
+  "Session chat": "Chat của phiên",
+  "Session steps": "Các bước của phiên",
+  "Session subagents": "Subagent của phiên",
+  "Plan to review": "Kế hoạch",
 };
