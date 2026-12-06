@@ -45,6 +45,16 @@ vi.mock("@getpaseo/plugin/client", () => ({
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+// The interface's language, chosen per test; English unless a test says otherwise.
+const language = vi.hoisted(() => ({ now: "en" }));
+vi.mock("./ui-language.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./ui-language.js")>();
+  return {
+    ...real,
+    useT: () => (text: string) => real.translate(language.now as "en", text),
+  };
+});
+
 const THEME = { colors: new Proxy({}, { get: () => "#808080" }) } as unknown as PluginTheme;
 const AT = Date.parse("2026-11-17T09:00:00.000Z");
 const ago = (seconds: number) => new Date(AT - seconds * 1000).toISOString();
@@ -253,6 +263,17 @@ test("a room card's copy of a ticket's task shows the ticket's chip, found on it
   await act(async () => labelled("Working (1)").click());
   expect(lines()).not.toContain("Lobby");
   expect(chip()?.getAttribute("href")).toBe("https://acme.atlassian.net/browse/PROJ-12");
+});
+
+test("a tab's name for a screen reader is in the interface's language", async () => {
+  language.now = "id";
+  try {
+    await mount(OFFICE);
+    expect(labelled("Semua (3)").getAttribute("role")).toBe("tab");
+    expect(labelled("Bekerja (1)").getAttribute("aria-selected")).toBe("false");
+  } finally {
+    language.now = "en";
+  }
 });
 
 test("the tabs show their counts, and a tab leaves out rooms with no match", async () => {

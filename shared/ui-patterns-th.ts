@@ -358,6 +358,22 @@ export const RULES: readonly Rule[] = [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
     (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${UI_TH[why] ?? why}`}`,
   ],
+  // A floor of the lift, as the picker reads it out and the page of every host heads it: the
+  // host's name is its own.
+  [
+    /^Floor (\d+) · (.+?)(?:, (offline)|, (\d+) needs? you)?$/,
+    (n, host, offline, waiting) =>
+      `ชั้น ${n} · ${host}${offline ? ", ออฟไลน์" : ""}${waiting ? `, ${waiting} ต้องการคุณ` : ""}`,
+  ],
+  // A host's line on the page of every host: its agents, who waits, and whether it is current.
+  [
+    /^(No agents|\d+ agents?)((?: · \d+ needs? you)?)((?: · not updating)?)$/,
+    (agents, waits, stale) => {
+      const waiting = /\d+/.exec(waits)?.[0];
+      return `${translatePattern(agents)}${waiting ? ` · ${waiting} ต้องการคุณ` : ""}${stale ? " · ไม่อัปเดต" : ""}`;
+    },
+  ],
+  [/^Offline: (.+)$/, (names) => `ออฟไลน์: ${names}`],
 ];
 
 /** The line in Thai when a rule fits it, else the line as it is. */

@@ -254,6 +254,8 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       color: colors.foregroundMuted,
       fontVariant: ["tabular-nums"],
       marginLeft: "auto",
+      // Short, and what a crowded row must still say ("Waiting 12m"): never cut.
+      flexShrink: 0,
     },
     workingClock: { color: colors.statusSuccess },
     meterRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 2 },
@@ -352,10 +354,15 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       fontWeight: "600",
       color: colors.foreground,
       flexShrink: 1,
+      // A few letters of the name stay, however long the workspace's name is.
+      minWidth: 48,
     },
     project: {
       alignSelf: "flex-start",
       maxWidth: "44%",
+      // On a narrow rail the workspace's badge gives way before the name, down to a few letters.
+      flexShrink: 3,
+      minWidth: 40,
       borderRadius: 4,
       paddingHorizontal: 4,
       backgroundColor: colors.surface2,

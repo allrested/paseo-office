@@ -56,7 +56,8 @@ import { createBoardStore, type BoardStore } from "./server/board-store.js";
 import { createChatService, type ChatService } from "./server/chat-service.js";
 import { createChatStore, type ChatStore } from "./server/chat-store.js";
 import { errorMessage } from "./server/errors.js";
-import { createHub } from "./server/hub.js";
+import { createHub, type HeldRosterFile } from "./server/hub.js";
+import { HeldRosterFileSchema } from "./server/roster.js";
 import { createWeatherService } from "./server/weather-service.js";
 import { createWeatherReader } from "./server/weather-read.js";
 import { createIncidentsCheck, type IncidentsCheckState } from "./server/incidents-check.js";
@@ -184,6 +185,7 @@ import {
   hostSkillFolders,
   incidentsFile,
   notifySecretFile,
+  heldRosterFile,
   telegramFile,
   telegramStateFile,
   trackersFile,
@@ -284,6 +286,8 @@ export interface OfficePluginDeps {
   runHermes: RunHermes;
   /** Where the webhook's signing secret is kept. */
   notifySecretFile: LifeFile<NotifySecretFile>;
+  /** Where roster marks held back from agents at rest are kept; absent: none is held back. */
+  heldRosterFile?: LifeFile<HeldRosterFile>;
   /** The host's `paseo` command, the daemon's home and what runs it; absent: no command. */
   stopCli?: Pick<AgentStopPorts, "cli" | "home" | "run">;
   /** The daemon's environment: a tracker with no saved connection takes its token from it. */
@@ -425,6 +429,7 @@ export function createOfficePlugin(
   let trophies: TrophyShelf | null = null;
   const hub = createHub({
     ...hubPorts,
+    ...(deps.heldRosterFile === undefined ? {} : { heldRoster: deps.heldRosterFile }),
     canStop: () => agentStop.can(),
     startActivity: (running, onChange) =>
       hubPorts.startActivity(running, (activity, doing, ...rest) => {
@@ -1750,6 +1755,7 @@ export default function contribute(server: PluginServerContext): () => Promise<v
       notifySecretFile(process.env, homedir()),
       NotifySecretFileSchema,
     ),
+    heldRosterFile: createLifeFile(heldRosterFile(process.env, homedir()), HeldRosterFileSchema),
     telegramStore: createTelegramStore({
       tokenFile: telegramFile(process.env, homedir()),
       stateFile: telegramStateFile(process.env, homedir()),

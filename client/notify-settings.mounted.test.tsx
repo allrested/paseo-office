@@ -243,6 +243,21 @@ test("a Hermes test that fails shows what the host said", async () => {
   expect(container.textContent).not.toContain("Hermes took the test message");
 });
 
+test("a refused target takes the last test's failure away: it was for the saved target", async () => {
+  answers[HERMES_TEST] = { ok: false, problem: "Hermes: Platform 'telegram' is not configured." };
+  await mount(WITH_HERMES);
+  await act(async () => button("Send a test message through Hermes")?.click());
+  expect(alerts()).toEqual([
+    "Unable to send a test: Hermes: Platform 'telegram' is not configured.",
+  ]);
+  await typeAndLeave(targetField(), "--list");
+  expect(alerts()).toEqual([
+    "A target is a platform, such as telegram, or a platform and a chat, such as discord:#ops",
+  ]);
+  // The test is still there for the saved target.
+  expect(button("Send a test message through Hermes")).not.toBeNull();
+});
+
 test("the level is said once, after both channels, since both follow it", async () => {
   await mount({ ...WITH_WEBHOOK, hermesTarget: "telegram" });
   const level = button("Danger only");

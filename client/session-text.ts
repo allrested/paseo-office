@@ -7,9 +7,16 @@ import type { ConversationRow } from "./conversation-model.js";
 export const UNLISTED_LINE =
   "The office does not list this agent: it may be closed, archived or still starting.";
 
-/** The header's second line: the room, then the state in the words the card and the rows use. */
-export function statusLine(agent: OfficeAgent, room: string | null): string {
-  const state = stateLabel(agent);
+/**
+ * The header's second line: the room, then the state in the words the card and the rows use,
+ * put in the interface's language by `t`. The room's name is its own.
+ */
+export function statusLine(
+  agent: OfficeAgent,
+  room: string | null,
+  t: (text: string) => string = (text) => text,
+): string {
+  const state = t(stateLabel(agent));
   return room === null ? state : `${room} · ${state}`;
 }
 

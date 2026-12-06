@@ -82,6 +82,20 @@ export interface HubPorts {
   random?(): number;
   /** Whether this host's office can stop a running turn; the snapshot then says so. */
   canStop?(): boolean;
+  /**
+   * The office's own record of roster marks held back from agents a write would disturb (see
+   * writeRoster), kept across restarts. Without one, nothing is held back.
+   */
+  heldRoster?: {
+    load(): Promise<HeldRosterFile | null>;
+    save(file: HeldRosterFile): Promise<void>;
+  };
+}
+
+/** The marks held back, by agent id, as the office's file keeps them. */
+export interface HeldRosterFile {
+  version: 1;
+  marks: Record<string, RosterMark>;
 }
 
 export interface Hub {
@@ -346,11 +360,59 @@ export function createHub(ports: HubPorts): Hub {
   // until the roster is set again or the directory is opened again: a host that refuses every
   // write would otherwise be sent one, and log one, at each directory change.
   const failedRoster = new Map<string, RosterMark>();
+  // Marks planned for agents a write would disturb, by agent id: kept in the office's own file,
+  // named from there as if stored, and written once the agent works (see writeRoster).
+  const heldRoster = new Map<string, RosterMark>();
+  // Nothing is planned before the file is read, or a held name could go to another agent.
+  let heldRead = ports.heldRoster === undefined;
+  if (ports.heldRoster !== undefined) {
+    const file = ports.heldRoster;
+    void (async () => {
+      try {
+        const kept = await file.load();
+        for (const [id, mark] of Object.entries(kept?.marks ?? {})) heldRoster.set(id, mark);
+      } catch (error) {
+        ports.log(`[office] held roster marks cannot be read: ${errorMessage(error)}`);
+      }
+      heldRead = true;
+      // A directory open or still opening has been planned without the record: again, with it.
+      if (stopDirectory !== null || starting !== null) onDirectory(reported);
+    })();
+  }
+
+  function saveHeld(): void {
+    const marks = Object.fromEntries(heldRoster);
+    void ports.heldRoster?.save({ version: 1, marks }).catch((error: unknown) => {
+      ports.log(`[office] held roster marks cannot be saved: ${errorMessage(error)}`);
+    });
+  }
+
+  /**
+   * Whether a write to this agent would change what the office shows of it. A write moves the
+   * agent's last change on the host (seen on Paseo 0.19): an agent at rest rests from it, and a
+   * wait the office did not hear asked counts from it.
+   */
+  function disturbs(agent: OfficeAgent): boolean {
+    if (agent.status === "idle") return true;
+    return agent.permissions.length > 0 && Object.keys(requests.pending(agent)).length === 0;
+  }
+
+  /** The agents with the marks the office holds back for them, as if stored. */
+  function withHeld(agents: readonly OfficeAgent[]): OfficeAgent[] {
+    return agents.map((agent) => {
+      const mark = heldRoster.get(agent.id);
+      if (mark === undefined) return agent;
+      return { ...agent, roster: mark };
+    });
+  }
 
   function withPendingRoster(agents: readonly OfficeAgent[]): OfficeAgent[] {
     return agents.map((agent) => {
       const failed = failedRoster.get(agent.id);
       if (failed !== undefined) return { ...agent, roster: failed };
+      // Held back for an agent at rest: planned as stored.
+      const held = heldRoster.get(agent.id);
+      if (held !== undefined) return { ...agent, roster: held };
       const mark = pendingRoster.get(agent.id);
       if (mark === undefined) return agent;
       if (agent.roster === mark) {
@@ -361,16 +423,15 @@ export function createHub(ports: HubPorts): Hub {
     });
   }
 
+  /**
+   * Plans the roster over the agents and stores each mark on its agent. An agent a write would
+   * disturb (see disturbs) is not written to: its mark is held in the office's own file and
+   * written once it works. A held mark of an agent no longer listed is let go.
+   */
   function writeRoster(next: DirectoryView): void {
     const toAgent = ports.setAgentMetadata;
-    if (toAgent === undefined) return;
-    const planned = planRoster(
-      roster,
-      withPendingRoster(next.agents),
-      byChance(ports.random ?? Math.random),
-    );
-    for (const { id, mark } of planned) {
-      if (failedRoster.has(id)) continue;
+    if (toAgent === undefined || !heldRead) return;
+    const send = (id: string, mark: RosterMark) => {
       pendingRoster.set(id, mark);
       void toAgent(id, { [ROSTER_MEMBER_KEY]: mark }).catch((error: unknown) => {
         // A later mark for the same agent may be out already: that one stands.
@@ -380,7 +441,32 @@ export function createHub(ports: HubPorts): Hub {
         }
         ports.log(`[office] roster mark failed: ${errorMessage(error)}`);
       });
+    };
+    const listed = new Map(next.agents.map((agent) => [agent.id, agent]));
+    let changed = false;
+    for (const [id, mark] of heldRoster) {
+      const agent = listed.get(id);
+      if (agent !== undefined && (!roster.on || disturbs(agent))) continue;
+      heldRoster.delete(id);
+      changed = true;
+      if (agent !== undefined && agent.roster !== mark) send(id, mark);
     }
+    const planned = planRoster(
+      roster,
+      withPendingRoster(next.agents),
+      byChance(ports.random ?? Math.random),
+    );
+    for (const { id, mark } of planned) {
+      if (failedRoster.has(id)) continue;
+      const agent = listed.get(id);
+      if (ports.heldRoster !== undefined && agent !== undefined && disturbs(agent)) {
+        heldRoster.set(id, mark);
+        changed = true;
+        continue;
+      }
+      send(id, mark);
+    }
+    if (changed) saveHeld();
   }
 
   /**
@@ -389,7 +475,7 @@ export function createHub(ports: HubPorts): Hub {
    * are left behind: they are for an office elsewhere (see writeFacts).
    */
   function named(source: DirectoryView, agents: readonly OfficeAgent[]): OfficeAgent[] {
-    const given = rosterNames(roster, source.agents);
+    const given = rosterNames(roster, withHeld(source.agents));
     const names = officeNames(agents, given.members);
     const typed = new Set(
       source.workspaces

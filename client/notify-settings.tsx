@@ -199,6 +199,9 @@ interface Props {
 export function NotifyFields({ values, notify, change, saveProblem, styles }: Props) {
   const callTest = useRpc(notifyTestRpc);
   const callHermesTest = useRpc(hermesTestRpc);
+  // Counts the targets refused in the field: a test's answer was for the saved target, so a
+  // refused draft starts its test afresh rather than show that answer beside the refusal.
+  const [refusedTargets, setRefusedTargets] = useState(0);
   const save = useCallback(
     (notifyUrl: string) => change("Webhook address", { notifyUrl }),
     [change],
@@ -206,6 +209,7 @@ export function NotifyFields({ values, notify, change, saveProblem, styles }: Pr
   const saveTarget = useCallback(
     async (hermesTarget: string) => {
       if (hermesTarget !== "" && !HERMES_TARGET.test(hermesTarget)) {
+        setRefusedTargets((count) => count + 1);
         return { refused: TARGET_REFUSED };
       }
       return change("Hermes target", { hermesTarget });
@@ -256,7 +260,7 @@ export function NotifyFields({ values, notify, change, saveProblem, styles }: Pr
         />
         {values?.hermesTarget ? (
           <ChannelTest
-            key={values.hermesTarget}
+            key={`${values.hermesTarget}#${refusedTargets}`}
             name="Send a test message through Hermes"
             taken="Hermes took the test message"
             send={testHermes}

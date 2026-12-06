@@ -16,8 +16,19 @@ import { EMPTY_OFFICE } from "./office-state.js";
 import { SessionsPanel } from "./sessions-panel.js";
 import { NO_AGENTS } from "./sessions-text.js";
 import { useOfficeStyles } from "./styles.js";
+import { translate } from "./ui-language.js";
 import type { OfficeState } from "./use-office.js";
 import { tellWhereabouts } from "./world/whereabouts.js";
+
+// The interface's language, chosen per test; English unless a test says otherwise.
+const language = vi.hoisted(() => ({ now: "en" }));
+vi.mock("./ui-language.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./ui-language.js")>();
+  return {
+    ...real,
+    useT: () => (text: string) => real.translate(language.now as "en", text),
+  };
+});
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput, View } = await import("react-native");
@@ -241,6 +252,18 @@ test("No agents yet. and No agent matches.", async () => {
   await press("Clear filters");
   expect(maybe("A: Running")).not.toBeNull();
   expect(labelled("All, 2").getAttribute("aria-selected")).toBe("true");
+});
+
+test("the All filter's name for a screen reader is in the interface's language", async () => {
+  language.now = "id";
+  try {
+    await show([agent("a1", { title: "A", status: "running" })]);
+    expect(labelled("Semua, 1").getAttribute("aria-selected")).toBe("true");
+    await type(translate("id", SEARCH_LABEL), "nothing like it");
+    expect(maybe("Hapus filter")).not.toBeNull();
+  } finally {
+    language.now = "en";
+  }
 });
 
 test("a state that cannot load says so as the office does", async () => {

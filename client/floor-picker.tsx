@@ -4,12 +4,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
+  Text as NativeText,
   View,
   type StyleProp,
   type TextStyle,
 } from "react-native";
 import { OTHER_FLOOR_NOTE, floorButtonLabel, type Floor } from "./floors.js";
+import { Text } from "./text.js";
+import { useT } from "./ui-language.js";
 import { useFloorsWaiting, type FloorChoice } from "./use-floor.js";
 
 const layout = StyleSheet.create({
@@ -60,6 +62,7 @@ const FloorButton = memo(function FloorButton({
   colors,
   choose,
 }: FloorButtonProps) {
+  const t = useT();
   const press = useCallback(() => choose(floor.id), [choose, floor.id]);
   const style = useMemo(
     () => [
@@ -90,16 +93,17 @@ const FloorButton = memo(function FloorButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={floorButtonLabel(floor, waiting)}
+      accessibilityLabel={t(floorButtonLabel(floor, waiting))}
       accessibilityState={state}
       disabled={!floor.online}
       onPress={press}
       style={style}
     >
-      <Text style={numberStyle}>{floor.number}</Text>
-      <Text numberOfLines={1} style={labelStyle}>
+      <NativeText style={numberStyle}>{floor.number}</NativeText>
+      {/* The host's own name, never one of the office's words. */}
+      <NativeText numberOfLines={1} style={labelStyle}>
         {floor.label}
-      </Text>
+      </NativeText>
       {floor.online && waiting > 0 ? (
         <Text accessible={false} style={waitingStyle}>
           {waiting > 99 ? "99+" : waiting}
@@ -114,6 +118,7 @@ const FloorButton = memo(function FloorButton({
  * it is one line that a tap opens: three lines above a phone's floor are a tenth of the floor.
  */
 function FloorNote({ touch, style }: { touch: boolean; style: StyleProp<TextStyle> }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((value) => !value), []);
   const state = useMemo(() => ({ expanded: open }), [open]);
@@ -121,7 +126,7 @@ function FloorNote({ touch, style }: { touch: boolean; style: StyleProp<TextStyl
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="About another host's floor"
+      accessibilityLabel={t("About another host's floor")}
       accessibilityState={state}
       onPress={toggle}
       style={layout.noteButton}
@@ -145,6 +150,7 @@ const AllButton = memo(function AllButton({
   colors: PluginTheme["colors"];
   onPress(): void;
 }) {
+  const t = useT();
   const style = useMemo(
     () => [
       layout.floor,
@@ -164,7 +170,7 @@ const AllButton = memo(function AllButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="All hosts"
+      accessibilityLabel={t("All hosts")}
       accessibilityState={state}
       onPress={onPress}
       style={style}
@@ -196,9 +202,10 @@ export function FloorPicker({
     [colors.foregroundMuted],
   );
   const waiting = useFloorsWaiting();
+  const t = useT();
   if (choice.floors.length < 2) return null;
   return (
-    <View accessibilityLabel="Floors" style={layout.bar}>
+    <View accessibilityLabel={t("Floors")} style={layout.bar}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

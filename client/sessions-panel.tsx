@@ -322,6 +322,7 @@ function SessionList({
   const shown = useMemo(() => sessionSections(model, tab, query), [model, tab, query]);
   const now = useRowClock(model.rooms, shown.home.length);
   const filtered = tab !== "all" || query.length > 0;
+  const t = useT();
   const reset = useCallback(() => {
     setTab("all");
     setQuery("");
@@ -349,7 +350,7 @@ function SessionList({
             <Pressable
               accessibilityRole="tab"
               aria-selected={!filtered}
-              accessibilityLabel={filtered ? "Clear filters" : `All, ${counts.all}`}
+              accessibilityLabel={filtered ? t("Clear filters") : `${t("All")}, ${counts.all}`}
               onPress={reset}
               style={ui.all}
             >

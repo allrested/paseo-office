@@ -45,6 +45,11 @@ export function telegramFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "telegram.json");
 }
 
+/** Roster marks held back from agents a write would disturb, until they work (server/hub.ts). */
+export function heldRosterFile(env: NodeJS.ProcessEnv, home: string): string {
+  return join(officeDir(env, home), "roster-held.json");
+}
+
 /** The webhook's signing secret, saved from the settings. It is a secret: owner-only. */
 export function notifySecretFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "notify-secret.json");

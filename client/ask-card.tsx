@@ -16,7 +16,7 @@ import {
   type AskQuestion,
   type AskResponse,
 } from "./ask-form.js";
-import { PlanAction, useAsk, useSend } from "./plan-answer.js";
+import { PlanAction, useAsk, usePermissionTitle, useSend } from "./plan-answer.js";
 import { SegmentPill } from "./segment-pill.js";
 import type { OfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
@@ -177,9 +177,10 @@ export function AskCard({ agentId, permission, actions, fallback, styles }: AskC
   const { answer } = actions;
   const send = useSend(agentId, permission.id, actions);
   const form = ask !== null && answer !== undefined;
+  const title = usePermissionTitle(permission);
   return (
     <View style={styles.permission}>
-      <Text style={styles.permissionTitle}>{permission.title}</Text>
+      <Text style={styles.permissionTitle}>{title}</Text>
       {form && ask.kind === "plan" ? <PlanForm ask={ask} send={send} styles={styles} /> : null}
       {form && ask.kind === "question" ? (
         <QuestionForm ask={ask} send={send} styles={styles} />
