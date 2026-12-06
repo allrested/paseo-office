@@ -6,6 +6,7 @@ import {
   incidentNotice,
   planNotice,
   testNotice,
+  waitingNotice,
   wanted,
 } from "../shared/notify.js";
 import { createNotifier } from "./notify.js";
@@ -172,6 +173,22 @@ test("a session about to go cold is a warning that names it, the minutes left an
   });
   expect(wanted(cold, "danger")).toBe(false);
   expect(wanted(cold, "warning")).toBe(true);
+});
+
+test("a session that waits for an answer is a warning that names it and what it asks", () => {
+  const waiting = waitingNotice({ agent: "Checkout", asks: "Bash: npm run deploy" }, 9, "Acme");
+  expect(waiting).toEqual({
+    source: "paseo-office",
+    kind: "waiting",
+    severity: "warning",
+    title: "Checkout waits for your answer",
+    detail: "Bash: npm run deploy",
+    agent: "Checkout",
+    at: 9,
+    text: "Acme: Checkout waits for your answer\nBash: npm run deploy",
+  });
+  expect(wanted(waiting, "danger")).toBe(false);
+  expect(wanted(waiting, "warning")).toBe(true);
 });
 
 test("the minutes left are rounded up and never under one, and a session of unknown size re-reads its context", () => {

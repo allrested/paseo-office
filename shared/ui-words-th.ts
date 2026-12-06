@@ -484,8 +484,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Confirm reset": "ยืนยันการรีเซ็ต",
   "Cozy room": "ห้องเล็ก",
   "Customize character": "ปรับแต่งตัวละคร",
-  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.":
-    "ระดับอันตรายคือลูป เหตุขัดข้อง ลิมิตแพลนที่ใช้หมด และหน่วยความจำที่เกือบเต็ม ระดับเตือนเพิ่มการเรียกที่ถูกปฏิเสธ agent สองตัวในไฟล์เดียวกัน พอร์ตที่ถูกใช้แล้ว check ที่ล้มเหลว ลิมิตแพลนที่ 80% หรือ 95% และ session ที่รอคุณอยู่ซึ่ง prompt cache ใกล้จะเย็น",
+  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95%, a session that has waited a minute for your answer and one about to go cold.":
+    "ระดับอันตรายคือลูป เหตุขัดข้อง ลิมิตแพลนที่ใช้หมด และหน่วยความจำที่เกือบเต็ม ระดับเตือนเพิ่มการเรียกที่ถูกปฏิเสธ agent สองตัวในไฟล์เดียวกัน พอร์ตที่ถูกใช้แล้ว check ที่ล้มเหลว ลิมิตแพลนที่ 80% หรือ 95% session ที่รอคำตอบจากคุณมาหนึ่งนาที และ session ที่ prompt cache ใกล้จะเย็น",
   "Delete 1 finished to-do?": "ลบงานที่เสร็จแล้ว 1 รายการหรือไม่?",
   "Describe the goal": "อธิบายเป้าหมาย",
   "Dictate message": "พูดเพื่อพิมพ์ข้อความ",
@@ -669,8 +669,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ออฟฟิศถ่ายรูปไม่ได้ ลองอีกครั้งเมื่อพื้นที่ 3D พร้อม",
   "The office does not list this agent: it may be closed, archived or still starting.":
     "ออฟฟิศไม่มี agent นี้ในรายการ: อาจปิดอยู่ ถูกเก็บถาวร หรือกำลังเริ่มทำงาน",
-  "The office posts a JSON message here when it raises an alert, opens an incident, a plan limit runs low or the host runs out of memory, so you hear of it with no office open. https, or http on the host itself. Anyone who can open these settings can read the address.":
-    "ออฟฟิศส่งข้อความ JSON มาที่นี่เมื่อมีการแจ้งเตือน เปิดเหตุขัดข้อง ลิมิตแพลนใกล้หมด หรือ hostหน่วยความจำไม่พอ คุณจึงรู้ได้โดยไม่ต้องเปิดออฟฟิศ ใช้ https หรือ http บน hostเอง ใครที่เปิดการตั้งค่านี้ได้ก็อ่านที่อยู่นี้ได้",
+  "The office posts a JSON message here when it raises an alert, opens an incident, a session waits for your answer, a plan limit runs low or the host runs out of memory, so you hear of it with no office open. https, or http on the host itself. Anyone who can open these settings can read the address.":
+    "ออฟฟิศส่งข้อความ JSON มาที่นี่เมื่อมีการแจ้งเตือน เปิดเหตุขัดข้อง มี session รอคำตอบจากคุณ ลิมิตแพลนใกล้หมด หรือ hostหน่วยความจำไม่พอ คุณจึงรู้ได้โดยไม่ต้องเปิดออฟฟิศ ใช้ https หรือ http บน hostเอง ใครที่เปิดการตั้งค่านี้ได้ก็อ่านที่อยู่นี้ได้",
   "The office's own name for this team. Empty goes back to the workspace's name.":
     "ชื่อที่ออฟฟิศตั้งให้ทีมนี้ เว้นว่างไว้เพื่อกลับไปใช้ชื่อของพื้นที่ทำงาน",
   "The plan goes on: the workspace has the rest.": "แผนยังไม่จบ: ส่วนที่เหลืออยู่ในพื้นที่ทำงาน",

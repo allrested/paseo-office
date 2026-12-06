@@ -497,8 +497,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Confirm reset": "Konfirmasi reset",
   "Cozy room": "Ruang nyaman",
   "Customize character": "Sesuaikan karakter",
-  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.":
-    "Bahaya adalah perulangan, insiden, batas paket yang habis, dan memori yang hampir penuh. Peringatan menambah panggilan yang ditolak, dua agen di satu berkas, port yang terpakai, pemeriksaan yang gagal, batas paket di 80% atau 95%, dan sesi yang menunggu Anda saat cache prompt-nya hampir kedaluwarsa.",
+  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95%, a session that has waited a minute for your answer and one about to go cold.":
+    "Bahaya adalah perulangan, insiden, batas paket yang habis, dan memori yang hampir penuh. Peringatan menambah panggilan yang ditolak, dua agen di satu berkas, port yang terpakai, pemeriksaan yang gagal, batas paket di 80% atau 95%, sesi yang sudah semenit menunggu jawaban Anda, dan sesi yang cache prompt-nya hampir kedaluwarsa.",
   "Delete 1 finished to-do?": "Hapus 1 tugas yang selesai?",
   "Describe the goal": "Jelaskan tujuannya",
   "Dictate message": "Dikte pesan",
@@ -697,8 +697,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Kantor tidak dapat mengambil foto. Coba lagi saat lantai 3D siap.",
   "The office does not list this agent: it may be closed, archived or still starting.":
     "Kantor tidak mencantumkan agen ini: mungkin tertutup, terarsip, atau masih memulai.",
-  "The office posts a JSON message here when it raises an alert, opens an incident, a plan limit runs low or the host runs out of memory, so you hear of it with no office open. https, or http on the host itself. Anyone who can open these settings can read the address.":
-    "Kantor mengirim pesan JSON ke sini saat memunculkan peringatan, membuka insiden, batas paket hampir habis, atau host kehabisan memori, sehingga Anda tahu tanpa membuka kantor. https, atau http di host itu sendiri. Siapa pun yang bisa membuka pengaturan ini dapat membaca alamatnya.",
+  "The office posts a JSON message here when it raises an alert, opens an incident, a session waits for your answer, a plan limit runs low or the host runs out of memory, so you hear of it with no office open. https, or http on the host itself. Anyone who can open these settings can read the address.":
+    "Kantor mengirim pesan JSON ke sini saat memunculkan peringatan, membuka insiden, sesi menunggu jawaban Anda, batas paket hampir habis, atau host kehabisan memori, sehingga Anda tahu tanpa membuka kantor. https, atau http di host itu sendiri. Siapa pun yang bisa membuka pengaturan ini dapat membaca alamatnya.",
   "The office's own name for this team. Empty goes back to the workspace's name.":
     "Nama dari kantor untuk tim ini. Kosong berarti kembali ke nama workspace.",
   "The plan goes on: the workspace has the rest.":

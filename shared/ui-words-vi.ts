@@ -495,8 +495,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Confirm reset": "Xác nhận đặt lại",
   "Cozy room": "Phòng ấm cúng",
   "Customize character": "Tuỳ chỉnh nhân vật",
-  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.":
-    "Nguy hiểm gồm vòng lặp, sự cố, giới hạn gói đã dùng hết và bộ nhớ gần đầy. Cảnh báo thêm lệnh gọi bị từ chối, hai agent trong một tệp, cổng đã bị chiếm, kiểm tra thất bại, giới hạn gói ở mức 80% hoặc 95% và phiên đang chờ bạn khi bộ nhớ đệm của nó sắp nguội.",
+  "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95%, a session that has waited a minute for your answer and one about to go cold.":
+    "Nguy hiểm gồm vòng lặp, sự cố, giới hạn gói đã dùng hết và bộ nhớ gần đầy. Cảnh báo thêm lệnh gọi bị từ chối, hai agent trong một tệp, cổng đã bị chiếm, kiểm tra thất bại, giới hạn gói ở mức 80% hoặc 95%, phiên đã chờ câu trả lời của bạn một phút và phiên có bộ nhớ đệm sắp nguội.",
   "Delete 1 finished to-do?": "Xoá 1 việc đã xong?",
   "Describe the goal": "Mô tả mục tiêu",
   "Dictate message": "Đọc chính tả tin nhắn",
@@ -691,8 +691,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Văn phòng không chụp được ảnh. Hãy thử lại khi tầng 3D sẵn sàng.",
   "The office does not list this agent: it may be closed, archived or still starting.":
     "Văn phòng không liệt kê agent này: có thể nó đã đóng, đã lưu trữ hoặc vẫn đang khởi động.",
-  "The office posts a JSON message here when it raises an alert, opens an incident, a plan limit runs low or the host runs out of memory, so you hear of it with no office open. https, or http on the host itself. Anyone who can open these settings can read the address.":
-    "Văn phòng gửi một tin nhắn JSON tới đây khi phát cảnh báo, mở sự cố, giới hạn gói sắp hết hoặc host hết bộ nhớ, để bạn biết ngay cả khi không mở văn phòng. https, hoặc http trên chính host. Ai mở được các cài đặt này đều đọc được địa chỉ.",
+  "The office posts a JSON message here when it raises an alert, opens an incident, a session waits for your answer, a plan limit runs low or the host runs out of memory, so you hear of it with no office open. https, or http on the host itself. Anyone who can open these settings can read the address.":
+    "Văn phòng gửi một tin nhắn JSON tới đây khi phát cảnh báo, mở sự cố, một phiên chờ câu trả lời của bạn, giới hạn gói sắp hết hoặc host hết bộ nhớ, để bạn biết ngay cả khi không mở văn phòng. https, hoặc http trên chính host. Ai mở được các cài đặt này đều đọc được địa chỉ.",
   "The office's own name for this team. Empty goes back to the workspace's name.":
     "Tên riêng của văn phòng cho nhóm này. Để trống sẽ quay về tên của không gian làm việc.",
   "The plan goes on: the workspace has the rest.":

@@ -10,7 +10,7 @@ export interface Notice {
   source: "paseo-office";
   /** One line a chat can show as it is. */
   text: string;
-  kind: AlertKind | "incident" | "plan" | "host" | "cold" | "test";
+  kind: AlertKind | "incident" | "plan" | "host" | "cold" | "waiting" | "test";
   severity: "warning" | "danger";
   title: string;
   detail: string;
@@ -87,6 +87,20 @@ export function coldNotice(soon: ColdSoon, at: number, office: string): Notice {
   const detail = `It waits for your answer. Answered now it goes on cheaply; once its prompt cache is cold, the next message re-reads ${again} (estimated).`;
   const title = `${soon.agent} goes cold in about ${minutes} min`;
   return build({ kind: "cold", title, detail, agent: soon.agent, at }, office);
+}
+
+/** A session whose request nobody has answered for a while. */
+export interface Waiting {
+  /** The session, by the name the office shows. */
+  agent: string;
+  /** What it asks, as its request's card says it; with streamer mode on, the request's title alone. */
+  asks: string;
+}
+
+/** Nothing is broken, and nothing goes on until someone answers: a warning. */
+export function waitingNotice(waiting: Waiting, at: number, office: string): Notice {
+  const title = `${waiting.agent} waits for your answer`;
+  return build({ kind: "waiting", title, detail: waiting.asks, agent: waiting.agent, at }, office);
 }
 
 export function testNotice(at: number, office: string): Notice {

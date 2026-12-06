@@ -4,6 +4,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **A session that waits for your answer is posted to the webhook.** An agent that asks for a
+  permission, a question or a plan and gets no answer for a minute is told of once, as a
+  `waiting` warning: "Checkout waits for your answer", with what it asks (the command too with
+  streamer mode off). It is sent with Notify for on **Warning and danger**, and needs no office
+  open and no Keep watching. Until now the webhook heard of a waiting session only in the last
+  minutes of its prompt cache.
 - A row's **"Waiting 12m" counts from the request itself.** Paseo gives a request no time, so the
   wait was counted from the agent's last change on the host: a title or a label changed while
   it waited made the row read shorter, and moved the going-cold notice later. The office now

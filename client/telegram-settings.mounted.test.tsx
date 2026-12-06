@@ -287,7 +287,7 @@ test("what is said of a session about to go cold is in the interface's language"
   const lines = [
     "A waiting session about to go cold",
     "Sent once for a session that waits for your answer, in the last minutes of its prompt cache: five of an hour, one of five minutes. Follows the Cache clock setting, and needs the office open or Keep watching on.",
-    "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.",
+    "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95%, a session that has waited a minute for your answer and one about to go cold.",
   ];
   for (const language of ["id", "vi", "th"] as const) {
     for (const line of lines)
