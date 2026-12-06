@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Text } from "./text.js";
+import { useT } from "./ui-language.js";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { TextInput } from "./text.js";
 import { stateLabel } from "./agent-card.js";
@@ -376,6 +377,7 @@ interface TabProps {
 
 /** One of the bar's tabs, drawn as the view switch's pills, with its count beside its label. */
 function Tab({ tab, label, count, selected, onChoose, styles }: TabProps) {
+  const t = useT();
   const press = useCallback(() => onChoose(tab), [onChoose, tab]);
   // Enter presses any Pressable; Space, the key that picks a tab, only a button.
   const id = useId();
@@ -393,7 +395,7 @@ function Tab({ tab, label, count, selected, onChoose, styles }: TabProps) {
     <Pressable
       id={id}
       accessibilityRole="tab"
-      accessibilityLabel={`${label} (${count})`}
+      accessibilityLabel={`${t(label)} (${count})`}
       aria-selected={selected}
       onPress={press}
       onPressIn={pressIn}
