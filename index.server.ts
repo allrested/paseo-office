@@ -1513,7 +1513,11 @@ export function createOfficePlugin(
       try {
         holder.remember(context.paseo);
         const reason = loopGuard ? watchers.repeats(agent.id, request) : null;
-        if (reason === null) return;
+        if (reason === null) {
+          // The request goes to its user: the wait is timed from here.
+          hub.permissionAsked(agent.id, request.id, deps.clock.now());
+          return;
+        }
         // Answered after the hook has returned: the daemon may not hold the request before then.
         deps.clock.setTimeout(() => {
           context.paseo.agents

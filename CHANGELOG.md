@@ -4,6 +4,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- A row's **"Waiting 12m" counts from the request itself.** Paseo gives a request no time, so the
+  wait was counted from the agent's last change on the host: a title or a label changed while
+  it waited made the row read shorter, and moved the going-cold notice later. The office now
+  keeps the moment its permission hook hears each request. A request from before the plugin
+  last started keeps the count from the agent's last change.
 - A List row's **state and age are in the interface's language**: Running, Starting, Error and
   now, and the short ages ("16m ago", "Waiting 4m"), stayed English in Indonesian, Vietnamese
   and Thai.

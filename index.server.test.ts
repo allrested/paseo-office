@@ -2606,6 +2606,28 @@ function askingAgent(id: string, title: string, since: number): object {
   };
 }
 
+test("a request heard at the permission hook times its row from then, whatever changes the agent later", async () => {
+  const { recorded, clock, context, directory, stop } = setup(async () => ON);
+  const asked = clock.now();
+  await recorded.hooks.get("agent.permission.before")?.(
+    {
+      agent: hookAgent("a1"),
+      request: { id: "r1", provider: "claude", kind: "tool", name: "Bash" },
+    },
+    context,
+  );
+  // A new title 40 minutes into the wait is the agent's last change.
+  clock.advance(40 * 60_000);
+  directory.agents.push(askingAgent("a1", "Acme billing", clock.now()));
+  const office = openOffice(recorded, context);
+  await settle();
+  expect(office.events.at(-1)?.state).toMatchObject({
+    agents: [{ id: "a1", permissionSince: new Date(asked).toISOString() }],
+  });
+  await office.leave();
+  await stop();
+});
+
 test("a session that waits is posted to the webhook once, five minutes before its cache goes cold", async () => {
   const fetchFn = vi.fn(async () => new Response("ok"));
   const values = {

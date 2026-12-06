@@ -1758,3 +1758,56 @@ test("the intake's state reaches subscribers in the snapshot and as an event, an
   subscriber.controller.abort();
   await subscriber.done;
 });
+
+/** An agent that waits on the request `r1`, as the directory times it: from its last change. */
+function asking(id: string, changed: string): OfficeAgent {
+  return {
+    ...agent(id, "running"),
+    permissions: [{ id: "r1", kind: "tool", title: "Bash" }],
+    permissionSince: changed,
+  };
+}
+
+test("a request the office heard being asked times its agent from then, for subscribers and watchers", async () => {
+  const waiting = asking("a", "2026-12-06T02:00:01.000Z");
+  const harness = startHarness({ agents: [waiting], workspaces: [] });
+  const views: (DirectoryView | null)[] = [];
+  harness.hub.watch((view) => views.push(view));
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  subscriber.events.length = 0;
+
+  // The directory told of the request first: the time follows as soon as it is heard.
+  harness.hub.permissionAsked("a", "r1", Date.UTC(2026, 11, 6, 2, 0));
+  harness.clock.advance(DIRECTORY_FLUSH_MS);
+  const exact = { ...waiting, permissionSince: "2026-12-06T02:00:00.000Z" };
+  expect(subscriber.events).toEqual([{ type: "agents", agents: [exact] }]);
+  expect(views.at(-1)?.agents).toEqual([exact]);
+
+  // A new title 40 minutes into the wait moves the agent's last change, and not the time.
+  harness.directory.emit({ agents: [asking("a", "2026-12-06T02:40:00.000Z")], workspaces: [] });
+  harness.clock.advance(DIRECTORY_FLUSH_MS);
+  expect(subscriber.events).toHaveLength(1);
+  expect(views.at(-1)?.agents).toEqual([exact]);
+  subscriber.controller.abort();
+  await subscriber.done;
+});
+
+test("a request heard with no office open is timed from then in a read, and when an office opens", async () => {
+  const harness = startHarness({
+    agents: [asking("a", "2026-12-06T02:40:00.000Z")],
+    workspaces: [],
+  });
+  harness.hub.permissionAsked("a", "r1", Date.UTC(2026, 11, 6, 2, 0));
+  expect(harness.directory.opens).toBe(0);
+  const exact = "2026-12-06T02:00:00.000Z";
+  expect((await harness.hub.read()).agents[0].permissionSince).toBe(exact);
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  expect(subscriber.events[0]).toMatchObject({
+    type: "snapshot",
+    state: { agents: [{ id: "a", permissionSince: exact }] },
+  });
+  subscriber.controller.abort();
+  await subscriber.done;
+});
