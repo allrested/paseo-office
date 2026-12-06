@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { memo, useCallback, useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import type { OfficeAgent, OfficeSnapshot } from "../shared/contracts.js";
 import { agentTitle, dotTone } from "../shared/model.js";
 import {
@@ -13,6 +13,8 @@ import {
   type HostGroup,
 } from "./floors.js";
 import type { OfficeStyles } from "./styles.js";
+import { Text } from "./text.js";
+import { useT } from "./ui-language.js";
 import { useFloorOfficesKnown } from "./use-floor.js";
 
 const layout = StyleSheet.create({
@@ -46,6 +48,7 @@ const AgentRow = memo(function AgentRow({ floor, agent, touch, colors, styles, o
   const open = useCallback(() => onOpen(floor.id, agent.id), [onOpen, floor.id, agent.id]);
   const title = agentTitle(agent);
   const word = agentStateWord(agent);
+  const t = useT();
   const row = useMemo(
     () => [
       layout.row,
@@ -68,14 +71,16 @@ const AgentRow = memo(function AgentRow({ floor, agent, touch, colors, styles, o
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${word}, ${floorName(floor)}`}
+      // The agent's title is its own; the state and the floor are the office's words.
+      accessibilityLabel={`${title}, ${t(word)}, ${t(floorName(floor))}`}
       onPress={open}
       style={row}
     >
       <View style={styles.dot[dotTone(agent)]} />
-      <Text numberOfLines={1} style={titleStyle}>
+      {/* The title is the agent's own, never one of the office's words. */}
+      <NativeText numberOfLines={1} style={titleStyle}>
         {title}
-      </Text>
+      </NativeText>
       <Text style={wordStyle}>{word}</Text>
     </Pressable>
   );
@@ -128,6 +133,7 @@ export function AllHostsList({
   onOpen(floorId: string, agentId: string): void;
 }) {
   const known = useFloorOfficesKnown();
+  const t = useT();
   const groups = useMemo(() => hostGroups(floors, home, known), [floors, home, known]);
   // The hosts the app has lost have nothing to list: one line names them all.
   const offline = useMemo(() => offlineLine(groups), [groups]);
@@ -136,7 +142,7 @@ export function AllHostsList({
     [theme.colors.foregroundMuted],
   );
   return (
-    <ScrollView accessibilityLabel="Agents on every host" contentContainerStyle={layout.page}>
+    <ScrollView accessibilityLabel={t("Agents on every host")} contentContainerStyle={layout.page}>
       {groups
         .filter((group) => group.state !== "offline")
         .map((group) => (

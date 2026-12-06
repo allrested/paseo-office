@@ -987,4 +987,12 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Đích là một nền tảng, ví dụ telegram, hoặc một nền tảng và một cuộc trò chuyện, ví dụ discord:#ops",
   "Send a test message through Hermes": "Gửi tin nhắn thử qua Hermes",
   "Hermes took the test message": "Hermes đã nhận tin nhắn thử",
+  "All hosts": "Tất cả host",
+  Floors: "Các tầng",
+  "About another host's floor": "Về tầng của host khác",
+  "Another host's floor shows its agents and what the running ones are at. You can open, answer and reply to them. Boards, team chat and host readings belong to each host's own office.":
+    "Tầng của host khác hiển thị các agent của nó và việc các agent đang chạy đang làm. Bạn có thể mở, trả lời và phản hồi chúng. Bảng, chat nhóm và số đo của host thuộc về văn phòng riêng của từng host.",
+  "Agents on every host": "Agent trên mọi host",
+  Offline: "Ngoại tuyến",
+  "Reading its agents...": "Đang đọc các agent...",
 };

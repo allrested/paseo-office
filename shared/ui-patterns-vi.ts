@@ -377,6 +377,22 @@ export const RULES: readonly Rule[] = [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
     (what, why) => `Không thể ${lower(what)}${why === undefined ? "" : `: ${UI_VI[why] ?? why}`}`,
   ],
+  // A floor of the lift, as the picker reads it out and the page of every host heads it: the
+  // host's name is its own.
+  [
+    /^Floor (\d+) · (.+?)(?:, (offline)|, (\d+) needs? you)?$/,
+    (n, label, offline, waiting) =>
+      `Tầng ${n} · ${label}${offline ? ", ngoại tuyến" : ""}${waiting ? `, ${waiting} cần bạn` : ""}`,
+  ],
+  // A host's line on the page of every host: its agents, who waits, and whether it is current.
+  [
+    /^(No agents|\d+ agents?)((?: · \d+ needs? you)?)((?: · not updating)?)$/,
+    (agents, waits, stale) => {
+      const waiting = /\d+/.exec(waits)?.[0];
+      return `${translatePattern(agents)}${waiting ? ` · ${waiting} cần bạn` : ""}${stale ? " · không cập nhật" : ""}`;
+    },
+  ],
+  [/^Offline: (.+)$/, (names) => `Ngoại tuyến: ${names}`],
 ];
 
 /** The line in Vietnamese when a rule fits it, else the line as it is. */

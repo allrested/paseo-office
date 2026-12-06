@@ -994,4 +994,12 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Tujuan adalah platform, misalnya telegram, atau platform dan chat, misalnya discord:#ops",
   "Send a test message through Hermes": "Kirim pesan tes lewat Hermes",
   "Hermes took the test message": "Hermes menerima pesan tes",
+  "All hosts": "Semua host",
+  Floors: "Lantai",
+  "About another host's floor": "Tentang lantai host lain",
+  "Another host's floor shows its agents and what the running ones are at. You can open, answer and reply to them. Boards, team chat and host readings belong to each host's own office.":
+    "Lantai host lain menampilkan agennya dan apa yang sedang dikerjakan agen yang berjalan. Anda dapat membuka, menjawab, dan membalas mereka. Papan, obrolan tim, dan pembacaan host milik kantor masing-masing host.",
+  "Agents on every host": "Agen di setiap host",
+  Offline: "Luring",
+  "Reading its agents...": "Membaca agennya...",
 };

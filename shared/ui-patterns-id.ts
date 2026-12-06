@@ -393,6 +393,22 @@ export const RULES: readonly Rule[] = [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
     (what, why) => `Tidak dapat ${lower(what)}${why === undefined ? "" : `: ${UI_ID[why] ?? why}`}`,
   ],
+  // A floor of the lift, as the picker reads it out and the page of every host heads it: the
+  // host's name is its own.
+  [
+    /^Floor (\d+) · (.+?)(?:, (offline)|, (\d+) needs? you)?$/,
+    (n, label, offline, waiting) =>
+      `Lantai ${n} · ${label}${offline ? ", luring" : ""}${waiting ? `, ${waiting} butuh Anda` : ""}`,
+  ],
+  // A host's line on the page of every host: its agents, who waits, and whether it is current.
+  [
+    /^(No agents|\d+ agents?)((?: · \d+ needs? you)?)((?: · not updating)?)$/,
+    (agents, waits, stale) => {
+      const waiting = /\d+/.exec(waits)?.[0];
+      return `${translatePattern(agents)}${waiting ? ` · ${waiting} butuh Anda` : ""}${stale ? " · tidak diperbarui" : ""}`;
+    },
+  ],
+  [/^Offline: (.+)$/, (names) => `Luring: ${names}`],
 ];
 
 /** The line in Indonesian when a rule fits it, else the line as it is. */

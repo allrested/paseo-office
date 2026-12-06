@@ -957,4 +957,12 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ปลายทางคือแพลตฟอร์ม เช่น telegram หรือแพลตฟอร์มกับแชต เช่น discord:#ops",
   "Send a test message through Hermes": "ส่งข้อความทดสอบผ่าน Hermes",
   "Hermes took the test message": "Hermes รับข้อความทดสอบแล้ว",
+  "All hosts": "ทุกโฮสต์",
+  Floors: "ชั้น",
+  "About another host's floor": "เกี่ยวกับชั้นของโฮสต์อื่น",
+  "Another host's floor shows its agents and what the running ones are at. You can open, answer and reply to them. Boards, team chat and host readings belong to each host's own office.":
+    "ชั้นของโฮสต์อื่นแสดง agent ของโฮสต์นั้นและสิ่งที่ agent ที่กำลังทำงานอยู่ทำ คุณเปิด ตอบ และตอบกลับได้ บอร์ด แชตทีม และค่าที่อ่านจากโฮสต์เป็นของออฟฟิศของแต่ละโฮสต์เอง",
+  "Agents on every host": "agent บนทุกโฮสต์",
+  Offline: "ออฟไลน์",
+  "Reading its agents...": "กำลังอ่าน agent...",
 };
