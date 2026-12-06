@@ -836,10 +836,10 @@ test("the webhook address is saved, and a test message is sent only once there i
   expect(container.textContent).not.toContain("The webhook took the test message");
 });
 
-test("the webhook's levels say that a session about to go cold is a warning", async () => {
+test("the webhook's levels say that a session that waits and one about to go cold are warnings", async () => {
   await mount();
   expect(container.textContent).toContain(
-    "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95% and a session that waits for you about to go cold.",
+    "Danger is a loop, an incident, a plan limit used up and memory nearly full. Warning adds a refused call, two agents in one file, a taken port, failing checks, a plan limit at 80% or 95%, a session that has waited a minute for your answer and one about to go cold.",
   );
 });
 

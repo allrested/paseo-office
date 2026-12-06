@@ -1213,7 +1213,8 @@ opens an incident:
 }
 ```
 
-`kind` is `loop`, `refused`, `clash`, `port`, `checks`, `incident`, `plan`, `host`, `cold` or `test`;
+`kind` is `loop`, `refused`, `clash`, `port`, `checks`, `incident`, `plan`, `host`, `waiting`,
+`cold` or `test`;
 `severity` is `danger` for a loop, an incident, a plan limit used up and memory nearly full, and
 `warning` for the rest; an incident carries its tracker
 page as `url`. `text` is the whole message as lines, which is what Slack's incoming webhooks show;
@@ -1223,7 +1224,34 @@ is never sent.
 
 **Notify for** chooses what is sent: **Danger only**, the default, is a loop, an incident, a plan
 limit used up and memory nearly full; **Warning and danger** adds the rest, among them a plan
-limit at 80% and at 95% and a session about to go cold.
+limit at 80% and at 95%, a session that has waited a minute for your answer and one about to go
+cold.
+
+A **session that waits for your answer** is a `waiting` message, a warning
+(`server/waiting-watch.ts`). An agent that asks for a permission, a question or a plan is told of
+once its request has stayed open for a minute; at the desk an answer comes sooner, and nothing is
+sent:
+
+```json
+{
+  "source": "paseo-office",
+  "text": "Acme Studio: Checkout waits for your answer\nBash",
+  "kind": "waiting",
+  "severity": "warning",
+  "title": "Checkout waits for your answer",
+  "detail": "Bash",
+  "agent": "Checkout",
+  "at": 1795770000000
+}
+```
+
+The detail is the request as its card names it. With streamer mode off it carries the command,
+the file or the address too ("Bash: npm run deploy"). Each wait is told once: a request that joins
+one still open is the same wait, and once every request is answered, the agent's next one that
+stays open a minute is told of again. The office hears each request at its permission hook and
+reads the agent from the host when the minute is up, so this needs no office open and no **Keep
+watching**. A request asked before the plugin last started is not told of, and neither is a
+session the office does not list. It goes to the webhook only.
 
 A **session about to go cold** is a `cold` message, a warning, as my-office tells a phone
 (`server/cold-watch.ts`). An agent that waits for your answer (a permission, a question, a plan)

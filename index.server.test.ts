@@ -1,4 +1,5 @@
 import { PLAN_WATCH_MS } from "./server/plan-watch.js";
+import { WAITING_TELL_MS } from "./server/waiting-watch.js";
 import {
   defineAgentTool,
   type PluginHandlerContext,
@@ -372,7 +373,12 @@ function fakeContext(
               id: agentId,
               status: statuses.get(agentId) ?? "idle",
               archivedAt: null,
-              pendingPermissions: [],
+              pendingPermissions:
+                (
+                  directory.agents.find((listed) => (listed as { id?: string }).id === agentId) as
+                    | { pendingPermissions?: unknown[] }
+                    | undefined
+                )?.pendingPermissions ?? [],
             },
             project: null,
           }),
@@ -2626,6 +2632,82 @@ test("a request heard at the permission hook times its row from then, whatever c
   });
   await office.leave();
   await stop();
+});
+
+/** The request `r1` of `askingAgent`, as the permission hook hears it. */
+const ASKED_R1 = { id: "r1", provider: "claude", kind: "tool", name: "Bash" };
+
+test("a request nobody answered for a minute is posted to the webhook as a warning, with no office open", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = {
+    ...ON.values,
+    streamerMode: false,
+    notifyUrl: "https://hooks.test/in/KEY",
+    notifyLevel: "warning" as const,
+  };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+  });
+  await settle();
+  directory.agents.push({
+    ...askingAgent("a1", "Acme billing", clock.now()),
+    pendingPermissions: [{ ...ASKED_R1, detail: { type: "shell", command: "npm run deploy" } }],
+  });
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  const waiting = () =>
+    fetchFn.mock.calls
+      .map((call) => JSON.parse((call as unknown as [string, RequestInit])[1].body as string))
+      .filter((body) => body.kind === "waiting");
+  clock.advance(WAITING_TELL_MS - 1);
+  await settle();
+  expect(waiting()).toEqual([]);
+  clock.advance(1);
+  await settle();
+  expect(waiting()).toMatchObject([
+    {
+      severity: "warning",
+      title: "Acme billing waits for your answer",
+      detail: "Bash: npm run deploy",
+      agent: "Acme billing",
+      at: clock.now(),
+    },
+  ]);
+  await stop();
+  expect(clock.pending()).toBe(0);
+});
+
+test("a request that waits is no danger: the default level posts nothing of it", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = { ...ON.values, notifyUrl: "https://hooks.test/in/KEY" };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+  });
+  await settle();
+  directory.agents.push(askingAgent("a1", "Acme billing", clock.now()));
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  clock.advance(WAITING_TELL_MS);
+  await settle();
+  expect(fetchFn).not.toHaveBeenCalled();
+  await stop();
+});
+
+test("a request still to be looked at when the plugin stops is dropped", async () => {
+  const { recorded, clock, context, stop } = setup(async () => ON);
+  await settle();
+  const before = clock.pending();
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  expect(clock.pending()).toBe(before + 1);
+  await stop();
+  expect(clock.pending()).toBe(0);
 });
 
 test("a session that waits is posted to the webhook once, five minutes before its cache goes cold", async () => {

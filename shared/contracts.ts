@@ -88,8 +88,8 @@ export const OfficeAgentSchema = z.object({
    */
   idleSince: z.string().optional(),
   /**
-   * Since when the agent waits on its pending request: the host's flag for it, or where the host
-   * flags none, when anything about the agent last changed.
+   * Since when the agent waits on its pending request: when the office heard it asked, or for a
+   * request it did not hear, the host's flag for it or when anything about the agent last changed.
    */
   permissionSince: z.string().optional(),
   /** What the agent's turns have cost so far; absent when its provider says no cost. */

@@ -98,6 +98,7 @@ import { pinnedNote } from "./shared/alerts.js";
 import { extra } from "./shared/host-extras.js";
 import { createWatchers } from "./server/watchers.js";
 import { createColdWatch } from "./server/cold-watch.js";
+import { createWaitingWatch } from "./server/waiting-watch.js";
 import { createNotifier } from "./server/notify.js";
 import {
   alertNotice,
@@ -106,6 +107,7 @@ import {
   incidentNotice,
   planNotice,
   testNotice,
+  waitingNotice,
   wanted,
   type Notice,
 } from "./shared/notify.js";
@@ -431,6 +433,21 @@ export function createOfficePlugin(
     soon: (soon) => tell(coldNotice(soon, deps.clock.now(), officeName)),
   });
   const stopColdWatch = hub.watch(coldWatch.view);
+  // A session whose request nobody answered for a minute, told of with or without an office open.
+  const waitingWatch = createWaitingWatch({
+    clock: deps.clock,
+    // Only the webhook takes it, as a warning: with no address or danger only, no agent is read.
+    on: () => notifyUrl !== "" && notifyLevel === "warning",
+    named: () => stepsNamed,
+    waiting: async (agentId) => {
+      // The agent alone first: most requests are answered by now, and the office may be closed.
+      const now = await holder.require().agents.ref(agentId).refresh();
+      if (!now?.agent.pendingPermissions.length) return null;
+      return (await hub.read()).agents.find((agent) => agent.id === agentId) ?? null;
+    },
+    waits: (waiting) => tell(waitingNotice(waiting, deps.clock.now(), officeName)),
+    log,
+  });
   // The workspaces' folders as the directory last reported them, for the forgotten-work read.
   let checkouts: Checkout[] = [];
   const stopCheckouts = hub.watch((view) => {
@@ -1516,6 +1533,7 @@ export function createOfficePlugin(
         if (reason === null) {
           // The request goes to its user: the wait is timed from here.
           hub.permissionAsked(agent.id, request.id, deps.clock.now());
+          waitingWatch.asked(agent.id, request.id);
           return;
         }
         // Answered after the hook has returned: the daemon may not hold the request before then.
@@ -1590,6 +1608,7 @@ export function createOfficePlugin(
     stopWatchers();
     stopColdWatch();
     coldWatch.stop();
+    waitingWatch.stop();
     stopCheckouts();
     stopCosts();
     stopTelegramAgents();
