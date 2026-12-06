@@ -9,6 +9,7 @@ import type {
   OfficeWorkspace,
   Post,
 } from "../shared/contracts.js";
+import { ASKED_KEY, FACTS_KEY } from "../shared/agent-facts.js";
 import { ROSTER_MEMBER_KEY, type Roster } from "../shared/roster.js";
 import type { ActivityLines, ActivitySteps } from "./activity.js";
 import { createFakeClock, settle, type FakeClock } from "./fake-clock.js";
@@ -17,6 +18,7 @@ import {
   DIRECTORY_FLUSH_MS,
   DIRECTORY_RESTART_MS,
   createHub,
+  type AgentMetadataPatch,
   type DirectoryView,
   type Hub,
   type HubPorts,
@@ -1118,7 +1120,7 @@ test("the hub knows a workspace's script while a directory is open", async () =>
 });
 
 test("sub-agents are named after their parent, and a new number is written once", async () => {
-  const writes: { agentId: string; patch: Record<string, string | number> }[] = [];
+  const writes: { agentId: string; patch: AgentMetadataPatch }[] = [];
   const parent = { ...agent("p", "idle"), title: "Mjd" };
   const numbered = { ...agent("c1", "running"), parentAgentId: "p", number: 1 };
   const fresh = {
@@ -1166,7 +1168,7 @@ test("sub-agents are named after their parent, and a new number is written once"
 });
 
 test("numbers that come back out of order are not handed out again", async () => {
-  const writes: { agentId: string; patch: Record<string, string | number> }[] = [];
+  const writes: { agentId: string; patch: AgentMetadataPatch }[] = [];
   const parent = { ...agent("p", "idle"), title: "Mjd" };
   const c1 = { ...agent("c1", "running"), parentAgentId: "p" };
   const c2 = {
@@ -1338,14 +1340,18 @@ function member(id: string, minute: number, extra: Partial<OfficeAgent> = {}): O
   };
 }
 
-type RosterWrites = [string, Record<string, string | number>][];
+type RosterWrites = [string, AgentMetadataPatch][];
+
+/** A write of what the office says of an agent to another host's office (tested at the end). */
+const ofFacts = (patch: AgentMetadataPatch) => FACTS_KEY in patch || ASKED_KEY in patch;
 
 function rosterPorts(writes: RosterWrites, random: () => number = () => 0): Partial<HubPorts> {
   return {
     // The first free teammate unless a test says another: a pick by chance, with the chance fixed.
     random,
+    // (what the office says of an agent to another host's office has its own tests, below)
     setAgentMetadata: async (id, patch) => {
-      writes.push([id, patch]);
+      if (!ofFacts(patch)) writes.push([id, patch]);
     },
   };
 }
@@ -1458,6 +1464,7 @@ function refusingPorts(writes: RosterWrites, logs: string[]) {
   const ports: Partial<HubPorts> = {
     random: () => 0,
     setAgentMetadata: async (id, patch) => {
+      if (ofFacts(patch)) return;
       host.tries += 1;
       if (host.refusing) throw new Error("offline");
       writes.push([id, patch]);
@@ -1808,6 +1815,272 @@ test("a request heard with no office open is timed from then in a read, and when
     type: "snapshot",
     state: { agents: [{ id: "a", permissionSince: exact }] },
   });
+  subscriber.controller.abort();
+  await subscriber.done;
+});
+
+// What the office stores on its agents for an office on another host (shared/agent-facts.ts).
+const CREW: Roster = {
+  on: true,
+  edition: 1,
+  teams: [
+    {
+      id: "eng",
+      name: "Platform",
+      members: [
+        { id: "ada", name: "Ada" },
+        { id: "grace", name: "Grace" },
+      ],
+    },
+  ],
+};
+
+/** A roster agent in a turn: what the office says of it is stored while it is not at rest. */
+function atWork(id: string, minute: number, extra: Partial<OfficeAgent> = {}): OfficeAgent {
+  return member(id, minute, { status: "running", ...extra });
+}
+
+/** A host that stores what it is given; the facts sent are kept, in order. */
+function factsPorts(writes: RosterWrites): Partial<HubPorts> {
+  return {
+    random: () => 0,
+    setAgentMetadata: async (id, patch) => {
+      if (ofFacts(patch)) writes.push([id, patch]);
+    },
+  };
+}
+
+test("the roster's name and team for an agent are stored on the agent, once", async () => {
+  const writes: RosterWrites = [];
+  const view = {
+    // a2 holds no teammate yet: its mark is on its way, and its name shows once that is stored.
+    agents: [atWork("a1", 1, { roster: "ada" }), atWork("a2", 2)],
+    workspaces: [room("w1")],
+  };
+  const { hub, directory, clock } = startHarness(view, factsPorts(writes));
+  hub.setRoster(CREW);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([["a1", { [FACTS_KEY]: { name: "Ada", team: "Platform" } }]]);
+  // The same view again, the write not yet reported back: nothing is sent twice.
+  directory.emit(view);
+  await settle();
+  expect(writes).toHaveLength(1);
+  // Reported back as stored: nothing more is sent, and the floor's agents carry no facts.
+  const stored = atWork("a1", 1, { roster: "ada", facts: { name: "Ada", team: "Platform" } });
+  directory.emit({ agents: [stored, atWork("a2", 2)], workspaces: [room("w1")] });
+  clock.advance(DIRECTORY_FLUSH_MS);
+  await settle();
+  expect(writes).toHaveLength(1);
+  const shown = lastView(watcher.events).agents;
+  expect(shown[0]).toMatchObject({ name: "Ada", team: "Platform" });
+  expect(shown.some((one) => "facts" in one)).toBe(false);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("a teammate renamed is stored again, and a roster switched off takes the facts off", async () => {
+  const writes: RosterWrites = [];
+  const stored = atWork("a1", 1, { roster: "ada", facts: { name: "Ada", team: "Platform" } });
+  const { hub } = startHarness({ agents: [stored], workspaces: [room("w1")] }, factsPorts(writes));
+  hub.setRoster(CREW);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([]);
+  const renamed = { ...CREW.teams[0], members: [{ id: "ada", name: "Ada Lovelace" }] };
+  hub.setRoster({ ...CREW, teams: [renamed] });
+  await settle();
+  expect(writes).toEqual([["a1", { [FACTS_KEY]: { name: "Ada Lovelace", team: "Platform" } }]]);
+  hub.setRoster({ ...CREW, on: false });
+  await settle();
+  expect(writes.at(-1)).toEqual(["a1", { [FACTS_KEY]: null }]);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("a team name typed on the workspace is not the roster's: only the name is stored", async () => {
+  const writes: RosterWrites = [];
+  const view = {
+    agents: [atWork("a1", 1, { roster: "ada" })],
+    workspaces: [room("w1", { name: "Payments", workspaceName: "w1" })],
+  };
+  const { hub } = startHarness(view, factsPorts(writes));
+  hub.setRoster(CREW);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([["a1", { [FACTS_KEY]: { name: "Ada" } }]]);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("an agent at rest is not written to: a write would move the time it rests from", async () => {
+  const writes: RosterWrites = [];
+  const at = Date.UTC(2026, 11, 6, 2, 0);
+  // At rest, named by the roster, with the time of a request it was answered long ago.
+  const resting = member("a1", 1, { roster: "ada", facts: { asked: { r1: at } } });
+  const { hub, directory } = startHarness(
+    { agents: [resting], workspaces: [room("w1")] },
+    factsPorts(writes),
+  );
+  hub.setRoster(CREW);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([]);
+  // Its next turn: now both are brought up to date.
+  directory.emit({ agents: [{ ...resting, status: "running" }], workspaces: [room("w1")] });
+  await settle();
+  expect(writes).toEqual([
+    ["a1", { [FACTS_KEY]: { name: "Ada", team: "Platform" } }],
+    ["a1", { [ASKED_KEY]: null }],
+  ]);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("an agent that waits is not named until it is answered: a write would restart a wait nobody heard", async () => {
+  const writes: RosterWrites = [];
+  // It asked before the office started: its wait counts from its last change on the host.
+  const waiting = {
+    ...asking("a1", "2026-12-06T02:00:01.000Z"),
+    workspaceId: "w1",
+    roster: "ada",
+  };
+  const { hub, directory } = startHarness(
+    { agents: [waiting], workspaces: [room("w1")] },
+    factsPorts(writes),
+  );
+  hub.setRoster(CREW);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([]);
+  directory.emit({ agents: [{ ...waiting, permissions: [] }], workspaces: [room("w1")] });
+  await settle();
+  expect(writes).toEqual([["a1", { [FACTS_KEY]: { name: "Ada", team: "Platform" } }]]);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("when a request was asked is stored on its agent, and taken off once it is answered", async () => {
+  const writes: RosterWrites = [];
+  const waiting = asking("a", "2026-12-06T02:00:01.000Z");
+  const harness = startHarness({ agents: [waiting], workspaces: [] }, factsPorts(writes));
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  // Nobody heard the request asked: there is no time to store.
+  expect(writes).toEqual([]);
+  const at = Date.UTC(2026, 11, 6, 2, 0);
+  harness.hub.permissionAsked("a", "r1", at);
+  await settle();
+  expect(writes).toEqual([["a", { [ASKED_KEY]: { r1: at } }]]);
+  // Answered: the request left the agent, and its time goes with it.
+  const answered = { ...agent("a", "running"), facts: { asked: { r1: at } } };
+  harness.directory.emit({ agents: [answered], workspaces: [] });
+  await settle();
+  expect(writes.at(-1)).toEqual(["a", { [ASKED_KEY]: null }]);
+  expect(writes).toHaveLength(2);
+  subscriber.controller.abort();
+  await subscriber.done;
+});
+
+test("a request heard before the directory lists it is stored once it does", async () => {
+  const writes: RosterWrites = [];
+  const harness = startHarness(
+    { agents: [agent("a", "running")], workspaces: [] },
+    factsPorts(writes),
+  );
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  const at = Date.UTC(2026, 11, 6, 2, 0);
+  // The hook comes first: the host does not hold the request yet, so nothing says it waits.
+  harness.hub.permissionAsked("a", "r1", at);
+  await settle();
+  expect(writes).toEqual([]);
+  harness.directory.emit({ agents: [asking("a", "2026-12-06T02:00:01.000Z")], workspaces: [] });
+  await settle();
+  expect(writes).toEqual([["a", { [ASKED_KEY]: { r1: at } }]]);
+  subscriber.controller.abort();
+  await subscriber.done;
+});
+
+test("with no office open a request's time is stored the moment it is heard", async () => {
+  const writes: RosterWrites = [];
+  const at = Date.UTC(2026, 11, 6, 2, 0);
+  // What the directory will say once an office opens: r2 still waits, and both times are stored.
+  const later = {
+    ...agent("a", "running"),
+    permissions: [{ id: "r2", kind: "tool" as const, title: "Bash" }],
+    facts: { asked: { r1: at, r2: at + 60_000 } },
+  };
+  const harness = startHarness({ agents: [later], workspaces: [] }, factsPorts(writes));
+  harness.hub.permissionAsked("a", "r1", at);
+  await settle();
+  // No directory was opened for it: another host's floor may be the only one looking.
+  expect(harness.directory.opens).toBe(0);
+  expect(writes).toEqual([["a", { [ASKED_KEY]: { r1: at } }]]);
+  // Nobody says which requests still wait, so a later one is stored with those kept before it.
+  harness.hub.permissionAsked("a", "r2", at + 60_000);
+  await settle();
+  expect(writes.at(-1)).toEqual(["a", { [ASKED_KEY]: { r1: at, r2: at + 60_000 } }]);
+
+  // An office opens: only r2 still waits, and what is stored is brought down to it.
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  expect(writes.at(-1)).toEqual(["a", { [ASKED_KEY]: { r2: at + 60_000 } }]);
+  expect(writes).toHaveLength(3);
+  subscriber.controller.abort();
+  await subscriber.done;
+});
+
+test("a time stored before the office restarted stays on the agent and still times its wait", async () => {
+  const writes: RosterWrites = [];
+  const at = Date.UTC(2026, 11, 6, 2, 0);
+  // The directory timed the wait from the stored time already (projectAgent).
+  const stored = { ...asking("a", "2026-12-06T02:00:00.000Z"), facts: { asked: { r1: at } } };
+  const harness = startHarness({ agents: [stored], workspaces: [] }, factsPorts(writes));
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  expect(writes).toEqual([]);
+  expect(lastView(subscriber.events).agents[0]?.permissionSince).toBe("2026-12-06T02:00:00.000Z");
+  subscriber.controller.abort();
+  await subscriber.done;
+});
+
+test("facts the host refuses are not sent again until there is something else to say", async () => {
+  const tries: AgentMetadataPatch[] = [];
+  const logs: string[] = [];
+  const waiting = asking("a", "2026-12-06T02:00:01.000Z");
+  const harness = startHarness(
+    { agents: [waiting], workspaces: [] },
+    {
+      log: (line) => logs.push(line),
+      setAgentMetadata: async (_id, patch) => {
+        if (!ofFacts(patch)) return;
+        tries.push(patch);
+        throw new Error("no entity metadata");
+      },
+    },
+  );
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  const at = Date.UTC(2026, 11, 6, 2, 0);
+  harness.hub.permissionAsked("a", "r1", at);
+  await settle();
+  expect(tries).toEqual([{ [ASKED_KEY]: { r1: at } }]);
+  harness.directory.emit({ agents: [waiting], workspaces: [] });
+  harness.directory.emit({ agents: [waiting], workspaces: [] });
+  await settle();
+  expect(tries).toHaveLength(1);
+  expect(logs.filter((line) => line.includes("agent facts failed"))).toHaveLength(1);
+  // A second request: what there is to say has changed, so it is tried once more.
+  const two = {
+    ...waiting,
+    permissions: [...waiting.permissions, { id: "r2", kind: "tool" as const, title: "Bash" }],
+  };
+  harness.directory.emit({ agents: [two], workspaces: [] });
+  harness.hub.permissionAsked("a", "r2", at + 1000);
+  await settle();
+  expect(tries.at(-1)).toEqual({ [ASKED_KEY]: { r1: at, r2: at + 1000 } });
+  expect(tries).toHaveLength(2);
   subscriber.controller.abort();
   await subscriber.done;
 });

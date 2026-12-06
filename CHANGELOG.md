@@ -4,6 +4,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Another host's floor shows roster names and the exact wait.** An agent there went by its own
+  title and its "Waiting 12m" counted from its last change, because the roster and the moment a
+  request was asked are known only to that host's office. Each office now stores both on the
+  agent itself (`office.facts` and `office.asked` in its metadata), and a floor of another host
+  reads them: the roster's name and team, and the wait from the request. A request's time is
+  stored the moment it is asked, with no office open on that host too. It needs the office on
+  that host, at this version or newer. A side effect on every host: the exact wait now survives
+  a restart of the plugin.
 - **Another host's floor says what its running agents are at.** A running agent there showed no
   line, because "Running Bash" or "Writing a reply" comes from each host's own office, which the
   app cannot ask. While such a floor is shown the app now reads its running agents' newest

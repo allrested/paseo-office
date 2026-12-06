@@ -75,6 +75,36 @@ test("another host's floor is its agents and workspaces, a sub-agent under its p
   expect(state.chat).toBeUndefined();
 });
 
+test("another host's floor names its agents as that host's roster does, where its office says so", () => {
+  const agent = (id: string, extra: Partial<OfficeAgent> = {}): OfficeAgent => ({
+    id,
+    title: `Agent ${id}`,
+    provider: "claude",
+    model: null,
+    status: "idle",
+    workspaceId: "w1",
+    parentAgentId: null,
+    permissions: [],
+    createdAt: "2026-12-01T08:00:00.000Z",
+    ...extra,
+  });
+  const state = floorSnapshot({
+    agents: [
+      agent("a1", { facts: { name: "Ada", team: "Platform", asked: { p: 1 } } }),
+      // A sub-agent goes by its parent's roster name, as on that host's own floor.
+      agent("a2", { parentAgentId: "a1", number: 1 }),
+      // A name typed by hand is the agent's name on every floor.
+      agent("a3", { appearance: { name: "Typed" }, facts: { name: "Grace", team: "QA" } }),
+      agent("a4"),
+    ],
+    workspaces: [],
+  });
+  expect(state.agents.map((entry) => entry.name)).toEqual(["Ada", "Ada-1", "Typed", undefined]);
+  expect(state.agents.map((entry) => entry.team)).toEqual(["Platform", undefined, "QA", undefined]);
+  // The facts stay behind: the views read the name and the team.
+  expect(state.agents.some((entry) => "facts" in entry)).toBe(false);
+});
+
 test("a floor's button says who waits there, and that an offline one is offline", () => {
   const floors = floorsOf(HOME, [
     { serverId: "h1", label: "workstation", status: "online" },

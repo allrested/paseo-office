@@ -76,3 +76,38 @@ test("the newest requests of an agent are kept, and an older one reads as never 
   const [next] = times.settle([waiting("a", ["r1"], T0 + MINUTE)]);
   expect(next.permissionSince).toBe(iso(T0 + 1));
 });
+
+test("the times of an agent's pending requests are told by request, for whoever stores them", () => {
+  const times = createAskedTimes();
+  times.heard("a", "r1", T0);
+  times.heard("a", "r2", T0 + MINUTE);
+  // r1 is answered and r9 was never heard: only what still waits and has a time is told.
+  expect(times.pending(waiting("a", ["r2", "r9"], T0))).toEqual({ r2: T0 + MINUTE });
+  expect(times.pending(waiting("b", ["r1"], T0))).toEqual({});
+});
+
+test("a time stored on the agent stands for a request the office did not hear, as after a restart", () => {
+  const times = createAskedTimes();
+  const stored: OfficeAgent = {
+    ...waiting("a", ["r1", "r2"], T0 + 9 * MINUTE),
+    facts: { asked: { r1: T0, answered: 5 } },
+  };
+  expect(times.pending(stored)).toEqual({ r1: T0 });
+  // Heard since: the oldest of what is stored and what was heard is the wait's start.
+  times.heard("a", "r2", T0 + 5 * MINUTE);
+  expect(times.pending(stored)).toEqual({ r1: T0, r2: T0 + 5 * MINUTE });
+  expect(times.settle([stored])[0]?.permissionSince).toBe(iso(T0));
+  // The same id asked again and heard: the office's own hearing is the newer word.
+  times.heard("a", "r1", T0 + 7 * MINUTE);
+  expect(times.pending(stored).r1).toBe(T0 + 7 * MINUTE);
+  expect(times.settle([stored])[0]?.permissionSince).toBe(iso(T0 + 5 * MINUTE));
+});
+
+test("every time kept for an agent is told, answered ones too, for a store that cannot ask who waits", () => {
+  const times = createAskedTimes();
+  expect(times.kept("a")).toEqual({});
+  times.heard("a", "r1", T0);
+  times.heard("a", "r2", T0 + MINUTE);
+  times.heard("b", "r1", T0 + 2 * MINUTE);
+  expect(times.kept("a")).toEqual({ r1: T0, r2: T0 + MINUTE });
+});

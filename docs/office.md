@@ -241,7 +241,7 @@ Another host's floor is read by the app from that host: its agents and workspace
 change. The same views draw it, the 3D floor too. Opening an agent, answering a permission,
 replying and renaming go to the host that owns the agent, and **Open in workspace** opens the
 app on that host. What this host's server keeps is not shown there: boards, the lobby, team
-chat, checklists, roster names, cost and the Host card. Those belong to each
+chat, checklists, cost and the Host card. Those belong to each
 host's own office, opened on that host. So the Activity and Chat tabs, the Team chat button and
 the host's RAM button are not drawn on another host's floor, and the column shows that floor's
 sessions.
@@ -252,7 +252,32 @@ reads the ten newest timeline items of each of its running agents from that host
 agent after another, every five seconds, and draws the line the host's own office would. A read
 that fails leaves the line the agent had. Nothing is read for a floor that is not the one shown,
 while the page is hidden, or once that host's list has stopped updating. The steps the 3D floor
-acts out (a test run, a deploy), checklists and a provider's own sub-agents are not read. **Attention** is that floor's too: it counts and lists its agents that wait on a
+acts out (a test run, a deploy), checklists and a provider's own sub-agents are not read.
+
+Two things only a host's office knows travel on the agent itself, in its metadata, so that an
+office on another host can show them:
+
+- `office.facts`, `{ name?, team? }`: the name and team this host's roster gives the agent. It is
+  written while the office reads its agents (an office open, or **Keep watching** on), when a
+  teammate is given or renamed, and taken off when the roster no longer names the agent.
+- `office.asked`, `{ <request id>: <epoch ms> }`: when each of its requests was asked. It is
+  written the moment the permission hook hears a request, with no office open too, and brought
+  down to the requests that still wait whenever the office reads its agents (taken off when
+  none does).
+
+Another host's floor then names the agent as its own office does and counts "Waiting 12m" from
+the request. It needs the office on that host too, at this version or newer, and a host that
+stores agent metadata; without them the floor shows the agent's own title and counts from its
+last change, as before. Each is written only when it differs from what is stored. A write moves
+the agent's last change on the host, which is the time an agent at rest rests from and the
+time a wait counts from when nobody heard its request, so an agent at rest is not written to,
+nor one that waits on a request the office did not hear: what the office says of it follows
+when it works again. On another host's floor such an agent keeps its own title until then.
+Anything on the host that can write an agent's metadata can write these keys, so what is read
+from them is tidied like the roster's own names and never trusted for more than a label and a
+time.
+
+**Attention** is that floor's too: it counts and lists its agents that wait on a
 permission or stopped on an error, without the cards of this host's boards (stand-up, janitor,
 reviews, QA, library). On the 3D floor a change of floor is a ride between storeys: the floor left turns to frosted
 glass and slides away (down when going up, up when going down), a card on the glass names the
@@ -1291,11 +1316,13 @@ was asked, for the time **Cache clock** says, and its last minutes are five of a
 five minutes. With Cache clock off nothing is told. Paseo reports no cache, so this is an
 estimate. Paseo gives a request no time either (0.16 to 0.19), so the office keeps its own: its
 permission hook hears each request as it is asked, and the wait counts from that moment
-(`server/asked-times.ts`), with several requests waiting from the oldest it heard. A request
-asked before the plugin last started (a daemon restart, a plugin update) was not heard: its
-wait counts from the agent's last change on the host, which is the request or the step just
-before it (`stateTimes` in `shared/directory.ts`), and a title or a label changed while it waits
-moves that time later. So does a row on another host's floor, which the app reads with no hook.
+(`server/asked-times.ts`), with several requests waiting from the oldest it heard. The office
+stores that moment on the agent (`office.asked`, see Floors), so a restart of the plugin keeps
+it and another host's floor counts from it too. A request asked while the plugin was not
+running (a daemon restart, a plugin update) was not heard: its wait counts from the agent's
+last change on the host, which is the request or the step just before it (`stateTimes` in
+`shared/directory.ts`), and a title or a label changed while it waits moves that time later. So
+does a row on the floor of a host with no office, or one older than this.
 The List's "Waiting 12m" on a row is the same time. Each wait is told once: an answer ends it, and the agent's next request is a wait of
 its own. A wait first seen in its last minutes is told at once with what is left, and one already
 cold is not told. Like the alerts, it needs the office to read the agents: an office open on some
