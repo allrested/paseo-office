@@ -2,8 +2,20 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.6.2 (2026-12-06)
 
+- **Switching a roster on no longer marks every agent as just changed.** Storing a teammate on an
+  agent moves its last change in Paseo, so a resting agent read "now" and a wait the office had not
+  heard asked started again. An agent at rest, or one waiting on such a request, keeps its teammate
+  in the office's own `roster-held.json`, is named from there at once, and is marked when it next
+  works (#143).
+- **The floor picker, its note, the page of every host and the session pane are in the
+  interface's language**: the tabs, "3 tool steps", the heading's state and a plan's title, and
+  the filter tabs as a screen reader names them. A host's or an agent's own name is left as it is
+  (#143).
+- A **Sessions row keeps its time whole** on a narrow rail ("Waiting 8m" at 1280 with Details
+  open); a long name and its workspace keep a few letters each (#143).
+- A **refused Hermes target clears the last test's answer**, which was for the saved target (#143).
 - **The office's messages reach Hermes, two ways.** With a **Hermes target** set (Settings >
   Services > Notifications: `telegram`, `discord:#ops`), the office hands each message to the
   host's own `hermes send`, which passes it on to a chat on any platform that Hermes is set up
