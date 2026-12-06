@@ -144,8 +144,12 @@ export function sessionSections(model: OfficeModel, tab: ListTab, query: string)
   return sections;
 }
 
-/** A request, current activity or task is more useful than repeating "Idle" under Resting. */
-export function sessionDetail({ row, room, parentTitle }: GroupedSession): string {
+/**
+ * A request, current activity or task is more useful than repeating "Idle" under Resting.
+ * `where` is the 3D scene's word of a person away from the desk ("Fetching the lunch"), said
+ * where the line would name only the branch or the model.
+ */
+export function sessionDetail({ row, room, parentTitle }: GroupedSession, where?: string): string {
   const { agent } = row;
   const request = agent.permissions[0];
   if (request)
@@ -163,7 +167,7 @@ export function sessionDetail({ row, room, parentTitle }: GroupedSession): strin
   if (task) return task;
   if (agent.status === "initializing") return "Starting session";
   if (agent.status === "closed") return "At home · a task or a reply brings it back";
-  return room.workspace?.branch || agent.model || "";
+  return where || room.workspace?.branch || agent.model || "";
 }
 
 export function avatarInitials(name: string): string {

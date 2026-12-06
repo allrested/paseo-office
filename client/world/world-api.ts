@@ -184,6 +184,11 @@ export interface WorldStartOptions {
   onWentHome?(agentId: string, idleSince: string): void;
   /** Something the office's people would say in the team chat: a kind of moment and a few words. */
   onLife?(kind: string, vars: Record<string, string>): void;
+  /**
+   * Where each person who is away from the desk is, one line by agent id ("Fetching the lunch"),
+   * each time it changes; an agent at the desk is not in it.
+   */
+  onWhereabouts?(where: Record<string, string>): void;
   /** The tenure list's two writes: a farewell was held, an intern was made permanent. */
   onTenure?(op: { op: "farewell" | "official"; name: string }): void;
 

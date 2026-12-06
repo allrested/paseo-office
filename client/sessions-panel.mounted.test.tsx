@@ -17,6 +17,7 @@ import { SessionsPanel } from "./sessions-panel.js";
 import { NO_AGENTS } from "./sessions-text.js";
 import { useOfficeStyles } from "./styles.js";
 import type { OfficeState } from "./use-office.js";
+import { tellWhereabouts } from "./world/whereabouts.js";
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput, View } = await import("react-native");
@@ -171,6 +172,18 @@ test("a row shows the room's name and the doing-now line; a press selects", asyn
   await press("B: Idle");
   expect(selected).toEqual(["a", "b"]);
   expect(opened).toEqual([]);
+});
+
+test("a resting row says where its person is while the 3D scene says so", async () => {
+  await show(AGENTS);
+  const row = () => labelled("B: Idle").textContent ?? "";
+  expect(row()).not.toContain("Fetching the lunch");
+  await act(async () => tellWhereabouts({ b: "Fetching the lunch" }));
+  expect(row()).toContain("Fetching the lunch");
+  // A working row keeps what it is doing.
+  expect(labelled("A: Running").textContent).toContain("Editing files");
+  await act(async () => tellWhereabouts({}));
+  expect(row()).not.toContain("Fetching the lunch");
 });
 
 test("a row's own button opens the agent's workspace without opening its details", async () => {
