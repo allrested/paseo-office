@@ -54,6 +54,9 @@ export const RULES: readonly Rule[] = [
     spent,
   ],
   [/^Idle for (.+)$/, (time) => `Menganggur selama ${translatePattern(time)}`],
+  // An agent's step by its tool's name, as describeActivity (server/activity.ts) writes it.
+  [/^Running ([A-Za-z0-9_.:-]{1,60})$/, (tool) => `Menjalankan ${tool}`],
+  [/^Ran ([A-Za-z0-9_.:-]{1,60})$/, (tool) => `Sudah menjalankan ${tool}`],
   // A waiting row's time, before the longer waits below: "Waiting <1m", "Waiting 4m".
   [/^Waiting <1m$/, () => "Menunggu <1 mnt"],
   [/^Waiting (\d+)([mhd])$/, (n, unit) => `Menunggu ${n} ${SHORT_UNITS[unit]}`],

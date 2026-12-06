@@ -36,6 +36,8 @@ test("lines built from data keep their data and take Indonesian words", () => {
     ["16m ago", "16 mnt lalu"],
     ["2h ago", "2 jam lalu"],
     ["3d ago", "3 hr lalu"],
+    ["Running Bash", "Menjalankan Bash"],
+    ["Ran mcp__paseo__office_post", "Sudah menjalankan mcp__paseo__office_post"],
     ["Waiting <1m", "Menunggu <1 mnt"],
     ["Waiting 4m", "Menunggu 4 mnt"],
     ["Waiting 2h", "Menunggu 2 jam"],
