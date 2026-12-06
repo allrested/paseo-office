@@ -1,4 +1,11 @@
+import { z } from "zod";
 import { seatOf, type Roster, type RosterMark, type RosterMember } from "../shared/roster.js";
+
+/** The office's file of roster marks held back from agents, by agent id (see server/hub.ts). */
+export const HeldRosterFileSchema = z.object({
+  version: z.literal(1),
+  marks: z.record(z.string(), z.union([z.string(), z.number()])),
+});
 
 export interface RosterAgent {
   id: string;

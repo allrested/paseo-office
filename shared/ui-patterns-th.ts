@@ -362,8 +362,8 @@ export const RULES: readonly Rule[] = [
   // host's name is its own.
   [
     /^Floor (\d+) · (.+?)(?:, (offline)|, (\d+) needs? you)?$/,
-    (n, label, offline, waiting) =>
-      `ชั้น ${n} · ${label}${offline ? ", ออฟไลน์" : ""}${waiting ? `, ${waiting} ต้องการคุณ` : ""}`,
+    (n, host, offline, waiting) =>
+      `ชั้น ${n} · ${host}${offline ? ", ออฟไลน์" : ""}${waiting ? `, ${waiting} ต้องการคุณ` : ""}`,
   ],
   // A host's line on the page of every host: its agents, who waits, and whether it is current.
   [

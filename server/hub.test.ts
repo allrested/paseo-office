@@ -1413,6 +1413,141 @@ test("a name and its team show once the mark is stored, and never before; the wo
   await watcher.done;
 });
 
+/** The office's own record of marks held back from agents a write would disturb. */
+function heldRecord(kept: Record<string, string | number> | null = null) {
+  const saves: Record<string, string | number>[] = [];
+  return {
+    saves,
+    port: {
+      load: async () => (kept === null ? null : { version: 1 as const, marks: kept }),
+      save: async (file: { version: 1; marks: Record<string, string | number> }) => {
+        saves.push({ ...file.marks });
+      },
+    },
+  };
+}
+
+test("a roster switched on writes nothing to an agent at rest: it is named from the office's record, and marked once it works", async () => {
+  const writes: RosterWrites = [];
+  const held = heldRecord();
+  const resting = member("a1", 1, { status: "idle" });
+  const working = member("a2", 2, { status: "running" });
+  const { hub, directory, clock } = startHarness(
+    { agents: [resting, working], workspaces: [room("w1")] },
+    { ...rosterPorts(writes), heldRoster: held.port },
+  );
+  hub.setRoster(ROSTER);
+  const watcher = subscribe(hub);
+  await settle();
+  // A write would move its last change: "Resting 2h" would read "now".
+  expect(writes).toEqual([["a2", { [ROSTER_MEMBER_KEY]: "rosa" }]]);
+  expect(held.saves.at(-1)).toEqual({ a1: "rb" });
+  // Its name shows at once, from the office's record.
+  expect(lastView(watcher.events).agents.find((one) => one.id === "a1")).toMatchObject({
+    name: "Rui Bin Lim",
+    team: "GO-DEV",
+  });
+  // At work, the mark is written and the record lets it go.
+  directory.emit({
+    agents: [
+      { ...resting, status: "running" },
+      { ...working, roster: "rosa" },
+    ],
+    workspaces: [room("w1")],
+  });
+  clock.advance(DIRECTORY_FLUSH_MS);
+  await settle();
+  expect(writes).toEqual([
+    ["a2", { [ROSTER_MEMBER_KEY]: "rosa" }],
+    ["a1", { [ROSTER_MEMBER_KEY]: "rb" }],
+  ]);
+  expect(held.saves.at(-1)).toEqual({});
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("an agent waiting on a request the office did not hear asked is not written to either", async () => {
+  const writes: RosterWrites = [];
+  const held = heldRecord();
+  const waiting = member("a1", 1, {
+    status: "running",
+    permissions: [{ id: "r1", kind: "tool", title: "Bash" }],
+  });
+  const { hub } = startHarness(
+    { agents: [waiting], workspaces: [room("w1")] },
+    { ...rosterPorts(writes), heldRoster: held.port },
+  );
+  hub.setRoster(ROSTER);
+  const watcher = subscribe(hub);
+  await settle();
+  // Its wait counts from its last change: a write would start it again.
+  expect(writes).toEqual([]);
+  expect(held.saves.at(-1)).toEqual({ a1: "rb" });
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("the record is read before anything is planned, so a name held back stays its agent's after a restart", async () => {
+  const writes: RosterWrites = [];
+  const held = heldRecord({ a1: "rosa" });
+  const { hub } = startHarness(
+    {
+      agents: [member("a1", 1, { status: "idle" }), member("a2", 2, { status: "idle" })],
+      workspaces: [room("w1")],
+    },
+    { ...rosterPorts(writes), heldRoster: held.port },
+  );
+  hub.setRoster(ROSTER);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([]);
+  expect(held.saves.at(-1)).toEqual({ a1: "rosa", a2: "rb" });
+  const names = lastView(watcher.events).agents.map((one) => [one.id, one.name]);
+  expect(names).toEqual([
+    ["a1", "Valentina Rosa Albertsen"],
+    ["a2", "Rui Bin Lim"],
+  ]);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("a working agent is not handed a teammate the record holds for one at rest", async () => {
+  const writes: RosterWrites = [];
+  const held = heldRecord({ a1: "rosa" });
+  const { hub } = startHarness(
+    {
+      agents: [member("a1", 1, { status: "idle" }), member("a2", 2, { status: "running" })],
+      workspaces: [room("w1")],
+    },
+    { ...rosterPorts(writes), heldRoster: held.port },
+  );
+  hub.setRoster(ROSTER);
+  const watcher = subscribe(hub);
+  await settle();
+  expect(writes).toEqual([["a2", { [ROSTER_MEMBER_KEY]: "rb" }]]);
+  watcher.controller.abort();
+  await watcher.done;
+});
+
+test("a roster switched off writes no held mark, and an archived agent leaves the record", async () => {
+  const writes: RosterWrites = [];
+  const held = heldRecord({ a1: "rb", gone: "rosa" });
+  const { hub, directory, clock } = startHarness(
+    { agents: [member("a1", 1, { status: "idle" })], workspaces: [room("w1")] },
+    { ...rosterPorts(writes), heldRoster: held.port },
+  );
+  hub.setRoster({ ...ROSTER, on: false });
+  const watcher = subscribe(hub);
+  await settle();
+  directory.emit({ agents: [member("a1", 1, { status: "running" })], workspaces: [room("w1")] });
+  clock.advance(DIRECTORY_FLUSH_MS);
+  await settle();
+  expect(writes).toEqual([]);
+  expect(held.saves.at(-1)).toEqual({ a1: "rb" });
+  watcher.controller.abort();
+  await watcher.done;
+});
+
 test("a hand-typed team name keeps its agents in that team, and the roster off shows today's names", async () => {
   const stored = {
     agents: [

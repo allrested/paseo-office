@@ -227,6 +227,14 @@ when the roster had nobody left for it. Up to 0.2.13 a team went to a workspace 
 `office.roster.team` was stored there; it is no longer read or written. Where 0.2.13 gave one
 teammate to agents of two workspaces, the oldest keeps it and the other is named again.
 
+A write to an agent moves its last change in Paseo: an agent at rest would read "now", and a
+request the office did not hear asked would count its wait from then. So an agent at rest, or
+one waiting on such a request, is not written to: its teammate is kept in the office's own
+`roster-held.json` (`{ version: 1, marks }`, by agent id), it is named from there at once, and
+the mark is stored on the agent when it next works. The file is read before anything is
+planned, so a held name stays its agent's across a restart. An office on another host sees the
+name once the mark is stored.
+
 A lobby task can be given to a team, from the lobby's form or `office_post`: only its teammates'
 agents are handed it (see Boards and wakes).
 
@@ -2406,8 +2414,8 @@ The office keeps its files in `<PASEO_HOME>/office/`: `boards.json`, `duties.jso
 `auto-start.json` (`{ version: 1, day, count }`: the backlog tasks the office started by itself that day) and
 `intake.json` (`{ version: 1, seen }`: the tickets the intake posted, see Intake), and
 `telegram.json` and `telegram-state.json` (the bot's token and where its poll has got to, see
-Telegram), and `notify-secret.json` (`{ version: 1, secret }`: the webhook's signing secret, see
-Notifications). Its settings are Paseo settings documents
+Telegram), `notify-secret.json` (`{ version: 1, secret }`: the webhook's signing secret, see
+Notifications) and `roster-held.json` (teammates kept for agents at rest, see Team roster). Its settings are Paseo settings documents
 (`shared/settings.ts`): `office` for the host, and `office-device` and `office-column` for each
 device. The host's are in `<PASEO_HOME>/plugin-settings/office/office.json`; an earlier version of
 the plugin refuses a document a newer one has saved, and removing the plugin deletes it. The
