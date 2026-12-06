@@ -3,8 +3,8 @@
 Status: built on branch feat/team-roster; plan in docs/plan-team-roster.md.
 
 **Changed on 2026-11-26 (the owner's answer): a team is its teammates, not a workspace.** The
-owner wants the floor to show the teams as written in the settings: with PR-DEV (four teammates)
-and QA-PR (two), the first four agents are PR-DEV whatever their workspaces, the next two QA-PR,
+owner wants the floor to show the teams as written in the settings: with GO-DEV (four teammates)
+and QA-GO (two), the first four agents are GO-DEV whatever their workspaces, the next two QA-GO,
 and a seventh keeps Paseo's names. So rule 1 is gone: no workspace holds a team, and
 `office.roster.team` is neither read nor written. Rule 2 hands teammates out office-wide:
 agents, sub-agents too, oldest first, each take a teammate of the first team in the configured
@@ -29,14 +29,14 @@ agent in that workspace.
 
 Example. Two teams are configured, in this order:
 
-- `PR-DEV`: Tze Jun Tan, Kharisma Muzaki Ghufron, Shashwat Gupta, Taufik Suryaman
+- `GO-DEV`: Rui Bin Lim, Valentina Rosa Albertsen, Shashwat Gupta, Taufik Suryaman
 - `PR-QA`: Rosalyn, QX
 
-The first workspace is shown as PR-DEV. Its first four agents each take one of the four teammates
+The first workspace is shown as GO-DEV. Its first four agents each take one of the four teammates
 by chance, none twice, and a fifth keeps the name it has
 today. A second workspace is shown as PR-QA with Rosalyn and QX. A third workspace keeps its
-Paseo name, and so do its agents. When the PR-DEV workspace is archived, the next new workspace is
-PR-DEV.
+Paseo name, and so do its agents. When the GO-DEV workspace is archived, the next new workspace is
+GO-DEV.
 
 The names are the office's own. Paseo's workspace names and session titles are never changed, so
 the sidebar, the tabs and the CLI show what they show today.
@@ -76,7 +76,7 @@ whenever another name is shown.
 
 For an agent: the name the owner typed by hand (`office.appearance`), then the roster's teammate,
 then `<parent's office name>-<number>` for a numbered sub-agent, then the session title, then
-`Agent <id>`. A sub-agent of Tze Jun Tan that was passed over is therefore `Tze Jun Tan-1`.
+`Agent <id>`. A sub-agent of Rui Bin Lim that was passed over is therefore `Rui Bin Lim-1`.
 
 A hand-typed name does not release the roster name underneath: an agent the owner renamed still
 holds its teammate, and shows it again if the typed name is cleared.
@@ -187,5 +187,5 @@ id on an agent now in a workspace of another team, so the mark says what it read
 - `client/teams-settings.mounted.test.tsx`: add, edit, remove and move a team and a teammate; the
   holder marks; a refused save; edits made while a save is out; an edit that changes nothing.
 - `index.server.test.ts`: a settings save re-plans.
-- By hand on the development daemon: the PR-DEV and PR-QA example with real workspaces, then
+- By hand on the development daemon: the GO-DEV and PR-QA example with real workspaces, then
   archive and reuse, on a phone-width browser.

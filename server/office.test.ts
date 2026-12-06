@@ -85,8 +85,8 @@ function setup(initial?: BoardsFile) {
   const logs: string[] = [];
   // The roster's teams by id, and the team each agent holds a teammate of.
   const teams = new Map([
-    ["t1", "PR-DEV"],
-    ["t2", "QA-PR"],
+    ["t1", "GO-DEV"],
+    ["t2", "QA-GO"],
   ]);
   const seats = new Map<string, string>();
   // How often the office told the auto-start gate to look again.
@@ -986,7 +986,7 @@ test("a team's lobby task waits for agent tools, then goes only to an idle agent
   clock.advance(0);
   await settle();
   expect(prompts).toEqual([]);
-  // Only PR-DEV is idle: the task stays open.
+  // Only GO-DEV is idle: the task stays open.
   targets.set("c", "busy");
   office.setPickupEnabled(true);
   clock.advance(0);
@@ -1061,7 +1061,7 @@ test("an office tool's read names a team task's team", async () => {
   await office.post({ board: "lobby", kind: "task", text: "Test it", team: "t2" });
   const read = office.tools.find((tool) => tool.name === "office_read");
   const result = await read?.execute({ board: "lobby" }, toolContext({ id: "a", title: "Alice" }));
-  expect(result?.text).toContain("p1 task open for team QA-PR, from the user: Test it");
+  expect(result?.text).toContain("p1 task open for team QA-GO, from the user: Test it");
   await office.stop();
 });
 
@@ -2169,7 +2169,7 @@ test("when a plan runs out a task is handed over only if an agent that could tak
   const held = (seq: number, fields: Partial<Post> = {}) =>
     stored(seq, { state: "claimed", claimedBy: "a", claimedAt: CLAIMED, ...fields });
   const posts = [
-    // For PR-DEV, Cleo's team; for QA-PR, where nobody on another provider sits.
+    // For GO-DEV, Cleo's team; for QA-GO, where nobody on another provider sits.
     held(1, { team: "t1" }),
     held(2, { team: "t2" }),
     held(3),
@@ -2182,7 +2182,7 @@ test("when a plan runs out a task is handed over only if an agent that could tak
   const office = build({ providerOf: async (agentId) => PROVIDERS.get(agentId) ?? null });
   targets.set("c", "wakeable");
   seats.set("c", "t1");
-  // Bob, on Claude like the holder, sits in QA-PR: he is no taker for its task.
+  // Bob, on Claude like the holder, sits in QA-GO: he is no taker for its task.
   seats.set("b", "t2");
   out.add("claude");
   await office.ready;
@@ -2216,7 +2216,7 @@ test("when a plan runs out a team's task goes once an agent of that team on anot
   await office.ready;
   const agents = [{ id: "a", provider: "claude", status: "idle" }];
   expect(await office.handOverOut({ id: "claude", name: "Claude" }, agents)).toEqual([]);
-  // Dan sits in QA-PR on a third provider, which is out as well: still nobody.
+  // Dan sits in QA-GO on a third provider, which is out as well: still nobody.
   targets.set("d", "wakeable");
   seats.set("d", "t2");
   out.add("gemini");

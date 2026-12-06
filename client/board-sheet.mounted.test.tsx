@@ -1195,7 +1195,7 @@ test("in fullscreen the board's dialog opens wide for a kanban and at its own si
 
 const QA = {
   id: "t1",
-  name: "QA-PR",
+  name: "QA-GO",
   members: [
     { id: "m1", name: "Ayu" },
     { id: "m2", name: "Budi" },
@@ -1209,7 +1209,7 @@ test("with the roster on, the lobby's picker lists the teams right under Any idl
   await press("Send task to: Any idle agent");
   expect(radios()).toEqual([
     "Any idle agent: An available agent picks up the task automatically.",
-    "QA-PR: 2 teammates",
+    "QA-GO: 2 teammates",
     "Ops: 1 teammate",
     "Builder: shop-api · Idle",
   ]);
@@ -1228,16 +1228,16 @@ test("without teams the lobby's picker is as before, and a room's has none", asy
 
   await mount({ rooms: officeRooms(agents), roomId: "w1", teams: [QA] });
   await press("Wake an agent with it: Nobody");
-  expect(radios().some((label) => label?.startsWith("QA-PR"))).toBe(false);
+  expect(radios().some((label) => label?.startsWith("QA-GO"))).toBe(false);
 });
 
 test("choosing a team and adding posts the team and no recipient", async () => {
   await mount({ rooms: lobbyRooms([]), roomId: "lobby", teams: [QA] });
   await type("Add a to-do", "Check the build");
   await press("Send task to: Any idle agent");
-  await press("QA-PR: 2 teammates");
+  await press("QA-GO: 2 teammates");
   expect(title()).toBe("Lobby board");
-  byLabel("Send task to: Team QA-PR");
+  byLabel("Send task to: Team QA-GO");
   await press("Add");
 
   expect(posted).toEqual([{ board: "lobby", kind: "task", text: "Check the build", team: "t1" }]);
@@ -1249,8 +1249,8 @@ test("a team that leaves the roster while the form is open falls back to any idl
   const rooms = lobbyRooms([]);
   await mount({ rooms, roomId: "lobby", teams: [QA, OPS] });
   await press("Send task to: Any idle agent");
-  await press("QA-PR: 2 teammates");
-  byLabel("Send task to: Team QA-PR");
+  await press("QA-GO: 2 teammates");
+  byLabel("Send task to: Team QA-GO");
 
   await mount({ rooms, roomId: "lobby", teams: [OPS] });
   byLabel("Send task to: Any idle agent");
@@ -1262,12 +1262,12 @@ test("a team that leaves the roster while the form is open falls back to any idl
 test("a team task says which team it is for, by name and by id once the team is gone", async () => {
   const task = post(1, { text: "Rotate keys", team: "t1" });
   await mount({ rooms: lobbyRooms([task]), roomId: "lobby", teams: [QA] });
-  expect(container.textContent).toContain("for team QA-PR");
+  expect(container.textContent).toContain("for team QA-GO");
   await mount({ rooms: lobbyRooms([task]), roomId: "lobby", teams: [] });
   expect(container.textContent).toContain("for team t1");
   layouts("kanban", "list");
   await mount({ rooms: lobbyRooms([task]), roomId: "lobby", teams: [QA] });
-  expect(container.textContent).toContain("for team QA-PR");
+  expect(container.textContent).toContain("for team QA-GO");
 });
 
 /** The lobby's tasks p1..p`count`, for a Follow-up on each. */
@@ -1537,7 +1537,7 @@ describe("the lobby's backlog", () => {
     await press("Follow-up: Task 1");
     await type("Add a to-do", "Then later");
     await press("Send task to: Any idle agent");
-    await press("QA-PR: 2 teammates");
+    await press("QA-GO: 2 teammates");
     await press("Add to backlog");
     expect(posted[1]).toEqual({
       board: "lobby",

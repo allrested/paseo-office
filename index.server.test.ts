@@ -1567,7 +1567,7 @@ test("a team whose typed name is cleared goes back to the workspace's name, rost
       ...ON.values,
       rosterOn: true,
       rosterEdition: 1,
-      teams: [{ id: "dev", name: "PR-DEV", members: [{ id: "tj", name: "TJ" }] }],
+      teams: [{ id: "dev", name: "GO-DEV", members: [{ id: "rb", name: "RB" }] }],
     },
   };
   const { recorded, directory, context, stop } = setup(async () => rostered);
@@ -1605,12 +1605,12 @@ test("a settings save that switches the roster on hands the open office's agent 
       ...ON.values,
       rosterOn: true,
       rosterEdition: 1,
-      teams: [{ id: "dev", name: "PR-DEV", members: [{ id: "tj", name: "TJ" }] }],
+      teams: [{ id: "dev", name: "GO-DEV", members: [{ id: "rb", name: "RB" }] }],
     },
   };
   for (const listener of recorded.listeners) await listener(rostered);
   await settle();
-  expect(directory.agentMetadata).toEqual({ a1: { "office.roster.member": "tj" } });
+  expect(directory.agentMetadata).toEqual({ a1: { "office.roster.member": "rb" } });
   // The workspace is not written to: a team is its teammates'.
   expect(directory.workspaceMetadata).toBeUndefined();
   await office.leave();

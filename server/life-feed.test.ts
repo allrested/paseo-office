@@ -88,7 +88,7 @@ test("a roster teammate's turns and days count for its team, whatever its worksp
           status: "idle",
           createdAt: "2026-10-01T00:00:00Z",
           parentAgentId: null,
-          team: "PR-DEV",
+          team: "GO-DEV",
         } as never,
       ],
     }),
@@ -96,10 +96,10 @@ test("a roster teammate's turns and days count for its team, whatever its worksp
   // The workspace's own name is seeded as before, and the roster team beside it.
   expect(d.tenure.seed).toHaveBeenCalledWith([
     { name: "api", first: Date.parse("2026-11-19T00:00:00Z"), daysSeen: 1 },
-    { name: "PR-DEV", first: Date.parse("2026-10-01T00:00:00Z"), daysSeen: 2 },
+    { name: "GO-DEV", first: Date.parse("2026-10-01T00:00:00Z"), daysSeen: 2 },
   ]);
   feed.turnEnded("a1");
-  expect(d.tenure.touch).toHaveBeenCalledWith("PR-DEV", expect.objectContaining({ turn: true }));
+  expect(d.tenure.touch).toHaveBeenCalledWith("GO-DEV", expect.objectContaining({ turn: true }));
 });
 
 test("a turn that ends touches its team", () => {
@@ -294,10 +294,10 @@ function ledger(clock = { at: Date.parse("2026-11-19T00:00:00Z") }) {
 
 test("a workspace that takes back a team's name leaves no intern under the name it showed first", () => {
   const { tenure, feed } = ledger();
-  feed.view(view({ workspaces: [{ id: "w1", name: "PR-DEV", projectName: "p" } as never] }));
-  const team = tenure.get("PR-DEV");
+  feed.view(view({ workspaces: [{ id: "w1", name: "GO-DEV", projectName: "p" } as never] }));
+  const team = tenure.get("GO-DEV");
   expect(team?.pre).toBe(true);
-  // PR-DEV's workspace is archived; a new one runs an agent and shows its own name first.
+  // GO-DEV's workspace is archived; a new one runs an agent and shows its own name first.
   feed.view(view({ agents: [], workspaces: [] }));
   const opened = {
     agents: [running("a2", "w2")],
@@ -306,13 +306,13 @@ test("a workspace that takes back a team's name leaves no intern under the name 
   };
   feed.view(view(opened));
   expect(tenure.list(new Set()).map((p) => p.name)).toEqual(["feature-x"]);
-  // Its roster mark is stored: it shows as PR-DEV, whose entry is still there.
+  // Its roster mark is stored: it shows as GO-DEV, whose entry is still there.
   feed.view(
-    view({ ...opened, workspaces: [{ id: "w2", name: "PR-DEV", projectName: "p" } as never] }),
+    view({ ...opened, workspaces: [{ id: "w2", name: "GO-DEV", projectName: "p" } as never] }),
   );
   expect(tenure.get("feature-x")).toBeNull();
   expect(tenure.list(new Set()).map((p) => p.name)).toEqual([]);
-  expect(tenure.get("PR-DEV")).toMatchObject({ first: team?.first, pre: true });
+  expect(tenure.get("GO-DEV")).toMatchObject({ first: team?.first, pre: true });
 });
 
 test("a team that takes a name with an entry of its own keeps the entry it had before", () => {
@@ -320,7 +320,7 @@ test("a team that takes a name with an entry of its own keeps the entry it had b
   const both = {
     agents: [running("a1", "w1"), running("a2", "w2")],
     workspaces: [
-      { id: "w1", name: "PR-DEV", projectName: "p" } as never,
+      { id: "w1", name: "GO-DEV", projectName: "p" } as never,
       { id: "w2", name: "api", projectName: "p" } as never,
     ],
     folders: {},
@@ -328,23 +328,23 @@ test("a team that takes a name with an entry of its own keeps the entry it had b
   feed.view(view(both));
   const api = structuredClone(tenure.get("api"));
   expect(api?.pre).toBe(true);
-  // PR-DEV's workspace is archived, and api, long passed over, takes the freed team.
+  // GO-DEV's workspace is archived, and api, long passed over, takes the freed team.
   feed.view(view({ agents: [running("a2", "w2")], workspaces: [both.workspaces[1]], folders: {} }));
   feed.view(
     view({
       agents: [running("a2", "w2")],
-      workspaces: [{ id: "w2", name: "PR-DEV", projectName: "p" } as never],
+      workspaces: [{ id: "w2", name: "GO-DEV", projectName: "p" } as never],
       folders: {},
     }),
   );
   expect(tenure.get("api")).toEqual(api);
-  expect(tenure.get("PR-DEV")).not.toBeNull();
+  expect(tenure.get("GO-DEV")).not.toBeNull();
 });
 
 test("a workspace that worked days under its own name keeps that entry when it takes a team's", () => {
   const clock = { at: Date.parse("2026-11-19T00:00:00Z") };
   const { tenure, feed } = ledger(clock);
-  feed.view(view({ workspaces: [{ id: "w1", name: "PR-DEV", projectName: "p" } as never] }));
+  feed.view(view({ workspaces: [{ id: "w1", name: "GO-DEV", projectName: "p" } as never] }));
   feed.view(view({ agents: [], workspaces: [] }));
   const opened = {
     agents: [running("a2", "w2")],
@@ -358,10 +358,10 @@ test("a workspace that worked days under its own name keeps that entry when it t
   const worked = structuredClone(tenure.get("feature-x"));
   expect(worked?.days).toBe(2);
   feed.view(
-    view({ ...opened, workspaces: [{ id: "w2", name: "PR-DEV", projectName: "p" } as never] }),
+    view({ ...opened, workspaces: [{ id: "w2", name: "GO-DEV", projectName: "p" } as never] }),
   );
   expect(tenure.get("feature-x")).toEqual(worked);
-  expect(tenure.get("PR-DEV")?.pre).toBe(true);
+  expect(tenure.get("GO-DEV")?.pre).toBe(true);
 });
 
 test("a name another workspace still goes by is not forgotten when a rename is refused", () => {

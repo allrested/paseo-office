@@ -83,8 +83,8 @@ test("lines built from data keep their data and take Indonesian words", () => {
     ["Jira SHOP-12: Checkout fails · 2 more open", "Jira SHOP-12: Checkout fails · 2 lagi terbuka"],
     ["Checkout is stuck in a loop", "Checkout terjebak dalam perulangan"],
     ["Task · claimed by Builder", "Tugas · diambil oleh Builder"],
-    ["Team QA-PR", "Tim QA-PR"],
-    ["for team QA-PR", "untuk tim QA-PR"],
+    ["Team QA-GO", "Tim QA-GO"],
+    ["for team QA-GO", "untuk tim QA-GO"],
     [
       "Hand p12 over to an agent of another provider? Builder loses it, and a note says where it was left.",
       "Serahkan p12 ke agen dari penyedia lain? Builder kehilangannya, dan sebuah catatan menyebutkan di mana tugas ditinggalkan.",
@@ -246,16 +246,16 @@ test("a done task's time and cost line takes the language, its dollar amount as 
 test("a meta line joined with · is translated part by part, whatever follows the claim", () => {
   const lines: [string, string][] = [
     [
-      "claimed by Planner · for team QA-PR · not for Codex · on Planner's board",
-      "diambil oleh Planner · untuk tim QA-PR · bukan untuk Codex · di papan Planner",
+      "claimed by Planner · for team QA-GO · not for Codex · on Planner's board",
+      "diambil oleh Planner · untuk tim QA-GO · bukan untuk Codex · di papan Planner",
     ],
     [
-      "claimed by Planner · for Planner · for team QA-PR · not for Codex",
-      "diambil oleh Planner · untuk Planner · untuk tim QA-PR · bukan untuk Codex",
+      "claimed by Planner · for Planner · for team QA-GO · not for Codex",
+      "diambil oleh Planner · untuk Planner · untuk tim QA-GO · bukan untuk Codex",
     ],
     [
-      "Task · claimed by Planner · You → Planner · for team QA-PR · not for Codex · from lobby task p12",
-      "Tugas · diambil oleh Planner · You → Planner · untuk tim QA-PR · bukan untuk Codex · dari tugas lobi p12",
+      "Task · claimed by Planner · You → Planner · for team QA-GO · not for Codex · from lobby task p12",
+      "Tugas · diambil oleh Planner · You → Planner · untuk tim QA-GO · bukan untuk Codex · dari tugas lobi p12",
     ],
     ["claimed by Planner · not for Codex", "diambil oleh Planner · bukan untuk Codex"],
   ];

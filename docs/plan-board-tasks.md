@@ -445,7 +445,7 @@ and **Reopen** (`BoardActions.reopen`). Blocked rows first, then stalled.
 `client/board-text.ts` (`for team <name>` in `todoMeta`), words, docs, tests.
 
 - [ ] Steps: failing tests (the picker lists the roster's teams under Any idle agent when the
-      roster is on; picking one posts `team`; a card says `for team QA-PR`), implement, pass, commit
+      roster is on; picking one posts `team`; a card says `for team QA-GO`), implement, pass, commit
       `feat: the lobby's form gives a task to a team`.
 
 ---

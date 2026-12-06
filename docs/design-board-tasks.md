@@ -141,7 +141,7 @@ stalled; Nudge posts the reply.
 
 ## 5. Tasks for a team
 
-**Problem.** The roster names teams (PR-DEV, QA-PR), but a lobby task goes to one agent or to any.
+**Problem.** The roster names teams (GO-DEV, QA-GO), but a lobby task goes to one agent or to any.
 
 **Change.**
 
@@ -149,7 +149,7 @@ stalled; Nudge posts the reply.
   off or has no such team, and together with `to`.
 - The pickup hands it only to an idle agent that holds a teammate of that team, by the rules of
   "Any idle agent" otherwise, so it needs Agent tools as they do.
-- The To picker lists the teams under Any idle agent; a card and a row say "for team QA-PR".
+- The To picker lists the teams under Any idle agent; a card and a row say "for team QA-GO".
 
 **Files.** `shared/contracts.ts`, `server/agent-tools.ts`, `server/lobby-pickup.ts`, the roster
 lookup on the server, the post form, the words, `docs/office.md`.

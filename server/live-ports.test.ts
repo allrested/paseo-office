@@ -168,8 +168,8 @@ test("an agent's team is its roster teammate's, read from its stored mark; a tea
     on: true,
     edition: 1,
     teams: [
-      { id: "t1", name: "PR-DEV", members: [{ id: "m1", name: "Tze Jun" }] },
-      { id: "t2", name: "QA-PR", members: [{ id: "m2", name: "Rosalyn" }] },
+      { id: "t1", name: "GO-DEV", members: [{ id: "m1", name: "Rui Bin" }] },
+      { id: "t2", name: "QA-GO", members: [{ id: "m2", name: "Rosalyn" }] },
     ],
   };
   const ports = liveAgentPorts(fakeHolder([]), () => roster);
@@ -177,10 +177,10 @@ test("an agent's team is its roster teammate's, read from its stored mark; a tea
   expect(await ports.teamOf("passed")).toBeNull();
   expect(await ports.teamOf("b-full-id")).toBeNull();
   expect(await ports.teamOf("nobody")).toBeNull();
-  expect(await ports.findTeam("qa-pr")).toBe("t2");
+  expect(await ports.findTeam("qa-go")).toBe("t2");
   expect(await ports.findTeam("t1")).toBe("t1");
   expect(await ports.findTeam("ops")).toBeNull();
-  expect(ports.teamName("t2")).toBe("QA-PR");
+  expect(ports.teamName("t2")).toBe("QA-GO");
   expect(ports.teamName("gone")).toBeNull();
   // The roster as it is now: switched off, it seats nobody and names no team.
   roster = { ...roster, on: false };

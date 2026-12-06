@@ -19,10 +19,10 @@ import {
 const TEAMS: RosterTeam[] = [
   {
     id: "t1",
-    name: "PR-DEV",
+    name: "GO-DEV",
     members: [
-      { id: "m1", name: "TJ" },
-      { id: "m2", name: "Zaki" },
+      { id: "m1", name: "RB" },
+      { id: "m2", name: "Rosa" },
     ],
   },
   { id: "t2", name: "PR-QA", members: [] },
@@ -38,9 +38,9 @@ test("a new team and a new teammate start with a numbered name nobody has", () =
 test("a rename keeps the id and tidies the name; an empty one changes nothing", () => {
   expect(renameTeam(TEAMS, "t2", "  PR  QA ")[1]).toEqual({ id: "t2", name: "PR QA", members: [] });
   expect(renameTeam(TEAMS, "t2", "  ")).toEqual(TEAMS);
-  expect(renameMember(TEAMS, "t1", "m2", "Kharisma")[0].members[1]).toEqual({
+  expect(renameMember(TEAMS, "t1", "m2", "Valentina")[0].members[1]).toEqual({
     id: "m2",
-    name: "Kharisma",
+    name: "Valentina",
   });
   expect(renameMember(TEAMS, "t1", "m2", "")).toEqual(TEAMS);
 });
@@ -85,10 +85,10 @@ test("the holders are the agents whose mark is an id, and a team says how many s
   expect([...holders.members]).toEqual(["m1"]);
   const team = {
     id: "t1",
-    name: "PR-DEV",
+    name: "GO-DEV",
     members: [
-      { id: "m1", name: "TJ" },
-      { id: "m2", name: "Zaki" },
+      { id: "m1", name: "RB" },
+      { id: "m2", name: "Rosa" },
     ],
   };
   expect(seatedLine(team, holders)).toBe("1 of 2 at a desk");

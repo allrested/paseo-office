@@ -1318,10 +1318,10 @@ const ROSTER: Roster = {
   teams: [
     {
       id: "dev",
-      name: "PR-DEV",
+      name: "GO-DEV",
       members: [
-        { id: "tj", name: "Tze Jun Tan" },
-        { id: "zaki", name: "Kharisma Muzaki Ghufron" },
+        { id: "rb", name: "Rui Bin Lim" },
+        { id: "rosa", name: "Valentina Rosa Albertsen" },
       ],
     },
   ],
@@ -1379,8 +1379,8 @@ test("the roster's teammates are stored once, across workspaces", async () => {
   const watcher = subscribe(hub);
   await settle();
   expect(writes).toEqual([
-    ["a1", { [ROSTER_MEMBER_KEY]: "tj" }],
-    ["a2", { [ROSTER_MEMBER_KEY]: "zaki" }],
+    ["a1", { [ROSTER_MEMBER_KEY]: "rb" }],
+    ["a2", { [ROSTER_MEMBER_KEY]: "rosa" }],
   ]);
   // The same view again, the echoes not yet back: nothing is sent twice.
   directory.emit(view);
@@ -1401,11 +1401,11 @@ test("a name and its team show once the mark is stored, and never before; the wo
   const before = lastView(watcher.events);
   expect(before.agents[0].name).toBeUndefined();
   expect(before.agents[0].team).toBeUndefined();
-  directory.emit({ agents: [member("a1", 1, { roster: "tj" })], workspaces: [room("w1")] });
+  directory.emit({ agents: [member("a1", 1, { roster: "rb" })], workspaces: [room("w1")] });
   clock.advance(DIRECTORY_FLUSH_MS);
   await settle();
   const after = lastView(watcher.events);
-  expect(after.agents[0]).toMatchObject({ name: "Tze Jun Tan", team: "PR-DEV" });
+  expect(after.agents[0]).toMatchObject({ name: "Rui Bin Lim", team: "GO-DEV" });
   // A team is its teammates': the workspace is not renamed.
   expect(after.workspaces[0].name).toBe("w1");
   expect(after.workspaces[0].workspaceName).toBeUndefined();
@@ -1416,8 +1416,8 @@ test("a name and its team show once the mark is stored, and never before; the wo
 test("a hand-typed team name keeps its agents in that team, and the roster off shows today's names", async () => {
   const stored = {
     agents: [
-      member("a1", 1, { roster: "tj" }),
-      member("a2", 2, { roster: "zaki", workspaceId: "w2" }),
+      member("a1", 1, { roster: "rb" }),
+      member("a2", 2, { roster: "rosa", workspaceId: "w2" }),
     ],
     workspaces: [room("w1", { name: "Payments", workspaceName: "w1" }), room("w2")],
   };
@@ -1427,9 +1427,9 @@ test("a hand-typed team name keeps its agents in that team, and the roster off s
   await settle();
   const [typed, plain] = lastView(watcher.events).agents;
   // The teammate's name shows either way; the team does only where none was typed.
-  expect(typed.name).toBe("Tze Jun Tan");
+  expect(typed.name).toBe("Rui Bin Lim");
   expect(typed.team).toBeUndefined();
-  expect(plain).toMatchObject({ name: "Kharisma Muzaki Ghufron", team: "PR-DEV" });
+  expect(plain).toMatchObject({ name: "Valentina Rosa Albertsen", team: "GO-DEV" });
   hub.setRoster({ ...ROSTER, on: false });
   // The change goes out with the next flush, as a directory change does.
   clock.advance(DIRECTORY_FLUSH_MS);
@@ -1453,7 +1453,7 @@ test("a roster set while the office is open is planned at once", async () => {
   expect(writes).toEqual([]);
   hub.setRoster(ROSTER);
   await settle();
-  expect(writes).toEqual([["a1", { [ROSTER_MEMBER_KEY]: "tj" }]]);
+  expect(writes).toEqual([["a1", { [ROSTER_MEMBER_KEY]: "rb" }]]);
   watcher.controller.abort();
   await watcher.done;
 });
@@ -1494,15 +1494,15 @@ test("a roster write that fails is not sent again until the office is opened aga
   host.refusing = false;
   directory.emit({ agents: [member("a1", 1), member("a2", 2)], workspaces: [room("w1")] });
   await settle();
-  expect(writes).toEqual([["a2", { [ROSTER_MEMBER_KEY]: "zaki" }]]);
+  expect(writes).toEqual([["a2", { [ROSTER_MEMBER_KEY]: "rosa" }]]);
   watcher.controller.abort();
   await watcher.done;
   await settle();
   const again = subscribe(hub);
   await settle();
   expect(writes).toEqual([
-    ["a2", { [ROSTER_MEMBER_KEY]: "zaki" }],
-    ["a1", { [ROSTER_MEMBER_KEY]: "tj" }],
+    ["a2", { [ROSTER_MEMBER_KEY]: "rosa" }],
+    ["a1", { [ROSTER_MEMBER_KEY]: "rb" }],
   ]);
   again.controller.abort();
   await again.done;
@@ -1526,7 +1526,7 @@ test("a roster write that fails is sent again once the roster is set again", asy
   expect(host.tries).toBe(1);
   hub.setRoster({ ...ROSTER, edition: 2 });
   await settle();
-  expect(writes).toEqual([["a1", { [ROSTER_MEMBER_KEY]: "tj" }]]);
+  expect(writes).toEqual([["a1", { [ROSTER_MEMBER_KEY]: "rb" }]]);
   watcher.controller.abort();
   await watcher.done;
 });
@@ -1550,10 +1550,10 @@ test("a failed write does not drop a later mark planned for the same agent", asy
   hub.setRoster({ on: true, edition: 1, teams: [] });
   const watcher = subscribe(hub);
   await settle();
-  // Passed over at edition 1 is out and hangs. A team arrives: tj is planned over it.
+  // Passed over at edition 1 is out and hangs. A team arrives: rb is planned over it.
   hub.setRoster({ ...ROSTER, edition: 2 });
   await settle();
-  expect(writes).toEqual([["a1", { [ROSTER_MEMBER_KEY]: "tj" }]]);
+  expect(writes).toEqual([["a1", { [ROSTER_MEMBER_KEY]: "rb" }]]);
   fails[0](new Error("offline"));
   await settle();
   // The old write's failure does not mark the newer one as refused: nothing is planned again.
@@ -1579,7 +1579,7 @@ test("a mark reported back is no longer held, and a longer roster can reach its 
   expect(writes).toHaveLength(1);
   hub.setRoster({ ...ROSTER, edition: 2 });
   await settle();
-  expect(writes.at(-1)).toEqual(["a1", { [ROSTER_MEMBER_KEY]: "tj" }]);
+  expect(writes.at(-1)).toEqual(["a1", { [ROSTER_MEMBER_KEY]: "rb" }]);
   watcher.controller.abort();
   await watcher.done;
 });
@@ -1596,8 +1596,8 @@ test("an agent takes one of the first team's free teammates by chance, and keeps
   const watcher = subscribe(hub);
   await settle();
   expect(writes).toEqual([
-    ["a1", { [ROSTER_MEMBER_KEY]: "zaki" }],
-    ["a2", { [ROSTER_MEMBER_KEY]: "tj" }],
+    ["a1", { [ROSTER_MEMBER_KEY]: "rosa" }],
+    ["a2", { [ROSTER_MEMBER_KEY]: "rb" }],
   ]);
   // The echoes not yet back: the chance is not asked again for what is already in flight.
   directory.emit(view);

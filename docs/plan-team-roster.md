@@ -95,10 +95,10 @@ import { TEAM_NAME_KEY } from "./team-name.js";
 
 const DEV: RosterTeam = {
   id: "t1",
-  name: "PR-DEV",
+  name: "GO-DEV",
   members: [
-    { id: "m1", name: "Tze Jun Tan" },
-    { id: "m2", name: "Kharisma Muzaki Ghufron" },
+    { id: "m1", name: "Rui Bin Lim" },
+    { id: "m2", name: "Valentina Rosa Albertsen" },
   ],
 };
 const QA: RosterTeam = { id: "t2", name: "PR-QA", members: [{ id: "m3", name: "Rosalyn" }] };
@@ -123,7 +123,7 @@ test("a team and a teammate are found by id, and only while the roster is on", (
   expect(teamOf(ON, 1)).toBeNull();
   expect(teamOf(ON, undefined)).toBeNull();
   expect(teamOf({ ...ON, on: false }, "t2")).toBeNull();
-  expect(memberOf(DEV, "m2")?.name).toBe("Kharisma Muzaki Ghufron");
+  expect(memberOf(DEV, "m2")?.name).toBe("Valentina Rosa Albertsen");
   expect(memberOf(DEV, "m3")).toBeNull();
   expect(memberOf(null, "m1")).toBeNull();
 });
@@ -138,12 +138,12 @@ test("the settings' three values read as one roster", () => {
 });
 
 test("names are tidied to one line and their length", () => {
-  expect(tidyMemberName("  Tze   Jun\nTan ")).toBe("Tze Jun Tan");
+  expect(tidyMemberName("  Rui   Bin\nLim ")).toBe("Rui Bin Lim");
   expect(tidyMemberName("x".repeat(80))).toHaveLength(60);
   const parsed = Checked.parse([
-    { id: "t1", name: "  PR-DEV  ", members: [{ id: "m1", name: " TJ " }] },
+    { id: "t1", name: "  GO-DEV  ", members: [{ id: "m1", name: " RB " }] },
   ]);
-  expect(parsed).toEqual([{ id: "t1", name: "PR-DEV", members: [{ id: "m1", name: "TJ" }] }]);
+  expect(parsed).toEqual([{ id: "t1", name: "GO-DEV", members: [{ id: "m1", name: "RB" }] }]);
 });
 
 test("an empty name, a name twice and an id twice are refused", () => {
@@ -165,16 +165,16 @@ test("an empty name, a name twice and an id twice are refused", () => {
         id: "t1",
         name: "A",
         members: [
-          { id: "m1", name: "TJ" },
-          { id: "m2", name: "tj" },
+          { id: "m1", name: "RB" },
+          { id: "m2", name: "rb" },
         ],
       },
     ]),
-  ).toEqual(['teams: "tj" is twice in A']);
+  ).toEqual(['teams: "rb" is twice in A']);
   expect(
     messages([
-      { id: "t1", name: "A", members: [{ id: "m1", name: "TJ" }] },
-      { id: "t2", name: "B", members: [{ id: "m1", name: "Zaki" }] },
+      { id: "t1", name: "A", members: [{ id: "m1", name: "RB" }] },
+      { id: "t2", name: "B", members: [{ id: "m1", name: "Rosa" }] },
     ]),
   ).toEqual(["teams: an id is there twice"]);
   expect(messages([DEV, QA])).toEqual([]);
@@ -214,7 +214,7 @@ test("a team goes by its hand-typed name, then the roster's, then the workspace'
     metadata: { [ROSTER_TEAM_KEY]: "t1", [TEAM_NAME_KEY]: "Payments" },
   };
   expect(shownTeamName(plain, ON)).toBe("paseo-7f3a");
-  expect(shownTeamName(rostered, ON)).toBe("PR-DEV");
+  expect(shownTeamName(rostered, ON)).toBe("GO-DEV");
   expect(shownTeamName(typed, ON)).toBe("Payments");
   expect(shownTeamName(rostered, { ...ON, on: false })).toBe("paseo-7f3a");
   expect(shownTeamName({ name: "x", metadata: { [ROSTER_TEAM_KEY]: 1 } }, ON)).toBe("x");
@@ -231,8 +231,8 @@ test("the roster is off and empty until the owner writes it, and a bad team is r
   expect(defaults.teams).toEqual([]);
   const twice = officeHostSettings.schema.safeParse({
     teams: [
-      { id: "t1", name: "PR-DEV", members: [] },
-      { id: "t2", name: "PR-DEV", members: [] },
+      { id: "t1", name: "GO-DEV", members: [] },
+      { id: "t2", name: "GO-DEV", members: [] },
     ],
   });
   expect(twice.success).toBe(false);
@@ -279,7 +279,7 @@ export const RosterTeamsSchema = z.array(RosterTeamSchema).max(ROSTER_TEAMS_MAX)
 export type RosterTeam = z.output<typeof RosterTeamSchema>;
 export type RosterMember = z.output<typeof RosterMemberSchema>;
 
-/** A name is the same name whatever its capitals: nobody tells "TJ" from "tj" on the floor. */
+/** A name is the same name whatever its capitals: nobody tells "RB" from "rb" on the floor. */
 const same = (name: string) => name.toLowerCase();
 
 /** Two teams of one name, two teammates of one name in a team, and an id used twice. */
@@ -464,10 +464,10 @@ const ROSTER: Roster = {
   teams: [
     {
       id: "dev",
-      name: "PR-DEV",
+      name: "GO-DEV",
       members: [
-        { id: "tj", name: "Tze Jun Tan" },
-        { id: "zaki", name: "Kharisma Muzaki Ghufron" },
+        { id: "rb", name: "Rui Bin Lim" },
+        { id: "rosa", name: "Valentina Rosa Albertsen" },
         { id: "shashwat", name: "Shashwat Gupta" },
         { id: "taufik", name: "Taufik Suryaman" },
       ],
@@ -522,21 +522,21 @@ function stored(
   };
 }
 
-test("the first workspace is PR-DEV and its agents take the teammates in order", () => {
+test("the first workspace is GO-DEV and its agents take the teammates in order", () => {
   const workspaces = [ws("w1", 0)];
   const agents = [agent("a1", "w1", 1), agent("a2", "w1", 2)];
   expect(planRoster(ROSTER, workspaces, agents)).toEqual([
     team("w1", "dev"),
-    member("a1", "tj"),
-    member("a2", "zaki"),
+    member("a1", "rb"),
+    member("a2", "rosa"),
   ]);
 });
 
 test("a later agent takes the next teammate, and the fifth is passed over", () => {
   const workspaces = [ws("w1", 0, "dev")];
   const agents = [
-    agent("a1", "w1", 1, "tj"),
-    agent("a2", "w1", 2, "zaki"),
+    agent("a1", "w1", 1, "rb"),
+    agent("a2", "w1", 2, "rosa"),
     agent("a3", "w1", 3),
     agent("a4", "w1", 4),
     agent("a5", "w1", 5),
@@ -573,22 +573,22 @@ test("a workspace without a creation time goes by its oldest agent, then by id",
 });
 
 test("a teammate freed by an archive goes to the next new agent, not to one passed over", () => {
-  // a2 (zaki) was archived: it is no longer listed. a5 was passed over at this edition.
+  // a2 (rosa) was archived: it is no longer listed. a5 was passed over at this edition.
   const workspaces = [ws("w1", 0, "dev")];
   const agents = [
-    agent("a1", "w1", 1, "tj"),
+    agent("a1", "w1", 1, "rb"),
     agent("a3", "w1", 3, "shashwat"),
     agent("a4", "w1", 4, "taufik"),
     agent("a5", "w1", 5, 1),
   ];
   expect(planRoster(ROSTER, workspaces, agents)).toEqual([]);
   expect(planRoster(ROSTER, workspaces, [...agents, agent("a6", "w1", 6)])).toEqual([
-    member("a6", "zaki"),
+    member("a6", "rosa"),
   ]);
 });
 
 test("a team freed by an archive goes to the next new workspace, not to one passed over", () => {
-  // w1 (PR-DEV) was archived. w3 was passed over at this edition.
+  // w1 (GO-DEV) was archived. w3 was passed over at this edition.
   const workspaces = [ws("w2", 1, "qa"), ws("w3", 2, 1)];
   expect(planRoster(ROSTER, workspaces, [])).toEqual([]);
   expect(planRoster(ROSTER, [...workspaces, ws("w4", 3)], [])).toEqual([team("w4", "dev")]);
@@ -620,7 +620,7 @@ test("switching on with no team marks everything, and the first team then reache
   const withTeam: Roster = { on: true, edition: 2, teams: [ROSTER.teams[0]] };
   expect(planRoster(withTeam, after.workspaces, after.agents)).toEqual([
     team("w1", "dev"),
-    member("a1", "tj"),
+    member("a1", "rb"),
   ]);
 });
 
@@ -628,12 +628,12 @@ test("a deleted team or teammate gives its holder no other", () => {
   const workspaces = [ws("w1", 0, "gone-team"), ws("w2", 1, "dev")];
   const agents = [agent("a1", "w2", 2, "gone-member"), agent("a2", "w2", 3)];
   // w1 is not offered PR-QA; a1 is not offered a teammate; a2 is new and takes the first.
-  expect(planRoster(ROSTER, workspaces, agents)).toEqual([member("a2", "tj")]);
+  expect(planRoster(ROSTER, workspaces, agents)).toEqual([member("a2", "rb")]);
 });
 
 test("a teammate of another team reads as passed over", () => {
   const workspaces = [ws("w2", 1, "qa")];
-  const agents = [agent("moved", "w2", 2, "tj"), agent("b1", "w2", 3)];
+  const agents = [agent("moved", "w2", 2, "rb"), agent("b1", "w2", 3)];
   expect(planRoster(ROSTER, workspaces, agents)).toEqual([member("b1", "rosalyn")]);
 });
 
@@ -652,15 +652,15 @@ test("planning what was just planned plans nothing more", () => {
 test("the names are those of what is stored", () => {
   const workspaces = [ws("w1", 0, "dev"), ws("w2", 1, 1), ws("w3", 2, "gone")];
   const agents = [
-    agent("a1", "w1", 1, "tj"),
+    agent("a1", "w1", 1, "rb"),
     agent("a2", "w1", 2, 1),
     agent("a3", "w1", 3, "rosalyn"),
-    agent("b1", "w2", 4, "tj"),
+    agent("b1", "w2", 4, "rb"),
     agent("new", "w1", 5),
   ];
   const names = rosterNames(ROSTER, workspaces, agents);
-  expect([...names.teams]).toEqual([["w1", "PR-DEV"]]);
-  expect([...names.members]).toEqual([["a1", "Tze Jun Tan"]]);
+  expect([...names.teams]).toEqual([["w1", "GO-DEV"]]);
+  expect([...names.members]).toEqual([["a1", "Rui Bin Lim"]]);
   const off = rosterNames({ ...ROSTER, on: false }, workspaces, agents);
   expect(off.teams.size + off.members.size).toBe(0);
 });
@@ -851,7 +851,7 @@ Add to `server/directory.test.ts`. It has the builders `agentInput(overrides)` a
 test("an agent carries its roster mark, an id or the edition it was passed over at", () => {
   const marked = (mark: unknown) =>
     projectAgent(agentInput({ metadata: { [ROSTER_MEMBER_KEY]: mark } }));
-  expect(marked("tj")?.roster).toBe("tj");
+  expect(marked("rb")?.roster).toBe("rb");
   expect(marked(2)?.roster).toBe(2);
   expect(marked(false)).not.toHaveProperty("roster");
   expect(projectAgent(agentInput({}))).not.toHaveProperty("roster");
@@ -885,13 +885,13 @@ test("a roster name is an agent's office name, under a hand-typed one", () => {
   const helper = agent("helper", "Explore", { parent: "lead", number: 1 });
   const named = { ...agent("typed", "Fix"), appearance: { name: "Boss" } };
   const given = new Map([
-    ["lead", "Tze Jun Tan"],
+    ["lead", "Rui Bin Lim"],
     ["typed", "Rosalyn"],
   ]);
   const names = officeNames([lead, helper, named], given);
-  expect(names.get("lead")).toBe("Tze Jun Tan");
+  expect(names.get("lead")).toBe("Rui Bin Lim");
   // A passed-over sub-agent is named after its parent's roster name.
-  expect(names.get("helper")).toBe("Tze Jun Tan-1");
+  expect(names.get("helper")).toBe("Rui Bin Lim-1");
   expect(names.get("typed")).toBe("Boss");
 });
 
@@ -1040,10 +1040,10 @@ const ROSTER: Roster = {
   teams: [
     {
       id: "dev",
-      name: "PR-DEV",
+      name: "GO-DEV",
       members: [
-        { id: "tj", name: "Tze Jun Tan" },
-        { id: "zaki", name: "Kharisma Muzaki Ghufron" },
+        { id: "rb", name: "Rui Bin Lim" },
+        { id: "rosa", name: "Valentina Rosa Albertsen" },
       ],
     },
   ],
@@ -1099,8 +1099,8 @@ test("the roster's team and teammates are stored once, the workspace first", asy
   await settle();
   expect(writes.workspaces).toEqual([["w1", { [ROSTER_TEAM_KEY]: "dev" }]]);
   expect(writes.agents).toEqual([
-    ["a1", { [ROSTER_MEMBER_KEY]: "tj" }],
-    ["a2", { [ROSTER_MEMBER_KEY]: "zaki" }],
+    ["a1", { [ROSTER_MEMBER_KEY]: "rb" }],
+    ["a2", { [ROSTER_MEMBER_KEY]: "rosa" }],
   ]);
   // The same view again, the echoes not yet back: nothing is sent twice.
   directory.emit(view);
@@ -1124,21 +1124,21 @@ test("a name shows once its mark is stored, and never before", async () => {
   expect(before.workspaces[0].name).toBe("w1");
   expect(before.agents[0].name).toBeUndefined();
   directory.emit({
-    agents: [member("a1", 1, { roster: "tj" })],
+    agents: [member("a1", 1, { roster: "rb" })],
     workspaces: [room("w1", { roster: "dev" })],
   });
   clock.advance(DIRECTORY_FLUSH_MS);
   await settle();
   const after = lastView(watcher.events);
-  expect(after.workspaces[0]).toMatchObject({ name: "PR-DEV", workspaceName: "w1" });
-  expect(after.agents[0].name).toBe("Tze Jun Tan");
+  expect(after.workspaces[0]).toMatchObject({ name: "GO-DEV", workspaceName: "w1" });
+  expect(after.agents[0].name).toBe("Rui Bin Lim");
   watcher.controller.abort();
   await watcher.done;
 });
 
 test("a hand-typed team name stays over the roster's, and the roster off shows today's names", async () => {
   const stored = {
-    agents: [member("a1", 1, { roster: "tj" })],
+    agents: [member("a1", 1, { roster: "rb" })],
     workspaces: [room("w1", { roster: "dev", name: "Payments", workspaceName: "w1" })],
   };
   const { hub, clock } = startHarness(stored, rosterPorts({ workspaces: [], agents: [] }));
@@ -1149,7 +1149,7 @@ test("a hand-typed team name stays over the roster's, and the roster off shows t
     name: "Payments",
     workspaceName: "w1",
   });
-  expect(lastView(watcher.events).agents[0].name).toBe("Tze Jun Tan");
+  expect(lastView(watcher.events).agents[0].name).toBe("Rui Bin Lim");
   hub.setRoster({ ...ROSTER, on: false });
   // The change goes out with the next flush, as a directory change does.
   clock.advance(DIRECTORY_FLUSH_MS);
@@ -1375,7 +1375,7 @@ test("a team whose typed name is cleared goes back to its roster name", async ()
       ...ON.values,
       rosterOn: true,
       rosterEdition: 1,
-      teams: [{ id: "dev", name: "PR-DEV", members: [] }],
+      teams: [{ id: "dev", name: "GO-DEV", members: [] }],
     },
   };
   const { recorded, directory, context, stop } = setup(async () => rostered);
@@ -1385,7 +1385,7 @@ test("a team whose typed name is cleared goes back to its roster name", async ()
   const rename = recorded.handlers.get("office.team.rename.request");
   expect(await rename?.({ workspaceId: "w1", name: "" }, context)).toEqual({
     ok: true,
-    name: "PR-DEV",
+    name: "GO-DEV",
   });
   expect(directory.workspaceMetadata).toEqual({
     "office.roster.team": "dev",
@@ -1495,10 +1495,10 @@ import {
 const TEAMS: RosterTeam[] = [
   {
     id: "t1",
-    name: "PR-DEV",
+    name: "GO-DEV",
     members: [
-      { id: "m1", name: "TJ" },
-      { id: "m2", name: "Zaki" },
+      { id: "m1", name: "RB" },
+      { id: "m2", name: "Rosa" },
     ],
   },
   { id: "t2", name: "PR-QA", members: [] },
@@ -1514,9 +1514,9 @@ test("a new team and a new teammate start with a numbered name nobody has", () =
 test("a rename keeps the id and tidies the name; an empty one changes nothing", () => {
   expect(renameTeam(TEAMS, "t2", "  PR  QA ")[1]).toEqual({ id: "t2", name: "PR QA", members: [] });
   expect(renameTeam(TEAMS, "t2", "  ")).toEqual(TEAMS);
-  expect(renameMember(TEAMS, "t1", "m2", "Kharisma")[0].members[1]).toEqual({
+  expect(renameMember(TEAMS, "t1", "m2", "Valentina")[0].members[1]).toEqual({
     id: "m2",
-    name: "Kharisma",
+    name: "Valentina",
   });
   expect(renameMember(TEAMS, "t1", "m2", "")).toEqual(TEAMS);
 });
@@ -1541,7 +1541,7 @@ test("ids are short and differ", () => {
 
 test("the holders are the workspaces and agents whose mark is an id", () => {
   const workspaces = [
-    { id: "w1", name: "PR-DEV", workspaceName: "paseo-7f3a", roster: "t1" },
+    { id: "w1", name: "GO-DEV", workspaceName: "paseo-7f3a", roster: "t1" },
     { id: "w2", name: "Payments", workspaceName: "paseo-91bc", roster: "t2" },
     { id: "w3", name: "paseo-aa", roster: 1 },
   ] as OfficeWorkspace[];
@@ -1807,31 +1807,33 @@ test("a team and its teammates are added, renamed, moved and removed", async () 
   await press("Add team");
   expect(values.teams.map((team) => team.name)).toEqual(["Team 1"]);
   expect(values.rosterEdition).toBe(2);
-  await type("Team 1 name", "PR-DEV");
-  expect(values.teams[0].name).toBe("PR-DEV");
+  await type("Team 1 name", "GO-DEV");
+  expect(values.teams[0].name).toBe("GO-DEV");
   // A rename hands nothing new out.
   expect(values.rosterEdition).toBe(2);
-  await press("Add teammate to PR-DEV");
-  await type("PR-DEV teammate 1", "Tze Jun Tan");
-  await press("Add teammate to PR-DEV");
-  await type("PR-DEV teammate 2", "Kharisma Muzaki Ghufron");
+  await press("Add teammate to GO-DEV");
+  await type("GO-DEV teammate 1", "Rui Bin Lim");
+  await press("Add teammate to GO-DEV");
+  await type("GO-DEV teammate 2", "Valentina Rosa Albertsen");
   expect(values.teams[0].members.map((member) => member.name)).toEqual([
-    "Tze Jun Tan",
-    "Kharisma Muzaki Ghufron",
+    "Rui Bin Lim",
+    "Valentina Rosa Albertsen",
   ]);
   expect(values.rosterEdition).toBe(4);
-  await press("Move Kharisma Muzaki Ghufron up");
+  await press("Move Valentina Rosa Albertsen up");
   expect(values.teams[0].members.map((member) => member.name)).toEqual([
-    "Kharisma Muzaki Ghufron",
-    "Tze Jun Tan",
+    "Valentina Rosa Albertsen",
+    "Rui Bin Lim",
   ]);
-  await press("Remove Tze Jun Tan");
-  expect(values.teams[0].members.map((member) => member.name)).toEqual(["Kharisma Muzaki Ghufron"]);
+  await press("Remove Rui Bin Lim");
+  expect(values.teams[0].members.map((member) => member.name)).toEqual([
+    "Valentina Rosa Albertsen",
+  ]);
   await press("Add team");
   await press("Move Team 2 up");
-  expect(values.teams.map((team) => team.name)).toEqual(["Team 2", "PR-DEV"]);
+  expect(values.teams.map((team) => team.name)).toEqual(["Team 2", "GO-DEV"]);
   await press("Remove team Team 2");
-  expect(values.teams.map((team) => team.name)).toEqual(["PR-DEV"]);
+  expect(values.teams.map((team) => team.name)).toEqual(["GO-DEV"]);
 });
 
 test("a name the settings refuse is reported and not kept", async () => {
@@ -1839,15 +1841,15 @@ test("a name the settings refuse is reported and not kept", async () => {
     ...DEFAULTS,
     rosterOn: true,
     teams: [
-      { id: "t1", name: "PR-DEV", members: [] },
+      { id: "t1", name: "GO-DEV", members: [] },
       { id: "t2", name: "PR-QA", members: [] },
     ],
   };
   await mount();
-  await type("PR-QA name", "pr-dev");
+  await type("PR-QA name", "go-dev");
   expect(values.teams[1].name).toBe("PR-QA");
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-    '"pr-dev" is there twice',
+    '"go-dev" is there twice',
   );
   expect(byLabel<HTMLInputElement>("PR-QA name").value).toBe("PR-QA");
 });
@@ -1859,10 +1861,10 @@ test("a held team says which workspace has it, and a held teammate is marked", a
     teams: [
       {
         id: "t1",
-        name: "PR-DEV",
+        name: "GO-DEV",
         members: [
-          { id: "m1", name: "TJ" },
-          { id: "m2", name: "Zaki" },
+          { id: "m1", name: "RB" },
+          { id: "m2", name: "Rosa" },
         ],
       },
     ],
@@ -1870,8 +1872,8 @@ test("a held team says which workspace has it, and a held teammate is marked", a
   holders = { teams: new Map([["t1", "paseo-7f3a"]]), members: new Set(["m1"]) };
   await mount();
   expect(container.textContent).toContain("Workspace paseo-7f3a");
-  expect(byLabel("TJ, at a desk")).toBeTruthy();
-  expect(container.querySelector('[aria-label="Zaki, at a desk"]')).toBeNull();
+  expect(byLabel("RB, at a desk")).toBeTruthy();
+  expect(container.querySelector('[aria-label="Rosa, at a desk"]')).toBeNull();
 });
 
 test("nothing can be changed while the settings are read", async () => {
@@ -2369,11 +2371,11 @@ env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTE
 This step creates workspaces and agents on a daemon, so it needs the owner's yes first; ask, and stop here until it is given. With it:
 
 1. Install this worktree as the `office` plugin on the development daemon (port 6768, its own `PASEO_HOME`; never the live one), following the `paseo-plugin` skill's install-from-folder steps.
-2. In a phone-width browser (390 px) open Settings > Office 3D > Teams. Switch the roster on. Add `PR-DEV` with Tze Jun Tan, Kharisma Muzaki Ghufron, Shashwat Gupta, Taufik Suryaman, and `PR-QA` with Rosalyn, QX. Check: four tabs fit, every button is at least 44 px high, nothing scrolls sideways.
-3. With one workspace holding two agents open: the office shows the room as PR-DEV and the agents as the first two teammates; Paseo's sidebar still shows the workspace's and sessions' own names.
+2. In a phone-width browser (390 px) open Settings > Office 3D > Teams. Switch the roster on. Add `GO-DEV` with Rui Bin Lim, Valentina Rosa Albertsen, Shashwat Gupta, Taufik Suryaman, and `PR-QA` with Rosalyn, QX. Check: four tabs fit, every button is at least 44 px high, nothing scrolls sideways.
+3. With one workspace holding two agents open: the office shows the room as GO-DEV and the agents as the first two teammates; Paseo's sidebar still shows the workspace's and sessions' own names.
 4. Create a third and a fourth agent, then a fifth: Shashwat Gupta, Taufik Suryaman, then the session's own name.
 5. Create a second workspace with one agent (PR-QA, Rosalyn) and a third workspace (its own name).
-6. Archive the PR-DEV workspace, create a new one: it is PR-DEV. The third workspace still has its own name.
+6. Archive the GO-DEV workspace, create a new one: it is GO-DEV. The third workspace still has its own name.
 7. Switch the roster off: every name is Paseo's. On again: the same names as before.
 8. Screenshot the Teams section and the floor at steps 3 and 6, in 3D and in the list view.
 

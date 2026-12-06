@@ -20,10 +20,10 @@ import { TEAM_NAME_KEY } from "./team-name.js";
 
 const DEV: RosterTeam = {
   id: "t1",
-  name: "PR-DEV",
+  name: "GO-DEV",
   members: [
-    { id: "m1", name: "Tze Jun Tan" },
-    { id: "m2", name: "Kharisma Muzaki Ghufron" },
+    { id: "m1", name: "Rui Bin Lim" },
+    { id: "m2", name: "Valentina Rosa Albertsen" },
   ],
 };
 const QA: RosterTeam = { id: "t2", name: "PR-QA", members: [{ id: "m3", name: "Rosalyn" }] };
@@ -45,7 +45,7 @@ test("a stored mark is an id or a whole edition, else nothing", () => {
 test("a teammate is found by id with its team, and only while the roster is on", () => {
   expect(seatOf(ON, "m3")).toEqual({ team: QA, member: QA.members[0] });
   expect(seatOf(ON, "m2")?.team).toBe(DEV);
-  expect(seatOf(ON, "m2")?.member.name).toBe("Kharisma Muzaki Ghufron");
+  expect(seatOf(ON, "m2")?.member.name).toBe("Valentina Rosa Albertsen");
   // A team's id names no teammate, nor does one that is gone or a passed-over mark.
   expect(seatOf(ON, "t2")).toBeNull();
   expect(seatOf(ON, "gone")).toBeNull();
@@ -57,7 +57,7 @@ test("a teammate is found by id with its team, and only while the roster is on",
 test("a team is found by its id, else by its name in any case, and only while the roster is on", () => {
   expect(findRosterTeam(ON, "t2")).toBe(QA);
   expect(findRosterTeam(ON, "pr-qa")).toBe(QA);
-  expect(findRosterTeam(ON, "  PR-DEV ")).toBe(DEV);
+  expect(findRosterTeam(ON, "  GO-DEV ")).toBe(DEV);
   expect(findRosterTeam(ON, "Rosalyn")).toBeNull();
   expect(findRosterTeam(ON, "m3")).toBeNull();
   expect(findRosterTeam({ ...ON, on: false }, "t2")).toBeNull();
@@ -69,7 +69,7 @@ test("a team is found by its id, else by its name in any case, and only while th
 
 test("a team is looked up by id alone, and only while the roster is on", () => {
   expect(rosterTeamById(ON, "t1")).toBe(DEV);
-  expect(rosterTeamById(ON, "PR-DEV")).toBeNull();
+  expect(rosterTeamById(ON, "GO-DEV")).toBeNull();
   expect(rosterTeamById(ON, "gone")).toBeNull();
   expect(rosterTeamById({ ...ON, on: false }, "t1")).toBeNull();
 });
@@ -84,12 +84,12 @@ test("the settings' three values read as one roster", () => {
 });
 
 test("names are tidied to one line and their length", () => {
-  expect(tidyMemberName("  Tze   Jun\nTan ")).toBe("Tze Jun Tan");
+  expect(tidyMemberName("  Rui   Bin\nLim ")).toBe("Rui Bin Lim");
   expect(tidyMemberName("x".repeat(80))).toHaveLength(60);
   const parsed = Checked.parse([
-    { id: "t1", name: "  PR-DEV  ", members: [{ id: "m1", name: " TJ " }] },
+    { id: "t1", name: "  GO-DEV  ", members: [{ id: "m1", name: " RB " }] },
   ]);
-  expect(parsed).toEqual([{ id: "t1", name: "PR-DEV", members: [{ id: "m1", name: "TJ" }] }]);
+  expect(parsed).toEqual([{ id: "t1", name: "GO-DEV", members: [{ id: "m1", name: "RB" }] }]);
 });
 
 test("an empty name, a name twice and an id twice are refused", () => {
@@ -111,16 +111,16 @@ test("an empty name, a name twice and an id twice are refused", () => {
         id: "t1",
         name: "A",
         members: [
-          { id: "m1", name: "TJ" },
-          { id: "m2", name: "tj" },
+          { id: "m1", name: "RB" },
+          { id: "m2", name: "rb" },
         ],
       },
     ]),
-  ).toEqual(['teams: "tj" is twice in A']);
+  ).toEqual(['teams: "rb" is twice in A']);
   expect(
     messages([
-      { id: "t1", name: "A", members: [{ id: "m1", name: "TJ" }] },
-      { id: "t2", name: "B", members: [{ id: "m1", name: "Zaki" }] },
+      { id: "t1", name: "A", members: [{ id: "m1", name: "RB" }] },
+      { id: "t2", name: "B", members: [{ id: "m1", name: "Rosa" }] },
     ]),
   ).toEqual(["teams: an id is there twice"]);
   expect(messages([DEV, QA])).toEqual([]);

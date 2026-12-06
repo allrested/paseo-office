@@ -405,8 +405,8 @@ test("the roster is off and empty until the owner writes it, and a bad team is r
   expect(defaults.teams).toEqual([]);
   const twice = officeHostSettings.schema.safeParse({
     teams: [
-      { id: "t1", name: "PR-DEV", members: [] },
-      { id: "t2", name: "PR-DEV", members: [] },
+      { id: "t1", name: "GO-DEV", members: [] },
+      { id: "t2", name: "GO-DEV", members: [] },
     ],
   });
   expect(twice.success).toBe(false);

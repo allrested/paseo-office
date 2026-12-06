@@ -272,7 +272,7 @@ const PEOPLE = new Map([
   ["a2", "Sara"],
 ]);
 const person = (author: string) => PEOPLE.get(author) ?? author;
-const TEAMS = new Map([["t1", "QA-PR"]]);
+const TEAMS = new Map([["t1", "QA-GO"]]);
 const teamLabel = (id: string) => TEAMS.get(id) ?? id;
 const open = post(1, {});
 const done = post(2, { state: "done" });
@@ -290,13 +290,13 @@ test("a to-do's meta names who claimed it and whom it names", () => {
 });
 
 test("a team task says for team <name>, and the id once the team is gone", () => {
-  expect(todoMeta({ ...open, team: "t1" }, person, teamLabel)).toBe("for team QA-PR");
+  expect(todoMeta({ ...open, team: "t1" }, person, teamLabel)).toBe("for team QA-GO");
   expect(todoMeta({ ...claimed("a1"), team: "t1" }, person, teamLabel)).toBe(
-    "claimed by Ali · for team QA-PR",
+    "claimed by Ali · for team QA-GO",
   );
   expect(todoMeta({ ...open, team: "gone" }, person, teamLabel)).toBe("for team gone");
   expect(postMeta({ ...open, team: "t1" }, person, teamLabel)).toBe(
-    "Task · open · user · for team QA-PR",
+    "Task · open · user · for team QA-GO",
   );
   expect(postMeta({ ...open, team: "gone" }, person, teamLabel)).toBe(
     "Task · open · user · for team gone",

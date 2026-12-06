@@ -45,8 +45,8 @@ async function harness(): Promise<Harness> {
   const mentions: string[] = [];
   const seen: string[] = [];
   const label = (author: string) => names.get(author) ?? author;
-  // The roster has one team, QA-PR, and Bob holds a teammate of it.
-  const teamName = (id: string) => (id === "t2" ? "QA-PR" : null);
+  // The roster has one team, QA-GO, and Bob holds a teammate of it.
+  const teamName = (id: string) => (id === "t2" ? "QA-GO" : null);
   const service = createBoardService({
     store: memoryStore(),
     clock: createFakeClock(Date.parse("2026-11-11T09:00:00.000Z")),
@@ -58,7 +58,7 @@ async function harness(): Promise<Harness> {
       [ALICE, BOB, LONER].find((agent) => agent.id === id)?.workspaceId ?? null,
     teamOf: async (id) => (id === "b" ? "t2" : null),
     findTeam: async (nameOrId) =>
-      nameOrId === "t2" || nameOrId.trim().toLowerCase() === "qa-pr" ? "t2" : null,
+      nameOrId === "t2" || nameOrId.trim().toLowerCase() === "qa-go" ? "t2" : null,
     teamName,
   });
   await service.start();
@@ -348,26 +348,26 @@ test("a post line shows what a blocked task needs, one entry", () => {
 test("office_post takes a roster team by name for a lobby task; its line names the team", async () => {
   const { ports, mentions } = await harness();
   const [, post] = officeTools(ports);
-  expect(post?.input.safeParse({ kind: "task", text: "x", team: "QA-PR" }).success).toBe(true);
+  expect(post?.input.safeParse({ kind: "task", text: "x", team: "QA-GO" }).success).toBe(true);
   expect(post?.input.safeParse({ kind: "task", text: "x", team: "" }).success).toBe(false);
   const posted = await runPost(ports, ALICE, {
     kind: "task",
     text: "Test the release",
     board: "lobby",
-    team: "qa-pr",
+    team: "qa-go",
   });
   expect(posted).toEqual({ text: "Posted p1.", structuredContent: { id: "p1" } });
   expect(mentions).toEqual(["p1->"]);
   expect(ports.service.postsOf("lobby")[0]).toMatchObject({ team: "t2" });
   expect(runRead(ports, ALICE, { board: "lobby" }).text).toBe(
-    "Board lobby: 1 post(s), cursor 1.\np1 task open for team QA-PR, from Alice: Test the release",
+    "Board lobby: 1 post(s), cursor 1.\np1 task open for team QA-GO, from Alice: Test the release",
   );
   expect(await runUpdate(ports, ALICE, { id: "p1", action: "claim" })).toEqual({
-    text: "Unable to claim p1: it is for team QA-PR",
+    text: "Unable to claim p1: it is for team QA-GO",
     isError: true,
   });
   expect(await runUpdate(ports, BOB, { id: "p1", action: "claim" })).toEqual({
-    text: "p1 task claimed by Bob for team QA-PR (on p3), from Alice: Test the release",
+    text: "p1 task claimed by Bob for team QA-GO (on p3), from Alice: Test the release",
   });
 });
 
@@ -407,8 +407,8 @@ test("a post line names a team by its name, or by its id once the team is gone",
     updatedAt: "2026-11-11T09:00:00.000Z",
   };
   const label = (author: string) => (author === "user" ? "the user" : author);
-  expect(postLine(post, label, (id) => (id === "t2" ? "QA-PR" : id), [])).toBe(
-    "p4 task open for team QA-PR, from the user: Test",
+  expect(postLine(post, label, (id) => (id === "t2" ? "QA-GO" : id), [])).toBe(
+    "p4 task open for team QA-GO, from the user: Test",
   );
   expect(postLine(post, label, (id) => id, [])).toBe(
     "p4 task open for team t2, from the user: Test",
@@ -436,12 +436,12 @@ test("a post line names the tasks a task waits on, and says so while one is not 
     after: ["p12", "p13"],
   };
   const label = (author: string) => (author === "user" ? "the user" : author);
-  const teamLabel = () => "QA-PR";
+  const teamLabel = () => "QA-GO";
   expect(postLine(post, label, teamLabel, [build, design, post])).toBe(
-    "p14 task open for team QA-PR after p12, p13 (waiting), from the user: Review",
+    "p14 task open for team QA-GO after p12, p13 (waiting), from the user: Review",
   );
   expect(postLine(post, label, teamLabel, [build, { ...design, state: "done" }, post])).toBe(
-    "p14 task open for team QA-PR after p12, p13, from the user: Review",
+    "p14 task open for team QA-GO after p12, p13, from the user: Review",
   );
 });
 
@@ -642,12 +642,12 @@ test("a post line says which provider a handed-over task is not for, after its t
     updatedAt: "2026-11-11T09:00:00.000Z",
   };
   const label = (author: string) => (author === "user" ? "the user" : author);
-  expect(postLine(post, label, () => "QA-PR", [])).toBe(
-    "p14 task open for team QA-PR after p12 not for claude, from the user: Review",
+  expect(postLine(post, label, () => "QA-GO", [])).toBe(
+    "p14 task open for team QA-GO after p12 not for claude, from the user: Review",
   );
   const plain = { ...post };
   delete plain.notProvider;
   delete plain.team;
   delete plain.after;
-  expect(postLine(plain, label, () => "QA-PR", [])).toBe("p14 task open, from the user: Review");
+  expect(postLine(plain, label, () => "QA-GO", [])).toBe("p14 task open, from the user: Review");
 });

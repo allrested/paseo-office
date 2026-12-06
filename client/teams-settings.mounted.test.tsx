@@ -172,31 +172,33 @@ test("a team and its teammates are added, renamed, moved and removed", async () 
   await press("Add team");
   expect(values.teams.map((team) => team.name)).toEqual(["Team 1"]);
   expect(values.rosterEdition).toBe(2);
-  await type("Team 1 name", "PR-DEV");
-  expect(values.teams[0].name).toBe("PR-DEV");
+  await type("Team 1 name", "GO-DEV");
+  expect(values.teams[0].name).toBe("GO-DEV");
   // A rename hands nothing new out.
   expect(values.rosterEdition).toBe(2);
-  await press("Add teammate to PR-DEV");
-  await type("PR-DEV teammate 1", "Tze Jun Tan");
-  await press("Add teammate to PR-DEV");
-  await type("PR-DEV teammate 2", "Kharisma Muzaki Ghufron");
+  await press("Add teammate to GO-DEV");
+  await type("GO-DEV teammate 1", "Rui Bin Lim");
+  await press("Add teammate to GO-DEV");
+  await type("GO-DEV teammate 2", "Valentina Rosa Albertsen");
   expect(values.teams[0].members.map((member) => member.name)).toEqual([
-    "Tze Jun Tan",
-    "Kharisma Muzaki Ghufron",
+    "Rui Bin Lim",
+    "Valentina Rosa Albertsen",
   ]);
   expect(values.rosterEdition).toBe(4);
-  await press("Move Kharisma Muzaki Ghufron up");
+  await press("Move Valentina Rosa Albertsen up");
   expect(values.teams[0].members.map((member) => member.name)).toEqual([
-    "Kharisma Muzaki Ghufron",
-    "Tze Jun Tan",
+    "Valentina Rosa Albertsen",
+    "Rui Bin Lim",
   ]);
-  await press("Remove Tze Jun Tan");
-  expect(values.teams[0].members.map((member) => member.name)).toEqual(["Kharisma Muzaki Ghufron"]);
+  await press("Remove Rui Bin Lim");
+  expect(values.teams[0].members.map((member) => member.name)).toEqual([
+    "Valentina Rosa Albertsen",
+  ]);
   await press("Add team");
   await press("Move Team 2 up");
-  expect(values.teams.map((team) => team.name)).toEqual(["Team 2", "PR-DEV"]);
+  expect(values.teams.map((team) => team.name)).toEqual(["Team 2", "GO-DEV"]);
   await press("Remove team Team 2");
-  expect(values.teams.map((team) => team.name)).toEqual(["PR-DEV"]);
+  expect(values.teams.map((team) => team.name)).toEqual(["GO-DEV"]);
 });
 
 test("a name the settings refuse is reported and not kept", async () => {
@@ -204,15 +206,15 @@ test("a name the settings refuse is reported and not kept", async () => {
     ...DEFAULTS,
     rosterOn: true,
     teams: [
-      { id: "t1", name: "PR-DEV", members: [] },
+      { id: "t1", name: "GO-DEV", members: [] },
       { id: "t2", name: "PR-QA", members: [] },
     ],
   };
   await mount();
-  await type("PR-QA name", "pr-dev");
+  await type("PR-QA name", "go-dev");
   expect(values.teams[1].name).toBe("PR-QA");
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-    '"pr-dev" is there twice',
+    '"go-dev" is there twice',
   );
   expect(byLabel<HTMLInputElement>("PR-QA name").value).toBe("PR-QA");
 });
@@ -224,10 +226,10 @@ test("a team says how many of its teammates sit, and a held teammate is marked",
     teams: [
       {
         id: "t1",
-        name: "PR-DEV",
+        name: "GO-DEV",
         members: [
-          { id: "m1", name: "TJ" },
-          { id: "m2", name: "Zaki" },
+          { id: "m1", name: "RB" },
+          { id: "m2", name: "Rosa" },
         ],
       },
     ],
@@ -235,8 +237,8 @@ test("a team says how many of its teammates sit, and a held teammate is marked",
   holders = { members: new Set(["m1"]) };
   await mount();
   expect(container.textContent).toContain("1 of 2 at a desk");
-  expect(byLabel("TJ, at a desk")).toBeTruthy();
-  expect(container.querySelector('[aria-label="Zaki, at a desk"]')).toBeNull();
+  expect(byLabel("RB, at a desk")).toBeTruthy();
+  expect(container.querySelector('[aria-label="Rosa, at a desk"]')).toBeNull();
 });
 
 test("two Add team presses before a re-render keep both teams and raise the edition", async () => {
@@ -257,13 +259,13 @@ test("a rename and an Add teammate pressed before the rename is answered both la
   values = {
     ...DEFAULTS,
     rosterOn: true,
-    teams: [{ id: "t1", name: "PR-DEV", members: [] }],
+    teams: [{ id: "t1", name: "GO-DEV", members: [] }],
   };
   await mount();
-  await typeInto("PR-DEV name", "Platform");
+  await typeInto("GO-DEV name", "Platform");
   await act(async () => {
-    leave("PR-DEV name");
-    byLabel("Add teammate to PR-DEV").click();
+    leave("GO-DEV name");
+    byLabel("Add teammate to GO-DEV").click();
   });
   await settle();
   expect(values.teams.map((team) => team.name)).toEqual(["Platform"]);
@@ -277,18 +279,18 @@ test("a refused save does not block the edit queued behind it", async () => {
     ...DEFAULTS,
     rosterOn: true,
     teams: [
-      { id: "t1", name: "PR-DEV", members: [] },
+      { id: "t1", name: "GO-DEV", members: [] },
       { id: "t2", name: "PR-QA", members: [] },
     ],
   };
   await mount();
-  await typeInto("PR-QA name", "pr-dev");
+  await typeInto("PR-QA name", "go-dev");
   await act(async () => {
     leave("PR-QA name");
     byLabel("Add team").click();
   });
   await settle();
-  expect(values.teams.map((team) => team.name)).toEqual(["PR-DEV", "PR-QA", "Team 3"]);
+  expect(values.teams.map((team) => team.name)).toEqual(["GO-DEV", "PR-QA", "Team 3"]);
   expect(byLabel<HTMLInputElement>("PR-QA name").value).toBe("PR-QA");
 });
 
@@ -296,15 +298,15 @@ test("an edit queued while the settings cannot be read is answered, not saved la
   values = {
     ...DEFAULTS,
     rosterOn: true,
-    teams: [{ id: "t1", name: "PR-DEV", members: [] }],
+    teams: [{ id: "t1", name: "GO-DEV", members: [] }],
   };
   await mount();
   let release = () => {};
   gate = new Promise((done) => (release = () => done()));
-  await typeInto("PR-DEV name", "Platform");
+  await typeInto("GO-DEV name", "Platform");
   await act(async () => {
-    leave("PR-DEV name");
-    byLabel("Add teammate to PR-DEV").click();
+    leave("GO-DEV name");
+    byLabel("Add teammate to GO-DEV").click();
   });
   hidden = true;
   await act(async () => redraw());
@@ -323,15 +325,15 @@ test("an edit that changes nothing saves nothing, and the next edit still saves"
     rosterOn: true,
     rosterEdition: 1,
     teams: [
-      { id: "t1", name: "PR-DEV", members: [] },
+      { id: "t1", name: "GO-DEV", members: [] },
       { id: "t2", name: "PR-QA", members: [] },
     ],
   };
   await mount();
-  await press("Move PR-DEV up");
+  await press("Move GO-DEV up");
   expect(saves).toEqual([]);
   await press("Add team");
-  expect(values.teams.map((team) => team.name)).toEqual(["PR-DEV", "PR-QA", "Team 3"]);
+  expect(values.teams.map((team) => team.name)).toEqual(["GO-DEV", "PR-QA", "Team 3"]);
   expect(saves.every((save) => save.current)).toBe(true);
 });
 
