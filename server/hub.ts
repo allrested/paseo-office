@@ -20,6 +20,7 @@ import type {
   WorkspaceScript,
 } from "../shared/contracts.js";
 import type { ActivityLines, ActivitySteps } from "./activity.js";
+import { createAskedTimes } from "./asked-times.js";
 import { settleResets } from "./directory.js";
 import type { DirectoryView } from "../shared/paseo-directory.js";
 import { errorMessage } from "./errors.js";
@@ -127,6 +128,11 @@ export interface Hub {
    */
   contextReset(agentId: string): void;
   /**
+   * A request was asked of its user at `at`, in ms: its agent waits from then, and not from its
+   * last change. Heard with an office open or with none.
+   */
+  permissionAsked(agentId: string, requestId: string, at: number): void;
+  /**
    * A workspace's script as the directory last reported it; null when it has none by that name,
    * and while no office is open, when there is no directory.
    */
@@ -156,6 +162,7 @@ export function createHub(ports: HubPorts): Hub {
   // The directory's own view, and the context each reset agent had; see settleResets.
   let reported = EMPTY_VIEW;
   let resets: ReadonlyMap<string, number> = new Map();
+  const asked = createAskedTimes();
   let sentAgents = "";
   let sentWorkspaces = "";
   let activity: ActivityLines = {};
@@ -413,7 +420,7 @@ export function createHub(ports: HubPorts): Hub {
     const settled = settleResets(next.agents, resets);
     resets = settled.resets;
     view = {
-      agents: named(next, resets.size === 0 ? next.agents : settled.agents),
+      agents: named(next, asked.settle(resets.size === 0 ? next.agents : settled.agents)),
       workspaces: next.workspaces,
       folders: next.folders,
     };
@@ -717,7 +724,7 @@ export function createHub(ports: HubPorts): Hub {
       }
       return {
         ...snapshot(),
-        agents: named(latest, latest.agents),
+        agents: named(latest, asked.settle(latest.agents)),
         workspaces: [...latest.workspaces],
       };
     },
@@ -733,6 +740,11 @@ export function createHub(ports: HubPorts): Hub {
       if (before === undefined || before === 0) return;
       resets = new Map(resets).set(agentId, before);
       onDirectory(reported);
+    },
+    permissionAsked(agentId, requestId, at) {
+      asked.heard(agentId, requestId, at);
+      // The directory may have told of the request already, and tells nothing more while it waits.
+      if (stopDirectory !== null) onDirectory(reported);
     },
     async stop() {
       resets = new Map();

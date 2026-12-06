@@ -269,7 +269,8 @@ function stateTimes(
   if (agent.pendingPermissions.length) {
     // Paseo (0.16 to 0.19) broadcasts a request and flags no attention for it, so the agent's
     // last change stands in: the request itself, or the step just before it. A change made
-    // while it waits (a new title, a label) moves that time later.
+    // while it waits (a new title, a label) moves that time later. The host's office puts the
+    // moment it heard the request in its place (server/asked-times.ts).
     const flagged = agent.attentionReason === "permission" ? agent.attentionTimestamp : null;
     const since = flagged || agent.updatedAt;
     if (since) times.permissionSince = since;
