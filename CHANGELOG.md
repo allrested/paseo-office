@@ -4,6 +4,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Stop works on stock Paseo.** Paseo's plugin SDK has no call that stops a turn, so the Stop
+  button was never drawn there. The office's server now runs the host's own
+  `paseo agent stop <id>` for it: the `paseo` installed beside the daemon, else the first on its
+  PATH. With Stop repeated failing calls on, the office stops a looping turn the same way. On a
+  host with no `paseo` command, and on another host's floor, there is still no Stop. In a
+  session the button sits beside Options, over the reply row, where it takes nothing from the
+  reply field; a running session's field now reads "Add to this turn", which fits a phone in
+  every language.
 - **The List's four filters fit a phone in every language.** In Indonesian the last one,
   Istirahat, and its count sat past the screen's edge until the row was swiped. On a phone the
   filters now share the row's width; a row too narrow for them still scrolls sideways.

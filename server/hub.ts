@@ -68,6 +68,8 @@ export interface HubPorts {
   setAgentMetadata?(agentId: string, patch: Record<string, string | number>): Promise<void>;
   /** The chance a teammate is picked by, a number in [0, 1); Math.random when absent. */
   random?(): number;
+  /** Whether this host's office can stop a running turn; the snapshot then says so. */
+  canStop?(): boolean;
 }
 
 export interface Hub {
@@ -226,6 +228,7 @@ export function createHub(ports: HubPorts): Hub {
       ...(intake === null ? {} : { intake: structuredClone(intake) }),
       ...(telegram === null ? {} : { telegram: { ...telegram } }),
       ...(settingsKept === null ? {} : { settingsKept: { ...settingsKept } }),
+      ...(ports.canStop?.() ? { canStop: true } : {}),
     };
   }
 

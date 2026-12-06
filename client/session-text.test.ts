@@ -27,11 +27,11 @@ test("the status line is the agent's state, after its room when it has one", () 
 });
 
 test("the composer asks to add to a running turn, and otherwise to message the agent", () => {
-  expect(composerPlaceholder(running)).toBe("Add to the running turn");
+  expect(composerPlaceholder(running)).toBe("Add to this turn");
   expect(composerPlaceholder(AGENT)).toBe("Message Builder");
   // The warning that a send denies a waiting request is its own line, not part of the prompt.
   const asking = { ...running, permissions: [{ id: "p1", kind: "tool", title: "Run ls" }] };
-  expect(composerPlaceholder(asking as OfficeAgent)).toBe("Add to the running turn");
+  expect(composerPlaceholder(asking as OfficeAgent)).toBe("Add to this turn");
   expect(composerPlaceholder({ ...AGENT, title: null })).toBe("Message Agent a1");
 });
 

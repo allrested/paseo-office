@@ -425,7 +425,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Add criteria": "เพิ่มเกณฑ์",
   "Add teammate": "เพิ่มเพื่อนร่วมทีม",
   "Add the result": "เพิ่มผลลัพธ์",
-  "Add to the running turn": "เพิ่มเข้าไปในเทิร์นที่กำลังทำงาน",
+  "Add to this turn": "เพิ่มในเทิร์นนี้",
   "Agent name": "ชื่อ agent",
   "Allow microphone access in your browser to dictate.":
     "อนุญาตให้เบราว์เซอร์เข้าถึงไมโครโฟนเพื่อพูดแทนการพิมพ์",

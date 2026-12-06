@@ -13,6 +13,10 @@ let handle: Record<string, unknown>;
 let refs: string[];
 /** The office server's answer to "keep these images": its uploads, or null on an older host. */
 const keep = vi.hoisted(() => vi.fn());
+/** The office server's answer to "stop this agent's turn". */
+const stopTurn = vi.hoisted(() => vi.fn());
+/** Whether this host's office says it can stop a turn (the snapshot's `canStop`). */
+let hostCanStop = false;
 let floorHost: string | null = null;
 
 vi.mock("./use-floor.js", async (original) => ({
@@ -21,7 +25,8 @@ vi.mock("./use-floor.js", async (original) => ({
 }));
 
 vi.mock("@getpaseo/plugin/client", () => ({
-  useRpc: () => keep,
+  useRpc: (contract: { name: string }) =>
+    contract.name === "office.agent.stop.request" ? stopTurn : keep,
   getPaseoClient: () => ({ agents: { ref: () => handle } }),
   usePaseo: () => ({
     agents: {
@@ -40,12 +45,14 @@ let root: Root;
 let actions: AgentActions | null;
 
 function Probe() {
-  actions = useAgentActions();
+  actions = useAgentActions(hostCanStop);
   return null;
 }
 
 beforeEach(() => {
   keep.mockReset();
+  stopTurn.mockReset();
+  hostCanStop = false;
   floorHost = null;
   refs = [];
   actions = null;
@@ -200,4 +207,44 @@ test("Always allow answers nothing for a request that is gone or no longer offer
   await expect(actions?.always?.("a1", "r1")).rejects.toThrow("the request no longer offers it");
   await expect(actions?.always?.("a1", "gone")).rejects.toThrow("the request no longer offers it");
   expect(answered).toEqual([]);
+});
+
+test("where the handle has no cancel() but this host's office can stop a turn, Stop asks it", async () => {
+  handle = {};
+  hostCanStop = true;
+  stopTurn.mockResolvedValue({ ok: true });
+  await act(async () => root.render(<Probe />));
+  expect(actions?.cancel).not.toBeNull();
+  await actions?.cancel?.("a1");
+  expect(stopTurn.mock.calls).toEqual([[{ agentId: "a1" }]]);
+});
+
+test("a Stop the office's server could not do rejects with its reason", async () => {
+  handle = {};
+  hostCanStop = true;
+  stopTurn.mockResolvedValue({ ok: false, problem: "Error: Agent not found: a1" });
+  await act(async () => root.render(<Probe />));
+  await expect(actions?.cancel?.("a1")).rejects.toThrow("Error: Agent not found: a1");
+});
+
+test("the handle's own cancel() is used though the office could stop the turn too", async () => {
+  const stopped: string[] = [];
+  handle = {
+    async cancel() {
+      stopped.push("sdk");
+    },
+  };
+  hostCanStop = true;
+  await act(async () => root.render(<Probe />));
+  await actions?.cancel?.("a1");
+  expect(stopped).toEqual(["sdk"]);
+  expect(stopTurn).not.toHaveBeenCalled();
+});
+
+test("on another host's floor this office's server stops nothing: no Stop there", async () => {
+  handle = {};
+  hostCanStop = true;
+  floorHost = "h2";
+  await act(async () => root.render(<Probe />));
+  expect(actions?.cancel).toBeNull();
 });

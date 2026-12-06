@@ -435,7 +435,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Add criteria": "Thêm tiêu chí",
   "Add teammate": "Thêm thành viên",
   "Add the result": "Thêm kết quả",
-  "Add to the running turn": "Thêm vào lượt đang chạy",
+  "Add to this turn": "Thêm vào lượt này",
   "Agent name": "Tên agent",
   "Allow microphone access in your browser to dictate.":
     "Cho phép trình duyệt truy cập micro để đọc chính tả.",

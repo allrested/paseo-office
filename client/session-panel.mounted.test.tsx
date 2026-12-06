@@ -784,7 +784,7 @@ test("Stop is drawn while the agent runs and the host can stop a turn", async ()
   await draw({ agent: { ...AGENT, status: "running" }, actions: { send, respond, cancel: null } });
   expect(maybe("Stop")).toBeNull();
   await draw({ agent: { ...AGENT, status: "running" } });
-  expect(box().getAttribute("placeholder")).toBe("Add to the running turn");
+  expect(box().getAttribute("placeholder")).toBe("Add to this turn");
   await press("Stop");
   expect(cancel).toHaveBeenCalledWith("a1");
 });
@@ -1032,4 +1032,61 @@ test("with the setting off a session says nothing of its prompt cache", async ()
   const idleSince = new Date(Date.now() - 18 * 60_000).toISOString();
   await draw({ agent: { ...AGENT, idleSince } });
   expect(container.textContent).not.toContain("Prompt cache");
+});
+
+const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING;
+
+test("Stop sits over the reply row, a button with its word, so the reply field keeps its width", async () => {
+  await draw({ agent: { ...AGENT, status: "running" } });
+  const stop = labelled("Stop");
+  expect(stop.getAttribute("role")).toBe("button");
+  expect(stop.textContent).toContain("Stop");
+  // Not one of the buttons in the field's own row, and before the field.
+  expect(box().parentElement?.contains(stop)).toBe(false);
+  expect(stop.compareDocumentPosition(box()) & FOLLOWS).toBe(FOLLOWS);
+});
+
+test("where the session has options, Stop is in their row, after the Options button", async () => {
+  await draw({
+    agent: { ...AGENT, status: "running" },
+    actions: {
+      send,
+      respond,
+      cancel,
+      controls: async () => ({ controls: [], options: {} }),
+      setOption: async () => undefined,
+    },
+  });
+  const options = labelled("Session options");
+  const stop = labelled("Stop");
+  expect(options.compareDocumentPosition(stop) & FOLLOWS).toBe(FOLLOWS);
+  expect(options.parentElement?.parentElement?.contains(stop)).toBe(true);
+  expect(container.querySelectorAll('[aria-label="Stop"]')).toHaveLength(1);
+});
+
+test("while a turn is being stopped the button says so and takes no second press", async () => {
+  let done: () => void = () => undefined;
+  cancel = vi.fn(() => new Promise<void>((resolve) => (done = resolve)));
+  await draw({ agent: { ...AGENT, status: "running" } });
+  await press("Stop");
+  const stopping = labelled("Stopping...");
+  expect(stopping.hasAttribute("disabled") || stopping.getAttribute("aria-disabled")).toBeTruthy();
+  await act(async () => stopping.click());
+  expect(cancel).toHaveBeenCalledTimes(1);
+  await act(async () => done());
+  expect(maybe("Stopping...")).toBeNull();
+  expect(maybe("Stop")).not.toBeNull();
+});
+
+test("a Stop that fails says why under the reply field, and Stop is there to press again", async () => {
+  cancel = vi.fn(async () => {
+    throw new Error("Error: Agent not found: a1");
+  });
+  await draw({ agent: { ...AGENT, status: "running" } });
+  await press("Stop");
+  expect(alerts()).toEqual(["Unable to stop: Error: Agent not found: a1"]);
+  expect(box().compareDocumentPosition(container.querySelector('[role="alert"]')!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(maybe("Stop")).not.toBeNull();
 });

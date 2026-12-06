@@ -2046,7 +2046,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const styles = useOfficeStyles(theme, layout.compact, touchScreen);
 
   const { office, floorHost, floorLive, live, homeWaiting, homeState } = useShownOffice();
-  const actions = useAgentActions();
+  const actions = useAgentActions(homeState.canStop === true);
   const boardActions = useBoardActions();
   const startLine = useAutoStartLine(office.state.autoStart);
   const { machine: reading, cleanUp } = useMachine();

@@ -3,6 +3,7 @@ import { readSentImage } from "./server/sent-image.js";
 import { hostKeepsUploads, hostVersion, storeSentImages } from "./server/sent-upload.js";
 import { hostBrand } from "./shared/branding.js";
 import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
 import { execCommand } from "@getpaseo/plugin/server";
 import { createTenure, TenureLedgerSchema, type TenureLedger } from "./server/tenure.js";
 import { createLiftService, LiftKeptSchema, type LiftKept } from "./server/lift-service.js";
@@ -96,6 +97,7 @@ import { createTelegramStore, type TelegramStore } from "./server/telegram-store
 import { promptReport } from "./shared/vault.js";
 import { pinnedNote } from "./shared/alerts.js";
 import { extra } from "./shared/host-extras.js";
+import { createAgentStop, findPaseoCli, runCli, type AgentStopPorts } from "./server/agent-stop.js";
 import { createWatchers } from "./server/watchers.js";
 import { createColdWatch } from "./server/cold-watch.js";
 import { createWaitingWatch } from "./server/waiting-watch.js";
@@ -199,6 +201,7 @@ import {
   incidentsDismissRpc,
   intakeRunRpc,
   notifyTestRpc,
+  agentStopRpc,
   notesModesRpc,
   settingsKeptDismissRpc,
   settingsKeptRestoreRpc,
@@ -273,6 +276,8 @@ export interface OfficePluginDeps {
   settingsKeptFile?: LifeFile<SettingsKept>;
   /** The host's `gh`; tests stand in for it. */
   runGh?: RunGh;
+  /** The host's `paseo` command, the daemon's home and what runs it; absent: no command. */
+  stopCli?: Pick<AgentStopPorts, "cli" | "home" | "run">;
   /** The daemon's environment: a tracker with no saved connection takes its token from it. */
   env: NodeJS.ProcessEnv;
   clock: Clock;
@@ -347,6 +352,14 @@ export function createOfficePlugin(
   };
   let officeName = "Office 3D";
   const notifier = createNotifier({ url: () => notifyUrl, fetchFn: deps.fetchFn, log });
+  // A turn is stopped by the host's SDK where it can, else by the host's own paseo command.
+  const agentStop = createAgentStop({
+    cancel: (agentId) =>
+      holder.held() ? extra(holder.require().agents.ref(agentId), "cancel") : null,
+    cli: deps.stopCli?.cli ?? null,
+    home: deps.stopCli?.home ?? "",
+    run: deps.stopCli?.run ?? (() => Promise.reject(new Error("This host cannot stop a turn"))),
+  });
   const watchers = createWatchers({
     raised: (alert, agent) => {
       tell(alertNotice(alert, agent, officeName));
@@ -360,13 +373,7 @@ export function createOfficePlugin(
         .send(text, { activeTurnBehavior: "steer" })
         .catch((error: unknown) => log(`[office] loop hint to ${agentId}: ${errorMessage(error)}`));
     },
-    stop: async (agentId) => {
-      if (!holder.held()) return false;
-      const cancel = extra(holder.require().agents.ref(agentId), "cancel");
-      if (cancel === null) return false;
-      await cancel();
-      return true;
-    },
+    stop: (agentId) => agentStop.stopped(agentId),
     now: () => deps.clock.now(),
     named: () => stepsNamed,
     pinnedNotes: () => pinnedNotes,
@@ -388,6 +395,7 @@ export function createOfficePlugin(
   let trophies: TrophyShelf | null = null;
   const hub = createHub({
     ...hubPorts,
+    canStop: () => agentStop.can(),
     startActivity: (running, onChange) =>
       hubPorts.startActivity(running, (activity, doing, ...rest) => {
         timeline?.steps(doing);
@@ -1219,6 +1227,15 @@ export function createOfficePlugin(
   // duties of earlier days leave.
   const stopDutyRuns = deps.schedules.handle(DUTY_SCHEDULE, (dueAt) => duties.sync(dueAt));
   server.handle(notifyTestRpc, () => notifier.send(testNotice(deps.clock.now(), officeName)));
+  server.handle(agentStopRpc, async ({ agentId }, context) => {
+    holder.remember(context.paseo);
+    try {
+      await agentStop.stop(agentId);
+      return { ok: true as const };
+    } catch (error) {
+      return { ok: false as const, problem: errorMessage(error) };
+    }
+  });
   server.handle(incidentsDismissRpc, ({ ids }) =>
     guarded("incidents dismiss", async () => ({ dismissed: await incidents.dismiss(ids) })),
   );
@@ -1644,6 +1661,16 @@ export default function contribute(server: PluginServerContext): () => Promise<v
       log,
     }),
     notesStore: createNotesStore({ file: notesWriterFile(process.env, homedir()), log }),
+    stopCli: {
+      cli: findPaseoCli({
+        entry: process.argv[1],
+        path: process.env.PATH,
+        node: process.execPath,
+        isFile: (file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true,
+      }),
+      home: paseoHome(process.env, homedir()),
+      run: runCli,
+    },
     incidentsStore: createIncidentsStore({ file: incidentsFile(process.env, homedir()), log }),
     trackerStore: createTrackerCredentialsStore({
       file: trackersFile(process.env, homedir()),

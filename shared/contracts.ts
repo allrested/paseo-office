@@ -698,6 +698,11 @@ export const OfficeSnapshotSchema = z.object({
   telegram: TelegramStateSchema.optional(),
   /** The offer to bring kept host settings back; absent while nothing is offered. */
   settingsKept: KeptOfferSchema.optional(),
+  /**
+   * This host's office can stop a running turn (`agentStopRpc`), so Stop is offered though the
+   * host's SDK has no cancel(). Absent where it cannot, and from an older server.
+   */
+  canStop: z.boolean().optional(),
 });
 export type OfficeSnapshot = z.output<typeof OfficeSnapshotSchema>;
 
@@ -1201,6 +1206,19 @@ export const trackersTestRpc = defineRpc({
 });
 
 /** Posts one test message to the webhook the settings hold; `problem` says why it did not arrive. */
+/**
+ * Stops an agent's running turn from the office's server, for a host whose SDK cannot: with the
+ * host's own `paseo agent stop` (server/agent-stop.ts).
+ */
+export const agentStopRpc = defineRpc({
+  name: "office.agent.stop.request",
+  input: z.object({ agentId: z.string() }),
+  output: z.union([
+    z.object({ ok: z.literal(true) }),
+    z.object({ ok: z.literal(false), problem: z.string() }),
+  ]),
+});
+
 export const notifyTestRpc = defineRpc({
   name: "office.notify.test.request",
   input: z.object({}),
