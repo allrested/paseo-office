@@ -67,3 +67,18 @@ export function readBrand(): OfficeBrand | null {
   if (typeof document === "undefined") return null;
   return parseBrand(Reflect.get(window, "__PASEO_BRAND__"), document.baseURI);
 }
+
+/** Whether nobody can see the page: a tab in the background. Without a document (native) it never is. */
+export function pageHidden(): boolean {
+  return typeof document !== "undefined" && document.hidden;
+}
+
+/**
+ * Calls `onChange` when the page is hidden or seen again, and returns what stops it. Without a
+ * document (native) nothing is listened to.
+ */
+export function listenForPageShown(onChange: () => void): () => void {
+  if (typeof document === "undefined") return () => undefined;
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}

@@ -4,6 +4,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Another host's floor says what its running agents are at.** A running agent there showed no
+  line, because "Running Bash" or "Writing a reply" comes from each host's own office, which the
+  app cannot ask. While such a floor is shown the app now reads its running agents' newest
+  timeline items from that host itself, every five seconds, and draws the same lines. A floor
+  that is not shown is not read, and none is while the page is hidden. The steps the 3D floor
+  acts out, checklists and sub-agents still belong to each host's own office.
 - **Stop works on stock Paseo.** Paseo's plugin SDK has no call that stops a turn, so the Stop
   button was never drawn there. The office's server now runs the host's own
   `paseo agent stop <id>` for it: the `paseo` installed beside the daemon, else the first on its
