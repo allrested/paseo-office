@@ -45,6 +45,11 @@ export function telegramFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "telegram.json");
 }
 
+/** The webhook's signing secret, saved from the settings. It is a secret: owner-only. */
+export function notifySecretFile(env: NodeJS.ProcessEnv, home: string): string {
+  return join(officeDir(env, home), "notify-secret.json");
+}
+
 /** Where the Telegram bridge's poll has got to, and which of its messages names which task. */
 export function telegramStateFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "telegram-state.json");

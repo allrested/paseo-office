@@ -939,4 +939,22 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Keep these": "เก็บค่าปัจจุบันไว้",
   "The host refused the settings": "host ปฏิเสธการตั้งค่านี้",
   "Nothing is kept to bring back": "ไม่มีสำเนาที่เก็บไว้ให้นำกลับมา",
+  "Signing secret": "รหัสลับสำหรับลงนาม",
+  "Optional. With one saved, each message carries a timestamp and an HMAC-SHA256 signature the receiver can check, as a Hermes webhook route does. Stored on the host for its user only; never shown again.":
+    "ไม่บังคับ เมื่อบันทึกไว้แล้ว ทุกข้อความจะมีเวลาประทับและลายเซ็น HMAC-SHA256 ที่ผู้รับตรวจสอบได้ เหมือนที่ route webhook ของ Hermes ตรวจ เก็บไว้บน host สำหรับผู้ใช้ของ host เท่านั้น และจะไม่แสดงอีก",
+  "Saved. Messages are signed.": "บันทึกแล้ว ข้อความมีลายเซ็น",
+  "None saved. Messages are not signed.": "ยังไม่ได้บันทึก ข้อความไม่มีลายเซ็น",
+  "Remove the saved secret? Messages will go out unsigned.":
+    "ลบรหัสลับที่บันทึกไว้หรือไม่? ข้อความจะถูกส่งโดยไม่มีลายเซ็น",
+  "Save signing secret": "บันทึกรหัสลับสำหรับลงนาม",
+  "Remove saved signing secret": "ลบรหัสลับสำหรับลงนามที่บันทึกไว้",
+  "Confirm remove the saved signing secret": "ยืนยันการลบรหัสลับสำหรับลงนามที่บันทึกไว้",
+  "Keep the saved signing secret": "เก็บรหัสลับสำหรับลงนามที่บันทึกไว้",
+  "Hermes target": "ปลายทางของ Hermes",
+  "Where the Hermes on this host sends the same messages: a platform it is set up for, such as telegram, or a platform and a chat, such as discord:#ops. Empty sends none.":
+    "ที่ที่ Hermes บน host นี้ส่งข้อความเดียวกัน: แพลตฟอร์มที่ตั้งค่าไว้แล้ว เช่น telegram หรือแพลตฟอร์มกับแชต เช่น discord:#ops เว้นว่างไว้คือไม่ส่ง",
+  "A target is a platform, such as telegram, or a platform and a chat, such as discord:#ops":
+    "ปลายทางคือแพลตฟอร์ม เช่น telegram หรือแพลตฟอร์มกับแชต เช่น discord:#ops",
+  "Send a test message through Hermes": "ส่งข้อความทดสอบผ่าน Hermes",
+  "Hermes took the test message": "Hermes รับข้อความทดสอบแล้ว",
 };

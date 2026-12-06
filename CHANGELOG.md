@@ -4,6 +4,17 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **The office's messages reach Hermes, two ways.** With a **Hermes target** set (Settings >
+  Services > Notifications: `telegram`, `discord:#ops`), the office hands each message to the
+  host's own `hermes send`, which passes it on to a chat on any platform that Hermes is set up
+  for, with no webhook, relay or token in the office. For a Hermes on another machine, the
+  webhook can now be signed: with a **Signing secret** saved, each message carries a timestamp,
+  an HMAC-SHA256 signature of both and an id of its own, which is what a Hermes webhook route
+  checks (`signature: generic`) and what any other receiver can check too. The secret is kept in
+  a file on the host and never shown again. Both follow **Notify for**, and each has its own
+  **Send a test**. A message's text cannot attach a file of the host: the office takes the colon
+  out of the `MEDIA:` tag Hermes would act on. Written from Hermes' source and checked against a
+  stand-in; not yet run against a real Hermes.
 - **Another host's floor shows roster names and the exact wait.** An agent there went by its own
   title and its "Waiting 12m" counted from its last change, because the roster and the moment a
   request was asked are known only to that host's office. Each office now stores both on the

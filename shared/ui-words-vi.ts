@@ -969,4 +969,22 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Keep these": "Giữ các cài đặt này",
   "The host refused the settings": "Host đã từ chối cài đặt",
   "Nothing is kept to bring back": "Không có bản lưu nào để khôi phục",
+  "Signing secret": "Khóa bí mật ký",
+  "Optional. With one saved, each message carries a timestamp and an HMAC-SHA256 signature the receiver can check, as a Hermes webhook route does. Stored on the host for its user only; never shown again.":
+    "Không bắt buộc. Khi đã lưu, mỗi tin nhắn mang một dấu thời gian và chữ ký HMAC-SHA256 để bên nhận kiểm tra, như một route webhook của Hermes vẫn làm. Chỉ lưu trên host cho người dùng của nó; không bao giờ hiển thị lại.",
+  "Saved. Messages are signed.": "Đã lưu. Tin nhắn được ký.",
+  "None saved. Messages are not signed.": "Chưa lưu. Tin nhắn không được ký.",
+  "Remove the saved secret? Messages will go out unsigned.":
+    "Xóa khóa bí mật đã lưu? Tin nhắn sẽ được gửi mà không có chữ ký.",
+  "Save signing secret": "Lưu khóa bí mật ký",
+  "Remove saved signing secret": "Xóa khóa bí mật ký đã lưu",
+  "Confirm remove the saved signing secret": "Xác nhận xóa khóa bí mật ký đã lưu",
+  "Keep the saved signing secret": "Giữ khóa bí mật ký đã lưu",
+  "Hermes target": "Đích gửi của Hermes",
+  "Where the Hermes on this host sends the same messages: a platform it is set up for, such as telegram, or a platform and a chat, such as discord:#ops. Empty sends none.":
+    "Nơi Hermes trên host này gửi cùng các tin nhắn đó: một nền tảng nó đã được thiết lập, ví dụ telegram, hoặc một nền tảng và một cuộc trò chuyện, ví dụ discord:#ops. Để trống thì không gửi.",
+  "A target is a platform, such as telegram, or a platform and a chat, such as discord:#ops":
+    "Đích là một nền tảng, ví dụ telegram, hoặc một nền tảng và một cuộc trò chuyện, ví dụ discord:#ops",
+  "Send a test message through Hermes": "Gửi tin nhắn thử qua Hermes",
+  "Hermes took the test message": "Hermes đã nhận tin nhắn thử",
 };

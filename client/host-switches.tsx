@@ -11,7 +11,13 @@ import { WeatherFields, type WeatherSetting } from "./weather-settings.js";
 import { NotifyFields, type NotifySetting } from "./notify-settings.js";
 import { IntakeSettings, type IntakeSetting } from "./intake-settings.js";
 import { TelegramSettings, type TelegramSetting } from "./telegram-settings.js";
-import type { IncidentsState, IntakeState, TelegramState, WakeState } from "../shared/contracts.js";
+import type {
+  IncidentsState,
+  IntakeState,
+  NotifyState,
+  TelegramState,
+  WakeState,
+} from "../shared/contracts.js";
 import {
   CACHE_CLOCKS,
   CHAT_CULTURES,
@@ -125,6 +131,8 @@ export interface HostSwitchesProps {
   intake?: IntakeState | undefined;
   /** The Telegram bridge's state; absent until the office's server has read its token. */
   telegram?: TelegramState | undefined;
+  /** Whether the webhook's messages are signed; absent until the office's server has read its secret. */
+  notify?: NotifyState | undefined;
   /** The device's own switch: last in the row, so on a phone it wraps to the line above the view. */
   weather?: import("../shared/contracts.js").WeatherState | undefined;
   /** Who holds which team and teammate, for the Teams section; none until the office has loaded. */
@@ -152,6 +160,7 @@ export function HostSwitches({
   incidents,
   intake,
   telegram,
+  notify,
   weather,
   rosterHolders,
   language,
@@ -393,7 +402,13 @@ export function HostSwitches({
             styles={styles}
           />
           <Text style={styles.sheetLabel}>Notifications</Text>
-          <NotifyFields values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <NotifyFields
+            values={stored}
+            notify={notify}
+            change={change}
+            saveProblem={saveProblem}
+            styles={styles}
+          />
           <Text style={styles.sheetLabel}>Weather service</Text>
           <WeatherFields
             values={stored}

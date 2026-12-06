@@ -1731,6 +1731,34 @@ test("the Telegram bridge's state reaches subscribers in the snapshot and as an 
   await subscriber.done;
 });
 
+test("whether the webhook's messages are signed reaches subscribers in the snapshot, and the same again sends nothing", async () => {
+  const harness = startHarness({ agents: [], workspaces: [] });
+  const subscriber = subscribe(harness.hub);
+  await settle();
+  // Not said before the secret's file is read: the settings then show no line of it.
+  expect(subscriber.events).toHaveLength(1);
+  expect(subscriber.events[0]).not.toHaveProperty("state.notify");
+  harness.hub.setNotify({ signed: false });
+  expect(subscriber.events).toHaveLength(2);
+  expect(subscriber.events.at(-1)).toMatchObject({
+    type: "snapshot",
+    state: { notify: { signed: false } },
+  });
+  harness.hub.setNotify({ signed: false });
+  expect(subscriber.events).toHaveLength(2);
+  harness.hub.setNotify({ signed: true });
+  expect(subscriber.events).toHaveLength(3);
+  expect(subscriber.events.at(-1)).toMatchObject({ state: { notify: { signed: true } } });
+  // One who opens the office later reads it in the first snapshot.
+  const late = subscribe(harness.hub);
+  await settle();
+  expect(late.events).toMatchObject([{ type: "snapshot", state: { notify: { signed: true } } }]);
+  for (const one of [subscriber, late]) {
+    one.controller.abort();
+    await one.done;
+  }
+});
+
 const INTAKE = {
   jira: { configured: true, problem: null, lastRun: "2026-11-11T09:00:00.000Z", imported: 2 },
   github: { configured: false, problem: null, lastRun: null, imported: 0 },

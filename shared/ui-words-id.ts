@@ -975,4 +975,23 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Keep these": "Pertahankan yang ini",
   "The host refused the settings": "Host menolak pengaturan itu",
   "Nothing is kept to bring back": "Tidak ada simpanan untuk dikembalikan",
+  "Signing secret": "Rahasia penandatanganan",
+  "Optional. With one saved, each message carries a timestamp and an HMAC-SHA256 signature the receiver can check, as a Hermes webhook route does. Stored on the host for its user only; never shown again.":
+    "Opsional. Jika ada yang tersimpan, setiap pesan membawa stempel waktu dan tanda tangan HMAC-SHA256 yang dapat diperiksa penerima, seperti yang dilakukan rute webhook Hermes. Disimpan di host hanya untuk penggunanya; tidak pernah ditampilkan lagi.",
+  "Saved. Messages are signed.": "Tersimpan. Pesan ditandatangani.",
+  "None saved. Messages are not signed.": "Belum ada yang tersimpan. Pesan tidak ditandatangani.",
+  "Remove the saved secret? Messages will go out unsigned.":
+    "Hapus rahasia yang tersimpan? Pesan akan dikirim tanpa tanda tangan.",
+  "Save signing secret": "Simpan rahasia penandatanganan",
+  "Remove saved signing secret": "Hapus rahasia penandatanganan yang tersimpan",
+  "Confirm remove the saved signing secret":
+    "Konfirmasi hapus rahasia penandatanganan yang tersimpan",
+  "Keep the saved signing secret": "Pertahankan rahasia penandatanganan yang tersimpan",
+  "Hermes target": "Tujuan Hermes",
+  "Where the Hermes on this host sends the same messages: a platform it is set up for, such as telegram, or a platform and a chat, such as discord:#ops. Empty sends none.":
+    "Tujuan Hermes di host ini mengirim pesan yang sama: platform yang sudah diatur di sana, misalnya telegram, atau platform dan chat, misalnya discord:#ops. Kosong berarti tidak mengirim.",
+  "A target is a platform, such as telegram, or a platform and a chat, such as discord:#ops":
+    "Tujuan adalah platform, misalnya telegram, atau platform dan chat, misalnya discord:#ops",
+  "Send a test message through Hermes": "Kirim pesan tes lewat Hermes",
+  "Hermes took the test message": "Hermes menerima pesan tes",
 };

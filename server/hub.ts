@@ -6,6 +6,7 @@ import type {
   IncidentsState,
   IntakeState,
   KeptOffer,
+  NotifyState,
   TelegramState,
   WeatherState,
   Checklists,
@@ -105,6 +106,8 @@ export interface Hub {
   setIntake(intake: IntakeState): void;
   /** The Telegram bridge's state; the same state again sends nothing. */
   setTelegram(telegram: TelegramState): void;
+  /** Whether the webhook's messages are signed; the same again sends nothing. */
+  setNotify(notify: NotifyState): void;
   /** The open incidents and the trackers' state; the same state again sends nothing. */
   setIncidents(incidents: IncidentsState): void;
   /** The offer to bring kept host settings back, null for none; the same again sends nothing. */
@@ -197,6 +200,7 @@ export function createHub(ports: HubPorts): Hub {
   let sentIntake = "";
   let telegram: TelegramState | null = null;
   let sentTelegram = "";
+  let notify: NotifyState | null = null;
   let incidents: IncidentsState | null = null;
   let settingsKept: KeptOffer | null = null;
   let brand: OfficeSnapshot["brand"];
@@ -238,6 +242,7 @@ export function createHub(ports: HubPorts): Hub {
       ...(autoStart === null ? {} : { autoStart: { ...autoStart } }),
       ...(intake === null ? {} : { intake: structuredClone(intake) }),
       ...(telegram === null ? {} : { telegram: { ...telegram } }),
+      ...(notify === null ? {} : { notify: { ...notify } }),
       ...(settingsKept === null ? {} : { settingsKept: { ...settingsKept } }),
       ...(ports.canStop?.() ? { canStop: true } : {}),
     };
@@ -752,6 +757,11 @@ export function createHub(ports: HubPorts): Hub {
       sentTelegram = text;
       telegram = { ...next };
       broadcast({ type: "telegram", telegram: { ...next } });
+    },
+    setNotify(next) {
+      if (notify?.signed === next.signed) return;
+      notify = { ...next };
+      broadcast({ type: "snapshot", state: snapshot() });
     },
     setSettingsKept(next) {
       if (JSON.stringify(settingsKept) === JSON.stringify(next)) return;
