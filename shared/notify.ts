@@ -103,11 +103,12 @@ export function waitingNotice(waiting: Waiting, at: number, office: string): Not
   return build({ kind: "waiting", title, detail: waiting.asks, agent: waiting.agent, at }, office);
 }
 
-export function testNotice(at: number, office: string): Notice {
-  return build(
-    { kind: "test", title: "Test message", detail: "The office can reach this address.", at },
-    office,
-  );
+export function testNotice(
+  at: number,
+  office: string,
+  detail = "The office can reach this address.",
+): Notice {
+  return build({ kind: "test", title: "Test message", detail, at }, office);
 }
 
 /** Whether the owner asked to be told of this: `danger` leaves the warnings out. */

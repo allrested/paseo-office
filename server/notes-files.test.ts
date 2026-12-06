@@ -81,6 +81,7 @@ function ready(notesFolder: string, notesTimeZone: string): SettingsState {
       handOverWhenOut: false,
       notifyUrl: "",
       notifyLevel: "danger",
+      hermesTarget: "",
       teams: [],
       jiraProjects: "",
       jiraTypes: "Bug",

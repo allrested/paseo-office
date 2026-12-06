@@ -661,3 +661,36 @@ over still pictures with the same styles and module.
 
 Not seen: the change of floor on a GPU, a permission answered on another host's floor on real
 daemons (a mounted test covers it), the native app, and ten hosts that are all online.
+
+## Hermes and the signed webhook
+
+A stock Paseo 0.19.0 daemon with the office at this change, a scratch workspace and sessions of
+the local test provider. No Hermes was installed. Two stand-ins took its place: a `hermes` in the
+daemon user's `~/.local/bin` that records its arguments and its input and sends nothing, and a
+local receiver that makes the check a Hermes webhook route makes for `signature: generic` (the
+timestamp within 300 seconds, the hex HMAC-SHA256 of `<timestamp>.<raw body>`, a repeated id
+answered as a duplicate, a failed check answered 404).
+
+At 390 × 844, in Settings > Services > Notifications: with nothing set the section had the
+address, the Hermes target and the level, and neither a secret field nor a test. With the
+receiver's address saved, the secret field came, masked, with "None saved. Messages are not
+signed."; **Send a test** was answered 404 and said so. With the secret saved the field was empty
+again, the page did not hold the secret, the line read "Saved. Messages are signed.", and the
+same test was taken: the receiver's check passed. With a target saved, the Hermes test ran
+`hermes send --to telegram:-1001234567890 --file -` with the message on its input. A target the
+stand-in fails as an unconfigured platform showed Hermes' own line under the button, and
+`--list` was refused in the field and not saved. Remove asked first, and confirmed, the line
+read "None saved" again. Every control was 44 high, buttons 8 apart, and the page was as wide as
+the screen in English, Indonesian and Thai, with the long failure too. At 1280 × 800 the webhook,
+Hermes and the level were a row each.
+
+With the level on Warning and danger, a session that asked for a permission was told to both a
+minute later with no office open: the receiver took the signed message, and the stand-in got the
+text. That session was titled "Report MEDIA:/etc/hostname": the text Hermes was handed read
+"Report MEDIA /etc/hostname", and the webhook's body kept the title as it was.
+
+The secret's file was mode 600, and the secret was in neither the settings document, the kept
+copy nor the daemon's log.
+
+Not seen: a real Hermes, by either way; a message arriving in a real chat; what a real
+`hermes send` prints when a platform refuses; the native app.

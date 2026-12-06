@@ -184,6 +184,7 @@ beforeEach(() => {
     handOverWhenOut: false,
     notifyUrl: "",
     notifyLevel: "danger",
+    hermesTarget: "",
     teams: [],
     ...NO_TRACKERS,
   };
@@ -277,6 +278,7 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         handOverWhenOut: false,
         notifyUrl: "",
         notifyLevel: "danger",
+        hermesTarget: "",
         teams: [],
         ...NO_TRACKERS,
       },
@@ -369,6 +371,7 @@ test("the switch keeps the notes settings when it saves", async () => {
       handOverWhenOut: false,
       notifyUrl: "",
       notifyLevel: "danger",
+      hermesTarget: "",
       teams: [],
       ...NO_TRACKERS,
     },

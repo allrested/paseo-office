@@ -41,6 +41,14 @@ export function parseKeys(text: string, pattern: RegExp): string[] {
 export const NOTIFY_LEVELS = ["danger", "warning"] as const;
 export type NotifyLevel = (typeof NOTIFY_LEVELS)[number];
 
+/**
+ * Where the host's own Hermes sends, as `hermes send --to` takes it: a platform (its home
+ * channel), or a platform, a colon and a chat, a channel by its name, or a chat and its thread.
+ * It goes onto a command line: a letter first, so it is never read as an option, and no control
+ * character.
+ */
+export const HERMES_TARGET = /^[A-Za-z][A-Za-z0-9_-]{0,39}(?::[^\p{Cc}\u2028\u2029]{1,160})?$/u;
+
 /** A token goes to this address, so it is https; plain http is accepted on this machine only. */
 export function isTokenSafe(address: string): boolean {
   let url: URL;
@@ -140,6 +148,7 @@ const HostValuesSchema = z.object({
   undoTurn: z.boolean().default(false),
   notifyUrl: z.string().default(""),
   notifyLevel: z.enum(NOTIFY_LEVELS).default("danger"),
+  hermesTarget: z.string().default(""),
   jiraProjects: z.string().default(""),
   jiraTypes: z.string().default("Bug"),
   sentryOrg: z.string().default(""),
@@ -322,6 +331,7 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * office snapshot the work tree when a turn starts, so the turn's edits can be undone. `notifyUrl` is the webhook the
  * office posts to when it raises an alert or opens an incident; empty posts nothing.
  * `notifyLevel` is what is posted: `danger` a loop, an incident, a plan limit used up and memory nearly full only, `warning` the rest too.
+ * `hermesTarget` is where the host's own Hermes sends the same messages, as `hermes send --to` takes it; empty sends none.
  * `jiraTypes` are the comma separated Jira issue types that ring, Bug when empty. `jiraProjects`
  * and `sentryProjects` are the comma separated projects checked for incidents, `sentryOrg` their
  * Sentry organisation and `sentryUrl` the Sentry the token is sent to. `awsProfile` and `awsRegion`
@@ -348,7 +358,7 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
 export const officeHostSettings = defineSettings({
   id: "office",
   scope: "host",
-  version: 19,
+  version: 20,
   schema: HostValuesSchema.superRefine(refuseBadTrackerValues)
     .superRefine(refuseBadAwsValues)
     .superRefine(refuseBadGithubValues)
@@ -361,6 +371,15 @@ export const officeHostSettings = defineSettings({
           code: "custom",
           path: ["notifyUrl"],
           message: "notifyUrl: not an https address (plain http only on this machine)",
+        });
+    })
+    .superRefine(({ hermesTarget }, ctx) => {
+      if (hermesTarget !== "" && !HERMES_TARGET.test(hermesTarget))
+        ctx.addIssue({
+          code: "custom",
+          path: ["hermesTarget"],
+          message:
+            "hermesTarget: not a platform, or a platform and a chat, as hermes send takes it",
         });
     })
     .superRefine(({ weatherUrl }, ctx) => {
@@ -384,6 +403,7 @@ export const officeHostSettings = defineSettings({
   // Version 17 adds `telegramChat`, empty, `telegramUsers`, none, `telegramNeeds`, `telegramDone`,
   // `telegramIncidents` and `telegramPlan`, on, `telegramStalled`, off, and `telegramLands`, backlog.
   // Version 18 adds `handOverWhenOut`, off. Version 19 adds `telegramCold`, off.
+  // Version 20 adds `hermesTarget`, empty.
   migrate: (values, fromVersion) =>
     fromVersion < 4 && typeof values === "object" && values !== null
       ? { notesDays: SUNDAY_TO_THURSDAY, ...values }

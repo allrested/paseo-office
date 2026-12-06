@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, test } from "vitest";
 import {
   alertNotice,
@@ -13,11 +14,19 @@ import { createNotifier } from "./notify.js";
 
 const ADDRESS = "https://hooks.test/in/SECRET";
 
-function setup(answer: () => Promise<Response> | Response, url = ADDRESS) {
+/** `signing` is the owner's signing secret with the moment and the id of the next message. */
+function setup(
+  answer: () => Promise<Response> | Response,
+  url = ADDRESS,
+  signing?: { secret: string; now: number; id: string },
+) {
   const calls: { url: string; init: RequestInit }[] = [];
   const logs: string[] = [];
   const notifier = createNotifier({
     url: () => url,
+    ...(signing === undefined
+      ? {}
+      : { secret: () => signing.secret, now: () => signing.now, id: () => signing.id }),
     fetchFn: (async (input: string, init: RequestInit) => {
       calls.push({ url: input, init });
       return answer();
@@ -40,6 +49,70 @@ test("a message is posted as JSON, without following a redirect", async () => {
   });
   expect(JSON.parse(calls[0].init.body as string)).toEqual(notice);
   expect(logs).toEqual([]);
+});
+
+test("with a signing secret a message carries its second, a signature of both and an id of its own", async () => {
+  // 2026-12-06T05:37:31.352Z: the header is in whole seconds, as a receiver's replay window reads it.
+  const signing = {
+    secret: "s3cret",
+    now: 1_796_535_451_352,
+    id: "0b9f6f0e-7a54-4a55-9d5c-1f0c6f6f2a11",
+  };
+  const { notifier, calls } = setup(() => new Response("ok"), ADDRESS, signing);
+  const notice = testNotice(signing.now, "Acme Studio");
+  expect(await notifier.send(notice)).toEqual({ ok: true });
+  const body = calls[0].init.body as string;
+  expect(JSON.parse(body)).toEqual(notice);
+  // HMAC-SHA256 of "<timestamp>.<body>" in lowercase hex, as `openssl dgst -sha256 -hmac` gives it.
+  expect(calls[0].init.headers).toEqual({
+    "content-type": "application/json",
+    "x-webhook-timestamp": "1796535451",
+    "x-webhook-signature-v2": "ed4732b4d022a444b9569711e20b6b2541e578e84cc605925deb749b197b3e44",
+    "x-request-id": signing.id,
+  });
+  // The check a Hermes webhook route makes (`signature: generic`): the timestamp, a dot, the raw body.
+  const expected = createHmac("sha256", signing.secret)
+    .update(Buffer.concat([Buffer.from("1796535451"), Buffer.from("."), Buffer.from(body)]))
+    .digest("hex");
+  expect((calls[0].init.headers as Record<string, string>)["x-webhook-signature-v2"]).toBe(
+    expected,
+  );
+});
+
+test("with no signing secret, or an empty one, nothing is added to the request", async () => {
+  const none = setup(() => new Response("ok"));
+  await none.notifier.send(testNotice(5, "Acme Studio"));
+  const empty = setup(() => new Response("ok"), ADDRESS, { secret: "", now: 5, id: "an-id" });
+  await empty.notifier.send(testNotice(5, "Acme Studio"));
+  for (const { init } of [...none.calls, ...empty.calls]) {
+    expect(init.headers).toEqual({ "content-type": "application/json" });
+  }
+  expect([none.calls.length, empty.calls.length]).toEqual([1, 1]);
+});
+
+test("a message signed without a clock or an id of the test's own still carries all three", async () => {
+  const calls: RequestInit[] = [];
+  const notifier = createNotifier({
+    url: () => ADDRESS,
+    secret: () => "s3cret",
+    fetchFn: (async (_input: string, init: RequestInit) => {
+      calls.push(init);
+      return new Response("ok");
+    }) as unknown as typeof fetch,
+    log: () => undefined,
+  });
+  const before = Math.floor(Date.now() / 1000);
+  await notifier.send(testNotice(5, "Acme Studio"));
+  await notifier.send(testNotice(5, "Acme Studio"));
+  const headers = calls.map((init) => init.headers as Record<string, string>);
+  const second = Number(headers[0]["x-webhook-timestamp"]);
+  expect(headers[0]["x-webhook-timestamp"]).toMatch(/^\d+$/);
+  expect(second).toBeGreaterThanOrEqual(before);
+  expect(second).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
+  expect(headers[0]["x-webhook-signature-v2"]).toMatch(/^[0-9a-f]{64}$/);
+  // A receiver drops a repeat by its id: each message has its own.
+  expect(headers[0]["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(headers[1]["x-request-id"]).not.toBe(headers[0]["x-request-id"]);
 });
 
 test("a refusal and a failed request are said without the address", async () => {

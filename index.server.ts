@@ -101,7 +101,8 @@ import { createAgentStop, findPaseoCli, runCli, type AgentStopPorts } from "./se
 import { createWatchers } from "./server/watchers.js";
 import { createColdWatch } from "./server/cold-watch.js";
 import { createWaitingWatch } from "./server/waiting-watch.js";
-import { createNotifier } from "./server/notify.js";
+import { NotifySecretFileSchema, createNotifier, type NotifySecretFile } from "./server/notify.js";
+import { createHermes, hermesRunner, type RunHermes } from "./server/hermes.js";
 import {
   alertNotice,
   coldNotice,
@@ -182,6 +183,7 @@ import {
   dutiesFile,
   hostSkillFolders,
   incidentsFile,
+  notifySecretFile,
   telegramFile,
   telegramStateFile,
   trackersFile,
@@ -201,6 +203,8 @@ import {
   incidentsDismissRpc,
   intakeRunRpc,
   notifyTestRpc,
+  notifySecretRpc,
+  hermesTestRpc,
   agentStopRpc,
   notesModesRpc,
   settingsKeptDismissRpc,
@@ -276,6 +280,10 @@ export interface OfficePluginDeps {
   settingsKeptFile?: LifeFile<SettingsKept>;
   /** The host's `gh`; tests stand in for it. */
   runGh?: RunGh;
+  /** The host's `hermes`, which sends the office's messages to a chat. */
+  runHermes: RunHermes;
+  /** Where the webhook's signing secret is kept. */
+  notifySecretFile: LifeFile<NotifySecretFile>;
   /** The host's `paseo` command, the daemon's home and what runs it; absent: no command. */
   stopCli?: Pick<AgentStopPorts, "cli" | "home" | "run">;
   /** The daemon's environment: a tracker with no saved connection takes its token from it. */
@@ -343,15 +351,37 @@ export function createOfficePlugin(
   // The owner's webhook and the office's name in its messages; nothing is posted until the settings are read.
   let notifyUrl = "";
   let notifyLevel: NotifyLevel = "danger";
+  // Where the host's own Hermes sends the same messages; empty for none.
+  let hermesTarget = "";
+  // The webhook's signing secret, empty for none. A message raised before its file is read
+  // waits for it: unsigned, a receiver that checks would refuse it.
+  let signingSecret = "";
+  const secretRead = (async () => {
+    signingSecret = (await deps.notifySecretFile.load())?.secret ?? "";
+  })().catch((error: unknown) =>
+    log(`[office] the signing secret cannot be read: ${errorMessage(error)}`),
+  );
   // Made once the office is: the bridge gets the notices the webhook gets, by its own switches.
   let telegram: TelegramBridge | null = null;
-  // A message goes out when there is an address and the owner asked for its severity.
+  // A message goes out when there is an address or a Hermes target and the owner asked for its severity.
   const tell = (notice: Notice) => {
     telegram?.tell(notice);
-    if (notifyUrl !== "" && wanted(notice, notifyLevel)) void notifier.send(notice);
+    if (!wanted(notice, notifyLevel)) return;
+    if (notifyUrl !== "") void notifier.send(notice);
+    if (hermesTarget !== "") void hermes.send(notice);
   };
   let officeName = "Office 3D";
-  const notifier = createNotifier({ url: () => notifyUrl, fetchFn: deps.fetchFn, log });
+  const notifier = createNotifier({
+    url: () => notifyUrl,
+    secret: async () => {
+      await secretRead;
+      return signingSecret;
+    },
+    now: () => deps.clock.now(),
+    fetchFn: deps.fetchFn,
+    log,
+  });
+  const hermes = createHermes({ target: () => hermesTarget, run: deps.runHermes, log });
   // A turn is stopped by the host's SDK where it can, else by the host's own paseo command.
   const agentStop = createAgentStop({
     cancel: (agentId) =>
@@ -403,6 +433,7 @@ export function createOfficePlugin(
         onChange(activity, doing, ...rest);
       }),
   });
+  void secretRead.then(() => hub.setNotify({ signed: signingSecret !== "" }));
   // Off until the settings are read: nothing is kept before the owner has said it may be.
   let vaultOn = false;
   let vault: Vault | null = null;
@@ -444,8 +475,8 @@ export function createOfficePlugin(
   // A session whose request nobody answered for a minute, told of with or without an office open.
   const waitingWatch = createWaitingWatch({
     clock: deps.clock,
-    // Only the webhook takes it, as a warning: with no address or danger only, no agent is read.
-    on: () => notifyUrl !== "" && notifyLevel === "warning",
+    // Only the webhook and Hermes take it, as a warning: with neither or danger only, no agent is read.
+    on: () => (notifyUrl !== "" || hermesTarget !== "") && notifyLevel === "warning",
     named: () => stepsNamed,
     waiting: async (agentId) => {
       // The agent alone first: most requests are answered by now, and the office may be closed.
@@ -942,6 +973,7 @@ export function createOfficePlugin(
     vaultOn = false;
     pinnedNotes = "";
     notifyUrl = "";
+    hermesTarget = "";
     keepWatching = false;
     handOverOn = false;
     loopGuard = false;
@@ -980,6 +1012,7 @@ export function createOfficePlugin(
     officeName = hostBrand(state.values, deps.env)?.name ?? "Office 3D";
     notifyUrl = state.values.notifyUrl.trim();
     notifyLevel = state.values.notifyLevel;
+    hermesTarget = state.values.hermesTarget.trim();
     roster = rosterOf(state.values);
     hub.setRoster(roster);
     agentToolsOn = state.values.agentTools;
@@ -1227,6 +1260,21 @@ export function createOfficePlugin(
   // duties of earlier days leave.
   const stopDutyRuns = deps.schedules.handle(DUTY_SCHEDULE, (dueAt) => duties.sync(dueAt));
   server.handle(notifyTestRpc, () => notifier.send(testNotice(deps.clock.now(), officeName)));
+  // The secret goes in and never comes back: the answer is whether messages are signed.
+  server.handle(notifySecretRpc, ({ secret }) =>
+    guarded("signing secret save", async () => {
+      await secretRead;
+      const next = secret.trim();
+      await deps.notifySecretFile.save({ version: 1, secret: next });
+      signingSecret = next;
+      const state = { signed: next !== "" };
+      hub.setNotify(state);
+      return state;
+    }),
+  );
+  server.handle(hermesTestRpc, () =>
+    hermes.send(testNotice(deps.clock.now(), officeName, "The office can reach this chat.")),
+  );
   server.handle(agentStopRpc, async ({ agentId }, context) => {
     holder.remember(context.paseo);
     try {
@@ -1695,6 +1743,11 @@ export default function contribute(server: PluginServerContext): () => Promise<v
     autoStartFile: autoStartFileStore(autoStartFile(process.env, homedir())),
     intakeFile: intakeFileStore(intakeFile(process.env, homedir())),
     settingsKeptFile: createLifeFile(settingsKeptFile(process.env, homedir()), SettingsKeptSchema),
+    runHermes: hermesRunner(process.env, homedir()),
+    notifySecretFile: createLifeFile(
+      notifySecretFile(process.env, homedir()),
+      NotifySecretFileSchema,
+    ),
     telegramStore: createTelegramStore({
       tokenFile: telegramFile(process.env, homedir()),
       stateFile: telegramStateFile(process.env, homedir()),

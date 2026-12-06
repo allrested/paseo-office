@@ -670,6 +670,10 @@ export const TelegramStateSchema = z.object({
 });
 export type TelegramState = z.output<typeof TelegramStateSchema>;
 
+/** What the office's messages carry: `signed` when the host holds a signing secret for the webhook. */
+export const NotifyStateSchema = z.object({ signed: z.boolean() });
+export type NotifyState = z.output<typeof NotifyStateSchema>;
+
 /**
  * The host settings the office kept and offers to bring back, after a wipe of the stored ones
  * (server/settings-kept.ts).
@@ -714,6 +718,8 @@ export const OfficeSnapshotSchema = z.object({
   intake: IntakeStateSchema.optional(),
   /** The Telegram bridge; absent until the office's server has read its token. */
   telegram: TelegramStateSchema.optional(),
+  /** Whether the webhook's messages are signed; absent until the office's server has read its secret, and from an older server. */
+  notify: NotifyStateSchema.optional(),
   /** The offer to bring kept host settings back; absent while nothing is offered. */
   settingsKept: KeptOfferSchema.optional(),
   /**
@@ -1239,6 +1245,26 @@ export const agentStopRpc = defineRpc({
 
 export const notifyTestRpc = defineRpc({
   name: "office.notify.test.request",
+  input: z.object({}),
+  output: z.union([
+    z.object({ ok: z.literal(true) }),
+    z.object({ ok: z.literal(false), problem: z.string() }),
+  ]),
+});
+
+/**
+ * Saves the webhook's signing secret on the host, in a file only the daemon's user can read; an
+ * empty one removes it. The secret is never sent back: the answer is whether messages are signed.
+ */
+export const notifySecretRpc = defineRpc({
+  name: "office.notify.secret.request",
+  input: z.object({ secret: z.string().max(200) }),
+  output: NotifyStateSchema,
+});
+
+/** Sends one message to the Hermes target through the host's own `hermes send`; `problem` says why not. */
+export const hermesTestRpc = defineRpc({
+  name: "office.hermes.test.request",
   input: z.object({}),
   output: z.union([
     z.object({ ok: z.literal(true) }),

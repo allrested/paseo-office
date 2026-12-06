@@ -8,6 +8,7 @@ import {
   type PluginSessionOpenRequest,
   type PluginSettingsState,
 } from "@getpaseo/plugin/server";
+import { createHmac } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -34,6 +35,8 @@ import type { SettingsKept } from "./server/settings-kept.js";
 import type { LifeFile } from "./server/life-store.js";
 import type { DutiesFile } from "./server/duty-service.js";
 import type { RunGh } from "./server/intake-github.js";
+import type { HermesRun, RunHermes } from "./server/hermes.js";
+import type { NotifySecretFile } from "./server/notify.js";
 import {
   NO_SAVED_TOKEN,
   type SavedToken,
@@ -136,6 +139,7 @@ const ON: SettingsState = {
     handOverWhenOut: false,
     notifyUrl: "",
     notifyLevel: "danger",
+    hermesTarget: "",
     teams: [],
   },
 };
@@ -183,6 +187,7 @@ const OFF: SettingsState = {
     handOverWhenOut: false,
     notifyUrl: "",
     notifyLevel: "danger",
+    hermesTarget: "",
     teams: [],
   },
 };
@@ -539,6 +544,10 @@ function setup(
     start?: number;
     /** The host's `gh`, replaced. */
     runGh?: RunGh;
+    /** The host's `hermes`, replaced; by default a host that has none. */
+    runHermes?: RunHermes;
+    /** The webhook's signing secret as its file keeps it, and how the file is read; none by default. */
+    notifySecret?: LifeFile<NotifySecretFile>;
     /** The Telegram bot's saved token and the bridge's state; none by default. */
     telegramStore?: ReturnType<typeof memoryTelegramStore>;
     /** Where the copy of the host settings is kept; none by default, so no copy is taken. */
@@ -571,6 +580,8 @@ function setup(
   const autoStartKept: { value: unknown } = { value: null };
   // The intake's seen tickets, as intake.json keeps them.
   const intakeKept: { value: unknown } = { value: null };
+  // The webhook's signing secret, as notify-secret.json keeps it.
+  const secretKept: { value: NotifySecretFile | null } = { value: null };
   const clock = createFakeClock(options.start ?? Date.parse("2026-11-11T09:00:00.000Z"));
   const context = fakeContext(statuses, sent, writers, directory);
   const baseServer = fakeServer(recorded, read);
@@ -596,6 +607,13 @@ function setup(
       },
     },
     ...(options.runGh === undefined ? {} : { runGh: options.runGh }),
+    runHermes: options.runHermes ?? (async () => ({ code: "ENOENT", stderr: "" })),
+    notifySecretFile: options.notifySecret ?? {
+      load: async () => secretKept.value,
+      save: async (kept) => {
+        secretKept.value = kept;
+      },
+    },
     ...(options.settingsKept === undefined ? {} : { settingsKeptFile: options.settingsKept }),
     ...(options.stopCli === undefined ? {} : { stopCli: options.stopCli }),
     intakeFile: {
@@ -643,6 +661,7 @@ function setup(
     telegramStore,
     autoStartKept,
     intakeKept,
+    secretKept,
     clock,
     context,
     stop,
@@ -795,6 +814,7 @@ function notesSettings(
       handOverWhenOut: false,
       notifyUrl: "",
       notifyLevel: "danger",
+      hermesTarget: "",
       teams: [],
     },
   };
@@ -816,7 +836,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 19 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 20 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1195,6 +1215,8 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.duty.acted.request",
     "office.notes.write.request",
     "office.notify.test.request",
+    "office.notify.secret.request",
+    "office.hermes.test.request",
     "office.agent.stop.request",
     "office.incidents.dismiss.request",
     "office.timeline.request",
@@ -1496,6 +1518,7 @@ const NOTES: SettingsState = {
     handOverWhenOut: false,
     notifyUrl: "",
     notifyLevel: "danger",
+    hermesTarget: "",
     teams: [],
   },
 };
@@ -1641,6 +1664,7 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       handOverWhenOut: false,
       notifyUrl: "",
       notifyLevel: "danger",
+      hermesTarget: "",
       teams: [],
     },
   });
@@ -2142,6 +2166,7 @@ const JIRA_ON: SettingsState = {
     handOverWhenOut: false,
     notifyUrl: "",
     notifyLevel: "danger",
+    hermesTarget: "",
     teams: [],
     jiraProjects: "OPS",
     jiraTypes: "Bug",
@@ -2714,6 +2739,260 @@ test("a request that waits is no danger: the default level posts nothing of it",
   clock.advance(WAITING_TELL_MS);
   await settle();
   expect(fetchFn).not.toHaveBeenCalled();
+  await stop();
+});
+
+/** A stand-in for the host's `hermes` that records its runs and ends each as `answer` says. */
+function recordingHermes(answer: HermesRun = { code: 0, stderr: "" }) {
+  const runs: { args: string[]; input: string }[] = [];
+  const run: RunHermes = async (args, input) => {
+    runs.push({ args, input });
+    return answer;
+  };
+  return { runs, run };
+}
+
+test("with a Hermes target and no webhook, a request nobody answered for a minute goes to the host's hermes", async () => {
+  const hermes = recordingHermes();
+  const values = {
+    ...ON.values,
+    streamerMode: false,
+    hermesTarget: "telegram:-1001234567890",
+    notifyLevel: "warning" as const,
+  };
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    runHermes: hermes.run,
+    fetchFn,
+  });
+  await settle();
+  directory.agents.push({
+    ...askingAgent("a1", "Acme billing", clock.now()),
+    pendingPermissions: [{ ...ASKED_R1, detail: { type: "shell", command: "npm run deploy" } }],
+  });
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  clock.advance(WAITING_TELL_MS - 1);
+  await settle();
+  expect(hermes.runs).toEqual([]);
+  clock.advance(1);
+  await settle();
+  expect(hermes.runs).toEqual([
+    {
+      args: ["send", "--to", "telegram:-1001234567890", "--file", "-"],
+      input: "Office 3D: Acme billing waits for your answer\nBash: npm run deploy",
+    },
+  ]);
+  // No webhook address is set: nothing is posted.
+  expect(fetchFn).not.toHaveBeenCalled();
+  await stop();
+  expect(clock.pending()).toBe(0);
+});
+
+test("Hermes follows the level the webhook follows: danger only leaves a warning out", async () => {
+  const hermes = recordingHermes();
+  const values = { ...ON.values, keepWatching: true, hermesTarget: "telegram" };
+  const { recorded, clock, context, stop } = setup(async () => ({ ...ON, values }), {
+    runHermes: hermes.run,
+  });
+  let used = 85;
+  const providers = context.paseo.providers as unknown as Record<string, unknown>;
+  providers.listUsage = async () => usageOf(used);
+  // The first call that brings the Paseo API starts the watching.
+  await recorded.handlers.get("office.plan.usage.request")?.({}, context);
+  await settle();
+  // A limit at 85% is a warning: the default level, danger only, sends none of it.
+  expect(hermes.runs).toEqual([]);
+  used = 100;
+  clock.advance(PLAN_WATCH_MS);
+  await settle();
+  expect(hermes.runs).toEqual([
+    {
+      args: ["send", "--to", "telegram", "--file", "-"],
+      input: "Office 3D: Claude is out of its 5 hours limit",
+    },
+  ]);
+  await stop();
+});
+
+test("with no Hermes target nothing is run, whatever the level", async () => {
+  const unused = recordingHermes();
+  const values = { ...ON.values, keepWatching: true, notifyLevel: "warning" as const };
+  const { recorded, clock, context, directory, stop } = setup(async () => ({ ...ON, values }), {
+    runHermes: unused.run,
+  });
+  const providers = context.paseo.providers as unknown as Record<string, unknown>;
+  providers.listUsage = async () => usageOf(100);
+  await recorded.handlers.get("office.plan.usage.request")?.({}, context);
+  await settle();
+  directory.agents.push(askingAgent("a1", "Acme billing", clock.now()));
+  await recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent("a1"), request: ASKED_R1 },
+    context,
+  );
+  clock.advance(WAITING_TELL_MS);
+  await settle();
+  expect(unused.runs).toEqual([]);
+  await stop();
+});
+
+test("a test message goes to the Hermes target through its call, and a host without hermes says so", async () => {
+  const hermes = recordingHermes();
+  const values = { ...ON.values, hermesTarget: "discord:#ops" };
+  const first = setup(async () => ({ ...ON, values }), { runHermes: hermes.run });
+  await settle();
+  const probe = first.recorded.handlers.get("office.hermes.test.request");
+  expect(await probe?.({}, first.context)).toEqual({ ok: true });
+  expect(hermes.runs).toEqual([
+    {
+      args: ["send", "--to", "discord:#ops", "--file", "-"],
+      input: "Office 3D: Test message\nThe office can reach this chat.",
+    },
+  ]);
+  await first.stop();
+
+  // The stand-in of a host that has no hermes is the default.
+  const second = setup(async () => ({ ...ON, values }));
+  await settle();
+  expect(
+    await second.recorded.handlers.get("office.hermes.test.request")?.({}, second.context),
+  ).toEqual({ ok: false, problem: "The hermes command is not installed on this host" });
+  expect(second.logs).toContain(
+    "[office] hermes (test): The hermes command is not installed on this host",
+  );
+  await second.stop();
+
+  // No target saved: nothing to test, and nothing is run.
+  const unused = recordingHermes();
+  const third = setup(async () => ON, { runHermes: unused.run });
+  await settle();
+  expect(
+    await third.recorded.handlers.get("office.hermes.test.request")?.({}, third.context),
+  ).toEqual({ ok: false, problem: "No Hermes target is set" });
+  expect(unused.runs).toEqual([]);
+  await third.stop();
+});
+
+test("settings that cannot be read send Hermes nothing", async () => {
+  const hermes = recordingHermes();
+  let state: SettingsState = { ...ON, values: { ...ON.values, hermesTarget: "telegram" } };
+  const { recorded, context, stop } = setup(async () => state, { runHermes: hermes.run });
+  await settle();
+  state = { status: "invalid", revision: "2", error: "hermesTarget: Required" };
+  for (const listener of recorded.listeners) await listener(state);
+  await settle();
+  expect(await recorded.handlers.get("office.hermes.test.request")?.({}, context)).toEqual({
+    ok: false,
+    problem: "No Hermes target is set",
+  });
+  expect(hermes.runs).toEqual([]);
+  await stop();
+});
+
+const SIGNING_SECRET = "s3cret-of-the-route";
+
+/** The headers and body of the last message posted to the webhook. */
+function lastPosted(fetchFn: ReturnType<typeof vi.fn>): {
+  headers: Record<string, string>;
+  body: string;
+} {
+  const [, init] = fetchFn.mock.calls.at(-1) as unknown as [string, RequestInit];
+  return { headers: init.headers as Record<string, string>, body: init.body as string };
+}
+
+test("a signing secret saved through its call signs what the webhook is sent, and is never answered", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = { ...ON.values, notifyUrl: "https://hooks.test/in/KEY" };
+  const { recorded, context, clock, secretKept, logs, stop } = setup(
+    async () => ({ ...ON, values }),
+    { fetchFn },
+  );
+  await settle();
+  const office = openOffice(recorded, context);
+  await settle();
+  const notify = () =>
+    (
+      office.events.findLast((event) => event.type === "snapshot")?.state as
+        | { notify?: unknown }
+        | undefined
+    )?.notify;
+  expect(notify()).toEqual({ signed: false });
+  const save = recorded.handlers.get("office.notify.secret.request");
+  // Pasted with the space and the line end a copy often carries.
+  expect(await save?.({ secret: ` ${SIGNING_SECRET} \n` }, context)).toEqual({ signed: true });
+  expect(secretKept.value).toEqual({ version: 1, secret: SIGNING_SECRET });
+  await settle();
+  expect(notify()).toEqual({ signed: true });
+  const probe = recorded.handlers.get("office.notify.test.request");
+  expect(await probe?.({}, context)).toEqual({ ok: true });
+  const signed = lastPosted(fetchFn);
+  expect(signed.headers["x-webhook-timestamp"]).toBe(String(Math.floor(clock.now() / 1000)));
+  expect(signed.headers["x-webhook-signature-v2"]).toBe(
+    createHmac("sha256", SIGNING_SECRET)
+      .update(`${signed.headers["x-webhook-timestamp"]}.${signed.body}`)
+      .digest("hex"),
+  );
+  expect(signed.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+  // An empty one removes it: the next message is posted as before.
+  expect(await save?.({ secret: "" }, context)).toEqual({ signed: false });
+  expect(secretKept.value).toEqual({ version: 1, secret: "" });
+  await settle();
+  expect(notify()).toEqual({ signed: false });
+  await probe?.({}, context);
+  expect(lastPosted(fetchFn).headers).toEqual({ "content-type": "application/json" });
+  expect(JSON.stringify({ logs, events: office.events })).not.toContain(SIGNING_SECRET);
+  await office.leave();
+  await stop();
+});
+
+test("a signing secret kept from before signs the first message, though it is raised before the file is read", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = { ...ON.values, notifyUrl: "https://hooks.test/in/KEY" };
+  let read: (kept: NotifySecretFile) => void = () => undefined;
+  const { recorded, context, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+    notifySecret: {
+      load: () => new Promise<NotifySecretFile>((resolve) => void (read = resolve)),
+      save: async () => undefined,
+    },
+  });
+  await settle();
+  const sending = recorded.handlers.get("office.notify.test.request")?.({}, context);
+  await settle();
+  // Unsigned, the receiver would refuse it and the message would be lost: it waits for the file.
+  expect(fetchFn).not.toHaveBeenCalled();
+  read({ version: 1, secret: SIGNING_SECRET });
+  expect(await sending).toEqual({ ok: true });
+  const { headers, body } = lastPosted(fetchFn);
+  expect(headers["x-webhook-signature-v2"]).toBe(
+    createHmac("sha256", SIGNING_SECRET)
+      .update(`${headers["x-webhook-timestamp"]}.${body}`)
+      .digest("hex"),
+  );
+  await stop();
+});
+
+test("a signing secret whose file cannot be saved is refused, and messages stay as they were", async () => {
+  const fetchFn = vi.fn(async () => new Response("ok"));
+  const values = { ...ON.values, notifyUrl: "https://hooks.test/in/KEY" };
+  const { recorded, context, logs, stop } = setup(async () => ({ ...ON, values }), {
+    fetchFn,
+    notifySecret: {
+      load: async () => null,
+      save: async () => {
+        throw new Error("EACCES: permission denied");
+      },
+    },
+  });
+  await settle();
+  await expect(
+    recorded.handlers.get("office.notify.secret.request")?.({ secret: SIGNING_SECRET }, context),
+  ).rejects.toThrow("EACCES");
+  await recorded.handlers.get("office.notify.test.request")?.({}, context);
+  expect(lastPosted(fetchFn).headers).toEqual({ "content-type": "application/json" });
+  expect(logs.join("\n")).not.toContain(SIGNING_SECRET);
   await stop();
 });
 

@@ -111,6 +111,7 @@ function OfficeSettingsFields({
         incidents={office.state.incidents}
         intake={office.state.intake}
         telegram={office.state.telegram}
+        notify={office.state.notify}
       >
         <>
           <SceneChoices choice={street} styles={styles} />

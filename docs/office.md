@@ -1234,8 +1234,8 @@ office's own reads of the plans are not the gate's: they are not kept on the ser
 ## Notifications
 
 The plugin SDK gives a plugin's server no notification of its own, so the office posts to an
-address you give it. **Webhook address** (Settings > Services > Notifications) takes one, https
-or plain http on the host itself. The office then sends one `POST` with a JSON body
+address you give it, hands its messages to a [Hermes](#hermes) on the host, or both. **Webhook
+address** (Settings > Services > Notifications) takes one, https or plain http on the host itself. The office then sends one `POST` with a JSON body
 (`server/notify.ts`, `shared/notify.ts`) each time it raises an alert below (a loop, a refused
 call, two agents in one file, a taken port, failing checks) and each time an incidents check
 opens an incident:
@@ -1291,7 +1291,7 @@ one still open is the same wait, and once every request is answered, the agent's
 stays open a minute is told of again. The office hears each request at its permission hook and
 reads the agent from the host when the minute is up, so this needs no office open and no **Keep
 watching**. A request asked before the plugin last started is not told of, and neither is a
-session the office does not list. It goes to the webhook only.
+session the office does not list. It goes to the webhook and to Hermes, not to Telegram.
 
 A **session about to go cold** is a `cold` message, a warning, as my-office tells a phone
 (`server/cold-watch.ts`). An agent that waits for your answer (a permission, a question, a plan)
@@ -1343,6 +1343,100 @@ alerts are raised only while the office reads the agents: with no office open th
 **Keep watching**. The incidents check runs on its own timer either way. After a daemon restart a
 workspace whose checks still fail is told again. The address is stored in the host's settings as
 typed, key included, and anyone who can open the settings page can read it.
+
+### Signing the webhook
+
+A receiver that acts on a message (a relay to a chat, an agent that reads it) should know the
+office sent it. **Signing secret**, under the address once one is saved, takes a secret the
+receiver holds too. With one saved, each message carries three headers beside its JSON
+(`signedHeaders` in `server/notify.ts`):
+
+| Header                   | What it is                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `X-Webhook-Timestamp`    | The second the message was made in, in whole seconds since 1970.                                       |
+| `X-Webhook-Signature-V2` | HMAC-SHA256, in lowercase hex, of the timestamp, a dot and the body exactly as sent, under the secret. |
+| `X-Request-ID`           | An id of the message's own, so a receiver can drop a repeat.                                           |
+
+A receiver makes the same HMAC over `<timestamp>.<raw body>`, compares the two in constant time,
+and refuses a timestamp more than a few minutes off. With no secret saved the request is as it
+always was: no header is added.
+
+The secret is typed in the settings and sent to the host once (`office.notify.secret.request`; an
+empty one removes it). It is kept in `<PASEO_HOME>/office/notify-secret.json`, mode 600, and is
+not a setting: it is in neither the settings document nor its copy, and it is never sent back to
+a client. The field is masked and is emptied once Save has answered, and the line under it says
+only "Saved. Messages are signed." or "None saved. Messages are not signed." (`notify` in the
+office's state). Remove asks first. A message raised while the plugin starts waits until the
+file is read, so none goes out unsigned by accident. The signature says who sent the body; it
+does not hide it, so the address still has to be https.
+
+### Hermes
+
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) can pass the office's messages on to
+the chats it is set up for (Telegram, Discord, Slack, Signal, WhatsApp and more), in two ways.
+
+**A Hermes on the same host.** **Hermes target** (Settings > Services > Notifications) takes
+where to send, as `hermes send --to` does: a platform for its home channel (`telegram`), or a
+platform and a chat, a channel by its name, or a chat and its thread
+(`telegram:-1001234567890`, `discord:#ops`, `telegram:-1001234567890:17585`).
+`hermes send --list` on the host names them. For each message the office then runs the host's own
+`hermes send --to <target> --file -` with the message's `text` on its input
+(`server/hermes.ts`): the `hermes` on the daemon's PATH, else the one in `~/.local/bin`. No
+shell is used and the text is never an argument. Hermes sends with its own credentials, without
+a model and without a running gateway; the office keeps none of them. The messages are the
+webhook's, at the same **Notify for** level, and the webhook address may stay empty. One
+`hermes` runs at a time, in the order the messages were raised, each for at most 30 seconds;
+with 20 waiting, the next is dropped and logged.
+
+`hermes send` attaches the file of every `MEDIA:<path>` it finds in a message. A message carries
+text an agent or a tracker wrote (a command, an incident's title), so the office takes the colon
+out of every `MEDIA:` first, whatever the case of the word and whatever stands between the two:
+"cat MEDIA:/etc/hostname" is handed over as "cat MEDIA /etc/hostname". A path in a message can
+then not send a file of the host to the chat. The webhook's body is left as it is.
+
+Hermes also writes what it sends into that chat's own session, so the agent that lives in the
+chat reads the office's messages when it is next spoken to. With streamer mode off they carry
+commands and file names as agents wrote them. A channel kept for alerts is the better target,
+and streamer mode on keeps those out of the messages.
+
+**Send a test** under the target runs one send and says what came back. A failure is said in
+Hermes' own words where it gave them (its `hermes send:` line) and as its exit code otherwise:
+anything else it printed is not passed on, since a traceback may name a token. "The hermes
+command is not installed on this host" means the daemon's user has no `hermes` on its PATH or in
+`~/.local/bin`.
+
+**A Hermes elsewhere.** Give its gateway a webhook route and point the office at it. In Hermes'
+`config.yaml`:
+
+```yaml
+platforms:
+  webhook:
+    enabled: true
+    extra:
+      port: 8644
+      routes:
+        office:
+          secret: "the same secret as in the office"
+          signature: generic
+          deliver_only: true
+          deliver: telegram
+          # deliver_extra: { chat_id: "-1001234567890" }   # a chat other than the home channel
+          prompt: "{text}"
+```
+
+`deliver_only` sends the rendered `prompt` to the chat as it is, with no agent run. `{text}` is
+the message's `text`; `{title}`, `{detail}`, `{severity}`, `{kind}`, `{agent}` and `{url}` are
+there too. In the office, **Webhook address** is `https://<the gateway>/webhooks/office` and
+**Signing secret** is the route's secret. The route makes the check above and refuses a timestamp
+more than five minutes off, so both clocks have to be right. It answers a wrong secret with 404,
+as it does a route that does not exist, and takes 30 messages a minute for each route. The
+gateway itself listens on plain http: put it behind https, or use it on the same host
+(`http://127.0.0.1:8644/webhooks/office`).
+
+Both ways were written from Hermes' source (`hermes_cli/send_cmd.py`,
+`gateway/platforms/webhook.py`, December 2026) and checked against a stand-in `hermes` and a
+receiver that makes the route's check. Neither has been run against a real Hermes (see
+`docs/verified.md`).
 
 ## Telegram
 
@@ -2307,7 +2401,8 @@ The office keeps its files in `<PASEO_HOME>/office/`: `boards.json`, `duties.jso
 `auto-start.json` (`{ version: 1, day, count }`: the backlog tasks the office started by itself that day) and
 `intake.json` (`{ version: 1, seen }`: the tickets the intake posted, see Intake), and
 `telegram.json` and `telegram-state.json` (the bot's token and where its poll has got to, see
-Telegram). Its settings are Paseo settings documents
+Telegram), and `notify-secret.json` (`{ version: 1, secret }`: the webhook's signing secret, see
+Notifications). Its settings are Paseo settings documents
 (`shared/settings.ts`): `office` for the host, and `office-device` and `office-column` for each
 device. The host's are in `<PASEO_HOME>/plugin-settings/office/office.json`; an earlier version of
 the plugin refuses a document a newer one has saved, and removing the plugin deletes it. The
