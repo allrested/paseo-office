@@ -241,10 +241,18 @@ Another host's floor is read by the app from that host: its agents and workspace
 change. The same views draw it, the 3D floor too. Opening an agent, answering a permission,
 replying and renaming go to the host that owns the agent, and **Open in workspace** opens the
 app on that host. What this host's server keeps is not shown there: boards, the lobby, team
-chat, activity lines and checklists, roster names, cost and the Host card. Those belong to each
+chat, checklists, roster names, cost and the Host card. Those belong to each
 host's own office, opened on that host. So the Activity and Chat tabs, the Team chat button and
 the host's RAM button are not drawn on another host's floor, and the column shows that floor's
-sessions. **Attention** is that floor's too: it counts and lists its agents that wait on a
+sessions.
+
+What a running agent is at ("Running Bash", "Writing a reply") is its host's office's to say,
+and the app cannot ask another host's office. So while another host's floor is shown, the app
+reads the ten newest timeline items of each of its running agents from that host itself, one
+agent after another, every five seconds, and draws the line the host's own office would. A read
+that fails leaves the line the agent had. Nothing is read for a floor that is not the one shown,
+while the page is hidden, or once that host's list has stopped updating. The steps the 3D floor
+acts out (a test run, a deploy), checklists and a provider's own sub-agents are not read. **Attention** is that floor's too: it counts and lists its agents that wait on a
 permission or stopped on an error, without the cards of this host's boards (stand-up, janitor,
 reviews, QA, library). On the 3D floor a change of floor is a ride between storeys: the floor left turns to frosted
 glass and slides away (down when going up, up when going down), a card on the glass names the

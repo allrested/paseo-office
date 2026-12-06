@@ -148,8 +148,8 @@ export function floorName(floor: Floor): string {
 
 /** What a floor of another host cannot show, said once under the picker. */
 export const OTHER_FLOOR_NOTE =
-  "Another host's floor shows its agents and lets you open, answer and reply to them. Boards, " +
-  "team chat, activity lines and host readings belong to each host's own office.";
+  "Another host's floor shows its agents and what the running ones are at. You can open, answer " +
+  "and reply to them. Boards, team chat and host readings belong to each host's own office.";
 
 /**
  * Another host's floor as the office's state: its agents and workspaces, under the names the

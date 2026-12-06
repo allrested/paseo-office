@@ -378,9 +378,16 @@ test("the page has no settings: no switch and no field", async () => {
 });
 
 /** A host that lists one agent in one workspace, and counts the lists it was asked for. */
-function hostWith(agent: { id: string; title: string }, pendingPermissions: unknown[] = []) {
+function hostWith(
+  agent: { id: string; title: string; status?: string },
+  pendingPermissions: unknown[] = [],
+  /** The newest items of its agent's timeline. */
+  tail: unknown[] = [],
+) {
   const asked: string[] = [];
   const released: string[] = [];
+  /** What each read of the timeline asked for. */
+  const tails: unknown[] = [];
   const listed = (list: string, entries: unknown[]) => ({
     subscription: {
       subscribe: (observer: { snapshot(snapshot: { entries: unknown[] }): void }) => {
@@ -396,13 +403,16 @@ function hostWith(agent: { id: string; title: string }, pendingPermissions: unkn
       ref: () => ({
         timeline: {
           subscribe: () => Object.assign(() => undefined, { ready: Promise.resolve() }),
-          refetch: async () => ({
-            entries: [],
-            startCursor: null,
-            hasOlder: false,
-            staleCursor: false,
-            error: null,
-          }),
+          refetch: async (options: unknown) => {
+            tails.push(options);
+            return {
+              entries: tail.map((item) => ({ item })),
+              startCursor: null,
+              hasOlder: false,
+              staleCursor: false,
+              error: null,
+            };
+          },
         },
       }),
       list: async () => {
@@ -413,7 +423,7 @@ function hostWith(agent: { id: string; title: string }, pendingPermissions: unkn
               ...agent,
               provider: "claude",
               model: null,
-              status: "idle",
+              status: agent.status ?? "idle",
               workspaceId: "wb",
               createdAt: "2026-12-01T08:00:00.000Z",
               pendingPermissions,
@@ -429,7 +439,7 @@ function hostWith(agent: { id: string; title: string }, pendingPermissions: unkn
       },
     },
   };
-  return { api, asked, released };
+  return { api, asked, released, tails };
 }
 
 test("one host draws no floors; a second host is a second floor with its own agents", async () => {
@@ -488,6 +498,35 @@ test("one host draws no floors; a second host is a second floor with its own age
   await act(async () => root.unmount());
   await act(async () => undefined);
   expect(other.released.toSorted()).toEqual(["agents", "workspaces"]);
+});
+
+test("another host's floor says what its running agents are at, read from that host", async () => {
+  compact = false;
+  const other = hostWith(
+    { id: "b1", title: "Grace", status: "running" },
+    [],
+    [{ type: "tool_call", name: "Bash", status: "running" }],
+  );
+  otherHost = () => other.api;
+  HOSTS = [
+    { serverId: "host", label: "Host", status: "online" },
+    { serverId: "h2", label: "build-box", status: "online" },
+  ];
+  await mount();
+  await seeAda();
+  // Only the floor shown is read: the other host's timelines are left alone until then.
+  expect(other.tails).toEqual([]);
+
+  await press("Floor 2 · build-box");
+  await act(async () => undefined);
+  expect(other.tails).toEqual([{ direction: "tail", limit: 10 }]);
+  expect(container.textContent).toContain("Running Bash");
+  expect(container.textContent).toContain("what the running ones are at");
+
+  // Back on the office's own floor the other host is read no more.
+  await press("Floor 1 · Host");
+  await act(async () => undefined);
+  expect(container.textContent).not.toContain("Running Bash");
 });
 
 test("docked, another host's floor shows no feed, no Team chat and no Activity icon", async () => {

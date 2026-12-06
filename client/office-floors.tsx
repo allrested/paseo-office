@@ -3,24 +3,38 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
+import type { OfficeAgent } from "../shared/contracts.js";
 import type { OfficeModel } from "../shared/model.js";
 import { AllHostsList } from "./all-hosts.js";
 import { waitingOn } from "./floors.js";
 import type { OfficeStyles } from "./styles.js";
 import type { ColumnState } from "./use-column.js";
+import { useFloorActivity } from "./use-floor-activity.js";
 import { useFloorHost, useFloorOffice, type FloorChoice } from "./use-floor.js";
 import { useOffice, type OfficeState } from "./use-office.js";
 
+const NO_AGENTS: readonly OfficeAgent[] = [];
+
 /**
  * The floor shown and whether it changes still. The office's own floor comes from its server;
- * another host's is read from that host. In error or closed the data is frozen. `live` is for
- * what this host's server keeps (boards, cards, readings): offered on its own floor only.
+ * another host's is read from that host, with what its running agents are at. In error or
+ * closed the data is frozen. `live` is for what this host's server keeps (boards, cards,
+ * readings): offered on its own floor only.
  */
 export function useShownOffice() {
   const home = useOffice();
   const floorHost = useFloorHost();
   const away = useFloorOffice(floorHost);
-  const office = away ?? home;
+  const lines = useFloorActivity(
+    floorHost,
+    away?.state.agents ?? NO_AGENTS,
+    away?.subscription.status === "live",
+  );
+  const withLines = useMemo(
+    () => (away === null ? null : { ...away, state: { ...away.state, activity: lines } }),
+    [away, lines],
+  );
+  const office = withLines ?? home;
   const floorLive =
     office.subscription.status !== "error" && office.subscription.status !== "closed";
   const homeWaiting = useMemo(() => waitingOn(home.state), [home.state]);
@@ -28,7 +42,7 @@ export function useShownOffice() {
     office,
     floorHost,
     floorLive,
-    live: floorLive && away === null,
+    live: floorLive && withLines === null,
     homeWaiting,
     homeState: home.state,
   };
