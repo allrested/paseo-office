@@ -360,8 +360,9 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
     project: {
       alignSelf: "flex-start",
       maxWidth: "44%",
-      // On a narrow rail the workspace's badge gives way before the name.
+      // On a narrow rail the workspace's badge gives way before the name, down to a few letters.
       flexShrink: 3,
+      minWidth: 40,
       borderRadius: 4,
       paddingHorizontal: 4,
       backgroundColor: colors.surface2,

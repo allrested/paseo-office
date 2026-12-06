@@ -15,5 +15,7 @@ for (const touch of [false, true]) {
     expect(ui.project.flexShrink).toBeGreaterThan(ui.name.flexShrink as number);
     // A name keeps a few letters however long the workspace's name is.
     expect(ui.name.minWidth).toBeGreaterThanOrEqual(48);
+    // The badge keeps a few letters too, never an empty pill.
+    expect(ui.project.minWidth).toBeGreaterThanOrEqual(36);
   });
 }
