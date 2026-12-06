@@ -34,6 +34,7 @@ test("lines built from data keep their data and take Vietnamese words", () => {
     ["3d ago", "3 ngày trước"],
     ["Running Bash", "Đang chạy Bash"],
     ["Ran mcp__paseo__office_post", "Đã chạy mcp__paseo__office_post"],
+    ["Implement with Accept Edits", "Thực hiện với Accept Edits"],
     ["Waiting <1m", "Chờ <1 phút"],
     ["Waiting 4m", "Chờ 4 phút"],
     ["Waiting 2h", "Chờ 2 giờ"],

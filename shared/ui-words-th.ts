@@ -79,6 +79,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   Details: "รายละเอียด",
   "Disk caches": "Disk cache",
   Dismiss: "ละเว้น",
+  Implement: "ลงมือทำ",
+  Reject: "ปฏิเสธ",
   "Dismiss all": "ละเว้นทั้งหมด",
   "Dismiss tip": "ปิดเคล็ดลับ",
   "Dismissing...": "กำลังละเว้น...",

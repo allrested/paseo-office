@@ -28,6 +28,7 @@ test("lines built from data keep their data and take Thai words", () => {
     ["3d ago", "3 วันที่แล้ว"],
     ["Running Bash", "กำลังรัน Bash"],
     ["Ran mcp__paseo__office_post", "รัน mcp__paseo__office_post แล้ว"],
+    ["Implement with Accept Edits", "ลงมือทำด้วย Accept Edits"],
     ["Waiting <1m", "รอ <1 นาที"],
     ["Waiting 4m", "รอ 4 นาที"],
     ["Waiting 2h", "รอ 2 ชั่วโมง"],

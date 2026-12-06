@@ -79,6 +79,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Details: "Detail",
   "Disk caches": "Cache disk",
   Dismiss: "Abaikan",
+  Implement: "Terapkan",
+  Reject: "Tolak",
   "Dismiss all": "Abaikan semua",
   "Dismiss tip": "Tutup tips",
   "Dismissing...": "Mengabaikan...",

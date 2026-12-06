@@ -79,6 +79,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Details: "Chi tiết",
   "Disk caches": "Cache ổ đĩa",
   Dismiss: "Bỏ qua",
+  Implement: "Thực hiện",
+  Reject: "Từ chối",
   "Dismiss all": "Bỏ qua tất cả",
   "Dismiss tip": "Đóng gợi ý",
   "Dismissing...": "Đang bỏ qua...",

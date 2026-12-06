@@ -102,6 +102,16 @@ test("no Stop failure shows nothing", () => {
   expect(shownStopError(null, turnsAfter(true))).toEqual(null);
 });
 
+test("the answers Paseo gives a plan are in the interface's language", () => {
+  const labels = ["Implement", "Implement with Accept Edits", "Dismiss", "Reject"];
+  for (const language of ["id", "vi", "th"] as const) {
+    for (const label of labels) {
+      expect(translate(language, label), `${language}: ${label}`).not.toBe(label);
+    }
+  }
+  expect(translate("id", "Implement")).toBe("Terapkan");
+});
+
 test("every state a row names and every age it shows is in the interface's language", () => {
   const states = [...Object.values(STATUS_LABELS), "Needs permission"];
   // What timeText (list-text.ts) gives a resting and a waiting row.

@@ -54,6 +54,8 @@ export const RULES: readonly Rule[] = [
     spent,
   ],
   [/^Idle for (.+)$/, (time) => `ว่างมา ${translatePattern(time)}`],
+  // A plan's answer as Paseo labels it for Claude: "Implement with Accept Edits".
+  [/^Implement with (.+)$/, (mode) => `ลงมือทำด้วย ${mode}`],
   // An agent's step by its tool's name, as describeActivity (server/activity.ts) writes it.
   [/^Running ([A-Za-z0-9_.:-]{1,60})$/, (tool) => `กำลังรัน ${tool}`],
   [/^Ran ([A-Za-z0-9_.:-]{1,60})$/, (tool) => `รัน ${tool} แล้ว`],
