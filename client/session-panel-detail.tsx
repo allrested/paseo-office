@@ -22,6 +22,7 @@ export function SessionHeading({
   room: string | null;
   styles: OfficeStyles;
 }) {
+  const t = useT();
   const name = agentTitle(agent);
   const borderColor = shirtColor(agent.appearance);
   const avatarStyle = useMemo(
@@ -43,7 +44,7 @@ export function SessionHeading({
           {name}
         </Text>
         <Text numberOfLines={2} style={styles.chatMeta}>
-          {statusLine(agent, room)}
+          {statusLine(agent, room, t)}
         </Text>
       </View>
     </View>

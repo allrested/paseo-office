@@ -4,7 +4,7 @@ import { Text } from "./text.js";
 import type { OfficePermission } from "../shared/contracts.js";
 import { ActionButton, failureText } from "./action-button.js";
 import { claimAnswerKeys } from "./answer-keys.js";
-import { PlanAnswer, usePlan, type PlanInPlace } from "./plan-answer.js";
+import { PlanAnswer, usePermissionTitle, usePlan, type PlanInPlace } from "./plan-answer.js";
 import { answerableInOffice } from "../shared/model.js";
 import { riskWords } from "../shared/permission-answer.js";
 import type { OfficeStyles } from "./styles.js";
@@ -113,21 +113,6 @@ function savedBy(always: OfficePermission["always"], t: (english: string) => str
   if (always?.rule === undefined) return t("The provider decides what Always allow covers.");
   const where = always.where === undefined ? "" : ` ${t(always.where)}`;
   return `${t("Always allow saves")}: ${always.rule}${where}`;
-}
-
-/** What a plan request is called in the office's own words, where Paseo's title is only "Plan". */
-const PLAN_TITLE = "Plan to review";
-
-/**
- * A request's title as the office shows it. A plan's is Paseo's own word for the kind, so it is
- * put in the interface's language; English keeps Paseo's title. Any other request's title is a
- * tool's own name and is shown as it is.
- */
-function usePermissionTitle(permission: OfficePermission): string {
-  const t = useT();
-  if (permission.kind !== "plan") return permission.title;
-  const words = t(PLAN_TITLE);
-  return words === PLAN_TITLE ? permission.title : words;
 }
 
 /** One request and its answer. The caller places it: a row's text rail, or the card. */

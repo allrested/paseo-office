@@ -12,6 +12,7 @@ import {
   type AskResponse,
 } from "./ask-form.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 import type { AgentActions } from "./use-agent-actions.js";
 
 /**
@@ -174,4 +175,19 @@ export function PlanAnswer({ plan, onOpenSession, styles }: PlanAnswerProps) {
       </View>
     </>
   );
+}
+
+/** What a plan request is called in the office's own words, where Paseo's title is only "Plan". */
+const PLAN_TITLE = "Plan to review";
+
+/**
+ * A request's title as the office shows it. A plan's is Paseo's own word for the kind, so it is
+ * put in the interface's language; English keeps Paseo's title. Any other request's title is a
+ * tool's own name and is shown as it is.
+ */
+export function usePermissionTitle(permission: OfficePermission): string {
+  const t = useT();
+  if (permission.kind !== "plan") return permission.title;
+  const words = t(PLAN_TITLE);
+  return words === PLAN_TITLE ? permission.title : words;
 }

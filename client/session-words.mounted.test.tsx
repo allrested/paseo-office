@@ -8,9 +8,10 @@ import { act, createElement, useMemo } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { OfficePermission } from "../shared/contracts.js";
+import type { OfficeAgent, OfficePermission } from "../shared/contracts.js";
 import { PermissionActions } from "./permission-actions.js";
-import { SessionDetailTabs } from "./session-panel-detail.js";
+import { AskCard } from "./ask-card.js";
+import { SessionDetailTabs, SessionHeading } from "./session-panel-detail.js";
 import { ToolRun } from "./session-transcript.js";
 import { useOfficeStyles } from "./styles.js";
 import { UiLanguage } from "./ui-language.js";
@@ -110,6 +111,41 @@ test("in English the words are as they were", async () => {
   expect(labels()).toEqual(
     expect.arrayContaining(["Session chat", "Session steps", "Session subagents", "3 tool steps"]),
   );
+});
+
+const WAITING = {
+  id: "a1",
+  title: "Acme billing",
+  status: "running",
+  provider: "mock",
+  cwd: "/w",
+  permissions: [PLAN],
+} as unknown as OfficeAgent;
+
+function Header() {
+  const styles = useOfficeStyles(THEME, false, false);
+  const actions = useMemo<AgentActions>(
+    () => ({ send: async () => undefined, respond: async () => undefined, cancel: null }),
+    [],
+  );
+  return createElement(
+    UiLanguage,
+    null,
+    createElement(SessionHeading, { agent: WAITING, room: "Acme api", styles }),
+    createElement(AskCard, { agentId: "a1", permission: PLAN, actions, fallback: "", styles }),
+  );
+}
+
+test("the pane's heading says the state, and the session's plan card its title, in the chosen language", async () => {
+  choice = "id";
+  await act(async () => root.render(createElement(Header)));
+  expect(words()).toContain("Acme api · Butuh izin");
+  expect(words()).toContain("Rencana");
+  expect(words()).not.toContain("Plan");
+  choice = "en";
+  await act(async () => root.render(createElement(Header)));
+  expect(words()).toContain("Acme api · Needs permission");
+  expect(words()).toContain("Plan");
 });
 
 test("a request's own title is not translated unless it is a plan", async () => {
