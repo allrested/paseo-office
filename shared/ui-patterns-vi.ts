@@ -55,6 +55,11 @@ export const RULES: readonly Rule[] = [
     spent,
   ],
   [/^Idle for (.+)$/, (time) => `Rảnh ${translatePattern(time)}`],
+  // A plan's answer as Paseo labels it for Claude: "Implement with Accept Edits".
+  [/^Implement with (.+)$/, (mode) => `Thực hiện với ${mode}`],
+  // An agent's step by its tool's name, as describeActivity (server/activity.ts) writes it.
+  [/^Running ([A-Za-z0-9_.:-]{1,60})$/, (tool) => `Đang chạy ${tool}`],
+  [/^Ran ([A-Za-z0-9_.:-]{1,60})$/, (tool) => `Đã chạy ${tool}`],
   // A waiting row's time, before the longer waits below: "Waiting <1m", "Waiting 4m".
   [/^Waiting <1m$/, () => "Chờ <1 phút"],
   [/^Waiting (\d+)([mhd])$/, (n, unit) => `Chờ ${n} ${SHORT_UNITS[unit]}`],
