@@ -367,7 +367,27 @@ function Composer({
     sending.current = false;
     setPending(false);
   }, [text, setText, images, setImages, files, setFiles, reading, actions, agentId]);
-  const stop = useCallback(() => actions.cancel?.(agentId), [actions, agentId]);
+  // A failure is said under the reply field, like a send's; the button shows it is at work.
+  const stop = useCallback(async () => {
+    if (actions.cancel === null) return;
+    setError(null);
+    try {
+      await actions.cancel(agentId);
+    } catch (failure) {
+      setError(failureText("Stop", failure));
+    }
+  }, [actions, agentId]);
+  // Stop sits over the reply row, in the options' row where the session has one: beside Send it
+  // took a third of a phone's reply field.
+  const stoppable = agent.status === "running" && actions.cancel !== null;
+  const stopButton = useMemo(
+    () =>
+      stoppable ? (
+        <ActionButton label="Stop" pendingLabel="Stopping..." onPress={stop} styles={styles} />
+      ) : null,
+    [stoppable, stop, styles],
+  );
+  const hasOptions = actions.controls !== undefined && actions.setOption !== undefined;
   const onKeyPress = useCallback(
     (event: KeyPress) => {
       const { nativeEvent } = event;
@@ -380,7 +400,8 @@ function Composer({
   );
   return (
     <View style={styles.sessions.deskComposer}>
-      <SessionOptions agentId={agentId} actions={actions} styles={styles} />
+      <SessionOptions agentId={agentId} actions={actions} styles={styles} trailing={stopButton} />
+      {hasOptions || stopButton === null ? null : <View style={styles.actions}>{stopButton}</View>}
       <UndoTurn agentId={agentId} running={agent.status === "running"} styles={styles} />
       <CommandList
         agentId={agentId}
@@ -405,9 +426,6 @@ function Composer({
           numberOfLines={Math.min(4, text.split("\n", 4).length)}
           style={styles.sessions.replyInput}
         />
-        {agent.status === "running" && actions.cancel !== null && (
-          <ActionButton label="Stop" pendingLabel="Stopping..." onPress={stop} styles={styles} />
-        )}
         {web && <ImagePicker draft={draft} styles={styles} onReading={setReading} />}
         {web && <FilePicker draft={draft} styles={styles} onReading={setReading} />}
         <SessionButton

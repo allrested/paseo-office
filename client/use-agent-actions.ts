@@ -1,7 +1,12 @@
 import { useMemo } from "react";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useFloorHost, useFloorPaseo } from "./use-floor.js";
-import { sessionUploadRpc, type ChatImage, type SentUpload } from "../shared/contracts.js";
+import {
+  agentStopRpc,
+  sessionUploadRpc,
+  type ChatImage,
+  type SentUpload,
+} from "../shared/contracts.js";
 import { extra } from "../shared/host-extras.js";
 import { alwaysAnswer } from "../shared/permission-answer.js";
 import type { AskResponse } from "./ask-form.js";
@@ -53,15 +58,30 @@ export interface AgentActions {
   controls?(agentId: string): Promise<{ controls: unknown; options: unknown } | null>;
   /** Changes one of the session's options; rejects when the provider cannot apply it live. */
   setOption?(agentId: string, key: string, value: string | boolean): Promise<void>;
-  /** Stops the running turn; null where the host's SDK has no cancel(), so no Stop is offered. */
+  /**
+   * Stops the running turn: with the host SDK's cancel(), or through this host's office where
+   * it says it can. Null where neither can, so no Stop is offered.
+   */
   cancel: ((agentId: string) => Promise<void>) | null;
 }
 
-export function useAgentActions(): AgentActions {
+/**
+ * `hostCanStop`: this host's office says it can stop a turn (the snapshot's `canStop`). It stops
+ * nothing on another host's floor.
+ */
+export function useAgentActions(hostCanStop = false): AgentActions {
   const paseo = useFloorPaseo();
   const ownFloor = useFloorHost() === null;
   const keep = useRpc(sessionUploadRpc);
+  const stopTurn = useRpc(agentStopRpc);
   return useMemo((): AgentActions => {
+    const throughOffice =
+      ownFloor && hostCanStop
+        ? async (agentId: string) => {
+            const result = await stopTurn({ agentId });
+            if (!result.ok) throw new Error(result.problem);
+          }
+        : null;
     const upload = ownFloor
       ? async (images: ChatImage[]) => (await keep({ images })).uploads
       : null;
@@ -103,7 +123,9 @@ export function useAgentActions(): AgentActions {
         return { controls: result.agent.controls, options: result.agent.options };
       },
       setOption: (agentId, key, value) => paseo.agents.ref(agentId).setOptions({ [key]: value }),
-      cancel: canCancel ? (agentId) => extra(paseo.agents.ref(agentId), "cancel")!() : null,
+      cancel: canCancel
+        ? (agentId) => extra(paseo.agents.ref(agentId), "cancel")!()
+        : throughOffice,
     };
-  }, [paseo, ownFloor, keep]);
+  }, [paseo, ownFloor, keep, hostCanStop, stopTurn]);
 }

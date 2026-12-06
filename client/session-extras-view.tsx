@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text.js";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
@@ -146,6 +146,8 @@ interface OptionsProps {
   agentId: string;
   actions: AgentActions;
   styles: OfficeStyles;
+  /** What follows the Options button in its row: the session's Stop while a turn runs. */
+  trailing?: ReactNode;
 }
 
 /**
@@ -153,7 +155,7 @@ interface OptionsProps {
  * model, a mode, a switch), read when the button opens them. A change is sent at once and shown
  * as the provider then reports it; one it refuses says why under the options.
  */
-export function SessionOptions({ agentId, actions, styles }: OptionsProps) {
+export function SessionOptions({ agentId, actions, styles, trailing }: OptionsProps) {
   const { controls, setOption } = actions;
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<SessionOption[] | null>(null);
@@ -194,6 +196,7 @@ export function SessionOptions({ agentId, actions, styles }: OptionsProps) {
           onPress={toggle}
           styles={styles}
         />
+        {trailing}
       </View>
       {open && options !== null && options.length === 0 ? (
         <Text style={styles.muted}>{NO_OPTIONS}</Text>

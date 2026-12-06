@@ -434,7 +434,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Add criteria": "Tambah kriteria",
   "Add teammate": "Tambah anggota tim",
   "Add the result": "Tambah hasil",
-  "Add to the running turn": "Tambahkan ke giliran yang berjalan",
+  "Add to this turn": "Tambah ke giliran ini",
   "Agent name": "Nama agen",
   "Allow microphone access in your browser to dictate.":
     "Izinkan akses mikrofon di peramban untuk mendikte.",

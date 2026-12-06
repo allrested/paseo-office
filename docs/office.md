@@ -114,8 +114,14 @@ a row keeps "Open session" beside the answers. A question is not answered on the
 "Answer in the session", and the card's own "Open session" is the way there; a row puts an
 "Open session" button beside it. So does a plan while it is read, and on a host or for a request
 it cannot be read from. An Activity card has "Open session" for either. Stop ends the running
-turn, and is offered only on a host whose SDK has an agent's
-`cancel()` (`shared/host-extras.ts`); stock Paseo 0.16 does not.
+turn. Where the host's SDK has an agent's `cancel()` (`shared/host-extras.ts`) the app calls it.
+Stock Paseo (0.16 to 0.19) has none, and there the office's server runs the host's own
+`paseo agent stop <id>` (`server/agent-stop.ts`): the `paseo` installed beside the daemon, else
+the first on the daemon's PATH, against the daemon's own home. What that command answers when it
+fails is shown under the button. A host with neither offers no Stop, and neither does another
+host's floor: this office's server reaches only its own daemon. In a session Stop sits beside
+Options, over the reply row, so the reply field keeps a phone's width; while a turn runs the
+field reads "Add to this turn".
 
 "Open session" shows the session in the office's column (see below) in every app, and the card
 closes as it does. In walk-in mode, face an agent and press **E** or tap the on-screen prompt to open their workspace. The same action wakes a sleeping character. **Open in workspace** also opens the selected session’s Paseo workbench over the office. In the browser it uses the paired host’s own workspace, including files, diffs, terminals and session tools. **Office controls** offers session replies, permissions and the room board on native clients and when the workspace cannot be embedded. Closing the overlay returns to the same floor and camera.
@@ -1476,8 +1482,8 @@ the same error, do not repeat it unchanged. If the very same call then fails onc
 had when the hint was sent (the fourth failure, or the fifth when the fourth was already there
 when the loop was first read), and the host can stop a turn, the office stops the turn and the
 card's detail ends "The office stopped its turn: the same call failed again after the hint." On
-a host that cannot stop a turn (stock Paseo 0.16) it sends the hint only, and the card stays as
-it was. Nothing is sent where the office has refused a request for the loop's call, or where the
+a host that cannot stop a turn (no `cancel()` in its SDK and no `paseo` command, see Stop) it
+sends the hint only, and the card stays as it was. Nothing is sent where the office has refused a request for the loop's call, or where the
 card was dismissed, and another call or a success ends the loop. The loop is seen by the 5
 second reads, 15 seconds with Keep watching and no office open, so the hint comes 5 to 10 seconds
 after the third failure (up to 30 seconds with Keep watching alone) and the agent may fail again

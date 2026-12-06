@@ -543,6 +543,8 @@ function setup(
     telegramStore?: ReturnType<typeof memoryTelegramStore>;
     /** Where the copy of the host settings is kept; none by default, so no copy is taken. */
     settingsKept?: LifeFile<SettingsKept>;
+    /** The host's `paseo` command and what runs it; none by default, as on a host without one. */
+    stopCli?: NonNullable<Parameters<typeof createOfficePlugin>[1]["stopCli"]>;
   } = {},
 ) {
   const recorded: Recorded = {
@@ -595,6 +597,7 @@ function setup(
     },
     ...(options.runGh === undefined ? {} : { runGh: options.runGh }),
     ...(options.settingsKept === undefined ? {} : { settingsKeptFile: options.settingsKept }),
+    ...(options.stopCli === undefined ? {} : { stopCli: options.stopCli }),
     intakeFile: {
       load: async () => structuredClone(intakeKept.value) as never,
       save: async (seen) => {
@@ -1192,6 +1195,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.duty.acted.request",
     "office.notes.write.request",
     "office.notify.test.request",
+    "office.agent.stop.request",
     "office.incidents.dismiss.request",
     "office.timeline.request",
     "office.forgotten.request",
@@ -3079,4 +3083,81 @@ test("a /task from a listed user in the chat lands in the lobby's backlog, and s
   await office.leave();
   await stop();
   expect(polls).toBe(2);
+});
+
+/** The office's first snapshot, as a client that opens it gets it. */
+async function firstSnapshot(
+  recorded: Recorded,
+  context: unknown,
+): Promise<{ canStop?: boolean } | undefined> {
+  const events: { type: string; state?: { canStop?: boolean } }[] = [];
+  const leaving = new AbortController();
+  const done = recorded.handlers.get("office.state")?.({}, {
+    ...(context as object),
+    signal: leaving.signal,
+    push: async (event: { type: string }) => void events.push(event),
+  } as never);
+  await settle();
+  leaving.abort();
+  await done;
+  return events.find((event) => event.type === "snapshot")?.state;
+}
+
+test("on a host whose SDK cannot cancel, Stop runs the host's paseo agent stop", async () => {
+  const runs: (readonly string[])[] = [];
+  const { recorded, context, stop } = setup(async () => notesSettings("", "Asia/Riyadh"), {
+    stopCli: {
+      cli: { file: "/usr/bin/node", args: ["/opt/paseo/cli/bin/paseo"] },
+      home: "/home/owner/.paseo",
+      run: async (file, args) => {
+        runs.push([file, ...args]);
+        return { code: 0, stdout: "", stderr: "" };
+      },
+    },
+  });
+  await settle();
+  expect((await firstSnapshot(recorded, context))?.canStop).toBe(true);
+  const ask = recorded.handlers.get("office.agent.stop.request");
+  expect(await ask?.({ agentId: "a1" }, context)).toEqual({ ok: true });
+  expect(runs).toEqual([
+    [
+      "/usr/bin/node",
+      "/opt/paseo/cli/bin/paseo",
+      "agent",
+      "stop",
+      "a1",
+      "--home",
+      "/home/owner/.paseo",
+    ],
+  ]);
+  await stop();
+});
+
+test("a Stop the host's command refuses comes back with the command's own words", async () => {
+  const { recorded, context, stop } = setup(async () => notesSettings("", "Asia/Riyadh"), {
+    stopCli: {
+      cli: { file: "/usr/bin/paseo", args: [] },
+      home: "/home/owner/.paseo",
+      run: async () => ({ code: 1, stdout: "", stderr: "Error: Agent not found: a1\n" }),
+    },
+  });
+  await settle();
+  const ask = recorded.handlers.get("office.agent.stop.request");
+  expect(await ask?.({ agentId: "a1" }, context)).toEqual({
+    ok: false,
+    problem: "Error: Agent not found: a1",
+  });
+  await stop();
+});
+
+test("a host with no paseo command and no cancel offers no Stop, and a request says why", async () => {
+  const { recorded, context, stop } = setup(async () => notesSettings("", "Asia/Riyadh"));
+  await settle();
+  expect((await firstSnapshot(recorded, context))?.canStop).toBeUndefined();
+  const ask = recorded.handlers.get("office.agent.stop.request");
+  expect(await ask?.({ agentId: "a1" }, context)).toEqual({
+    ok: false,
+    problem: "This host cannot stop a turn",
+  });
+  await stop();
 });

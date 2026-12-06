@@ -21,7 +21,7 @@ export const SENDING_DENIES = "Sending denies the request above.";
 
 /** The reply box's prompt. */
 export function composerPlaceholder(agent: OfficeAgent): string {
-  return agent.status === "running" ? "Add to the running turn" : `Message ${agentTitle(agent)}`;
+  return agent.status === "running" ? "Add to this turn" : `Message ${agentTitle(agent)}`;
 }
 
 /** What a screen reader says for a row: who spoke, for the two voices; a tool or notice is its line. */
