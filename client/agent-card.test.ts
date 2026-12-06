@@ -4,10 +4,12 @@ import {
   countTurns,
   shownStopError,
   stateLabel,
+  STATUS_LABELS,
   textAfterSend,
   type StopFailure,
   type TurnCount,
 } from "./agent-card.js";
+import { translate } from "./ui-language.js";
 
 function agent(overrides: Partial<OfficeAgent>): OfficeAgent {
   return {
@@ -98,4 +100,18 @@ test("a Stop failure that came back after its turn ended does not show under the
 
 test("no Stop failure shows nothing", () => {
   expect(shownStopError(null, turnsAfter(true))).toEqual(null);
+});
+
+test("every state a row names and every age it shows is in the interface's language", () => {
+  const states = [...Object.values(STATUS_LABELS), "Needs permission"];
+  // What timeText (list-text.ts) gives a resting and a waiting row.
+  const ages = ["now", "16m ago", "2h ago", "3d ago", "Waiting <1m", "Waiting 4m"];
+  for (const language of ["id", "vi", "th"] as const) {
+    for (const text of [...states, ...ages]) {
+      expect(translate(language, text), `${language}: ${text}`).not.toBe(text);
+    }
+  }
+  expect(translate("id", "Running")).toBe("Berjalan");
+  expect(translate("id", "16m ago")).toBe("16 mnt lalu");
+  expect(translate("id", "Waiting 4m")).toBe("Menunggu 4 mnt");
 });

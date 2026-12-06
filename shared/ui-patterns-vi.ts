@@ -29,6 +29,9 @@ const spent = (time: string, cost: string | undefined) => {
   return `mất ${span}${price === undefined ? "" : ` · ${price}`}`;
 };
 
+/** The units of a List row's short time ("4m", "2h", "3d"). */
+const SHORT_UNITS: Readonly<Record<string, string>> = { m: "phút", h: "giờ", d: "ngày" };
+
 export const RULES: readonly Rule[] = [
   [/^Put back (\d+) files?$/, (n) => `Đã khôi phục ${n} tệp`],
   [
@@ -39,6 +42,10 @@ export const RULES: readonly Rule[] = [
   [/^(\d\d:\d\d) · (\d+) files?$/, (time, n) => `${time} · ${n} tệp`],
   [/^(\d+) min ago$/, (n) => `${n} phút trước`],
   [/^(\d+) h ago$/, (n) => `${n} giờ trước`],
+  // A List row's short ages (list-text.ts): "16m ago", "2h ago", "3d ago".
+  [/^(\d+)m ago$/, (n) => `${n} phút trước`],
+  [/^(\d+)h ago$/, (n) => `${n} giờ trước`],
+  [/^(\d+)d ago$/, (n) => `${n} ngày trước`],
   [/^(\d+) min$/, (n) => `${n} phút`],
   [/^(\d+) h$/, (n) => `${n} giờ`],
   [/^(\d+) h (\d+) min$/, (h, m) => `${h} giờ ${m} phút`],
@@ -48,6 +55,9 @@ export const RULES: readonly Rule[] = [
     spent,
   ],
   [/^Idle for (.+)$/, (time) => `Rảnh ${translatePattern(time)}`],
+  // A waiting row's time, before the longer waits below: "Waiting <1m", "Waiting 4m".
+  [/^Waiting <1m$/, () => "Chờ <1 phút"],
+  [/^Waiting (\d+)([mhd])$/, (n, unit) => `Chờ ${n} ${SHORT_UNITS[unit]}`],
   [/^Waiting (\d.*)$/, (time) => `Chờ ${translatePattern(time)}`],
   [/^Waiting on (\d+) sub-agents?$/, (n) => `Đang chờ ${n} subagent`],
   [/^Sub-agent of (.+)$/, (name) => `Subagent của ${name}`],

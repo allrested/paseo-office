@@ -4,6 +4,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- A List row's **state and age are in the interface's language**: Running, Starting, Error and
+  now, and the short ages ("16m ago", "Waiting 4m"), stayed English in Indonesian, Vietnamese
+  and Thai.
 - **The stand-up writer no longer stops on a question nobody answers.** A Claude writer in its
   mode that accepts edits went looking for instruction files in the folders above the notes with
   a shell loop, and waited on that command's permission: at 8:00 no note was written. It is now
