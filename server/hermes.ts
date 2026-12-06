@@ -6,13 +6,13 @@ import type { NotifyResult } from "./notify.js";
 
 /** How long one `hermes send` may take: it starts a Python process, then makes one request. */
 export const HERMES_TIMEOUT_MS = 30_000;
-/** The most messages that wait for the one being sent; the next is dropped. */
+/** The most messages in line, the one being sent among them; the next is dropped. */
 export const HERMES_WAITING_MAX = 20;
 const SAID_MAX = 300;
 
 /**
- * How one run of the host's `hermes` ended. `code` is null when it was stopped for its time and
- * a word such as `ENOENT` when it never ran.
+ * How one run of the host's `hermes` ended. `code` is null when it was stopped for its time, a
+ * word such as `ENOENT` when it never ran, and a signal's name when a signal of another's ended it.
  */
 export interface HermesRun {
   code: number | string | null;
@@ -32,19 +32,31 @@ export function hermesRunner(
   home: string,
   timeoutMs = HERMES_TIMEOUT_MS,
 ): RunHermes {
+  // No empty entry: one is the working directory, which is the home folder for a run.
+  const path = [env.PATH, join(home, ".local", "bin")].filter(Boolean).join(delimiter);
   return (args, input) =>
     new Promise((resolve) => {
-      const path = [env.PATH ?? "", join(home, ".local", "bin")].join(delimiter);
       try {
         const child = execFile(
           "hermes",
           args,
-          // The home directory, so a config in the daemon's working directory is not read.
-          { env: { ...env, PATH: path }, cwd: home, timeout: timeoutMs, maxBuffer: 1_000_000 },
+          {
+            env: { ...env, PATH: path },
+            // The home directory, so a config in the daemon's working directory is not read.
+            cwd: home,
+            timeout: timeoutMs,
+            // Ended for good at its time: a TERM can be ignored, and then the run would not end
+            // and every message after it would wait.
+            killSignal: "SIGKILL",
+            maxBuffer: 1_000_000,
+          },
           (error, _stdout, stderr) => {
             if (error === null) return resolve({ code: 0, stderr });
-            // Stopped for its time, it has a signal and no code.
-            return resolve({ code: error.code ?? null, stderr });
+            // Stopped for its time, it has no code; ended by another's signal, that is its word.
+            return resolve({
+              code: error.code ?? (error.killed ? null : error.signal) ?? null,
+              stderr,
+            });
           },
         );
         // A command that ends before it has read its input closes the pipe. That is its exit to

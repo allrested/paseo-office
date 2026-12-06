@@ -1366,7 +1366,9 @@ empty one removes it). It is kept in `<PASEO_HOME>/office/notify-secret.json`, m
 not a setting: it is in neither the settings document nor its copy, and it is never sent back to
 a client. The field is masked and is emptied once Save has answered, and the line under it says
 only "Saved. Messages are signed." or "None saved. Messages are not signed." (`notify` in the
-office's state). Remove asks first. A message raised while the plugin starts waits until the
+office's state). Remove asks first. Taking the address away does not remove the secret: the
+field stays while one is saved, so it can be removed there, and it signs again once there is an
+address. A message raised while the plugin starts waits until the
 file is read, so none goes out unsigned by accident. The signature says who sent the body; it
 does not hide it, so the address still has to be https.
 
@@ -1385,8 +1387,9 @@ platform and a chat, a channel by its name, or a chat and its thread
 shell is used and the text is never an argument. Hermes sends with its own credentials, without
 a model and without a running gateway; the office keeps none of them. The messages are the
 webhook's, at the same **Notify for** level, and the webhook address may stay empty. One
-`hermes` runs at a time, in the order the messages were raised, each for at most 30 seconds;
-with 20 waiting, the next is dropped and logged.
+`hermes` runs at a time, in the order the messages were raised. Each has 30 seconds, then it is
+ended for good (`SIGKILL`), so one that hangs cannot hold the rest. With 20 in line, the one
+being sent among them, the next is dropped and logged.
 
 `hermes send` attaches the file of every `MEDIA:<path>` it finds in a message. A message carries
 text an agent or a tracker wrote (a command, an incident's title), so the office takes the colon

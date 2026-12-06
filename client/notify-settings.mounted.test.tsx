@@ -172,6 +172,26 @@ test("Remove is there only for a saved secret, asks once, then sends an empty on
   expect(container.textContent).not.toContain("Remove the saved secret?");
 });
 
+test("a saved secret can still be removed once the address is gone, with no test to send", async () => {
+  await mount(VALUES, SIGNED);
+  expect(signedLine()).toBe("Saved. Messages are signed.");
+  expect(button("Send a test message to the webhook")).toBeNull();
+  await act(async () => button("Remove saved signing secret")?.click());
+  await act(async () => button("Confirm remove the saved signing secret")?.click());
+  expect(sent).toEqual([{ name: SECRET_SAVE, input: { secret: "" } }]);
+});
+
+test("saving a new secret answers the removal question: it is not left asking", async () => {
+  await mount(WITH_WEBHOOK, SIGNED);
+  await act(async () => button("Remove saved signing secret")?.click());
+  await type(secretField(), SECRET);
+  await act(async () => button("Save signing secret")?.click());
+  expect(sent).toEqual([{ name: SECRET_SAVE, input: { secret: SECRET } }]);
+  expect(container.textContent).not.toContain("Remove the saved secret?");
+  expect(button("Confirm remove the saved signing secret")).toBeNull();
+  expect(button("Remove saved signing secret")).not.toBeNull();
+});
+
 test("Keep it drops the question without sending anything", async () => {
   await mount(WITH_WEBHOOK, SIGNED);
   await act(async () => button("Remove saved signing secret")?.click());

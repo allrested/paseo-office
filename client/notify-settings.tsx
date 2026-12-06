@@ -62,6 +62,8 @@ function SigningSecret({
     } finally {
       // Gone whether the host took it or not: a failed one is typed again, not kept.
       setSecret("");
+      // A new secret answers "Remove the saved secret?", so the question goes with it.
+      setAsking(false);
     }
   }, [callSave, secret]);
   const ask = useCallback(() => setAsking(true), []);
@@ -227,18 +229,19 @@ export function NotifyFields({ values, notify, change, saveProblem, styles }: Pr
           problem={saveProblem("Webhook address")}
           styles={styles}
         />
+        {/* A saved secret stays in reach with the address gone, so it can still be removed. */}
+        {values?.notifyUrl || notify?.signed ? (
+          <SigningSecret notify={notify} styles={styles} />
+        ) : null}
         {values?.notifyUrl ? (
-          <>
-            <SigningSecret notify={notify} styles={styles} />
-            <ChannelTest
-              // A test made for one address says nothing of the next.
-              key={values.notifyUrl}
-              name="Send a test message to the webhook"
-              taken="The webhook took the test message"
-              send={testWebhook}
-              styles={styles}
-            />
-          </>
+          <ChannelTest
+            // A test made for one address says nothing of the next.
+            key={values.notifyUrl}
+            name="Send a test message to the webhook"
+            taken="The webhook took the test message"
+            send={testWebhook}
+            styles={styles}
+          />
         ) : null}
       </View>
       <View style={styles.headerFields}>

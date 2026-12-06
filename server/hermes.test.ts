@@ -89,6 +89,53 @@ test("a hermes that does not finish in its time is stopped", async () => {
   expect(Date.now() - started).toBeLessThan(5_000);
 });
 
+/** Whether a process is still there. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("a hermes that takes no TERM is still stopped at its time, and holds nothing up", async () => {
+  // Ignoring TERM, it would live until the command it runs ends, and the run with it.
+  const folder = await fakeHermes(`echo $$ > "$here/pid"\ntrap '' TERM\n/bin/sleep 3`);
+  const run = hermesRunner({ PATH: folder }, folder, 150);
+  const started = Date.now();
+  expect(await run(["send", "--to", "telegram", "--file", "-"], "hello")).toEqual({
+    code: null,
+    stderr: "",
+  });
+  expect(Date.now() - started).toBeLessThan(1_500);
+  // And it is not left on the host.
+  const pid = Number(await readFile(join(folder, "pid"), "utf8"));
+  await expect.poll(() => alive(pid), { timeout: 1_000 }).toBe(false);
+});
+
+test("a hermes ended by a signal that was not its time says the signal, not that it was late", async () => {
+  const folder = await fakeHermes("kill -KILL $$");
+  const run = hermesRunner({ PATH: folder }, folder);
+  expect(await run(["send", "--to", "telegram", "--file", "-"], "hello")).toEqual({
+    code: "SIGKILL",
+    stderr: "",
+  });
+});
+
+test("a daemon with no PATH does not look for hermes in the home folder itself", async () => {
+  // An empty PATH entry is the working directory, and a run's is the home folder.
+  const home = await fakeHermes(RECORD);
+  for (const env of [{}, { PATH: "" }]) {
+    const run = hermesRunner(env, home);
+    expect(await run(["send", "--to", "telegram", "--file", "-"], "hello")).toEqual({
+      code: "ENOENT",
+      stderr: "",
+    });
+  }
+  await expect(readFile(join(home, "input"), "utf8")).rejects.toThrow();
+});
+
 test("a path after MEDIA: is never an attachment: the tag loses its colon, whatever its letters", () => {
   // `hermes send` attaches the file of every MEDIA:<path> in a message, matched without regard to
   // case, and Python's matching takes İ and ı for an i too.
