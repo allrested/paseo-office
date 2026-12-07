@@ -2,7 +2,7 @@ import { createLogoReader } from "./server/brand-logo.js";
 import { readSentImage } from "./server/sent-image.js";
 import { hostKeepsUploads, hostVersion, storeSentImages } from "./server/sent-upload.js";
 import { hostBrand } from "./shared/branding.js";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
 import { execCommand } from "@getpaseo/plugin/server";
 import { createTenure, TenureLedgerSchema, type TenureLedger } from "./server/tenure.js";
@@ -97,6 +97,15 @@ import {
 import { createTelegramStore, type TelegramStore } from "./server/telegram-store.js";
 import { promptReport } from "./shared/vault.js";
 import { pinnedNote } from "./shared/alerts.js";
+import {
+  NOTES_KEY,
+  addNote,
+  deleteNote,
+  editNote,
+  markSaid,
+  storedNotes,
+  type SessionNote,
+} from "./shared/session-notes.js";
 import { extra } from "./shared/host-extras.js";
 import { createAgentStop, findPaseoCli, runCli, type AgentStopPorts } from "./server/agent-stop.js";
 import { createWatchers } from "./server/watchers.js";
@@ -221,6 +230,7 @@ import {
   vaultSearchRpc,
   vaultTalkRpc,
   teamRenameRpc,
+  sessionNotesRpc,
   telegramSaveRpc,
   telegramTestRpc,
   trackersSaveRpc,
@@ -416,16 +426,20 @@ export function createOfficePlugin(
     stop: (agentId) => agentStop.stopped(agentId),
     now: () => deps.clock.now(),
     named: () => stepsNamed,
-    pinnedNotes: () => pinnedNotes,
-    remind: (agentId, notes) => {
+    // The host's notes and the agent's own, said once; an agent whose notes cannot be read still
+    // hears the host's.
+    remind: (agentId) => {
       if (!holder.held()) return;
-      holder
-        .require()
-        .agents.ref(agentId)
-        .send(pinnedNote(notes), { activeTurnBehavior: "steer" })
-        .catch((error: unknown) =>
-          log(`[office] pinned notes to ${agentId}: ${errorMessage(error)}`),
-        );
+      const ref = holder.require().agents.ref(agentId);
+      void (async () => {
+        const current = await ref.refresh().catch(() => null);
+        const session = storedNotes(current?.agent.metadata).map((note) => note.text);
+        const host = pinnedNotes.trim();
+        if (host === "" && session.length === 0) return;
+        await ref.send(pinnedNote(host, session), { activeTurnBehavior: "steer" });
+      })().catch((error: unknown) =>
+        log(`[office] pinned notes to ${agentId}: ${errorMessage(error)}`),
+      );
     },
   });
   const hubPorts = liveHubPorts(holder, deps.clock, log, () => stepsNamed, watchers.tail);
@@ -1406,6 +1420,81 @@ export function createOfficePlugin(
       log(`[office] team rename failed: ${errorMessage(error)}`);
       return { ok: false as const, problem: errorMessage(error) };
     }
+  });
+  // One change of a session's notes at a time: each reads the list and writes it whole.
+  let notesTurn: Promise<unknown> = Promise.resolve();
+  const inNotesTurn = <Result>(run: () => Promise<Result>): Promise<Result> => {
+    const next = notesTurn.then(run, run);
+    notesTurn = next.catch(() => undefined);
+    return next;
+  };
+  // Whether the host keeps data on an agent (`entityMetadata`) is asked of it, with a write that
+  // changes nothing; a yes is kept, a no may be a bad moment.
+  let keepsMetadata = false;
+  async function canKeepNotes(ref: {
+    setMetadata?: (patch: Record<string, never>) => Promise<void>;
+  }) {
+    if (keepsMetadata) return true;
+    if (typeof ref.setMetadata !== "function") return false;
+    keepsMetadata = await ref.setMetadata({}).then(
+      () => true,
+      () => false,
+    );
+    return keepsMetadata;
+  }
+  server.handle(sessionNotesRpc, (input, context) => {
+    holder.remember(context.paseo);
+    return inNotesTurn(async () => {
+      try {
+        const ref = context.paseo.agents.ref(input.agentId);
+        const current = await ref.refresh();
+        if (current === null) return { ok: false as const, problem: "The session is gone" };
+        const host = pinnedNotes;
+        if (!(await canKeepNotes(ref))) {
+          if (input.op === "list") return { ok: true as const, notes: [], host, can: false };
+          return { ok: false as const, problem: "This host keeps no notes on a session" };
+        }
+        const notes = storedNotes(current.agent.metadata);
+        const keep = async (next: SessionNote[]) =>
+          ref.setMetadata({
+            [NOTES_KEY]:
+              next.length === 0 ? null : { v: 1, notes: next.map((note) => ({ ...note })) },
+          });
+        const shown = (list: SessionNote[]) => ({
+          ok: true as const,
+          notes: list,
+          host,
+          can: true,
+        });
+        if (input.op === "list") return shown(notes);
+        if (input.op === "say") {
+          const note = notes.find((candidate) => candidate.id === input.id);
+          if (note === undefined) return { ok: false as const, problem: "That note is gone" };
+          // To an agent that rests it starts a turn: the owner presses twice for that.
+          if (current.agent.status !== "running" && !input.confirm) {
+            return { ok: false as const, problem: "Needs a second press" };
+          }
+          await ref.send(note.text, { activeTurnBehavior: "steer" });
+          const said = markSaid(notes, note.id, deps.clock.now());
+          if ("problem" in said) return { ok: false as const, problem: said.problem };
+          // It was said: a time that cannot be kept does not undo that.
+          await keep(said).catch((error: unknown) =>
+            log(`[office] the time of a said note is not kept: ${errorMessage(error)}`),
+          );
+          return shown(said);
+        }
+        let next: SessionNote[] | { problem: string };
+        if (input.op === "add") next = addNote(notes, input.text, randomUUID().slice(0, 8));
+        else if (input.op === "edit") next = editNote(notes, input.id, input.text);
+        else next = deleteNote(notes, input.id);
+        if ("problem" in next) return { ok: false as const, problem: next.problem };
+        await keep(next);
+        return shown(next);
+      } catch (error) {
+        log(`[office] session notes failed: ${errorMessage(error)}`);
+        return { ok: false as const, problem: errorMessage(error) };
+      }
+    });
   });
   server.handle(notesModesRpc, async (_input, context) => {
     holder.remember(context.paseo);

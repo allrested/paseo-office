@@ -276,13 +276,15 @@ function listOf(entries: object[]) {
 /** What the fake daemon lists and reads: the directory's agents, and each agent's timeline. */
 interface FakeDirectory {
   agents: object[];
-  timelines: Map<string, { turnId: string; item: object }[]>;
+  timelines: Map<string, { turnId: string; item: object; seqEnd?: number }[]>;
   /** What plugins keep on the workspace w1; a null value is a removed key. */
   workspaceMetadata?: Record<string, unknown>;
   /** What the office stored on each agent, by its id. */
   agentMetadata?: Record<string, Record<string, unknown>>;
   /** Thrown by a metadata write, as a host without entity metadata does. */
   metadataFailure?: Error;
+  /** Thrown by an agent's metadata write only. */
+  agentMetadataFailure?: Error;
   /** The workspaces the daemon lists; none by default. */
   workspaces?: object[];
   /** Each answer given to a pending request, as the office sent it. */
@@ -383,6 +385,7 @@ function fakeContext(
               id: agentId,
               status: statuses.get(agentId) ?? "idle",
               archivedAt: null,
+              metadata: directory.agentMetadata?.[agentId],
               pendingPermissions:
                 (
                   directory.agents.find((listed) => (listed as { id?: string }).id === agentId) as
@@ -399,6 +402,7 @@ function fakeContext(
             directory.answers = [...(directory.answers ?? []), { agentId, answer }];
           },
           setMetadata: async (patch: Record<string, unknown>) => {
+            if (directory.agentMetadataFailure) throw directory.agentMetadataFailure;
             directory.agentMetadata = {
               ...directory.agentMetadata,
               [agentId]: { ...directory.agentMetadata?.[agentId], ...patch },
@@ -1239,6 +1243,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.vault.report.request",
     "office.plan.usage.request",
     "office.team.rename.request",
+    "office.session.notes",
     "office.notes.modes.request",
     "office.settings.kept.restore.request",
     "office.settings.kept.dismiss.request",
@@ -3695,5 +3700,166 @@ test("a host with no paseo command and no cancel offers no Stop, and a request s
     ok: false,
     problem: "This host cannot stop a turn",
   });
+  await stop();
+});
+
+const NOTES_ON: SettingsState =
+  ON.status === "ready"
+    ? { ...ON, revision: "notes", values: { ...ON.values, pinnedNotes: "Never push to main." } }
+    : ON;
+
+const sessionNotes = (made: ReturnType<typeof setup>, input: object) =>
+  made.recorded.handlers.get("office.session.notes")?.(input, made.context);
+
+test("a session's notes are added, edited and deleted on the agent, and listed with the host's", async () => {
+  const made = setup(async () => NOTES_ON);
+  const { directory, stop } = made;
+  directory.agents.push(listedAgent("a1", "Mjd"));
+  await settle();
+  expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toEqual({
+    ok: true,
+    notes: [],
+    host: "Never push to main.",
+    can: true,
+  });
+  const added = (await sessionNotes(made, { op: "add", agentId: "a1", text: " Run tests " })) as {
+    notes: { id: string; text: string }[];
+  };
+  expect(added.notes).toEqual([{ id: expect.any(String), text: "Run tests" }]);
+  const id = added.notes[0]!.id;
+  expect(directory.agentMetadata?.a1?.["office.notes"]).toEqual({
+    v: 1,
+    notes: [{ id, text: "Run tests" }],
+  });
+  expect(await sessionNotes(made, { op: "edit", agentId: "a1", id, text: "Run lint" })).toEqual({
+    ok: true,
+    notes: [{ id, text: "Run lint" }],
+    host: "Never push to main.",
+    can: true,
+  });
+  expect(await sessionNotes(made, { op: "add", agentId: "a1", text: "  " })).toEqual({
+    ok: false,
+    problem: "Write the note first",
+  });
+  expect(await sessionNotes(made, { op: "delete", agentId: "a1", id: "nope" })).toEqual({
+    ok: false,
+    problem: "That note is gone",
+  });
+  await sessionNotes(made, { op: "delete", agentId: "a1", id });
+  // The last note gone takes the key with it.
+  expect(directory.agentMetadata?.a1?.["office.notes"]).toBeNull();
+  expect(await sessionNotes(made, { op: "list", agentId: "a2" })).toMatchObject({ ok: true });
+  await stop();
+});
+
+test("say steers a running agent and marks the note said", async () => {
+  const made = setup(async () => NOTES_ON, { start: Date.parse("2026-11-11T09:00:00.000Z") });
+  const { directory, statuses, sent, stop } = made;
+  directory.agents.push(listedAgent("a1", "Mjd"));
+  directory.agentMetadata = {
+    a1: { "office.notes": { v: 1, notes: [{ id: "n1", text: "Run tests" }] } },
+  };
+  statuses.set("a1", "running");
+  await settle();
+  const said = await sessionNotes(made, { op: "say", agentId: "a1", id: "n1", confirm: false });
+  const at = Date.parse("2026-11-11T09:00:00.000Z");
+  expect(said).toEqual({
+    ok: true,
+    notes: [{ id: "n1", text: "Run tests", said: at }],
+    host: "Never push to main.",
+    can: true,
+  });
+  expect(sent).toEqual([
+    { agentId: "a1", text: "Run tests", options: { activeTurnBehavior: "steer" } },
+  ]);
+  expect(directory.agentMetadata?.a1?.["office.notes"]).toEqual({
+    v: 1,
+    notes: [{ id: "n1", text: "Run tests", said: at }],
+  });
+  await stop();
+});
+
+test("say to a resting agent is refused without confirm and sent with it", async () => {
+  const made = setup(async () => NOTES_ON);
+  const { directory, sent, stop } = made;
+  directory.agents.push(listedAgent("a1", "Mjd"));
+  directory.agentMetadata = {
+    a1: { "office.notes": { v: 1, notes: [{ id: "n1", text: "Run tests" }] } },
+  };
+  await settle();
+  expect(await sessionNotes(made, { op: "say", agentId: "a1", id: "n1", confirm: false })).toEqual({
+    ok: false,
+    problem: "Needs a second press",
+  });
+  expect(sent).toEqual([]);
+  expect(
+    await sessionNotes(made, { op: "say", agentId: "a1", id: "n1", confirm: true }),
+  ).toMatchObject({
+    ok: true,
+  });
+  expect(sent.map((item) => item.text)).toEqual(["Run tests"]);
+  expect(await sessionNotes(made, { op: "say", agentId: "a1", id: "zz", confirm: true })).toEqual({
+    ok: false,
+    problem: "That note is gone",
+  });
+  await stop();
+});
+
+test("a host that keeps no data on agents lists the host's notes only, and refuses a change", async () => {
+  const made = setup(async () => NOTES_ON);
+  const { directory, stop } = made;
+  directory.agents.push(listedAgent("a1", "Mjd"));
+  directory.agentMetadataFailure = new Error("needs entityMetadata");
+  await settle();
+  expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toEqual({
+    ok: true,
+    notes: [],
+    host: "Never push to main.",
+    can: false,
+  });
+  expect(await sessionNotes(made, { op: "add", agentId: "a1", text: "x" })).toEqual({
+    ok: false,
+    problem: "This host keeps no notes on a session",
+  });
+  await stop();
+});
+
+/** Agent a1, running, whose compaction is read after a first, empty read of its timeline. */
+async function a1Compacts(state: SettingsState, notes: unknown) {
+  const made = setup(async () => state);
+  const { recorded, context, clock, directory } = made;
+  directory.agents.push({ ...listedAgent("a1", "Mjd"), status: "running" });
+  if (notes !== undefined) directory.agentMetadata = { a1: { "office.notes": notes } };
+  await settle();
+  const office = openOffice(recorded, context);
+  await settle();
+  directory.timelines.set("a1", [
+    { turnId: "t1", seqEnd: 1, item: { type: "compaction", status: "completed" } },
+  ]);
+  clock.advance(5_000);
+  await settle();
+  return { ...made, office };
+}
+
+test("a compaction during a turn says the host's notes and the session's, once", async () => {
+  const { sent, office, clock, stop } = await a1Compacts(NOTES_ON, {
+    v: 1,
+    notes: [{ id: "n1", text: "Run tests" }],
+  });
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ agentId: "a1", options: { activeTurnBehavior: "steer" } });
+  expect(sent[0]?.text).toContain("Never push to main.");
+  expect(sent[0]?.text).toContain("- Run tests");
+  clock.advance(5_000);
+  await settle();
+  expect(sent).toHaveLength(1);
+  await office.leave();
+  await stop();
+});
+
+test("a compaction says nothing when the host and the session have no notes", async () => {
+  const { sent, office, stop } = await a1Compacts(ON, undefined);
+  expect(sent).toEqual([]);
+  await office.leave();
   await stop();
 });

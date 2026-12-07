@@ -9,6 +9,7 @@ import { AlertSchema } from "./alerts.js";
 import { ForgottenSchema } from "./forgotten.js";
 import { PromptReportSchema, VaultHitSchema, VaultTalkSchema } from "./vault.js";
 import { z } from "zod";
+import type { SessionNote } from "./session-notes.js";
 // In their own file, so code that needs only a name does not load the schemas.
 import { ACTIVITY_KINDS, TEST_RESULTS } from "./names.js";
 
@@ -1053,6 +1054,40 @@ export const teamRenameRpc = defineRpc({
   input: z.object({ workspaceId: z.string().min(1), name: z.string().max(200) }),
   output: z.union([
     z.object({ ok: z.literal(true), name: z.string() }),
+    z.object({ ok: z.literal(false), problem: z.string() }),
+  ]),
+});
+
+const SessionNoteSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  said: z.number().optional(),
+}) satisfies z.ZodType<SessionNote>;
+
+const sessionNoteAgent = { agentId: z.string().min(1) };
+
+/**
+ * A session's own notes, kept on the agent (`office.notes`): read, added, edited, deleted, or said
+ * into its turn. `say` steers a running turn; to an agent that rests it is a prompt, and takes a
+ * second press (`confirm`). `host` is the host's own pinned notes, shown read-only; `can` is false
+ * on a host that keeps no data on agents, where only `host` is offered.
+ */
+export const sessionNotesRpc = defineRpc({
+  name: "office.session.notes",
+  input: z.discriminatedUnion("op", [
+    z.object({ op: z.literal("list"), ...sessionNoteAgent }),
+    z.object({ op: z.literal("add"), ...sessionNoteAgent, text: z.string() }),
+    z.object({ op: z.literal("edit"), ...sessionNoteAgent, id: z.string(), text: z.string() }),
+    z.object({ op: z.literal("delete"), ...sessionNoteAgent, id: z.string() }),
+    z.object({ op: z.literal("say"), ...sessionNoteAgent, id: z.string(), confirm: z.boolean() }),
+  ]),
+  output: z.union([
+    z.object({
+      ok: z.literal(true),
+      notes: z.array(SessionNoteSchema),
+      host: z.string(),
+      can: z.boolean(),
+    }),
     z.object({ ok: z.literal(false), problem: z.string() }),
   ]),
 });
