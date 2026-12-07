@@ -116,6 +116,7 @@ const ON: SettingsState = {
     uiCards: false,
     keepWatching: false,
     loopGuard: false,
+    warnBeforeClash: false,
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -164,6 +165,7 @@ const OFF: SettingsState = {
     uiCards: false,
     keepWatching: false,
     loopGuard: false,
+    warnBeforeClash: false,
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -282,6 +284,8 @@ interface FakeDirectory {
   metadataFailure?: Error;
   /** The workspaces the daemon lists; none by default. */
   workspaces?: object[];
+  /** Each answer given to a pending request, as the office sent it. */
+  answers?: { agentId: string; answer: unknown }[];
 }
 
 /** An idle agent as the daemon's agent list gives it. */
@@ -389,6 +393,9 @@ function fakeContext(
           }),
           send: async (text: string, options?: unknown) => {
             sent.push({ agentId, text, options });
+          },
+          respondToPermission: async (answer: unknown) => {
+            directory.answers = [...(directory.answers ?? []), { agentId, answer }];
           },
           setMetadata: async (patch: Record<string, unknown>) => {
             directory.agentMetadata = {
@@ -791,6 +798,7 @@ function notesSettings(
       uiCards: false,
       keepWatching: false,
       loopGuard: false,
+      warnBeforeClash: false,
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,
@@ -836,7 +844,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 20 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 21 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1495,6 +1503,7 @@ const NOTES: SettingsState = {
     uiCards: false,
     keepWatching: false,
     loopGuard: false,
+    warnBeforeClash: false,
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -1641,6 +1650,7 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       uiCards: false,
       keepWatching: false,
       loopGuard: false,
+      warnBeforeClash: false,
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,
@@ -2143,6 +2153,7 @@ const JIRA_ON: SettingsState = {
     uiCards: false,
     keepWatching: false,
     loopGuard: false,
+    warnBeforeClash: false,
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -2739,6 +2750,100 @@ test("a request that waits is no danger: the default level posts nothing of it",
   clock.advance(WAITING_TELL_MS);
   await settle();
   expect(fetchFn).not.toHaveBeenCalled();
+  await stop();
+});
+
+const WARN_ON: SettingsState = {
+  ...ON,
+  values: { ...ON.values, warnBeforeClash: true },
+} as SettingsState;
+const EDIT_REQUEST = {
+  id: "r2",
+  provider: "claude",
+  kind: "tool",
+  name: "Edit",
+  detail: { type: "edit", filePath: "/workspace/src/app.ts" },
+};
+
+/** Agent a1 has changed the file, as the office's reads of its timeline see it. */
+async function a1ChangedTheFile(
+  state: SettingsState,
+): Promise<ReturnType<typeof setup> & { office: ReturnType<typeof openOffice> }> {
+  const made = setup(async () => state);
+  const { recorded, context, clock, directory } = made;
+  directory.agents.push(
+    { ...listedAgent("a1", "Mjd"), status: "running" },
+    {
+      ...askingAgent("a2", "Sara", made.clock.now()),
+      pendingPermissions: [{ id: "r2", kind: "tool", name: "Edit" }],
+    },
+  );
+  await settle();
+  const office = openOffice(recorded, context);
+  await settle();
+  directory.timelines.set("a1", [
+    {
+      turnId: "t1",
+      item: {
+        type: "tool_call",
+        callId: "c1",
+        name: "Edit",
+        status: "completed",
+        detail: { type: "edit", filePath: "/workspace/src/app.ts" },
+      },
+    },
+  ]);
+  clock.advance(5_000);
+  await settle();
+  return { ...made, office };
+}
+
+const askEdit = (made: ReturnType<typeof setup>, agentId: string) =>
+  made.recorded.hooks.get("agent.permission.before")?.(
+    { agent: hookAgent(agentId), request: EDIT_REQUEST },
+    made.context,
+  );
+
+test("a request to edit a file another agent changed is refused once, and never reaches the wait", async () => {
+  const made = await a1ChangedTheFile(WARN_ON);
+  const { clock, directory, office, stop } = made;
+  await askEdit(made, "a2");
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toEqual([
+    {
+      agentId: "a2",
+      answer: {
+        requestId: "r2",
+        response: {
+          behavior: "deny",
+          message: expect.stringMatching(/\(Mjd\).*Asking again goes through\.$/),
+        },
+      },
+    },
+  ]);
+  // The refused request was never timed as a wait for the owner.
+  await settle();
+  expect(directory.agentMetadata).toBeUndefined();
+
+  // Asked again, it goes to the owner as any other.
+  await askEdit(made, "a2");
+  await settle();
+  expect(directory.answers).toHaveLength(1);
+  expect(directory.agentMetadata).toEqual({ a2: { "office.asked": { r2: clock.now() } } });
+  await office.leave();
+  await stop();
+});
+
+test("with Warn before a clash off, the same request is left to the owner", async () => {
+  const made = await a1ChangedTheFile(ON);
+  const { clock, directory, office, stop } = made;
+  await askEdit(made, "a2");
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toBeUndefined();
+  expect(directory.agentMetadata).toEqual({ a2: { "office.asked": { r2: clock.now() } } });
+  await office.leave();
   await stop();
 });
 

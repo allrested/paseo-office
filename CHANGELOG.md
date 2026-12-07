@@ -10,6 +10,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   agent, as it already was for an error. The board line still says what they are doing, a person at
   rest is never marked, and the 2D floor and the Sessions row are as they were.
 
+- **Warn before a clash**, a host setting, off by default: with it on, a permission request to
+  edit a file another agent changed in the last 20 minutes, or to run a command naming a port
+  another session holds, is refused once with a line naming the other agent, and the same request
+  asked again goes through to you. Where the provider asks nothing, the warning stays the card
+  after the fact.
+
 ## 0.6.3 (2026-12-08)
 
 - **The overview says where the office's messages go.** It names the **Hermes target**: empty by

@@ -399,6 +399,13 @@ export function createOfficePlugin(
       tell(alertNotice(alert, agent, officeName));
     },
     guarding: () => loopGuard,
+    // Only what the Host readings tie to an agent: a Mac without `perAgent` lists none.
+    portHolder: (port) => {
+      const owner = machine.latest()?.agents.find((agent) => agent.ports.includes(port));
+      return owner === undefined
+        ? null
+        : { agentId: owner.agentId, name: owner.title ?? "another session" };
+    },
     steer: (agentId, text) => {
       if (!holder.held()) return;
       holder
@@ -959,6 +966,8 @@ export function createOfficePlugin(
   let keepWatching = false;
   // Whether a request for a call that just failed three times running is refused; off until the settings say.
   let loopGuard = false;
+  // Whether a request to edit a file or use a port another agent has is refused once; off until the settings say.
+  let warnFirst = false;
   // Whether a turn's work tree is snapshotted so its edits can be undone; off until the settings say.
   let undoOn = false;
   const undo = createUndo({ exec: execCommand, enabled: () => undoOn, log });
@@ -982,6 +991,7 @@ export function createOfficePlugin(
     keepWatching = false;
     handOverOn = false;
     loopGuard = false;
+    warnFirst = false;
     undoOn = false;
     cacheClock = "off";
     coldWatch.settingsChanged();
@@ -1029,6 +1039,7 @@ export function createOfficePlugin(
     planHidden = new Set(state.values.planHidden);
     handOverOn = state.values.handOverWhenOut;
     loopGuard = state.values.loopGuard;
+    warnFirst = state.values.warnBeforeClash;
     undoOn = state.values.undoTurn;
     cacheClock = state.values.cacheClock;
     coldWatch.settingsChanged();
@@ -1601,7 +1612,9 @@ export function createOfficePlugin(
     server.addHook("agent.permission.before", async ({ agent, request }, context) => {
       try {
         holder.remember(context.paseo);
-        const reason = loopGuard ? watchers.repeats(agent.id, request) : null;
+        const reason =
+          (loopGuard ? watchers.repeats(agent.id, request) : null) ??
+          (warnFirst ? watchers.warns(agent.id, request) : null);
         if (reason === null) {
           // The request goes to its user: the wait is timed from here.
           hub.permissionAsked(agent.id, request.id, deps.clock.now());
@@ -1617,7 +1630,7 @@ export function createOfficePlugin(
               response: { behavior: "deny", message: reason },
             })
             .catch((error: unknown) =>
-              log(`[office] loop guard for ${agent.id}: ${errorMessage(error)}`),
+              log(`[office] refusing a request of ${agent.id}: ${errorMessage(error)}`),
             );
         }, 0);
       } catch (error) {

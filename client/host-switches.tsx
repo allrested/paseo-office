@@ -59,6 +59,7 @@ type HostSetting =
   | "At once"
   | "Per day"
   | "Stop repeated failing calls"
+  | "Warn before a clash"
   | "Undo last turn"
   | "Pinned notes"
   | "Cache clock"
@@ -747,6 +748,43 @@ const CACHE_CLOCK_NAMES: Readonly<Record<CacheClock, string>> = {
   "1h": "1 hour",
 };
 
+/** The switch for a refusal before a clash, with its hint and the reason a save was refused. */
+function WarnBeforeClash({
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents">) {
+  const toggle = useCallback(
+    (next: boolean) => void change("Warn before a clash", { warnBeforeClash: next }),
+    [change],
+  );
+  const problem = saveProblem("Warn before a clash");
+  return (
+    <>
+      {stored && (
+        <LabeledSwitch
+          label="Warn before a clash"
+          value={stored.warnBeforeClash}
+          onChange={toggle}
+          styles={styles}
+        />
+      )}
+      <Text style={styles.fieldHint}>
+        Off by default. On, when an agent asks permission to edit a file another agent changed in
+        the last 20 minutes, or to run a command naming a port another session holds, the office
+        refuses the request once and tells the agent who has it. Asking again goes through to you.
+        Where the agent asks nothing, the warning stays a card after the fact.
+      </Text>
+      {problem && (
+        <Text accessibilityRole="alert" style={styles.actionError}>
+          {problem}
+        </Text>
+      )}
+    </>
+  );
+}
+
 /** The floor's own: what bubbles may name, and the owner's notes on the whiteboard. */
 function FloorSettings({
   values: stored,
@@ -874,6 +912,7 @@ function FloorSettings({
           {guardProblem}
         </Text>
       )}
+      <WarnBeforeClash values={stored} change={change} saveProblem={saveProblem} styles={styles} />
       {stored && (
         <LabeledSwitch
           label="Undo last turn"

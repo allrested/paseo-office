@@ -24,6 +24,8 @@ export interface MachineWatch {
   attach(subscriber: MachineSubscriber): Promise<void>;
   /** On: reads with no subscriber too, every minute, so the history has no gap. Off: only for subscribers. */
   keep(on: boolean): void;
+  /** The last reading, or null before the first, after the last listener left unkept, and on a host that cannot be read. */
+  latest(): Machine | null;
   /** Reads now, ahead of the timer: something was just cleaned up. */
   refresh(): void;
   stop(): void;
@@ -122,6 +124,9 @@ export function createMachineWatch(ports: MachineWatchPorts): MachineWatch {
           { once: true },
         );
       });
+    },
+    latest() {
+      return latest?.type === "reading" ? latest.machine : null;
     },
     keep(on) {
       if (kept === on) return;

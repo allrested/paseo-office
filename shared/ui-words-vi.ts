@@ -306,6 +306,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Pause: "Tạm dừng",
   Resume: "Tiếp tục",
   "Stop repeated failing calls": "Dừng các lệnh gọi lỗi lặp lại",
+  "Warn before a clash": "Cảnh báo trước khi xung đột",
   Options: "Tuỳ chọn",
   "Hide options": "Ẩn tuỳ chọn",
   "Agent color": "Màu agent",
@@ -378,6 +379,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Mặc định tắt. Khi bật, văn phòng lưu prompt và câu trả lời của mỗi hội thoại trong một tệp trên host này, chỉ chủ sở hữu đọc được, để có thể tìm trong Lịch sử sau khi agent đã biến mất.",
   "Off by default. On, when an agent asks permission for the very command or file edit that just failed three times running, the office refuses it and tells the agent why. Where the agent asks nothing, the office sends it a hint, and stops its turn if the same call fails again, on a host that can stop a turn. It sees a loop within 5 seconds, or 15 with Keep watching and no office open.":
     "Mặc định tắt. Khi bật, nếu agent xin quyền cho đúng lệnh hoặc chỉnh sửa tệp vừa lỗi ba lần liên tiếp, văn phòng sẽ từ chối và báo lý do cho agent. Khi agent không xin quyền, văn phòng gửi một gợi ý và dừng lượt của nó nếu cùng lệnh gọi đó lỗi lần nữa, trên host có thể dừng lượt. Vòng lặp được phát hiện trong 5 giây, hoặc 15 giây khi bật Tiếp tục theo dõi và không mở văn phòng nào.",
+  "Off by default. On, when an agent asks permission to edit a file another agent changed in the last 20 minutes, or to run a command naming a port another session holds, the office refuses the request once and tells the agent who has it. Asking again goes through to you. Where the agent asks nothing, the warning stays a card after the fact.":
+    "Mặc định tắt. Khi bật, nếu agent xin quyền chỉnh sửa tệp mà agent khác đã thay đổi trong 20 phút qua, hoặc chạy lệnh có nêu cổng mà phiên khác đang giữ, văn phòng sẽ từ chối yêu cầu đó một lần và cho agent biết ai đang giữ. Hỏi lại thì yêu cầu được chuyển đến bạn. Khi agent không xin quyền, cảnh báo vẫn chỉ là một thẻ sau sự việc.",
   "Off by default. Turn it on when the Generative UI plugin is installed: where a reply holds one of its ui or app blocks, the chat of a session here shows a card with the title of the block, not its source. The live card is drawn in the workspace chat.":
     "Mặc định tắt. Bật khi đã cài plugin Generative UI: khi câu trả lời có khối ui hoặc app, chat của phiên ở đây hiện một thẻ với tiêu đề của khối, không hiện mã nguồn. Thẻ trực tiếp được vẽ trong chat của không gian làm việc.",
   "Off by default. When a worker goes home for the night or after evening drinks, an open 3D floor can archive its idle session on this host. Sessions awaiting approval or a working subagent stay active. Archived sessions leave the active list and keep their history.":

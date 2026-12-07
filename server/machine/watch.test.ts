@@ -251,3 +251,21 @@ test("a host that cannot be read is not read again in the background either", as
   expect(clock.pending()).toBe(0);
   expect(reads()).toBe(0);
 });
+
+test("latest is the reading at hand: none before the first, none on a host that cannot be read", async () => {
+  const { watch, subscriber } = setup();
+  expect(watch.latest()).toBeNull();
+  const office = subscriber();
+  await settle();
+  expect(watch.latest()?.memory?.usedBytes).toBe(1);
+  office.leave();
+  await settle();
+  // Unkept, nothing is read and the reading is dropped when the last office leaves.
+  expect(watch.latest()).toBeNull();
+
+  const unreadable = setup(async () => null);
+  const other = unreadable.subscriber();
+  await settle();
+  expect(unreadable.watch.latest()).toBeNull();
+  other.leave();
+});

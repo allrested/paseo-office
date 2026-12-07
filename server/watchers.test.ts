@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
-import { ALERT_TTL_MS, createWatchers, type WatchedEntry } from "./watchers.js";
+import { ALERT_TTL_MS, CLASH_WINDOW_MS, createWatchers, type WatchedEntry } from "./watchers.js";
 
 function agent(id: string, patch: Partial<OfficeAgent> = {}): OfficeAgent {
   return {
@@ -35,7 +35,14 @@ const shell = (id: string, status: string, error: unknown = null) =>
 const edit = (id: string, filePath: string) => call(id, "completed", { type: "edit", filePath });
 
 function setup(
-  options: { named?: boolean; notes?: string; guard?: boolean; stops?: boolean } = {},
+  options: {
+    named?: boolean;
+    notes?: string;
+    guard?: boolean;
+    stops?: boolean;
+    /** Who holds each port, as the Host readings say. */
+    holders?: Record<number, { agentId: string; name: string }>;
+  } = {},
 ) {
   let now = 0;
   const reminded: string[] = [];
@@ -52,6 +59,7 @@ function setup(
       return Promise.resolve(true);
     },
     named: () => options.named ?? true,
+    portHolder: (port) => options.holders?.[port] ?? null,
     pinnedNotes: () => options.notes ?? "",
     remind: (agentId, notes) => reminded.push(`${agentId}: ${notes}`),
     raised: (alert, name) => raised.push(`${alert.id} ${name}: ${alert.detail}`),
@@ -390,4 +398,97 @@ test("a clash is noticed within 20 minutes: 19 is one and says so", () => {
   expect(watchers.alerts()).toMatchObject([
     { kind: "clash", detail: expect.stringContaining("within 20 minutes") },
   ]);
+});
+
+const ASK_EDIT = { name: "Edit", detail: { type: "edit", filePath: "/repo/src/app.ts" } };
+const askRun = (command: string) => ({ name: "Bash", detail: { type: "shell", command } });
+
+test("a request to edit a file another agent changed is warned, once", () => {
+  const { watchers, later } = setup();
+  watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
+  later(60_000);
+  const warning = watchers.warns("b", ASK_EDIT);
+  expect(warning).toContain("Agent a");
+  expect(warning).toMatch(/Asking again goes through\.$/);
+  expect(warning).not.toContain("app.ts");
+});
+
+test("the same request asked again is left to the owner, and another agent's ask is warned afresh", () => {
+  const { watchers, later } = setup();
+  watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
+  expect(watchers.warns("b", ASK_EDIT)).not.toBeNull();
+  expect(watchers.warns("b", ASK_EDIT)).toBeNull();
+  // A third agent asking for the same edit has not been warned.
+  watchers.view({ agents: [agent("a"), agent("b"), agent("c")], workspaces: workspace("success") });
+  expect(watchers.warns("c", ASK_EDIT)).not.toBeNull();
+  // The warning is remembered for the clash window only.
+  later(CLASH_WINDOW_MS);
+  expect(watchers.warns("b", ASK_EDIT)).toBeNull();
+});
+
+test("a warning is forgotten when the agent rests", () => {
+  const { watchers } = setup();
+  watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
+  expect(watchers.warns("b", ASK_EDIT)).not.toBeNull();
+  watchers.view({
+    agents: [agent("a"), agent("b", { status: "idle" })],
+    workspaces: workspace("success"),
+  });
+  expect(watchers.warns("b", ASK_EDIT)).not.toBeNull();
+});
+
+test("a request to edit a file is not warned when no other agent changed it recently", () => {
+  const { watchers, later } = setup();
+  watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
+  // Its own file.
+  expect(watchers.warns("a", ASK_EDIT)).toBeNull();
+  // Another file.
+  expect(
+    watchers.warns("b", { name: "Edit", detail: { type: "edit", filePath: "/repo/other.ts" } }),
+  ).toBeNull();
+  // A 21-minute-old edit.
+  later(21 * 60_000);
+  expect(watchers.warns("b", ASK_EDIT)).toBeNull();
+});
+
+test("a command naming a port another session holds is warned, and never names the command", () => {
+  const holders = {
+    3000: { agentId: "a", name: "Agent a" },
+    5173: { agentId: "b", name: "Agent b" },
+  };
+  const { watchers } = setup({ holders });
+  for (const [asker, command] of [
+    ["b", "npm run dev -- --port 3000"],
+    ["b", "vite -p 3000"],
+    ["b", "PORT=3000 node server.js"],
+    ["b", "curl http://localhost:3000/health"],
+    ["b", "serve :3000"],
+  ] as const) {
+    const warning = watchers.warns(asker, askRun(command));
+    expect(warning, command).toContain("Agent a");
+    expect(warning, command).toContain("3000");
+    expect(warning, command).toMatch(/Asking again goes through\.$/);
+    expect(warning, command).not.toContain("npm");
+  }
+});
+
+test("a command is not warned for a port its own session holds, a free port, or none", () => {
+  const { watchers } = setup({ holders: { 5173: { agentId: "b", name: "Agent b" } } });
+  expect(watchers.warns("b", askRun("vite --port 5173"))).toBeNull();
+  expect(watchers.warns("b", askRun("vite --port 4000"))).toBeNull();
+  expect(watchers.warns("b", askRun("npm test"))).toBeNull();
+});
+
+test("a request naming neither a file nor a port, or no detail, is left alone", () => {
+  const { watchers } = setup({ holders: { 3000: { agentId: "a", name: "Agent a" } } });
+  expect(
+    watchers.warns("b", { name: "Read", detail: { type: "read", filePath: "/x" } }),
+  ).toBeNull();
+  expect(watchers.warns("b", { name: "Mystery" })).toBeNull();
+});
+
+test("a request to edit is not warned when a shell touched the file, only an edit or a write counts", () => {
+  const { watchers } = setup();
+  watchers.tail("a", [shell("c1", "completed")]);
+  expect(watchers.warns("b", ASK_EDIT)).toBeNull();
 });
