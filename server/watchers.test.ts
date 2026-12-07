@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
-import { ALERT_TTL_MS, CLASH_WINDOW_MS, createWatchers, type WatchedEntry } from "./watchers.js";
+import { ALERT_TTL_MS, createWatchers, type WatchedEntry } from "./watchers.js";
 
 function agent(id: string, patch: Partial<OfficeAgent> = {}): OfficeAgent {
   return {
@@ -41,7 +41,7 @@ function setup(
     guard?: boolean;
     stops?: boolean;
     /** Who holds each port, as the Host readings say. */
-    holders?: Record<number, { agentId: string; name: string }>;
+    holders?: Record<number, { agentId: string; name: string }[]>;
   } = {},
 ) {
   let now = 0;
@@ -59,7 +59,7 @@ function setup(
       return Promise.resolve(true);
     },
     named: () => options.named ?? true,
-    portHolder: (port) => options.holders?.[port] ?? null,
+    portHolders: (port) => options.holders?.[port] ?? [],
     pinnedNotes: () => options.notes ?? "",
     remind: (agentId, notes) => reminded.push(`${agentId}: ${notes}`),
     raised: (alert, name) => raised.push(`${alert.id} ${name}: ${alert.detail}`),
@@ -414,16 +414,27 @@ test("a request to edit a file another agent changed is warned, once", () => {
 });
 
 test("the same request asked again is left to the owner, and another agent's ask is warned afresh", () => {
-  const { watchers, later } = setup();
+  const { watchers } = setup();
   watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
   expect(watchers.warns("b", ASK_EDIT)).not.toBeNull();
   expect(watchers.warns("b", ASK_EDIT)).toBeNull();
   // A third agent asking for the same edit has not been warned.
   watchers.view({ agents: [agent("a"), agent("b"), agent("c")], workspaces: workspace("success") });
   expect(watchers.warns("c", ASK_EDIT)).not.toBeNull();
-  // The warning is remembered for the clash window only.
-  later(CLASH_WINDOW_MS);
+});
+
+test("a warning is remembered for 20 minutes from the warning, and then asks afresh", () => {
+  const { watchers, later } = setup();
+  watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
+  expect(watchers.warns("b", ASK_EDIT)).not.toBeNull();
+  // 19 minutes on, a edits again: the file is fresh, and b's request is still remembered.
+  later(19 * 60_000);
+  watchers.tail("a", [edit("e2", "/repo/src/app.ts")]);
   expect(watchers.warns("b", ASK_EDIT)).toBeNull();
+  // Past 20 minutes from the warning, with another fresh edit: the memory is gone.
+  later(2 * 60_000);
+  watchers.tail("a", [edit("e3", "/repo/src/app.ts")]);
+  expect(watchers.warns("b", ASK_EDIT)).not.toBeNull();
 });
 
 test("a warning is forgotten when the agent rests", () => {
@@ -451,20 +462,24 @@ test("a request to edit a file is not warned when no other agent changed it rece
   expect(watchers.warns("b", ASK_EDIT)).toBeNull();
 });
 
+const HOLDERS = { 3000: [{ agentId: "a", name: "Agent a" }] };
+
 test("a command naming a port another session holds is warned, and never names the command", () => {
-  const holders = {
-    3000: { agentId: "a", name: "Agent a" },
-    5173: { agentId: "b", name: "Agent b" },
-  };
-  const { watchers } = setup({ holders });
-  for (const [asker, command] of [
-    ["b", "npm run dev -- --port 3000"],
-    ["b", "vite -p 3000"],
-    ["b", "PORT=3000 node server.js"],
-    ["b", "curl http://localhost:3000/health"],
-    ["b", "serve :3000"],
-  ] as const) {
-    const warning = watchers.warns(asker, askRun(command));
+  const { watchers } = setup({ holders: HOLDERS });
+  for (const command of [
+    "npm run dev -- --port 3000",
+    "npm run dev -- --port=3000",
+    "vite -p 3000",
+    "docker run -p 3000:80 nginx",
+    "PORT=3000 node server.js",
+    "curl http://localhost:3000/health",
+    "curl 127.0.0.1:3000",
+    "curl 0.0.0.0:3000",
+    "curl [::1]:3000",
+    "serve :3000",
+    "cd app && mkdir -p out; vite --port 3000",
+  ]) {
+    const warning = watchers.warns("b", askRun(command));
     expect(warning, command).toContain("Agent a");
     expect(warning, command).toContain("3000");
     expect(warning, command).toMatch(/Asking again goes through\.$/);
@@ -472,15 +487,51 @@ test("a command naming a port another session holds is warned, and never names t
   }
 });
 
+test("a number that is not a port of this host is not one", () => {
+  const { watchers } = setup({ holders: { ...HOLDERS, 30: [{ agentId: "a", name: "Agent a" }] } });
+  for (const command of [
+    "curl host.example.com:3000",
+    "tsc file.ts:3000",
+    "git show HEAD:3000",
+    "mkdir -p 3000",
+    "date -d 12:30",
+    "curl localhost:99999",
+    "curl localhost:123456",
+  ]) {
+    expect(watchers.warns("b", askRun(command)), command).toBeNull();
+  }
+});
+
 test("a command is not warned for a port its own session holds, a free port, or none", () => {
-  const { watchers } = setup({ holders: { 5173: { agentId: "b", name: "Agent b" } } });
+  const { watchers } = setup({
+    holders: {
+      5173: [{ agentId: "b", name: "Agent b" }],
+      // Both list it: the asker's own session counts, whoever else does.
+      4000: [
+        { agentId: "a", name: "Agent a" },
+        { agentId: "b", name: "Agent b" },
+      ],
+    },
+  });
   expect(watchers.warns("b", askRun("vite --port 5173"))).toBeNull();
   expect(watchers.warns("b", askRun("vite --port 4000"))).toBeNull();
+  expect(watchers.warns("b", askRun("vite --port 4001"))).toBeNull();
   expect(watchers.warns("b", askRun("npm test"))).toBeNull();
 });
 
+test("a holder or an editor whose name is not known is just another session", () => {
+  const { watchers } = setup({ holders: { 3000: [{ agentId: "z", name: " " }] } });
+  const port = watchers.warns("b", askRun("vite --port 3000"));
+  expect(port).toContain("another session's server. Do not stop it");
+  // The editor has left the directory since: its edit is still in the window.
+  watchers.tail("a", [edit("e1", "/repo/src/app.ts")]);
+  watchers.view({ agents: [agent("b")], workspaces: workspace("success") });
+  const file = watchers.warns("b", ASK_EDIT);
+  expect(file).toContain("another session changed this file");
+});
+
 test("a request naming neither a file nor a port, or no detail, is left alone", () => {
-  const { watchers } = setup({ holders: { 3000: { agentId: "a", name: "Agent a" } } });
+  const { watchers } = setup({ holders: { 3000: [{ agentId: "a", name: "Agent a" }] } });
   expect(
     watchers.warns("b", { name: "Read", detail: { type: "read", filePath: "/x" } }),
   ).toBeNull();

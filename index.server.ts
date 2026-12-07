@@ -154,6 +154,7 @@ import { hostDetailsRpc, type HostSample } from "./shared/host-details.js";
 import { recordSample } from "./server/machine/details.js";
 import { MAC_CLEANUP_REFUSAL } from "./server/machine/macos.js";
 import { createMachineReader, readDetails } from "./server/machine/machine.js";
+import { machineTitle } from "./shared/machine-text.js";
 import { createMachineWatch } from "./server/machine/watch.js";
 import { nodeNotesFs, readMonthNotes } from "./server/notes-files.js";
 import {
@@ -400,12 +401,10 @@ export function createOfficePlugin(
     },
     guarding: () => loopGuard,
     // Only what the Host readings tie to an agent: a Mac without `perAgent` lists none.
-    portHolder: (port) => {
-      const owner = machine.latest()?.agents.find((agent) => agent.ports.includes(port));
-      return owner === undefined
-        ? null
-        : { agentId: owner.agentId, name: owner.title ?? "another session" };
-    },
+    portHolders: (port) =>
+      (machine.latest()?.agents ?? [])
+        .filter((agent) => agent.ports.includes(port))
+        .map((agent) => ({ agentId: agent.agentId, name: machineTitle(agent) })),
     steer: (agentId, text) => {
       if (!holder.held()) return;
       holder

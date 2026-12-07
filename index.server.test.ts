@@ -19,6 +19,7 @@ import { createOfficePlugin } from "./index.server.js";
 import { EMPTY_BOARDS, type BoardStore } from "./server/board-store.js";
 import { emptyChat, type ChatData, type ChatStore } from "./server/chat-store.js";
 import { createFakeClock, settle } from "./server/fake-clock.js";
+import { fakeHost } from "./server/machine/fake-proc.js";
 import type { LocalSchedules, OfficeCadence } from "./server/local-schedules.js";
 import {
   NO_SAVED_TRACKERS,
@@ -559,6 +560,8 @@ function setup(
     telegramStore?: ReturnType<typeof memoryTelegramStore>;
     /** Where the copy of the host settings is kept; none by default, so no copy is taken. */
     settingsKept?: LifeFile<SettingsKept>;
+    /** The host's /proc and cgroup, as `fakeHost` makes them; none by default. */
+    machineRoots?: { procRoot: string; cgroupRoot: string };
     /** The host's `paseo` command and what runs it; none by default, as on a host without one. */
     stopCli?: NonNullable<Parameters<typeof createOfficePlugin>[1]["stopCli"]>;
   } = {},
@@ -635,8 +638,8 @@ function setup(
     world: { read: async () => "the scene", readStreet: async () => "{}" },
     words: { read: async (language) => "words of " + language },
     machine: {
-      procRoot: "/nonexistent-proc",
-      cgroupRoot: "/nonexistent-cgroup",
+      procRoot: options.machineRoots?.procRoot ?? "/nonexistent-proc",
+      cgroupRoot: options.machineRoots?.cgroupRoot ?? "/nonexistent-cgroup",
       platform: "linux",
       selfPid: 1,
       stop: (pid) => void stopped.push(pid),
@@ -2768,6 +2771,7 @@ const EDIT_REQUEST = {
 /** Agent a1 has changed the file, as the office's reads of its timeline see it. */
 async function a1ChangedTheFile(
   state: SettingsState,
+  tool: { name: string; type: string } = { name: "Edit", type: "edit" },
 ): Promise<ReturnType<typeof setup> & { office: ReturnType<typeof openOffice> }> {
   const made = setup(async () => state);
   const { recorded, context, clock, directory } = made;
@@ -2787,9 +2791,9 @@ async function a1ChangedTheFile(
       item: {
         type: "tool_call",
         callId: "c1",
-        name: "Edit",
+        name: tool.name,
         status: "completed",
-        detail: { type: "edit", filePath: "/workspace/src/app.ts" },
+        detail: { type: tool.type, filePath: "/workspace/src/app.ts" },
       },
     },
   ]);
@@ -2832,6 +2836,98 @@ test("a request to edit a file another agent changed is refused once, and never 
   expect(directory.answers).toHaveLength(1);
   expect(directory.agentMetadata).toEqual({ a2: { "office.asked": { r2: clock.now() } } });
   await office.leave();
+  await stop();
+});
+
+test("a write of a file another agent changed is refused too", async () => {
+  const made = await a1ChangedTheFile(WARN_ON, { name: "Write", type: "write" });
+  const { clock, directory, office, stop } = made;
+  await made.recorded.hooks.get("agent.permission.before")?.(
+    {
+      agent: hookAgent("a2"),
+      request: {
+        ...EDIT_REQUEST,
+        name: "Write",
+        detail: { type: "write", filePath: "/workspace/src/app.ts" },
+      },
+    },
+    made.context,
+  );
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toHaveLength(1);
+  await office.leave();
+  await stop();
+});
+
+test("a command naming a port another session holds is refused once, by the Host reading", async () => {
+  const roots = await fakeHost({
+    processes: [{ pid: 10, agentId: "a1", rssKb: 500, sockets: [501] }],
+    listening: [{ port: 3000, inode: 501 }],
+    cgroup: { max: "16000", current: 6000 },
+    cpu: [100, 0, 100, 800, 0, 0, 0, 0],
+  });
+  const made = setup(async () => WARN_ON, { machineRoots: roots });
+  const { recorded, context, clock, directory, stop } = made;
+  directory.agents.push(
+    { ...listedAgent("a1", "Mjd"), status: "running" },
+    {
+      ...askingAgent("a2", "Sara", clock.now()),
+      pendingPermissions: [{ id: "r3", kind: "tool", name: "Bash" }],
+    },
+  );
+  await settle();
+  // A reading is taken for whoever listens to the machine.
+  const events: unknown[] = [];
+  const leaving = new AbortController();
+  const done = recorded.handlers.get("office.machine")?.({}, {
+    ...context,
+    signal: leaving.signal,
+    push: async (event: unknown) => void events.push(event),
+  } as never);
+  // The reading asks the file system, which takes longer than a round of promises.
+  for (let round = 0; round < 500 && events.length === 0; round += 1) await settle();
+  expect(events).toHaveLength(1);
+  const ask = (agentId: string) =>
+    recorded.hooks.get("agent.permission.before")?.(
+      {
+        agent: hookAgent(agentId),
+        request: {
+          id: "r3",
+          provider: "claude",
+          kind: "tool",
+          name: "Bash",
+          detail: { type: "shell", command: "npm run dev -- --port 3000" },
+        },
+      },
+      context,
+    );
+  // The holder's own request is never warned.
+  await ask("a1");
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toBeUndefined();
+  await ask("a2");
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toEqual([
+    {
+      agentId: "a2",
+      answer: {
+        requestId: "r3",
+        response: {
+          behavior: "deny",
+          message: expect.stringMatching(/port 3000 is held by another session's server \(Mjd\)/),
+        },
+      },
+    },
+  ]);
+  await ask("a2");
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toHaveLength(1);
+  leaving.abort();
+  await done;
   await stop();
 });
 

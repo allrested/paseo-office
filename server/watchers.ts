@@ -31,8 +31,8 @@ export interface WatcherPorts {
   raised?(alert: Alert, agent: string | null): void;
   /** Whether the office acts on a loop by itself: the host's Stop repeated failing calls is on. */
   guarding(): boolean;
-  /** Who holds a port by the Host readings: null for a free one, or where no reading says. */
-  portHolder(port: number): { agentId: string; name: string } | null;
+  /** Who holds a port by the Host readings: none for a free one, or where no reading says. */
+  portHolders(port: number): { agentId: string; name: string }[];
   /** Sends a line into the agent's running turn. */
   steer(agentId: string, text: string): void;
   /** Stops the agent's running turn; false where the host cannot. */
@@ -118,10 +118,28 @@ function askOf(tool: string, detail: unknown): string | null {
   return typeof filePath === "string" && filePath !== "" ? `${tool}\n${filePath}` : null;
 }
 
-/** The ports a command names: `--port N`, `-p N`, `PORT=N`, `localhost:N` and any `:N`. */
+const LOCAL_PORT = /(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):(\d{1,5})\b/g;
+const WORD_PORT = /(?:^|\s):(\d{1,5})\b/g;
+const FLAG_PORT = /--port(?:=|\s+)(\d{1,5})\b/g;
+const ENV_PORT = /\bPORT=(\d{1,5})\b/g;
+const PUBLISH_PORT = /(?:^|\s)-p\s+(\d{1,5})\b/g;
+
+/**
+ * The ports a command names: `--port N`, `PORT=N`, `-p N` (the host side of `-p N:M`; not of
+ * `mkdir -p`), and `:N` after a local address or at the start of a word. `host.com:N` and
+ * `file.ts:N` are not ports on this host.
+ */
 function portsOf(command: string): number[] {
-  const found = command.matchAll(/(?:--port[=\s]+|-p\s+|\bPORT=|:)(\d{1,5})\b/g);
-  return [...found].map((match) => Number(match[1])).filter((port) => port >= 1 && port <= 65535);
+  const found: string[] = [];
+  const shapes = [LOCAL_PORT, WORD_PORT, FLAG_PORT, ENV_PORT];
+  for (const segment of command.split(/[;&|]+/)) {
+    const words = segment.trim();
+    const shapesHere = words.startsWith("mkdir ") ? shapes : [...shapes, PUBLISH_PORT];
+    for (const shape of shapesHere) {
+      for (const match of words.matchAll(shape)) found.push(match[1] ?? "");
+    }
+  }
+  return found.map(Number).filter((port) => port >= 1 && port <= 65535);
 }
 
 function callOf(item: WatchedEntry["item"]): Call | null {
@@ -369,26 +387,34 @@ export function createWatchers(ports: WatcherPorts): Watchers {
   }
 
   /** The other agent that changed the file within the clash window, and the asker's own do not count. */
-  function editorOf(agentId: string, file: string): string | null {
+  function editorOf(agentId: string, file: string): string | null | undefined {
     const now = ports.now();
     const other = (edits.get(file) ?? []).find(
       (edit) => edit.agentId !== agentId && now - edit.at < CLASH_WINDOW_MS,
     );
-    return other === undefined ? null : nameOf(other.agentId);
+    // Undefined: no one; null: someone whose name is not known.
+    return other === undefined ? undefined : (names.get(other.agentId) ?? null);
   }
+
+  /** A name as a warning gives it: cut to a limit, and none where it is blank. */
+  const shown = (name: string) => cut(name, 60) || null;
 
   function warningOf(agentId: string, detail: unknown): string | null {
     const filePath = field(detail, "filePath");
     const isEdit = ["edit", "write"].includes(String(field(detail, "type")));
     if (isEdit && typeof filePath === "string") {
       const other = editorOf(agentId, filePath);
-      if (other !== null) return warnNote(other, "file");
+      if (other !== undefined) return warnNote(other === null ? null : shown(other), "file");
     }
     const command = field(detail, "command");
     if (typeof command !== "string") return null;
     for (const port of portsOf(command)) {
-      const held = ports.portHolder(port);
-      if (held !== null && held.agentId !== agentId) return warnNote(held.name, "port", port);
+      const held = ports.portHolders(port);
+      // The asker's own session holding it too is no one else's.
+      const [other] = held;
+      if (other !== undefined && !held.some((holder) => holder.agentId === agentId)) {
+        return warnNote(shown(other.name), "port", port);
+      }
     }
     return null;
   }
@@ -398,6 +424,7 @@ export function createWatchers(ports: WatcherPorts): Watchers {
       if (view === null) {
         watched.clear();
         edits.clear();
+        warned.clear();
         return;
       }
       seeAgents(view.agents);

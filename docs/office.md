@@ -1640,7 +1640,7 @@ extended detail, if the office stopped the turn.
 **Warn before a clash** (Settings, host-wide, off by default) uses the same hook for the clash
 and port cards. When an agent asks permission to edit or write a file another agent changed in
 the last 20 minutes, or to run a command that names a port another session holds (`--port N`,
-`-p N`, `PORT=N`, `localhost:N` or `:N`, against the Host readings), the office refuses that
+`-p N` but not `mkdir -p`, `PORT=N`, and `:N` after `localhost`, `127.0.0.1`, `0.0.0.0` or `[::1]` or at the start of a word, against the Host readings; a port of another host, as in `host.com:3000`, is not one), the office refuses that
 request once, with a line that names the other agent and ends "Asking again goes through." The
 same request asked again by the same agent goes to you as any other, and the warning is
 forgotten after 20 minutes, with the agent, and when it rests. The line never names the file or
