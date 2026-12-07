@@ -3,6 +3,7 @@ import type { OfficeAgent } from "../shared/contracts.js";
 import { agentTitle } from "../shared/model.js";
 import { LOBBY } from "../shared/names.js";
 import {
+  resumeCommand,
   VAULT_HITS_MAX,
   VAULT_MESSAGES_MAX,
   VAULT_TALKS_MAX,
@@ -68,7 +69,14 @@ export interface VaultPorts {
  */
 export function talkSent(talk: VaultTalk, agentOpen: boolean, stepsNamed: boolean): VaultTalk {
   const { resume, ...rest } = talk;
-  return { ...rest, ...(stepsNamed && resume !== undefined ? { resume } : {}), agentOpen };
+  // Said only when a command would exist, so the page never blames Streamer mode for no command.
+  const held = !stepsNamed && resume !== undefined && resumeCommand(resume) !== null;
+  return {
+    ...rest,
+    ...(stepsNamed && resume !== undefined ? { resume } : {}),
+    ...(held ? { resumeHeld: true } : {}),
+    agentOpen,
+  };
 }
 
 export interface Vault {

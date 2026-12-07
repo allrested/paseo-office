@@ -283,8 +283,29 @@ test("a talk sends its resume only with streamer mode off, and always says wheth
   const talk = { agentId: "a", name: "A", team: "t", messages: [], resume: SESSION };
   expect(talkSent(talk, true, true)).toEqual({ ...talk, agentOpen: true });
   const hidden = talkSent(talk, false, false);
-  expect(hidden).toEqual({ agentId: "a", name: "A", team: "t", messages: [], agentOpen: false });
+  expect(hidden).toEqual({
+    agentId: "a",
+    name: "A",
+    team: "t",
+    messages: [],
+    resumeHeld: true,
+    agentOpen: false,
+  });
   expect(hidden).not.toHaveProperty("resume");
   const bare = { agentId: "a", name: "A", team: "t", messages: [] };
   expect(talkSent(bare, true, true)).toEqual({ ...bare, agentOpen: true });
+});
+
+test("a talk says its command is held only when Streamer mode keeps back one that would exist", () => {
+  const talk = { agentId: "a", name: "A", team: "t", messages: [], resume: SESSION };
+  expect(talkSent(talk, true, false)).toMatchObject({ resumeHeld: true });
+  expect(talkSent(talk, true, true)).not.toHaveProperty("resumeHeld");
+  const codex = { ...talk, resume: { ...SESSION, provider: "codex" } };
+  expect(talkSent(codex, true, false)).not.toHaveProperty("resumeHeld");
+  const odd = { ...talk, resume: { ...SESSION, sessionId: "a;b" } };
+  expect(talkSent(odd, true, false)).not.toHaveProperty("resumeHeld");
+  const relative = { ...talk, resume: { ...SESSION, cwd: "work" } };
+  expect(talkSent(relative, true, false)).not.toHaveProperty("resumeHeld");
+  const none = { agentId: "a", name: "A", team: "t", messages: [] };
+  expect(talkSent(none, true, false)).not.toHaveProperty("resumeHeld");
 });

@@ -3,11 +3,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./text.js";
 import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { TextInput } from "./text.js";
-import { useRpc, useSettings } from "@getpaseo/plugin/client";
+import { useRpc } from "@getpaseo/plugin/client";
 import { vaultReportRpc, vaultSearchRpc, vaultTalkRpc } from "../shared/contracts.js";
-import { officeHostSettings } from "../shared/settings.js";
 import {
-  RESUME_PROVIDERS,
   RULE_TEXT,
   resumeCommand,
   type PromptReport,
@@ -92,26 +90,21 @@ const NEEDS_STREAMER_OFF =
 
 interface TalkProps {
   talk: VaultTalk;
-  providers: readonly string[];
   onBack(): void;
   onOpenAgent(agentId: string): void;
   styles: OfficeStyles;
 }
 
 /** Open agent and Copy resume command, for a conversation that has an agent or a kept session. */
-function TalkActions({ talk, providers, onOpenAgent, styles }: Omit<TalkProps, "onBack">) {
-  const settings = useSettings(officeHostSettings);
+function TalkActions({ talk, onOpenAgent, styles }: Omit<TalkProps, "onBack">) {
   const toast = useToast();
-  // Only a stored Streamer mode can be told apart from "not read yet": nothing is said before that.
-  const streamer = settings.status === "ready" && settings.values.streamerMode;
-  const command = talk.resume ? resumeCommand(talk.resume, providers) : null;
+  const command = talk.resume ? resumeCommand(talk.resume) : null;
   const open = useCallback(() => onOpenAgent(talk.agentId), [onOpenAgent, talk.agentId]);
   const copy = useCallback(async () => {
     if (command === null) return;
     await copyText(command);
     toast.show("Resume command copied");
   }, [command, toast]);
-  const needsStreamerOff = talk.agentOpen === true && talk.resume === undefined && streamer;
   return (
     <View style={layout.list}>
       <View style={layout.search}>
@@ -132,12 +125,12 @@ function TalkActions({ talk, providers, onOpenAgent, styles }: Omit<TalkProps, "
           />
         )}
       </View>
-      {needsStreamerOff && <Text style={styles.host.note}>{NEEDS_STREAMER_OFF}</Text>}
+      {talk.resumeHeld === true && <Text style={styles.host.note}>{NEEDS_STREAMER_OFF}</Text>}
     </View>
   );
 }
 
-function Talk({ talk, providers, onBack, onOpenAgent, styles }: TalkProps) {
+function Talk({ talk, onBack, onOpenAgent, styles }: TalkProps) {
   return (
     <View style={styles.host.body}>
       <View style={layout.head}>
@@ -146,7 +139,7 @@ function Talk({ talk, providers, onBack, onOpenAgent, styles }: TalkProps) {
         </Text>
         <ActionButton label="Back" pendingLabel="Back" onPress={onBack} styles={styles} />
       </View>
-      <TalkActions talk={talk} providers={providers} onOpenAgent={onOpenAgent} styles={styles} />
+      <TalkActions talk={talk} onOpenAgent={onOpenAgent} styles={styles} />
       <View style={layout.list}>
         {talk.messages.map((message) => (
           <Message key={`${message.at}:${message.role}`} message={message} styles={styles} />
@@ -237,11 +230,9 @@ function useVaultSearch() {
 }
 
 function Search({
-  providers,
   onOpenAgent,
   styles,
 }: {
-  providers: readonly string[];
   onOpenAgent(agentId: string): void;
   styles: OfficeStyles;
 }) {
@@ -249,15 +240,7 @@ function Search({
   const submitNow = useCallback(() => void submit(), [submit]);
   const field = useMemo(() => [styles.fieldInput, layout.field], [styles]);
   if (talk !== null) {
-    return (
-      <Talk
-        talk={talk}
-        providers={providers}
-        onBack={back}
-        onOpenAgent={onOpenAgent}
-        styles={styles}
-      />
-    );
+    return <Talk talk={talk} onBack={back} onOpenAgent={onOpenAgent} styles={styles} />;
   }
   return (
     <View style={styles.host.body}>
@@ -345,18 +328,10 @@ export interface VaultCardProps {
   onClose(): void;
   /** Opens the agent's own page; the card is already closed when it is called. */
   onOpenAgent(agentId: string): void;
-  /** The providers whose resume command is offered; the verified list unless a test passes one. */
-  resumeProviders?: readonly string[];
 }
 
 /** The history vault: a search of what was said, and the week's prompts against the prompt helper's rules. */
-export function VaultCard({
-  open,
-  styles,
-  onClose,
-  onOpenAgent,
-  resumeProviders = RESUME_PROVIDERS,
-}: VaultCardProps) {
+export function VaultCard({ open, styles, onClose, onOpenAgent }: VaultCardProps) {
   const [tab, setTab] = useState<Tab>("search");
   const change = useCallback(
     (next: boolean) => {
@@ -399,7 +374,7 @@ export function VaultCard({
               />
             </View>
             {tab === "search" ? (
-              <Search providers={resumeProviders} onOpenAgent={openAgent} styles={styles} />
+              <Search onOpenAgent={openAgent} styles={styles} />
             ) : (
               <ReportTab styles={styles} />
             )}
