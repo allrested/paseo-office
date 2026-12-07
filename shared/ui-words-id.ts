@@ -179,6 +179,11 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Open session": "Buka sesi",
   "Open the writer": "Buka penulis",
   "Open workspace": "Buka workspace",
+  "Open agent": "Buka agent",
+  "Copy resume command": "Salin perintah lanjutkan",
+  "Resume command copied": "Perintah lanjutkan disalin",
+  "Streamer mode is on, so the resume command is not sent to the office. Turn Streamer mode off in the office's settings to copy it.":
+    "Mode streamer aktif, jadi perintah lanjutkan tidak dikirim ke kantor. Matikan Mode streamer di pengaturan kantor untuk menyalinnya.",
   "Opening...": "Membuka...",
   "Outdoor scene": "Pemandangan luar",
   "Paseo workspace": "Workspace Paseo",

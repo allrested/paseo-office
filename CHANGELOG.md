@@ -4,6 +4,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **A conversation in the History vault can be picked up again.** Its page has **Open agent**
+  while the agent exists, archived too, and **Copy resume command** (`paseo import <session id>
+--provider <provider> --cwd <folder>`) for the providers whose import was checked, with Streamer
+  mode off. The vault now keeps each conversation's provider, session id and folder, so a build
+  older than this one cannot read the conversations saved by it.
+
 - **A session has notes of its own.** Its panel gets a **Notes** tab: the host's pinned notes,
   read-only, and the session's own (500 characters, 12), each with **Say now**, **Edit** and
   **Delete**, and a field to add one. **Say now** to a resting agent starts a turn, so it takes a

@@ -1804,6 +1804,17 @@ the first time the office starts.
 newest 40 messages that hold every word typed, each with the words around the match. A hit opens
 its conversation, which stays readable after the agent is archived.
 
+A conversation's page has **Open agent** while the agent exists, archived too, and **Copy resume
+command**, which copies Paseo's own `paseo import <session id> --provider <provider> --cwd
+<folder>`; the folder is single-quoted for a shell, and a session id with anything outside letters,
+digits and `._:-` gets no command. The vault keeps each conversation's provider, session id (and
+the provider's own handle when it reports one) and folder, so a conversation kept by an older
+build has Open agent only, as has one whose provider reports no session. The copy is offered for
+the providers whose import was run for real and recorded in `docs/verified.md`: none yet. The
+command reaches the card only with Streamer mode off, because it names a folder; with it on the
+page says so. The office builds no `claude --resume` line. A build older than this one cannot read
+the conversations this one saves.
+
 **Prompt report**, the card's other tab, puts the last seven days' prompts in the vault against the
 prompt helper's rules (`shared/upstream/prompt-coach.js`): how many had nothing to improve, and for
 each rule how many prompts it spoke to, with up to three of them. It is worked out on the host by

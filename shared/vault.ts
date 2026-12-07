@@ -54,6 +54,30 @@ export const VaultTalkSchema = z.object({
 });
 export type VaultTalk = z.output<typeof VaultTalkSchema>;
 
+/**
+ * The providers whose `paseo import` takes the session id as the vault keeps it. Empty until a real
+ * import has been run for each provider of this host (docs/verified.md): a provider is added here
+ * after that, and not before.
+ */
+export const RESUME_PROVIDERS: readonly string[] = [];
+
+const RESUME_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const RESUME_PROVIDER = /^[a-z0-9_-]+$/;
+
+/**
+ * Paseo's own line to pick a conversation up again. It is pasted into a shell, so the folder is
+ * single-quoted (`'` written `'\''`) and an id or provider with a shell character gets no line.
+ */
+export function resumeCommand(
+  resume: VaultSession,
+  providers: readonly string[] = RESUME_PROVIDERS,
+): string | null {
+  const { provider, sessionId, cwd } = resume;
+  if (!providers.includes(provider)) return null;
+  if (!RESUME_ID.test(sessionId) || !RESUME_PROVIDER.test(provider)) return null;
+  return `paseo import ${sessionId} --provider ${provider} --cwd '${cwd.replaceAll("'", "'\\''")}'`;
+}
+
 /** The words of a search: lower case, none empty. Every one of them has to be in a message. */
 export function searchWords(query: string): string[] {
   return query
