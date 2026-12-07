@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## 0.6.3 (2026-12-07)
+## 0.6.3 (2026-12-08)
 
 - **The overview says where the office's messages go.** It names the **Hermes target**: empty by
   default and, once set, the host's own `hermes send` delivers each message to that platform or
