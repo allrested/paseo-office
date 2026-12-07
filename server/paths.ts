@@ -50,6 +50,11 @@ export function heldRosterFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "roster-held.json");
 }
 
+/** Session notes held back from agents a write would disturb, until they work. */
+export function heldNotesFile(env: NodeJS.ProcessEnv, home: string): string {
+  return join(officeDir(env, home), "session-notes-held.json");
+}
+
 /** The webhook's signing secret, saved from the settings. It is a secret: owner-only. */
 export function notifySecretFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "notify-secret.json");

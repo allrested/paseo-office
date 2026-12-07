@@ -55,6 +55,12 @@ export function checksNote(failing: string): string {
 /** What the office sends into a turn that is stuck in a loop, with Stop repeated failing calls on. */
 export const LOOP_NOTE =
   "Office notice: the same call has failed 3 times running with the same error. Do not repeat it unchanged: find out why it fails and try another way, or say what is in the way.";
-export function pinnedNote(notes: string): string {
-  return `Office notice: this conversation was just compacted. The owner's pinned notes still apply:\n${notes}`;
+/** What is said again to an agent after a compaction: the host's notes and the session's own. */
+export function pinnedNote(host: string, session: readonly string[]): string {
+  const own =
+    session.length === 0
+      ? ""
+      : `\nNotes of this session:\n${session.map((text) => `- ${text}`).join("\n")}`;
+  const owner = host === "" ? "" : `\n${host}`;
+  return `Office notice: this conversation was just compacted. The owner's pinned notes still apply:${owner}${own}`;
 }

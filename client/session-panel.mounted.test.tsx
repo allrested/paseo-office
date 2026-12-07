@@ -20,13 +20,24 @@ const metadataMock = vi.hoisted(() => {
   const setMetadata = vi.fn(async () => undefined);
   return { setMetadata, ref: vi.fn(() => ({ setMetadata })) };
 });
+// The Notes tab asks the office over an RPC; its own test mounts it fully.
+const notesRpc = vi.hoisted(() => ({
+  call: async (_input: unknown): Promise<unknown> => undefined,
+}));
 vi.mock("@getpaseo/plugin/client", () => ({
   usePaseo: () => ({ agents: { ref: metadataMock.ref } }),
+  useRpc: () => (input: unknown) => notesRpc.call(input),
 }));
 
 // The renderer of ui blocks is still loading here: client/genui-card.mounted.test.tsx draws the live card.
 vi.mock("./genui-kit.js", () => ({ useGenuiKit: () => ({ status: "loading" }) }));
 
+/** The panel's scroller: the props it was last drawn with, and the scrolls asked of it. */
+const scrolled = vi.hoisted(() => ({
+  props: {} as Pick<ScrollViewProps, "onContentSizeChange" | "onLayout" | "onScroll">,
+  toEnd: vi.fn(),
+  to: vi.fn(),
+}));
 let conversation: Conversation;
 let asked: string[];
 /** The keys of the rows drawn: `rowLabel` runs once each time a row draws. */
@@ -62,7 +73,8 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput, View } = await import("react-native");
   const ScrollView = forwardRef<unknown, ScrollViewProps & { children?: ReactNode }>(
     (props, ref) => {
-      useImperativeHandle(ref, () => ({ scrollToEnd: () => undefined }));
+      scrolled.props = props;
+      useImperativeHandle(ref, () => ({ scrollToEnd: scrolled.toEnd, scrollTo: scrolled.to }));
       return createElement(View, null, props.children);
     },
   );
@@ -1089,4 +1101,43 @@ test("a Stop that fails says why under the reply field, and Stop is there to pre
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
   expect(maybe("Stop")).not.toBeNull();
+});
+
+test("the Notes tab shows the session's notes beside Chat, Steps and Subagents", async () => {
+  const note = vi.fn(async () => ({ ok: true, notes: [], host: "Be brief.", can: true }));
+  notesRpc.call = note;
+  await draw();
+  await press("Session notes");
+  expect(note).toHaveBeenCalledWith({ op: "list", agentId: "a1" });
+  expect(container.textContent).toContain("Be brief.");
+  await press("Session chat");
+  expect(container.textContent).not.toContain("Be brief.");
+});
+
+test("the Notes tab opens at the top and does not follow the end as its content changes", async () => {
+  notesRpc.call = async () => ({ ok: true, notes: [], host: "", can: true });
+  await draw();
+  expect(scrolled.props.onContentSizeChange).toBeDefined();
+  scrolled.toEnd.mockClear();
+  await press("Session notes");
+  expect(scrolled.to).toHaveBeenLastCalledWith({ y: 0, animated: false });
+  expect(scrolled.props.onContentSizeChange).toBeUndefined();
+  expect(scrolled.props.onLayout).toBeUndefined();
+  expect(scrolled.toEnd).not.toHaveBeenCalled();
+  await press("Session steps");
+  expect(scrolled.props.onContentSizeChange).toBeDefined();
+});
+
+test("returning from a tall Notes tab to Chat goes to the end and follows it again", async () => {
+  notesRpc.call = async () => ({ ok: true, notes: [], host: "", can: true });
+  await draw();
+  await press("Session notes");
+  // Notes scrolled away from their end must not be taken for the chat having been left.
+  expect(scrolled.props.onScroll).toBeUndefined();
+  scrolled.toEnd.mockClear();
+  await press("Session chat");
+  expect(scrolled.toEnd).toHaveBeenCalled();
+  scrolled.toEnd.mockClear();
+  scrolled.props.onContentSizeChange?.(0, 0);
+  expect(scrolled.toEnd).toHaveBeenCalledTimes(1);
 });

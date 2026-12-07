@@ -37,7 +37,6 @@ const edit = (id: string, filePath: string) => call(id, "completed", { type: "ed
 function setup(
   options: {
     named?: boolean;
-    notes?: string;
     guard?: boolean;
     stops?: boolean;
     /** Who holds each port, as the Host readings say. */
@@ -60,8 +59,7 @@ function setup(
     },
     named: () => options.named ?? true,
     portHolders: (port) => options.holders?.[port] ?? [],
-    pinnedNotes: () => options.notes ?? "",
-    remind: (agentId, notes) => reminded.push(`${agentId}: ${notes}`),
+    remind: (agentId) => reminded.push(agentId),
     raised: (alert, name) => raised.push(`${alert.id} ${name}: ${alert.detail}`),
   });
   watchers.view({ agents: [agent("a"), agent("b")], workspaces: workspace("success") });
@@ -212,21 +210,21 @@ test("failing checks are an alert naming who could fix them, gone when they pass
   expect(kinds()).toEqual([]);
 });
 
-test("the pinned notes are said after a compaction during a turn, once, and never when empty", () => {
+test("a compaction during a turn reminds with host and session notes, once", () => {
   const compaction = (): WatchedEntry => {
     seq += 1;
     return { seq, item: { type: "compaction", status: "completed" } };
   };
-  const { watchers, reminded } = setup({ notes: " Never push to main. " });
+  const { watchers, reminded } = setup();
   const done = compaction();
   watchers.tail("a", [done]);
   // The same entry read again is not a second compaction.
   watchers.tail("a", [done]);
-  expect(reminded).toEqual(["a: Never push to main."]);
-
-  const silent = setup();
-  silent.watchers.tail("a", [compaction()]);
-  expect(silent.reminded).toEqual([]);
+  expect(reminded).toEqual(["a"]);
+  // Another compaction of the same agent is another reminder, and an entry that is none is not.
+  watchers.tail("a", [compaction()]);
+  watchers.tail("b", [{ seq: 99, item: { type: "compaction", status: "pending" } }]);
+  expect(reminded).toEqual(["a", "a"]);
 });
 
 test("what the first read finds is not news, and an agent that left takes its alerts along", () => {

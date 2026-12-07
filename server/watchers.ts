@@ -20,10 +20,11 @@ export interface WatcherPorts {
   now(): number;
   /** Whether alerts may name a file or a command: the host's streamer mode is off. */
   named(): boolean;
-  /** The owner's pinned notes; empty for none. */
-  pinnedNotes(): string;
-  /** Says the pinned notes to an agent whose conversation was compacted mid-turn. */
-  remind(agentId: string, notes: string): void;
+  /**
+   * Says the pinned notes, the host's and the session's, to an agent whose conversation was
+   * compacted mid-turn. It says nothing when it has none.
+   */
+  remind(agentId: string): void;
   /**
    * Told each alert once, as it is raised, with the name of the agent it is about; a loop again
    * if the office stops the agent's turn.
@@ -454,8 +455,7 @@ export function createWatchers(ports: WatcherPorts): Watchers {
       state.seq = Math.max(state.seq, ...entries.map((entry) => entry.seq));
       state.calls = state.calls.slice(-CALLS_KEPT);
       noticeLoop(agentId, state.calls);
-      const notes = ports.pinnedNotes().trim();
-      if (compacted && !first && notes !== "") ports.remind(agentId, notes);
+      if (compacted && !first) ports.remind(agentId);
     },
     alerts() {
       const now = ports.now();

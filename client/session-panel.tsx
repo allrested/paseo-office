@@ -59,6 +59,7 @@ import {
   UNLISTED_LINE,
   composerPlaceholder,
 } from "./session-text.js";
+import { SessionNotes } from "./session-notes.js";
 import { SessionTranscript } from "./session-transcript.js";
 import type { OfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
@@ -89,6 +90,8 @@ export interface SessionPanelProps {
   layout: PluginSurfaceProps["layout"];
   /** Leaves the office for the agent's workspace; absent where the host cannot. */
   onOpenWorkspace: (() => void) | undefined;
+  /** Opens the office's settings, for the Notes tab's link; absent where the surface cannot. */
+  onOpenSettings?: () => void;
   onClose(): void;
   /** The workspace dialog already provides a close control. */
   hideClose?: boolean;
@@ -280,6 +283,51 @@ function CacheNote({ agent, styles }: { agent: OfficeAgent; styles: OfficeStyles
   );
 }
 
+/**
+ * The scroll handlers for the tab shown. The chat and steps follow their end: opening one goes to
+ * the end and follows again. Notes are read from the top, so the tab opens there, and neither its
+ * scrolling nor its content changes touch the chat's follow state.
+ */
+function useFollowTab(
+  tab: SessionDetailTab,
+  scroller: ReturnType<typeof useFollowEnd>["scroller"],
+  {
+    onScroll,
+    followEnd,
+    toEnd,
+  }: Pick<ReturnType<typeof useFollowEnd>, "onScroll" | "followEnd" | "toEnd">,
+) {
+  useEffect(() => {
+    if (tab === "notes") scroller.current?.scrollTo?.({ y: 0, animated: false });
+    else toEnd();
+  }, [tab, scroller, toEnd]);
+  const notes = tab === "notes";
+  return {
+    onScroll: notes ? undefined : onScroll,
+    followEnd: notes ? undefined : followEnd,
+  };
+}
+
+/** The session's children, each a way to open it. */
+function Subagents({
+  subagents,
+  onOpen,
+  styles,
+}: {
+  subagents: readonly OfficeAgent[];
+  onOpen(id: string): void;
+  styles: OfficeStyles;
+}) {
+  return (
+    <>
+      {subagents.length === 0 && <Text style={styles.muted}>No subagents in this session.</Text>}
+      {subagents.map((child) => (
+        <SubagentRow key={child.id} agent={child} onOpen={onOpen} styles={styles} />
+      ))}
+    </>
+  );
+}
+
 interface AsksProps {
   agent: OfficeAgent;
   actions: AgentActions;
@@ -457,6 +505,7 @@ export function SessionPanel({
   styles,
   layout,
   onOpenWorkspace,
+  onOpenSettings,
   onClose,
   hideClose,
   inSheet,
@@ -466,11 +515,12 @@ export function SessionPanel({
   const conversation = useConversation(agentId);
   const uiCards = useUiCards();
   const [tab, setTab] = useState<SessionDetailTab>("chat");
-  const { scroller, onScroll, followEnd } = useFollowEnd();
+  const { scroller, onScroll, followEnd, toEnd } = useFollowEnd();
   const touchScreen = useMemo(
     () => hasTouchScreen(layout.platform, layout.platform === "web" ? readPointer() : null),
     [layout.platform],
   );
+  const follow = useFollowTab(tab, scroller, { onScroll, followEnd, toEnd });
   const nativeDialog = inSheet && layout.platform !== "web";
   const [focused, setFocused] = useState(false);
   const [short, setShort] = useState(false);
@@ -509,28 +559,31 @@ export function SessionPanel({
       <ScrollView
         ref={scroller}
         contentContainerStyle={styles.sessionList}
-        onScroll={onScroll}
-        onContentSizeChange={followEnd}
-        onLayout={followEnd}
+        onScroll={follow.onScroll}
+        onContentSizeChange={follow.followEnd}
+        onLayout={follow.followEnd}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
       >
         {tab === "subagents" && subagents && onOpenSubagent ? (
-          <>
-            {subagents.length === 0 && (
-              <Text style={styles.muted}>No subagents in this session.</Text>
-            )}
-            {subagents.map((child) => (
-              <SubagentRow key={child.id} agent={child} onOpen={onOpenSubagent} styles={styles} />
-            ))}
-          </>
+          <Subagents subagents={subagents} onOpen={onOpenSubagent} styles={styles} />
         ) : (
-          <Rows
-            appearance={agent?.appearance}
-            conversation={conversation}
-            steps={tab === "steps"}
-            name={name}
-            uiCards={uiCards}
+          tab !== "notes" && (
+            <Rows
+              appearance={agent?.appearance}
+              conversation={conversation}
+              steps={tab === "steps"}
+              name={name}
+              uiCards={uiCards}
+              styles={styles}
+            />
+          )
+        )}
+        {tab === "notes" && agent && (
+          <SessionNotes
+            agentId={agentId}
+            resting={agent.status !== "running"}
+            onOpenSettings={onOpenSettings}
             styles={styles}
           />
         )}

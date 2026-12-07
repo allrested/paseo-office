@@ -318,7 +318,7 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * sends to the floor; off, a person's bubble names what they are at. `stickyNotes` are the
  * owner's notes on the 3D whiteboard, with `;` between them. `historyVault` on has the office
  * keep what is said in each conversation in a file on the host; it is off until the owner turns
- * it on. `pinnedNotes` is said again to an agent whose conversation is compacted during a turn;
+ * it on. `pinnedNotes` is said again, with the session's own notes, to an agent whose conversation is compacted during a turn;
  * empty says nothing. `cacheClock` is how long a prompt cache is taken to last after a turn, for
  * the steaming cup on a resting desk of the 3D floor; `off` draws none. `planHidden` are the
  * providers whose plan limits the office leaves out: a plan nobody pays for reads as used up.
