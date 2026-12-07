@@ -1595,12 +1595,16 @@ shows what can be done.
   turn ends.
 - **A refused call.** The provider's auto mode refused a call. The card has the call and the
   reason, for half an hour. Nothing waits on it.
-- **Two agents in one file.** Both changed the same path within ten minutes. **Tell both** sends
+- **Two agents in one file.** Both changed the same path within twenty minutes. **Tell both** sends
   each a line about the other.
 - **A taken port.** A command failed with "address already in use". **Tell the agent** sends it a
   line to use another port, naming the session whose server holds it when the Host readings say.
 - **Failing checks.** The checks of a workspace's pull request fail. **Fix it** sends the failing
   checks to an agent of that workspace that is resting; while none rests, the card says so.
+
+On the 3D floor the name tag of a person at work is red while the office has an open loop, clash
+(both agents) or port alert for them; the tag clears when the alert is dismissed or expires, and
+a person at rest keeps theirs plain. The 2D floor and the Sessions row do not change.
 
 A line sent from a card joins the agent's running turn ("steer"), except Fix it, which is a
 prompt. With streamer mode on, a card names the tool and not the file or the command.

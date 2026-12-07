@@ -5,6 +5,7 @@ import { alertDismissRpc, alertsRpc } from "../shared/contracts.js";
 import type { StripCard } from "./attention-strip.js";
 
 const NO_ALERTS: readonly Alert[] = [];
+const NO_WARNED: ReadonlySet<string> = new Set();
 /** The office's own reads are 5 s apart: asking every other one is soon enough. */
 const EVERY_MS = 10_000;
 
@@ -13,6 +14,8 @@ export interface AlertsState {
   cards: StripCard[];
   /** The alert whose card is open; null when none is, and once it is gone. */
   open: Alert | null;
+  /** Agents with an open loop, clash (both agents) or port alert: their tag on the floor is red. */
+  warned: ReadonlySet<string>;
   close(): void;
   /** Dismisses the open alert and closes its card. */
   dismiss(): Promise<void>;
@@ -59,6 +62,15 @@ export function useAlerts(live: boolean): AlertsState {
       ),
     [alerts],
   );
+  const warned = useMemo(() => {
+    const ids = new Set<string>();
+    for (const alert of alerts) {
+      if (alert.kind !== "loop" && alert.kind !== "clash" && alert.kind !== "port") continue;
+      if (alert.agentId !== undefined) ids.add(alert.agentId);
+      if (alert.kind === "clash" && alert.otherAgentId !== undefined) ids.add(alert.otherAgentId);
+    }
+    return ids.size === 0 ? NO_WARNED : ids;
+  }, [alerts]);
   const open = useMemo(() => alerts.find((alert) => alert.id === openId) ?? null, [alerts, openId]);
   const close = useCallback(() => setOpenId(null), []);
   const dismiss = useCallback(async () => {
@@ -67,5 +79,5 @@ export function useAlerts(live: boolean): AlertsState {
     setAlerts(answer.alerts);
     setOpenId(null);
   }, [drop, openId]);
-  return { cards, open, close, dismiss };
+  return { cards, open, warned, close, dismiss };
 }

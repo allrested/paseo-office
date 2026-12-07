@@ -54,7 +54,7 @@ export interface Watchers {
 /** The same failing call this many times running is a loop. */
 export const LOOP_CALLS = 3;
 /** Two agents changing one file within this long is a clash; a clash and a refusal are shown this long. */
-export const CLASH_WINDOW_MS = 10 * 60_000;
+export const CLASH_WINDOW_MS = 20 * 60_000;
 export const ALERT_TTL_MS = 30 * 60_000;
 const CALLS_KEPT = 30;
 const DETAIL_MAX = 200;

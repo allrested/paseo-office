@@ -863,3 +863,65 @@ describe("the cache clock on a resting person", () => {
     expect(cacheOf("off")).toEqual([undefined, undefined]);
   });
 });
+
+describe("a warned person", () => {
+  const warnedOf = (agents: OfficeAgent[], ...ids: string[]) =>
+    worldPeople(
+      buildOfficeModel(office(agents)),
+      PLAN_DESKS.pro,
+      {},
+      undefined,
+      "off",
+      {},
+      new Set(ids),
+    ).sessions;
+
+  it("a warning reddens the tag of a person at work and never of one at rest", () => {
+    const at = (id: string) => (sessions: ReturnType<typeof warnedOf>) =>
+      sessions.find((s) => s.id === id);
+    // A loop, a clash (both agents) and a port alert all arrive as warned ids.
+    const sessions = warnedOf(
+      [
+        agent("1", { status: "running" }),
+        agent("2", { status: "running" }),
+        agent("3", { status: "running" }),
+        agent("4", { status: "idle", idleSince: "2026-11-16T01:00:00Z" }),
+        agent("5", { status: "error" }),
+      ],
+      "1",
+      "2",
+      "4",
+      "5",
+    );
+    expect(at("1")(sessions)).toMatchObject({ stuck: true, warned: true });
+    expect(at("2")(sessions)).toMatchObject({ stuck: true, warned: true });
+    expect(at("3")(sessions)).toMatchObject({ stuck: false });
+    expect(at("3")(sessions)?.warned).toBeUndefined();
+    // An idle agent keeps its rest time and its tag.
+    expect(at("4")(sessions)).toMatchObject({ stuck: false, doneAt: expect.any(Number) });
+    expect(at("4")(sessions)?.warned).toBeUndefined();
+    // An error is stuck as before and is not "warned".
+    expect(at("5")(sessions)).toMatchObject({ stuck: true });
+    expect(at("5")(sessions)?.warned).toBeUndefined();
+  });
+
+  it("a warned person keeps its board line", () => {
+    const model = buildOfficeModel(
+      office([agent("1", { status: "running" }), agent("2", { status: "error" })], {
+        "1": "Editing app.ts",
+      }),
+    );
+    const { sessions } = worldPeople(
+      model,
+      PLAN_DESKS.pro,
+      {},
+      undefined,
+      "off",
+      {},
+      new Set(["1"]),
+    );
+    const rows = worldBoardRows(model, sessions);
+    expect(rows.find((r) => r.id === "1")?.text).toBe("Editing app.ts");
+    expect(rows.find((r) => r.id === "2")?.text).toBe("Stopped on an error");
+  });
+});
