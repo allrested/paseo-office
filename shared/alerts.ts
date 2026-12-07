@@ -40,6 +40,15 @@ export function portNote(port: number, holder: string | null): string {
   const who = holder === null ? "another process" : `another session's server (${holder})`;
   return `Office notice: port ${port} is held by ${who}. Do not stop it; start yours on another port.`;
 }
+/** What the office answers a request it refuses once, for a file or a port another session has. */
+export function warnNote(other: string | null, what: "file" | "port", port?: number): string {
+  const who = other === null ? "" : ` (${other})`;
+  const text =
+    what === "port"
+      ? `port ${port} is held by another session's server${who}. Do not stop it; start yours on another port.`
+      : `another session${who} changed this file in the last 20 minutes. Read it again before you change it, and do not undo that session's work.`;
+  return `Office notice: this request was not run: ${text} Asking again goes through.`;
+}
 export function checksNote(failing: string): string {
   return `The checks of this workspace's pull request are failing${failing === "" ? "" : ` (${failing})`}. Find out why and fix it, then say what you changed.`;
 }

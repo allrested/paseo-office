@@ -1637,6 +1637,18 @@ meanwhile; with no office open and Keep watching off nothing is read, and nothin
 webhook hears of the loop once as it is raised, and again, as the same `loop` kind with the
 extended detail, if the office stopped the turn.
 
+**Warn before a clash** (Settings, host-wide, off by default) uses the same hook for the clash
+and port cards. When an agent asks permission to edit or write a file another agent changed in
+the last 20 minutes, or to run a command that names a port another session holds (`--port N`,
+`-p N` but not `mkdir -p`, `PORT=N`, and `:N` after `localhost`, `127.0.0.1`, `0.0.0.0` or `[::1]` or at the start of a word, against the Host readings; a port of another host, as in `host.com:3000`, is not one), the office refuses that
+request once, with a line that names the other agent and ends "Asking again goes through." The
+same request asked again by the same agent goes to you as any other, and the warning is
+forgotten after 20 minutes, with the agent, and when it rests. The line never names the file or
+the command. A request for its own file or port, an edit older than 20 minutes, or a request that
+names neither is left alone. On a Mac, whose Host readings cannot tie a process to an agent, only
+the file rule applies. Where the provider asks nothing (an auto, full access or bypass mode)
+there is no request to refuse, and the warning stays the card after the fact.
+
 Not done here: blocking a call before it runs where no permission is asked. That needs real
 Claude Code hooks written into the host's `~/.claude/settings.json`; Paseo gives a plugin no call
 that does it.

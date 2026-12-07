@@ -161,6 +161,7 @@ beforeEach(() => {
     uiCards: false,
     keepWatching: false,
     loopGuard: false,
+    warnBeforeClash: false,
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -255,6 +256,7 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         uiCards: false,
         keepWatching: false,
         loopGuard: false,
+        warnBeforeClash: false,
         undoTurn: false,
         autoStart: false,
         autoStartUnderPct: 70,
@@ -348,6 +350,7 @@ test("the switch keeps the notes settings when it saves", async () => {
       uiCards: false,
       keepWatching: false,
       loopGuard: false,
+      warnBeforeClash: false,
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,
@@ -855,6 +858,16 @@ test("Start backlog tasks is off at first and saves autoStart, with the hint abo
   );
   await act(async () => control.click());
   expect(saved.map((save) => save.values.autoStart)).toEqual([true]);
+});
+
+test("Warn before a clash is off at first and saves warnBeforeClash, with a hint that the refusal is once", async () => {
+  await mount();
+  const control = container.querySelector<HTMLElement>('[aria-label="Warn before a clash"]')!;
+  expect(control.getAttribute("aria-checked")).toBe("false");
+  expect(container.textContent).toContain("the office refuses the request once");
+  expect(container.textContent).toContain("the warning stays a card after the fact");
+  await act(async () => control.click());
+  expect(saved.map((save) => save.values.warnBeforeClash)).toEqual([true]);
 });
 
 test("Hand over when a plan runs out is off at first and saves handOverWhenOut, with its hint", async () => {

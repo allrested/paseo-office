@@ -58,6 +58,7 @@ function ready(notesFolder: string, notesTimeZone: string): SettingsState {
       uiCards: false,
       keepWatching: false,
       loopGuard: false,
+      warnBeforeClash: false,
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,

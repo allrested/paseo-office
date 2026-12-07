@@ -302,6 +302,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   Pause: "หยุดชั่วคราว",
   Resume: "เล่นต่อ",
   "Stop repeated failing calls": "หยุดการเรียกที่ล้มเหลวซ้ำ",
+  "Warn before a clash": "เตือนก่อนชนกัน",
   Options: "ตัวเลือก",
   "Hide options": "ซ่อนตัวเลือก",
   "Agent color": "สี agent",
@@ -370,6 +371,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ปิดไว้ตามค่าเริ่มต้น เมื่อเปิด ออฟฟิศจะเก็บ prompt และคำตอบของแต่ละบทสนทนาไว้ในไฟล์บน host นี้ ซึ่งเจ้าของเท่านั้นที่อ่านได้ เพื่อให้ค้นหาจากประวัติได้หลังจาก agent หายไปแล้ว",
   "Off by default. On, when an agent asks permission for the very command or file edit that just failed three times running, the office refuses it and tells the agent why. Where the agent asks nothing, the office sends it a hint, and stops its turn if the same call fails again, on a host that can stop a turn. It sees a loop within 5 seconds, or 15 with Keep watching and no office open.":
     "ปิดไว้ตามค่าเริ่มต้น เมื่อเปิด หาก agent ขอสิทธิ์สำหรับคำสั่งหรือการแก้ไขไฟล์ที่เพิ่งล้มเหลวติดกันสามครั้ง ออฟฟิศจะปฏิเสธและบอกเหตุผลกับ agent หาก agent ไม่ได้ขออะไร ออฟฟิศจะส่งคำใบ้ให้ และหยุดรอบการทำงานหากการเรียกเดิมล้มเหลวอีก บน host ที่หยุดรอบการทำงานได้ ระบบจะเห็นลูปภายใน 5 วินาที หรือ 15 วินาทีเมื่อเปิด เฝ้าดูต่อ และไม่มีออฟฟิศเปิดอยู่",
+  "Off by default. On, when an agent asks permission to edit a file another agent changed in the last 20 minutes, or to run a command naming a port another session holds, the office refuses the request once and tells the agent who has it. Asking again goes through to you. Where the agent asks nothing, the warning stays a card after the fact.":
+    "ปิดเป็นค่าเริ่มต้น เมื่อเปิด หาก agent ขออนุญาตแก้ไขไฟล์ที่ agent อื่นเปลี่ยนในช่วง 20 นาทีที่ผ่านมา หรือรันคำสั่งที่ระบุพอร์ตที่เซสชันอื่นถืออยู่ ออฟฟิศจะปฏิเสธคำขอนั้นหนึ่งครั้งและบอก agent ว่าใครถืออยู่ หากขออีกครั้งคำขอจะส่งต่อถึงคุณ หาก agent ไม่ได้ขออนุญาต คำเตือนจะยังเป็นการ์ดหลังเหตุการณ์",
   "Off by default. Turn it on when the Generative UI plugin is installed: where a reply holds one of its ui or app blocks, the chat of a session here shows a card with the title of the block, not its source. The live card is drawn in the workspace chat.":
     "ปิดไว้ตามค่าเริ่มต้น เปิดเมื่อติดตั้งปลั๊กอิน Generative UI แล้ว: เมื่อคำตอบมีบล็อก ui หรือ app แชตของ session ที่นี่จะแสดงการ์ดที่มีชื่อบล็อกแทนซอร์ส การ์ดสดจะวาดในแชตของพื้นที่ทำงาน",
   "Off by default. When a worker goes home for the night or after evening drinks, an open 3D floor can archive its idle session on this host. Sessions awaiting approval or a working subagent stay active. Archived sessions leave the active list and keep their history.":

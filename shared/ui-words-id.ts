@@ -306,6 +306,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Pause: "Jeda",
   Resume: "Lanjutkan",
   "Stop repeated failing calls": "Hentikan panggilan gagal yang berulang",
+  "Warn before a clash": "Peringatkan sebelum bentrok",
   Options: "Opsi",
   "Hide options": "Sembunyikan opsi",
   "Agent color": "Warna agen",
@@ -378,6 +379,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Bawaannya mati. Jika nyala, kantor menyimpan prompt dan balasan tiap percakapan dalam berkas di host ini, hanya bisa dibaca pemiliknya, sehingga bisa dicari dari Riwayat setelah agennya tidak ada.",
   "Off by default. On, when an agent asks permission for the very command or file edit that just failed three times running, the office refuses it and tells the agent why. Where the agent asks nothing, the office sends it a hint, and stops its turn if the same call fails again, on a host that can stop a turn. It sees a loop within 5 seconds, or 15 with Keep watching and no office open.":
     "Bawaannya mati. Jika nyala, saat agen meminta izin untuk perintah atau suntingan berkas yang baru saja gagal tiga kali berturut-turut, kantor menolaknya dan memberi tahu agen alasannya. Bila agen tidak meminta izin apa pun, kantor mengirim petunjuk, dan menghentikan gilirannya jika panggilan yang sama gagal lagi, di host yang bisa menghentikan giliran. Perulangan terlihat dalam 5 detik, atau 15 detik dengan Terus memantau dan tanpa kantor terbuka.",
+  "Off by default. On, when an agent asks permission to edit a file another agent changed in the last 20 minutes, or to run a command naming a port another session holds, the office refuses the request once and tells the agent who has it. Asking again goes through to you. Where the agent asks nothing, the warning stays a card after the fact.":
+    "Nonaktif secara default. Saat aktif, jika agent meminta izin untuk mengedit file yang diubah agent lain dalam 20 menit terakhir, atau menjalankan perintah yang menyebut port yang dipegang sesi lain, kantor menolak permintaan itu sekali dan memberi tahu agent siapa yang memegangnya. Jika diminta lagi, permintaan diteruskan kepada Anda. Jika agent tidak meminta izin, peringatan tetap berupa kartu setelah kejadian.",
   "Off by default. Turn it on when the Generative UI plugin is installed: where a reply holds one of its ui or app blocks, the chat of a session here shows a card with the title of the block, not its source. The live card is drawn in the workspace chat.":
     "Bawaannya mati. Nyalakan bila plugin Generative UI terpasang: jika balasan berisi blok ui atau app, obrolan sesi di sini menampilkan kartu berjudul blok itu, bukan sumbernya. Kartu aslinya digambar di obrolan workspace.",
   "Off by default. When a worker goes home for the night or after evening drinks, an open 3D floor can archive its idle session on this host. Sessions awaiting approval or a working subagent stay active. Archived sessions leave the active list and keep their history.":

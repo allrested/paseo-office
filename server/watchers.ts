@@ -1,4 +1,4 @@
-import { LOOP_NOTE, type Alert } from "../shared/alerts.js";
+import { LOOP_NOTE, warnNote, type Alert } from "../shared/alerts.js";
 import type { OfficeAgent } from "../shared/contracts.js";
 import { agentTitle } from "../shared/model.js";
 import type { DirectoryView } from "./hub.js";
@@ -31,6 +31,8 @@ export interface WatcherPorts {
   raised?(alert: Alert, agent: string | null): void;
   /** Whether the office acts on a loop by itself: the host's Stop repeated failing calls is on. */
   guarding(): boolean;
+  /** Who holds a port by the Host readings: none for a free one, or where no reading says. */
+  portHolders(port: number): { agentId: string; name: string }[];
   /** Sends a line into the agent's running turn. */
   steer(agentId: string, text: string): void;
   /** Stops the agent's running turn; false where the host cannot. */
@@ -49,6 +51,12 @@ export interface Watchers {
    * times running. Null for any other request.
    */
   repeats(agentId: string, request: { name?: unknown; detail?: unknown }): string | null;
+  /**
+   * Why a request should be refused once: it edits a file another agent changed within
+   * `CLASH_WINDOW_MS`, or runs a command naming a port another session holds. The same request
+   * asked again, and any other, is null.
+   */
+  warns(agentId: string, request: { name?: unknown; detail?: unknown }): string | null;
 }
 
 /** The same failing call this many times running is a loop. */
@@ -110,6 +118,30 @@ function askOf(tool: string, detail: unknown): string | null {
   return typeof filePath === "string" && filePath !== "" ? `${tool}\n${filePath}` : null;
 }
 
+const LOCAL_PORT = /(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):(\d{1,5})\b/g;
+const WORD_PORT = /(?:^|\s):(\d{1,5})\b/g;
+const FLAG_PORT = /--port(?:=|\s+)(\d{1,5})\b/g;
+const ENV_PORT = /\bPORT=(\d{1,5})\b/g;
+const PUBLISH_PORT = /(?:^|\s)-p\s+(\d{1,5})\b/g;
+
+/**
+ * The ports a command names: `--port N`, `PORT=N`, `-p N` (the host side of `-p N:M`; not of
+ * `mkdir -p`), and `:N` after a local address or at the start of a word. `host.com:N` and
+ * `file.ts:N` are not ports on this host.
+ */
+function portsOf(command: string): number[] {
+  const found: string[] = [];
+  const shapes = [LOCAL_PORT, WORD_PORT, FLAG_PORT, ENV_PORT];
+  for (const segment of command.split(/[;&|]+/)) {
+    const words = segment.trim();
+    const shapesHere = words.startsWith("mkdir ") ? shapes : [...shapes, PUBLISH_PORT];
+    for (const shape of shapesHere) {
+      for (const match of words.matchAll(shape)) found.push(match[1] ?? "");
+    }
+  }
+  return found.map(Number).filter((port) => port >= 1 && port <= 65535);
+}
+
 function callOf(item: WatchedEntry["item"]): Call | null {
   if (item.type !== "tool_call" || typeof item.callId !== "string" || item.callId === "") {
     return null;
@@ -166,6 +198,8 @@ export function createWatchers(ports: WatcherPorts): Watchers {
    */
   const acts = new Map<string, { hinted: number | null; stopped: boolean }>();
   const guarded = new Set<string>();
+  /** The requests each agent was warned of, by what they ask, and when: asked again, they pass. */
+  const warned = new Map<string, Map<string, number>>();
 
   function raise(alert: Omit<Alert, "at">): void {
     if (alerts.has(alert.id) || dismissed.has(alert.id)) return;
@@ -338,6 +372,7 @@ export function createWatchers(ports: WatcherPorts): Watchers {
     for (const id of loops.keys()) if (!here.has(id)) loops.delete(id);
     for (const id of acts.keys()) if (!here.has(id)) acts.delete(id);
     for (const id of guarded) if (!here.has(id)) guarded.delete(id);
+    for (const id of warned.keys()) if (!here.has(id)) warned.delete(id);
     for (const id of names.keys()) if (!here.has(id)) names.delete(id);
     forget((id) => !here.has(id));
     // A turn that ended is past its loop.
@@ -347,7 +382,41 @@ export function createWatchers(ports: WatcherPorts): Watchers {
       loops.delete(agent.id);
       acts.delete(agent.id);
       guarded.delete(agent.id);
+      warned.delete(agent.id);
     }
+  }
+
+  /** The other agent that changed the file within the clash window, and the asker's own do not count. */
+  function editorOf(agentId: string, file: string): string | null | undefined {
+    const now = ports.now();
+    const other = (edits.get(file) ?? []).find(
+      (edit) => edit.agentId !== agentId && now - edit.at < CLASH_WINDOW_MS,
+    );
+    // Undefined: no one; null: someone whose name is not known.
+    return other === undefined ? undefined : (names.get(other.agentId) ?? null);
+  }
+
+  /** A name as a warning gives it: cut to a limit, and none where it is blank. */
+  const shown = (name: string) => cut(name, 60) || null;
+
+  function warningOf(agentId: string, detail: unknown): string | null {
+    const filePath = field(detail, "filePath");
+    const isEdit = ["edit", "write"].includes(String(field(detail, "type")));
+    if (isEdit && typeof filePath === "string") {
+      const other = editorOf(agentId, filePath);
+      if (other !== undefined) return warnNote(other === null ? null : shown(other), "file");
+    }
+    const command = field(detail, "command");
+    if (typeof command !== "string") return null;
+    for (const port of portsOf(command)) {
+      const held = ports.portHolders(port);
+      // The asker's own session holding it too is no one else's.
+      const [other] = held;
+      if (other !== undefined && !held.some((holder) => holder.agentId === agentId)) {
+        return warnNote(shown(other.name), "port", port);
+      }
+    }
+    return null;
   }
 
   return {
@@ -355,6 +424,7 @@ export function createWatchers(ports: WatcherPorts): Watchers {
       if (view === null) {
         watched.clear();
         edits.clear();
+        warned.clear();
         return;
       }
       seeAgents(view.agents);
@@ -403,6 +473,20 @@ export function createWatchers(ports: WatcherPorts): Watchers {
       guarded.add(agentId);
       const how = loop.error === "" ? "" : ` (${cut(loop.error, 120)})`;
       return `Office notice: this exact call failed ${LOOP_CALLS} times running${how}. It was not run again. Try another way, or say what is in the way.`;
+    },
+    warns(agentId, request) {
+      const tool = typeof request.name === "string" ? cut(request.name, 40) : "a tool";
+      const ask = askOf(tool, request.detail);
+      if (ask === null) return null;
+      const now = ports.now();
+      const mine = warned.get(agentId) ?? new Map<string, number>();
+      for (const [kept, at] of mine) if (now - at >= CLASH_WINDOW_MS) mine.delete(kept);
+      if (mine.has(ask)) return null;
+      const warning = warningOf(agentId, request.detail);
+      if (warning === null) return null;
+      mine.set(ask, now);
+      warned.set(agentId, mine);
+      return warning;
     },
     dismiss(id) {
       if (alerts.delete(id)) dismissed.add(id);
