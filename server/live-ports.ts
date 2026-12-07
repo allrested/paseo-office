@@ -26,6 +26,8 @@ import {
 } from "../shared/roster.js";
 import type { Hub, HubPorts } from "./hub.js";
 import type { JanitorPorts } from "./janitor.js";
+import { VaultSessionSchema } from "../shared/vault.js";
+import type { VaultPorts } from "./vault.js";
 import { wakeTargetOf } from "./mention-queue.js";
 import { entryWritten, nodeNotesFs, readNotes } from "./notes-files.js";
 import { NOTES_WRITER_TITLE, type NotesPorts } from "./notes-writer.js";
@@ -430,5 +432,25 @@ export function liveNotesPorts(
     hasEntry: ({ folder, ...day }) => entryWritten(folder, day, nodeNotesFs),
     earlierMonth: ({ folder, month }) =>
       readNotes(folder, month, nodeNotesFs).then((notes) => notes.previous),
+  };
+}
+
+/**
+ * The provider session the vault keeps, from the daemon. `OfficeAgent` carries neither the
+ * persistence handle nor the folder, so it is read from the agent itself. An agent the daemon does
+ * not know, one with no persistence and one whose fields do not fit the vault's limits have none.
+ */
+export function liveVaultSession(holder: PaseoHolder): VaultPorts["session"] {
+  return async (agentId) => {
+    const result = await holder.require().agents.ref(agentId).refresh();
+    const persistence = result?.agent.persistence;
+    if (result === null || persistence == null) return null;
+    const parsed = VaultSessionSchema.safeParse({
+      provider: persistence.provider,
+      sessionId: persistence.sessionId,
+      nativeHandle: persistence.nativeHandle,
+      cwd: result.agent.cwd,
+    });
+    return parsed.success ? parsed.data : null;
   };
 }

@@ -27,11 +27,30 @@ export const VaultHitSchema = z.object({
 });
 export type VaultHit = z.output<typeof VaultHitSchema>;
 
+/** The longest provider, session id, handle or folder the vault keeps; a longer one is not kept. */
+export const VAULT_SESSION_FIELD_MAX = 1000;
+
+const sessionField = z.string().min(1).max(VAULT_SESSION_FIELD_MAX);
+
+/** What Paseo needs to pick a conversation up again: the provider, its session id and the folder. */
+export const VaultSessionSchema = z.object({
+  provider: sessionField,
+  sessionId: sessionField,
+  /** The provider's own handle (a Codex thread id, a Claude resume token), when it reports one. */
+  nativeHandle: sessionField.optional(),
+  cwd: sessionField,
+});
+export type VaultSession = z.output<typeof VaultSessionSchema>;
+
 export const VaultTalkSchema = z.object({
   agentId: z.string(),
   name: z.string(),
   team: z.string(),
   messages: z.array(VaultMessageSchema),
+  /** Only where the vault kept a session: a conversation kept earlier, or a provider with none, has no resume. */
+  resume: VaultSessionSchema.optional(),
+  /** The agent still exists, archived too. */
+  agentOpen: z.boolean().optional(),
 });
 export type VaultTalk = z.output<typeof VaultTalkSchema>;
 

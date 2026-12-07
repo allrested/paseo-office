@@ -8,11 +8,13 @@ import {
   VAULT_TALKS_MAX,
   VAULT_TEXT_MAX,
   VaultMessageSchema,
+  VaultSessionSchema,
   promptReport,
   searchWords,
   snippetOf,
   type PromptReport,
   type VaultHit,
+  type VaultSession,
   type VaultTalk,
 } from "../shared/vault.js";
 import { errorMessage } from "./errors.js";
@@ -27,6 +29,8 @@ export const TalkSchema = z.object({
   /** The last timeline sequence number read: what comes after is new. */
   seq: z.number(),
   messages: z.array(VaultMessageSchema),
+  /** Absent in a conversation kept before the vault kept sessions, or of a provider with none. */
+  session: VaultSessionSchema.optional(),
 });
 export type Talk = z.output<typeof TalkSchema>;
 
@@ -46,6 +50,8 @@ export interface VaultEntry {
 export interface VaultPorts {
   /** The newest entries of an agent's timeline, oldest first. */
   tail(agentId: string): Promise<readonly VaultEntry[]>;
+  /** The provider's session of an agent as Paseo reports it now; null when it reports none. */
+  session(agentId: string): Promise<VaultSession | null>;
   /** Whether the owner has turned the vault on; off, nothing is read or kept. */
   on(): boolean;
   /** One conversation as it is now; the caller writes it when it sees fit. */
@@ -72,6 +78,16 @@ function cut(text: string): string {
 
 function lastAt(talk: Talk): number {
   return talk.messages.at(-1)?.at ?? 0;
+}
+
+function sameSession(a: VaultSession | undefined, b: VaultSession): boolean {
+  return (
+    a !== undefined &&
+    a.provider === b.provider &&
+    a.sessionId === b.sessionId &&
+    a.nativeHandle === b.nativeHandle &&
+    a.cwd === b.cwd
+  );
 }
 
 /**
@@ -110,9 +126,16 @@ export function createVault(ports: VaultPorts, kept: VaultFile | null): Vault {
       talk.messages.push({ at: entry.at, role, text: cut(text) });
       added = true;
     }
-    if (!added) return;
-    talk.name = agentTitle(agent);
-    talk.team = team;
+    const session = await ports.session(agent.id);
+    // A session once kept stays when Paseo reports none now: the agent may be gone, the id is not.
+    const moved = session !== null && !sameSession(talk.session, session);
+    // A conversation with nothing said is not kept, session or no.
+    if (!added && !(moved && talks.has(agent.id))) return;
+    if (moved) talk.session = session;
+    if (added) {
+      talk.name = agentTitle(agent);
+      talk.team = team;
+    }
     if (talk.messages.length > VAULT_MESSAGES_MAX) {
       talk.messages = talk.messages.slice(-VAULT_MESSAGES_MAX);
     }
@@ -157,7 +180,14 @@ export function createVault(ports: VaultPorts, kept: VaultFile | null): Vault {
     talk(agentId) {
       const talk = talks.get(agentId);
       if (talk === undefined) return null;
-      return { agentId, name: talk.name, team: talk.team, messages: talk.messages };
+      const { session } = talk;
+      return {
+        agentId,
+        name: talk.name,
+        team: talk.team,
+        messages: talk.messages,
+        ...(session === undefined ? {} : { resume: session }),
+      };
     },
     report(from) {
       const prompts: string[] = [];

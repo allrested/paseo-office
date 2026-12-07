@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
 import { promptReport, snippetOf, searchWords } from "../shared/vault.js";
+import type { VaultSession } from "../shared/vault.js";
 import { createVault, type VaultEntry, type VaultFile } from "./vault.js";
 
 function agent(id: string, patch: Partial<OfficeAgent> = {}): OfficeAgent {
@@ -26,6 +27,7 @@ const said = (seq: number, type: string, text: string): VaultEntry => ({
 
 function setup(kept: VaultFile | null = null) {
   const timelines = new Map<string, VaultEntry[]>();
+  const sessions = new Map<string, VaultSession>();
   const reads: string[] = [];
   const logs: string[] = [];
   let on = true;
@@ -39,6 +41,7 @@ function setup(kept: VaultFile | null = null) {
         if (entries === undefined) throw new Error("no such agent");
         return entries;
       },
+      session: async (agentId) => sessions.get(agentId) ?? null,
       on: () => on,
       save: (agentId, talk) => {
         saves += 1;
@@ -53,6 +56,7 @@ function setup(kept: VaultFile | null = null) {
   );
   return {
     vault,
+    sessions,
     timelines,
     reads,
     logs,
@@ -189,4 +193,58 @@ test("a report reads only the prompts since its start", async () => {
   await see(agent("a"));
   expect(vault.report(0).total).toBe(2);
   expect(vault.report(5000).total).toBe(1);
+});
+
+const SESSION: VaultSession = { provider: "claude", sessionId: "s-1", cwd: "/work/shop-api" };
+
+test("the session is kept after a read that added no message, and replaced when the provider reports another", async () => {
+  const { vault, timelines, sessions, saved, see } = setup();
+  timelines.set("a", [said(1, "user_message", "Fix the login bug")]);
+  await see(agent("a"));
+  expect(vault.talk("a")?.resume).toBeUndefined();
+
+  // A turn ends with nothing new said; the session is read all the same.
+  sessions.set("a", SESSION);
+  await see(agent("a", { status: "running" }));
+  await see(agent("a"));
+  expect(vault.talk("a")?.resume).toEqual(SESSION);
+  expect(saved()?.talks.a?.session).toEqual(SESSION);
+
+  const moved = { ...SESSION, sessionId: "s-2", nativeHandle: "thread-9" };
+  sessions.set("a", moved);
+  await see(agent("a", { status: "running" }));
+  await see(agent("a"));
+  expect(vault.talk("a")?.resume).toEqual(moved);
+  expect(saved()?.talks.a?.session).toEqual(moved);
+});
+
+test("a provider that reports no session leaves none, and a kept one stays when the agent reports none later", async () => {
+  const { vault, timelines, sessions, see } = setup();
+  timelines.set("a", [said(1, "user_message", "Hello there")]);
+  await see(agent("a"));
+  expect(vault.talk("a")).not.toHaveProperty("resume");
+
+  sessions.set("a", SESSION);
+  await see(agent("a", { status: "running" }));
+  await see(agent("a"));
+  sessions.delete("a");
+  await see(agent("a", { status: "running" }));
+  await see(agent("a"));
+  expect(vault.talk("a")?.resume).toEqual(SESSION);
+});
+
+test("a conversation kept before sessions has none until its agent reports one", async () => {
+  const kept: VaultFile = {
+    version: 1,
+    talks: {
+      a: { name: "Old", team: "shop-api", seq: 1, messages: [{ at: 1, role: "user", text: "Hi" }] },
+    },
+  };
+  const { vault, timelines, sessions, see } = setup(kept);
+  expect(vault.talk("a")?.resume).toBeUndefined();
+  timelines.set("a", [said(1, "user_message", "Hi")]);
+  sessions.set("a", SESSION);
+  await see(agent("a"));
+  expect(vault.talk("a")?.resume).toEqual(SESSION);
+  expect(vault.talk("a")?.messages).toHaveLength(1);
 });
