@@ -924,4 +924,38 @@ describe("a warned person", () => {
     expect(rows.find((r) => r.id === "1")?.text).toBe("Editing app.ts");
     expect(rows.find((r) => r.id === "2")?.text).toBe("Stopped on an error");
   });
+
+  it("a person becoming warned yields no fail event, and an error still does", () => {
+    const make = (patch: Partial<OfficeAgent>, ...ids: string[]) =>
+      worldPeople(
+        buildOfficeModel(office([agent("1", { status: "running", ...patch })])),
+        PLAN_DESKS.pro,
+        {},
+        undefined,
+        "off",
+        {},
+        new Set(ids),
+      );
+    const before = worldChanges(null, make({})).memory;
+    const warnedNow = worldChanges(before, make({}, "1"));
+    expect(warnedNow.events.map((e) => e.type)).not.toContain("fail");
+    // Still warned on the next read, then the warning goes: nothing fires either way.
+    const again = worldChanges(warnedNow.memory, make({}, "1"));
+    expect(again.events.map((e) => e.type)).not.toContain("fail");
+    const failed = worldChanges(warnedNow.memory, make({ status: "error" }, "1"));
+    expect(failed.events.map((e) => e.type)).toContain("fail");
+  });
+
+  it("ranks a warned person as the worker it is when the desks run out", () => {
+    const model = buildOfficeModel(
+      office([
+        agent("1", { status: "running" }),
+        agent("2", { status: "running" }),
+        agent("3", { status: "error" }),
+      ]),
+    );
+    const seated = worldPeople(model, 2, {}, undefined, "off", {}, new Set(["2"])).sessions;
+    // The error takes a desk first; the warned worker is no earlier than the other worker.
+    expect(seated.map((s) => s.id)).toEqual(["1", "3"]);
+  });
 });

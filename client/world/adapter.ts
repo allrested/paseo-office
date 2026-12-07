@@ -66,7 +66,8 @@ const NO_WARNED: ReadonlySet<string> = new Set();
 
 /** Who needs the user comes first when the desks run out, then who works, then who rests. */
 function rank(session: WorldSession): number {
-  if (session.status === "wait" || session.stuck) return 0;
+  // (a warned person ranks as the worker it is: only an error is stopped)
+  if (session.status === "wait" || (session.stuck && !session.warned)) return 0;
   return session.status === "work" ? 1 : 2;
 }
 
@@ -368,7 +369,8 @@ function subEvents(session: WorldSession, was: Told | undefined): WorldEvent[] {
  */
 function turnEvent(session: WorldSession, was: Told | undefined): WorldEventType | null {
   if (was === undefined) return null;
-  if (session.stuck && !was.stuck) return "fail";
+  // A warning is not a failure: `was.stuck` holds the error alone.
+  if (session.stuck && !session.warned && !was.stuck) return "fail";
   const runs = session.status === "work" && session.waitingOn === undefined;
   if (runs && (was.status === "rest" || was.waitingOn !== undefined)) return "prompt";
   return was.status !== "rest" && session.status === "rest" && !session.stuck ? "stop" : null;
@@ -451,7 +453,7 @@ export function worldChanges(before: WorldMemory | null, people: WorldPeople): W
     for (const event of steps.events) events.push({ sess: session.id, ...event });
     memory.set(session.id, {
       status: session.status,
-      stuck: session.stuck,
+      stuck: session.stuck && !session.warned,
       waitingOn: session.waitingOn,
       step: steps.step,
       running: steps.running,
