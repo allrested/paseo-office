@@ -1,9 +1,10 @@
 # Design: what my-office has and the office lacks
 
-Eleven changes that close the gaps found when my-office's own feature list (its README at
+Twelve changes, for the owner's eleven asks, that close the gaps found when my-office's own feature list (its README at
 `b682288`, v0.6.0) was read against the office at 0.6.2. The scene is whole; what is missing is in
 the tools around it. Each change is its own branch and pull request against `main`, in the order
-below, smallest first. The version bump, tag and npm publish come after the last merges.
+below, smallest first: a branch starts from `main` after the one before it has merged, since six of
+them touch the same settings, contracts and words. The version bump, tag and npm publish come after the last merges.
 
 ## The rule for all eleven
 
@@ -18,7 +19,8 @@ Three facts shape them (checked in the code and the SDK's types, 2026-12-07):
   picture or a video is saved by a browser download inside the scene's frame, so on the web and the
   desktop only, as the 15-second clip is. The store mobile app runs no scene.
 - **Nothing is refused before it runs unless the provider asks.** `agent.permission.before` hears
-  a request and the office can answer it with a deny and a message. In an auto or bypass mode there
+  a request and cannot answer it; the office answers afterwards with `respondToPermission`
+  (`behavior: "deny"` and a message), as **Stop repeated failing calls** does today. In an auto or bypass mode there
   is no request, and the office hears of a call after it.
 - **A provider's own sub-agents are not Paseo agents.** Claude's Agent tool runs them inside the
   session: the office can count them, and can neither set nor read their model.
@@ -97,7 +99,9 @@ the host's notes only.
 Paseo reports it (`persistence.sessionId`) and its folder. A conversation's page offers **Open
 agent** while the agent exists, archived too, and **Copy resume command**, which copies
 `paseo import <session id> --provider <provider> --cwd <folder>`: Paseo's own command, for every
-provider. A conversation kept before this change, or one whose provider reports no session, has
+provider. The vault keeps `persistence.nativeHandle` beside the session id. Which of the two a
+provider's import takes is not in the SDK's types, so the builder runs a real import for each
+provider this host has and the copy is offered for those providers only; the manual names them. A conversation kept before this change, or one whose provider reports no session, has
 Open agent only. The office builds no `claude --resume` line.
 
 **Files.** `server/vault.ts`, `server/vault-store.ts` (a new version of a conversation's file; an
@@ -132,8 +136,8 @@ With streamer mode on a row names the workspace and not the folder.
 **Problem.** Work that follows from a conversation can go into that conversation or into a new
 agent that knows nothing of it. Upstream branches the conversation by resuming Claude's session.
 
-**Change.** A session's menu gets **Branch**: a form with the task, and on the web up to four
-images. The office starts a new agent in the same workspace, on the same provider and model, named
+**Change.** A session's menu gets **Branch**: a form with the task and, where the composer
+offers uploads (the web), up to four images, sent to the new agent with its prompt. The office starts a new agent in the same workspace, on the same provider and model, named
 "<agent> (branch)", whose prompt is the task after the source's last turns as text: prompts and
 replies, not tool calls, the newest 12,000 characters. The source agent is not touched, and may be
 at work. This is a copy of what was said and not the provider's own context; the form says so.
@@ -234,17 +238,17 @@ Written against macOS's documented commands and tested with recorded `ps` and `s
 
 **Change.** A host setting, **Rewrite with**, a provider and model, empty by default; with it
 empty nothing is offered. Set, the helper under a composer has **Rewrite it clearly**. The office
-starts a background agent on that model with upstream's instruction (Goal, Context, Done when;
-invent nothing; a question in brackets for what is missing) and no tools, gives it the draft, at
-most 2,000 characters, puts its answer in the composer with **Undo**, and archives the agent. One
+starts a background agent on that model, hidden and without notifications (`internal`), with
+upstream's instruction as its system prompt (Goal, Context, Done when; invent nothing; a question
+in brackets for what is missing; use no tool). The SDK cannot take an agent's tools away, so the
+office refuses every permission request that agent makes, and the answer is taken only from a
+turn that made no tool call: one that did is thrown away and said to have failed. The office gives it the draft, at most 2,000 characters, puts its answer in the composer with **Undo**, and archives the agent. One
 at a time, 20 an hour, 45 seconds. The setting says that the draft goes to that provider and
 counts against its plan.
 
 **Files.** `server/rewrite.ts`, `shared/rewrite-text.ts`, `server/live-ports.ts`,
 `shared/contracts.ts`, `shared/settings.ts`, `client/prompt-coach.tsx`, `OVERVIEW.md` (Data
 access), `docs/office.md`.
-
-Twelve headings for eleven asks: the warnings are two changes (1 and 2).
 
 ## Left out
 
