@@ -2,6 +2,15 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## 0.6.3 (2026-12-08)
+
+- **The overview says where the office's messages go.** It names the **Hermes target**: empty by
+  default and, once set, the host's own `hermes send` delivers each message to that platform or
+  chat with the credentials Hermes already has. It also says that with **Notify for** at
+  **Warning and danger** the webhook and the Hermes target can receive the command or file shown
+  in a pending permission request, and the request's title only with Streamer mode on. Text
+  only: nothing the office does has changed (#145).
+
 ## 0.6.2 (2026-12-06)
 
 - **Switching a roster on no longer marks every agent as just changed.** Storing a teammate on an
