@@ -34,7 +34,7 @@ vi.mock("./genui-kit.js", () => ({ useGenuiKit: () => ({ status: "loading" }) })
 
 /** The panel's scroller: the props it was last drawn with, and the scrolls asked of it. */
 const scrolled = vi.hoisted(() => ({
-  props: {} as { onContentSizeChange?: unknown; onLayout?: unknown },
+  props: {} as Pick<ScrollViewProps, "onContentSizeChange" | "onLayout" | "onScroll">,
   toEnd: vi.fn(),
   to: vi.fn(),
 }));
@@ -1126,4 +1126,18 @@ test("the Notes tab opens at the top and does not follow the end as its content 
   expect(scrolled.toEnd).not.toHaveBeenCalled();
   await press("Session steps");
   expect(scrolled.props.onContentSizeChange).toBeDefined();
+});
+
+test("returning from a tall Notes tab to Chat goes to the end and follows it again", async () => {
+  notesRpc.call = async () => ({ ok: true, notes: [], host: "", can: true });
+  await draw();
+  await press("Session notes");
+  // Notes scrolled away from their end must not be taken for the chat having been left.
+  expect(scrolled.props.onScroll).toBeUndefined();
+  scrolled.toEnd.mockClear();
+  await press("Session chat");
+  expect(scrolled.toEnd).toHaveBeenCalled();
+  scrolled.toEnd.mockClear();
+  scrolled.props.onContentSizeChange?.(0, 0);
+  expect(scrolled.toEnd).toHaveBeenCalledTimes(1);
 });

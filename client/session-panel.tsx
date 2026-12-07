@@ -284,18 +284,28 @@ function CacheNote({ agent, styles }: { agent: OfficeAgent; styles: OfficeStyles
 }
 
 /**
- * The end-following handler for the tab shown: the chat and steps follow their end, and Notes are
- * read from the top, so the tab opens there and a change to its content does not move it.
+ * The scroll handlers for the tab shown. The chat and steps follow their end: opening one goes to
+ * the end and follows again. Notes are read from the top, so the tab opens there, and neither its
+ * scrolling nor its content changes touch the chat's follow state.
  */
 function useFollowTab(
   tab: SessionDetailTab,
   scroller: ReturnType<typeof useFollowEnd>["scroller"],
-  followEnd: () => void,
-): (() => void) | undefined {
+  {
+    onScroll,
+    followEnd,
+    toEnd,
+  }: Pick<ReturnType<typeof useFollowEnd>, "onScroll" | "followEnd" | "toEnd">,
+) {
   useEffect(() => {
     if (tab === "notes") scroller.current?.scrollTo?.({ y: 0, animated: false });
-  }, [tab, scroller]);
-  return tab === "notes" ? undefined : followEnd;
+    else toEnd();
+  }, [tab, scroller, toEnd]);
+  const notes = tab === "notes";
+  return {
+    onScroll: notes ? undefined : onScroll,
+    followEnd: notes ? undefined : followEnd,
+  };
 }
 
 /** The session's children, each a way to open it. */
@@ -505,12 +515,12 @@ export function SessionPanel({
   const conversation = useConversation(agentId);
   const uiCards = useUiCards();
   const [tab, setTab] = useState<SessionDetailTab>("chat");
-  const { scroller, onScroll, followEnd } = useFollowEnd();
+  const { scroller, onScroll, followEnd, toEnd } = useFollowEnd();
   const touchScreen = useMemo(
     () => hasTouchScreen(layout.platform, layout.platform === "web" ? readPointer() : null),
     [layout.platform],
   );
-  const follow = useFollowTab(tab, scroller, followEnd);
+  const follow = useFollowTab(tab, scroller, { onScroll, followEnd, toEnd });
   const nativeDialog = inSheet && layout.platform !== "web";
   const [focused, setFocused] = useState(false);
   const [short, setShort] = useState(false);
@@ -549,9 +559,9 @@ export function SessionPanel({
       <ScrollView
         ref={scroller}
         contentContainerStyle={styles.sessionList}
-        onScroll={onScroll}
-        onContentSizeChange={follow}
-        onLayout={follow}
+        onScroll={follow.onScroll}
+        onContentSizeChange={follow.followEnd}
+        onLayout={follow.followEnd}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
       >
