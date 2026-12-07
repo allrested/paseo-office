@@ -78,6 +78,8 @@ export interface WorldViewProps {
   /** The host's incidents: the banner while any is open, and the alarm for one not rung for here. */
   weather?: WeatherScene | undefined;
   incidents: IncidentsState | undefined;
+  /** Agents with an open loop, clash or port alert: their name tag is red. */
+  warned?: ReadonlySet<string>;
   /** A tap on the incidents' banner. */
   onOpenIncidents(): void;
   /** A tap on the pantry's duty board: the duty board's editor. */
@@ -130,6 +132,7 @@ function WorldScene({
   meeting,
   weather,
   incidents,
+  warned,
   onOpenIncidents,
   onOpenDuties,
   onDutyActed,
@@ -318,6 +321,7 @@ function WorldScene({
     night,
     sound: sound.on,
     plan,
+    warned,
   });
   const note = feedNote ?? words.note;
   return (

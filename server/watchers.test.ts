@@ -139,7 +139,7 @@ test("a call auto mode refused is told with its reason, for half an hour", () =>
   expect(kinds()).toEqual([]);
 });
 
-test("two agents changing one file within ten minutes is a clash, once", () => {
+test("two agents changing one file within twenty minutes is a clash, once", () => {
   const { watchers, later, kinds } = setup();
   watchers.tail("a", [edit("c1", "/repo/src/app.ts")]);
   // The same agent again, and another file: no clash.
@@ -162,7 +162,7 @@ test("two agents changing one file within ten minutes is a clash, once", () => {
 test("an edit long after another agent's is no clash", () => {
   const { watchers, later, kinds } = setup();
   watchers.tail("a", [edit("c1", "/repo/src/app.ts")]);
-  later(11 * 60_000);
+  later(21 * 60_000);
   watchers.tail("b", [edit("c2", "/repo/src/app.ts")]);
   expect(kinds()).toEqual([]);
 });
@@ -380,4 +380,14 @@ test("a loop whose card was dismissed is left alone", async () => {
   await settle();
   expect(hinted).toEqual([]);
   expect(stopped).toEqual([]);
+});
+
+test("a clash is noticed within 20 minutes: 19 is one and says so", () => {
+  const { watchers, later } = setup();
+  watchers.tail("a", [edit("c1", "/repo/src/app.ts")]);
+  later(19 * 60_000);
+  watchers.tail("b", [edit("c2", "/repo/src/app.ts")]);
+  expect(watchers.alerts()).toMatchObject([
+    { kind: "clash", detail: expect.stringContaining("within 20 minutes") },
+  ]);
 });

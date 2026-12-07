@@ -48,8 +48,10 @@ export interface WorldSession {
   doneAt?: number;
   /** Host revision for an idle session eligible for archive when its worker gets home. */
   idleSince?: string;
-  /** A red name tag: the agent ended in an error. */
+  /** A red name tag: the agent ended in an error, or has an open loop, clash or port alert. */
   stuck: boolean;
+  /** `stuck` for an alert and not an error: the board line stays what the person is doing. */
+  warned?: true;
   /**
    * How many sub-agents the agent waits on, set when its own turn has ended and they are still
    * at work: `status` is `work` then. Paseo's own: upstream's scene does not read it;

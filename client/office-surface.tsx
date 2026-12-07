@@ -743,6 +743,8 @@ interface SurfaceBodyProps {
   meeting: boolean;
   weather?: WeatherScene | undefined;
   incidents: IncidentsState | undefined;
+  /** Agents with an open loop, clash or port alert: the 3D office reddens their tag. */
+  warned: ReadonlySet<string>;
   /** The 3D office's incidents banner. */
   onOpenIncidents(): void;
   onSceneProblem(message: string): void;
@@ -784,6 +786,7 @@ function SurfaceBody({
   meeting,
   weather,
   incidents,
+  warned,
   onOpenIncidents,
   onSceneProblem,
   platform,
@@ -838,6 +841,7 @@ function SurfaceBody({
         meeting={meeting}
         weather={weather}
         incidents={incidents}
+        warned={warned}
         onOpenIncidents={onOpenIncidents}
         onProblem={onSceneProblem}
         sound={sound}
@@ -2428,6 +2432,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
               meeting={standup.open}
               weather={office.state.weather?.scene}
               incidents={incidents}
+              warned={alerts.warned}
               onOpenIncidents={openIncidents}
               onSceneProblem={setSceneProblem}
               platform={layout.platform}

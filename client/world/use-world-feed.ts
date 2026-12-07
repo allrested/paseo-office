@@ -52,6 +52,8 @@ export interface WorldFeedInput {
   sound: boolean | null;
   /** The floor plan the scene was started on: its desks seat the people. */
   plan: WorldPlan;
+  /** Agents with an open loop, clash or port alert: their tag is red. */
+  warned?: ReadonlySet<string>;
 }
 
 /** The scene's change of floor; a scene without one has its people gone at once. */
@@ -93,6 +95,7 @@ export function useWorldFeed(
     night,
     sound,
     plan,
+    warned,
   }: WorldFeedInput,
 ): { note: string | null } {
   // (a ref for useIncidentAlarm's RefObject; the [api] effect below must stay the first effect)
@@ -125,8 +128,8 @@ export function useWorldFeed(
   const hostValues = host.status === "ready" ? host.values : null;
   const cacheClock = hostValues?.cacheClock ?? "off";
   const people = useMemo(
-    () => worldPeople(model, PLAN_DESKS[plan], life?.born, out, cacheClock, life?.dirty),
-    [model, plan, life?.born, out, cacheClock, life?.dirty],
+    () => worldPeople(model, PLAN_DESKS[plan], life?.born, out, cacheClock, life?.dirty, warned),
+    [model, plan, life?.born, out, cacheClock, life?.dirty, warned],
   );
   // Another host's floor is another office in the same scene: the floor left slides away under
   // glass with its people, and the floor shown is seated when its people are known. Its own

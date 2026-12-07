@@ -62,9 +62,12 @@ function markOf(provider: string): WorldSession["agent"] {
   return "claude";
 }
 
+const NO_WARNED: ReadonlySet<string> = new Set();
+
 /** Who needs the user comes first when the desks run out, then who works, then who rests. */
 function rank(session: WorldSession): number {
-  if (session.status === "wait" || session.stuck) return 0;
+  // (a warned person ranks as the worker it is: only an error is stopped)
+  if (session.status === "wait" || (session.stuck && !session.warned)) return 0;
   return session.status === "work" ? 1 : 2;
 }
 
@@ -128,6 +131,15 @@ function gitOf(
   };
 }
 
+/** When a person at rest came to rest; nothing while it works or ended in an error. */
+function doneOf(
+  resting: boolean,
+  idle: number,
+  idleSince: string | undefined,
+): Pick<WorldSession, "doneAt" | "idleSince"> {
+  return resting && Number.isFinite(idle) ? { doneAt: idle, idleSince } : {};
+}
+
 function toSession(
   row: OfficeRow,
   team: string,
@@ -136,11 +148,15 @@ function toSession(
   out: ReadonlyMap<string, string>,
   cacheClock: CacheClock,
   dirty: Readonly<Record<string, number>>,
+  warned: ReadonlySet<string> = NO_WARNED,
 ): WorldSession {
   const { agent } = row;
   const title = agentTitle(agent);
   const status = statusOf(agent, row.waitingOn);
-  const stuck = attentionReason(agent) === "error";
+  const error = attentionReason(agent) === "error";
+  // An open loop, clash or port alert reddens the tag of a person at work, never of one at rest.
+  const isWarned = !error && status !== "rest" && warned.has(agent.id);
+  const stuck = error || isWarned;
   const idle = agent.idleSince === undefined ? Number.NaN : Date.parse(agent.idleSince);
   return {
     id: agent.id,
@@ -155,11 +171,10 @@ function toSession(
     agent: markOf(agent.provider),
     ...(out.has(agent.provider) ? { acct: out.get(agent.provider) } : {}),
     lastPrompt: "",
-    ...(status === "rest" && !stuck && Number.isFinite(idle)
-      ? { doneAt: idle, idleSince: agent.idleSince }
-      : {}),
+    ...doneOf(status === "rest" && !error, idle, agent.idleSince),
     stuck,
-    ...cacheOf(agent, status === "rest" && !stuck, idle, cacheClock),
+    ...(isWarned ? { warned: true as const } : {}),
+    ...cacheOf(agent, status === "rest" && !error, idle, cacheClock),
     ...(row.waitingOn > 0 ? { waitingOn: row.waitingOn } : {}),
     subs: (row.subagents ?? []).map((sub) => ({ id: subId(agent.id, sub.id), type: sub.type })),
     ...(agent.context === undefined && agent.costUsd === undefined
@@ -185,6 +200,7 @@ export function worldPeople(
   out: ReadonlyMap<string, string> = NOBODY_OUT,
   cacheClock: CacheClock = "off",
   dirty: Readonly<Record<string, number>> = {},
+  warned: ReadonlySet<string> = NO_WARNED,
 ): WorldPeople {
   const rows = model.rooms.flatMap((room) =>
     room.rows.map((row) => ({
@@ -195,7 +211,7 @@ export function worldPeople(
     })),
   );
   const all = rows.map(({ row, team, checks }) =>
-    toSession(row, team, checks, born, out, cacheClock, dirty),
+    toSession(row, team, checks, born, out, cacheClock, dirty, warned),
   );
   const order = new Map(all.map((session, index) => [session.id, index]));
   const seated =
@@ -236,7 +252,7 @@ function boardState(session: WorldSession): WorldBoardRow["state"] {
 
 /** What a person is at, in words: the board's line and a desk's name for a screen reader. */
 export function boardText(session: WorldSession, activity: string | null): string {
-  if (session.stuck) return "Stopped on an error";
+  if (session.stuck && !session.warned) return "Stopped on an error";
   if (session.status === "wait") return "Waiting for your answer";
   if (session.waitingOn !== undefined) return waitingOnText(session.waitingOn);
   if (session.status === "work") return activity ?? "Working";
@@ -353,7 +369,8 @@ function subEvents(session: WorldSession, was: Told | undefined): WorldEvent[] {
  */
 function turnEvent(session: WorldSession, was: Told | undefined): WorldEventType | null {
   if (was === undefined) return null;
-  if (session.stuck && !was.stuck) return "fail";
+  // A warning is not a failure: `was.stuck` holds the error alone.
+  if (session.stuck && !session.warned && !was.stuck) return "fail";
   const runs = session.status === "work" && session.waitingOn === undefined;
   if (runs && (was.status === "rest" || was.waitingOn !== undefined)) return "prompt";
   return was.status !== "rest" && session.status === "rest" && !session.stuck ? "stop" : null;
@@ -436,7 +453,7 @@ export function worldChanges(before: WorldMemory | null, people: WorldPeople): W
     for (const event of steps.events) events.push({ sess: session.id, ...event });
     memory.set(session.id, {
       status: session.status,
-      stuck: session.stuck,
+      stuck: session.stuck && !session.warned,
       waitingOn: session.waitingOn,
       step: steps.step,
       running: steps.running,

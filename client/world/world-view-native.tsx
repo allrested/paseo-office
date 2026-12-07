@@ -63,6 +63,7 @@ function WorldViewNativeScene({
   meeting,
   weather,
   incidents,
+  warned,
   onOpenIncidents,
   onOpenDuties,
   onDutyActed,
@@ -181,6 +182,7 @@ function WorldViewNativeScene({
     night,
     sound: sound.on,
     plan,
+    warned,
   });
 
   const onMessage = useCallback((text: string) => bridge.current?.receive(text), []);

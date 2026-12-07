@@ -2,6 +2,14 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **A clash is noticed within twenty minutes, and a warned person's name tag turns red.** Two
+  agents changing one file are caught if the second change comes within 20 minutes, not 10. On the
+  3D floor a person's tag is red while the office has an open loop, clash or port alert for their
+  agent, as it already was for an error. The board line still says what they are doing, a person at
+  rest is never marked, and the 2D floor and the Sessions row are as they were.
+
 ## 0.6.3 (2026-12-08)
 
 - **The overview says where the office's messages go.** It names the **Hermes target**: empty by
