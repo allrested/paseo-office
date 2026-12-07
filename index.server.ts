@@ -128,7 +128,7 @@ import {
 import type { CacheClock, NotifyLevel } from "./shared/settings.js";
 import { readForgotten, type Checkout } from "./server/forgotten-work.js";
 import { createUndo } from "./server/undo-turn.js";
-import { VAULT_TAIL_LIMIT, createVault, type Vault } from "./server/vault.js";
+import { VAULT_TAIL_LIMIT, createVault, talkSent, type Vault } from "./server/vault.js";
 import { TIMELINE_KEEP_MS, createTimelineLog, type TimelineLog } from "./server/timeline.js";
 import {
   NO_ROSTER,
@@ -1450,8 +1450,11 @@ export function createOfficePlugin(
     const agentOpen = await Promise.resolve()
       .then(() => holder.require().agents.ref(agentId).refresh())
       .then((found) => found !== null)
-      .catch(() => false);
-    return { talk: { ...talk, agentOpen } };
+      .catch((error: unknown) => {
+        log(`[office] agent of ${agentId} for the vault: ${errorMessage(error)}`);
+        return false;
+      });
+    return { talk: talkSent(talk, agentOpen, stepsNamed) };
   });
   server.handle(vaultReportRpc, async () => {
     await vaultReady;

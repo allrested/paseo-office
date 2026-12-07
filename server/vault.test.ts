@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
 import { promptReport, snippetOf, searchWords } from "../shared/vault.js";
 import type { VaultSession } from "../shared/vault.js";
-import { createVault, type VaultEntry, type VaultFile } from "./vault.js";
+import { createVault, talkSent, type VaultEntry, type VaultFile } from "./vault.js";
 
 function agent(id: string, patch: Partial<OfficeAgent> = {}): OfficeAgent {
   return {
@@ -247,4 +247,44 @@ test("a conversation kept before sessions has none until its agent reports one",
   await see(agent("a"));
   expect(vault.talk("a")?.resume).toEqual(SESSION);
   expect(vault.talk("a")?.messages).toHaveLength(1);
+});
+
+test("a session that cannot be read is logged, and the message is still kept", async () => {
+  const logs: string[] = [];
+  const failing = createVault(
+    {
+      tail: async () => [said(1, "user_message", "Hello there")],
+      session: async () => {
+        throw new Error("daemon down");
+      },
+      on: () => true,
+      save: () => undefined,
+      drop: () => undefined,
+      log: (message) => logs.push(message),
+    },
+    null,
+  );
+  failing.view({ agents: [agent("a")], workspaces: WORKSPACES });
+  await failing.settled();
+  expect(failing.talk("a")?.messages.map((message) => message.text)).toEqual(["Hello there"]);
+  expect(logs).toEqual(["[office] session of a: daemon down"]);
+});
+
+test("a conversation with nothing said is not created because a session is reported", async () => {
+  const { vault, timelines, sessions, saved, see } = setup();
+  timelines.set("a", [said(1, "tool_call", "ignored")]);
+  sessions.set("a", SESSION);
+  await see(agent("a"));
+  expect(vault.talk("a")).toBeNull();
+  expect(saved()).toBeNull();
+});
+
+test("a talk sends its resume only with streamer mode off, and always says whether the agent opens", () => {
+  const talk = { agentId: "a", name: "A", team: "t", messages: [], resume: SESSION };
+  expect(talkSent(talk, true, true)).toEqual({ ...talk, agentOpen: true });
+  const hidden = talkSent(talk, false, false);
+  expect(hidden).toEqual({ agentId: "a", name: "A", team: "t", messages: [], agentOpen: false });
+  expect(hidden).not.toHaveProperty("resume");
+  const bare = { agentId: "a", name: "A", team: "t", messages: [] };
+  expect(talkSent(bare, true, true)).toEqual({ ...bare, agentOpen: true });
 });

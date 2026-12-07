@@ -61,6 +61,16 @@ export interface VaultPorts {
   log(message: string): void;
 }
 
+/**
+ * What a talk sends to a client. The folder and the session id are names the floor must not show
+ * while streamer mode is on, so `resume` goes only when it is off; whether the agent can be
+ * opened is not a name and always goes.
+ */
+export function talkSent(talk: VaultTalk, agentOpen: boolean, stepsNamed: boolean): VaultTalk {
+  const { resume, ...rest } = talk;
+  return { ...rest, ...(stepsNamed && resume !== undefined ? { resume } : {}), agentOpen };
+}
+
 export interface Vault {
   /** The office as the directory reports it; an agent seen for the first time, or whose turn ended, is read. */
   view(view: DirectoryView | null): void;
@@ -126,7 +136,11 @@ export function createVault(ports: VaultPorts, kept: VaultFile | null): Vault {
       talk.messages.push({ at: entry.at, role, text: cut(text) });
       added = true;
     }
-    const session = await ports.session(agent.id);
+    // The session is extra: a failure to read it must not cost the messages just read.
+    const session = await ports.session(agent.id).catch((error: unknown) => {
+      ports.log(`[office] session of ${agent.id}: ${errorMessage(error)}`);
+      return null;
+    });
     // A session once kept stays when Paseo reports none now: the agent may be gone, the id is not.
     const moved = session !== null && !sameSession(talk.session, session);
     // A conversation with nothing said is not kept, session or no.
