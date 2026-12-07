@@ -1,3 +1,4 @@
+import { SESSION_NOTES_MAX } from "./session-notes.js";
 import { translateMetaLine } from "./ui-meta-line.js";
 import { UI_TH } from "./ui-words-th.js";
 
@@ -49,7 +50,7 @@ export const RULES: readonly Rule[] = [
   [/^Said (\d+)m ago$/, (n) => `พูดเมื่อ ${n} นาทีที่แล้ว`],
   [/^Said (\d+)h ago$/, (n) => `พูดเมื่อ ${n} ชั่วโมงที่แล้ว`],
   [/^Said (\d+)d ago$/, (n) => `พูดเมื่อ ${n} วันที่แล้ว`],
-  [/^(\d+) of 12$/, (n) => `${n} จาก 12`],
+  [new RegExp(`^(\\d+) of ${SESSION_NOTES_MAX}$`), (n) => `${n} จาก ${SESSION_NOTES_MAX}`],
   [/^(\d+) min$/, (n) => `${n} นาที`],
   [/^(\d+) h$/, (n) => `${n} ชม.`],
   [/^(\d+) h (\d+) min$/, (h, m) => `${h} ชม. ${m} นาที`],
@@ -302,6 +303,10 @@ export const RULES: readonly Rule[] = [
   [/^Started (.+)$/, (title) => `เริ่ม ${title}`],
   [/^Delete task: (.+)$/, (text) => `ลบงาน: ${text}`],
   [/^Delete note: (.+)$/, (text) => `ลบบันทึก: ${text}`],
+  // The Notes tab's buttons by the note they act on.
+  [/^Say now: (.+)$/, (text) => `พูดเดี๋ยวนี้: ${text}`],
+  [/^Edit: (.+)$/, (text) => `แก้ไข: ${text}`],
+  [/^Delete: (.+)$/, (text) => `ลบ: ${text}`],
   [/^Start task: (.+)$/, (text) => `เริ่มงาน: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `งานต่อเนื่อง: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `รอ ${ids}`],

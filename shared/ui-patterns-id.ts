@@ -1,3 +1,4 @@
+import { SESSION_NOTES_MAX } from "./session-notes.js";
 import { translateMetaLine } from "./ui-meta-line.js";
 import { UI_ID } from "./ui-words-id.js";
 
@@ -49,7 +50,7 @@ export const RULES: readonly Rule[] = [
   [/^Said (\d+)m ago$/, (n) => `Diucapkan ${n} mnt lalu`],
   [/^Said (\d+)h ago$/, (n) => `Diucapkan ${n} jam lalu`],
   [/^Said (\d+)d ago$/, (n) => `Diucapkan ${n} hari lalu`],
-  [/^(\d+) of 12$/, (n) => `${n} dari 12`],
+  [new RegExp(`^(\\d+) of ${SESSION_NOTES_MAX}$`), (n) => `${n} dari ${SESSION_NOTES_MAX}`],
   [/^(\d+) min$/, (n) => `${n} mnt`],
   [/^(\d+) h$/, (n) => `${n} jam`],
   [/^(\d+) h (\d+) min$/, (h, m) => `${h} jam ${m} mnt`],
@@ -328,6 +329,10 @@ export const RULES: readonly Rule[] = [
   [/^Started (.+)$/, (title) => `Memulai ${title}`],
   [/^Delete task: (.+)$/, (text) => `Hapus tugas: ${text}`],
   [/^Delete note: (.+)$/, (text) => `Hapus catatan: ${text}`],
+  // The Notes tab's buttons by the note they act on.
+  [/^Say now: (.+)$/, (text) => `Ucapkan sekarang: ${text}`],
+  [/^Edit: (.+)$/, (text) => `Ubah: ${text}`],
+  [/^Delete: (.+)$/, (text) => `Hapus: ${text}`],
   [/^Start task: (.+)$/, (text) => `Mulai tugas: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `Tindak lanjut: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Menunggu ${ids}`],

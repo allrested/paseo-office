@@ -1,3 +1,4 @@
+import { SESSION_NOTES_MAX } from "./session-notes.js";
 import { translateMetaLine } from "./ui-meta-line.js";
 import { UI_VI } from "./ui-words-vi.js";
 
@@ -50,7 +51,7 @@ export const RULES: readonly Rule[] = [
   [/^Said (\d+)m ago$/, (n) => `Đã nói ${n} phút trước`],
   [/^Said (\d+)h ago$/, (n) => `Đã nói ${n} giờ trước`],
   [/^Said (\d+)d ago$/, (n) => `Đã nói ${n} ngày trước`],
-  [/^(\d+) of 12$/, (n) => `${n} trên 12`],
+  [new RegExp(`^(\\d+) of ${SESSION_NOTES_MAX}$`), (n) => `${n} trên ${SESSION_NOTES_MAX}`],
   [/^(\d+) min$/, (n) => `${n} phút`],
   [/^(\d+) h$/, (n) => `${n} giờ`],
   [/^(\d+) h (\d+) min$/, (h, m) => `${h} giờ ${m} phút`],
@@ -318,6 +319,10 @@ export const RULES: readonly Rule[] = [
   [/^Started (.+)$/, (title) => `Đã bắt đầu ${title}`],
   [/^Delete task: (.+)$/, (text) => `Xoá việc: ${text}`],
   [/^Delete note: (.+)$/, (text) => `Xoá ghi chú: ${text}`],
+  // The Notes tab's buttons by the note they act on.
+  [/^Say now: (.+)$/, (text) => `Nói ngay: ${text}`],
+  [/^Edit: (.+)$/, (text) => `Sửa: ${text}`],
+  [/^Delete: (.+)$/, (text) => `Xoá: ${text}`],
   [/^Start task: (.+)$/, (text) => `Bắt đầu việc: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `Theo tiếp: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Đang chờ ${ids}`],

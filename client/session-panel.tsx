@@ -283,6 +283,21 @@ function CacheNote({ agent, styles }: { agent: OfficeAgent; styles: OfficeStyles
   );
 }
 
+/**
+ * The end-following handler for the tab shown: the chat and steps follow their end, and Notes are
+ * read from the top, so the tab opens there and a change to its content does not move it.
+ */
+function useFollowTab(
+  tab: SessionDetailTab,
+  scroller: ReturnType<typeof useFollowEnd>["scroller"],
+  followEnd: () => void,
+): (() => void) | undefined {
+  useEffect(() => {
+    if (tab === "notes") scroller.current?.scrollTo?.({ y: 0, animated: false });
+  }, [tab, scroller]);
+  return tab === "notes" ? undefined : followEnd;
+}
+
 /** The session's children, each a way to open it. */
 function Subagents({
   subagents,
@@ -495,6 +510,7 @@ export function SessionPanel({
     () => hasTouchScreen(layout.platform, layout.platform === "web" ? readPointer() : null),
     [layout.platform],
   );
+  const follow = useFollowTab(tab, scroller, followEnd);
   const nativeDialog = inSheet && layout.platform !== "web";
   const [focused, setFocused] = useState(false);
   const [short, setShort] = useState(false);
@@ -534,8 +550,8 @@ export function SessionPanel({
         ref={scroller}
         contentContainerStyle={styles.sessionList}
         onScroll={onScroll}
-        onContentSizeChange={followEnd}
-        onLayout={followEnd}
+        onContentSizeChange={follow}
+        onLayout={follow}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
       >

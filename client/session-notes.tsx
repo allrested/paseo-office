@@ -162,11 +162,14 @@ export function SessionNotes({ agentId, resting, onOpenSettings, styles }: Sessi
   // Kept in a ref: the list is read again for another agent, not when the call's identity changes.
   const calling = useRef(call);
   calling.current = call;
+  // A reply for an agent the tab has moved on from is not shown.
+  const current = useRef(agentId);
+  current.current = agentId;
   const ask = useCallback(
     async (input: { op: "list" } | Change): Promise<boolean> => {
       try {
         const answer = await calling.current({ ...input, agentId } as Parameters<typeof call>[0]);
-        if (!mounted.current) return false;
+        if (!mounted.current || current.current !== agentId) return false;
         if (answer.ok) {
           setListed({ notes: answer.notes, host: answer.host, can: answer.can });
           setProblem(null);
@@ -175,8 +178,9 @@ export function SessionNotes({ agentId, resting, onOpenSettings, styles }: Sessi
         }
         return answer.ok;
       } catch (failure) {
-        if (mounted.current)
+        if (mounted.current && current.current === agentId) {
           setProblem(failure instanceof Error ? failure.message : String(failure));
+        }
         return false;
       }
     },
@@ -184,6 +188,8 @@ export function SessionNotes({ agentId, resting, onOpenSettings, styles }: Sessi
   );
   useEffect(() => {
     setListed(null);
+    setProblem(null);
+    setText("");
     void ask({ op: "list" });
   }, [ask]);
   const add = useCallback(async () => {

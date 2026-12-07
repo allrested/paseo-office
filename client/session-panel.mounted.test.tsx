@@ -32,6 +32,12 @@ vi.mock("@getpaseo/plugin/client", () => ({
 // The renderer of ui blocks is still loading here: client/genui-card.mounted.test.tsx draws the live card.
 vi.mock("./genui-kit.js", () => ({ useGenuiKit: () => ({ status: "loading" }) }));
 
+/** The panel's scroller: the props it was last drawn with, and the scrolls asked of it. */
+const scrolled = vi.hoisted(() => ({
+  props: {} as { onContentSizeChange?: unknown; onLayout?: unknown },
+  toEnd: vi.fn(),
+  to: vi.fn(),
+}));
 let conversation: Conversation;
 let asked: string[];
 /** The keys of the rows drawn: `rowLabel` runs once each time a row draws. */
@@ -67,7 +73,8 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput, View } = await import("react-native");
   const ScrollView = forwardRef<unknown, ScrollViewProps & { children?: ReactNode }>(
     (props, ref) => {
-      useImperativeHandle(ref, () => ({ scrollToEnd: () => undefined }));
+      scrolled.props = props;
+      useImperativeHandle(ref, () => ({ scrollToEnd: scrolled.toEnd, scrollTo: scrolled.to }));
       return createElement(View, null, props.children);
     },
   );
@@ -1105,4 +1112,18 @@ test("the Notes tab shows the session's notes beside Chat, Steps and Subagents",
   expect(container.textContent).toContain("Be brief.");
   await press("Session chat");
   expect(container.textContent).not.toContain("Be brief.");
+});
+
+test("the Notes tab opens at the top and does not follow the end as its content changes", async () => {
+  notesRpc.call = async () => ({ ok: true, notes: [], host: "", can: true });
+  await draw();
+  expect(scrolled.props.onContentSizeChange).toBeDefined();
+  scrolled.toEnd.mockClear();
+  await press("Session notes");
+  expect(scrolled.to).toHaveBeenLastCalledWith({ y: 0, animated: false });
+  expect(scrolled.props.onContentSizeChange).toBeUndefined();
+  expect(scrolled.props.onLayout).toBeUndefined();
+  expect(scrolled.toEnd).not.toHaveBeenCalled();
+  await press("Session steps");
+  expect(scrolled.props.onContentSizeChange).toBeDefined();
 });

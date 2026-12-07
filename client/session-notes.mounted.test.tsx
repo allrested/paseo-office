@@ -45,7 +45,18 @@ async function server(input: Input) {
   notes = next;
   return { ok: true, notes, host, can };
 }
-vi.mock("@getpaseo/plugin/client", () => ({ useRpc: () => server }));
+/** Held back, a reply for the agent it names is answered when the test lets it. */
+let hold: { agentId: string; release(): void } | null = null;
+async function maybeLate(input: Input) {
+  const answer = await server(input);
+  if (hold !== null && hold.agentId === input.agentId && input.op === "list") {
+    await new Promise<void>((release) => {
+      if (hold) hold.release = release;
+    });
+  }
+  return answer;
+}
+vi.mock("@getpaseo/plugin/client", () => ({ useRpc: () => maybeLate }));
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput } = await import("react-native");
   return { TextInput, Icon: () => null };
@@ -77,6 +88,7 @@ beforeEach(() => {
   host = "Run the tests before you say done.";
   calls = [];
   nextId = 1;
+  hold = null;
   onOpenSettings = vi.fn();
   container = document.createElement("div");
   document.body.append(container);
@@ -207,4 +219,35 @@ test("a host that cannot keep notes shows the host's notes and no fields", async
   expect(maybe("New note")).toBeNull();
   expect(maybe("Add")).toBeNull();
   expect(container.textContent).not.toContain("Hidden");
+});
+
+test("a refused edit keeps the row in edit mode with its text", async () => {
+  notes = [note("n0", "Use pnpm")];
+  await draw();
+  await press("Edit: Use pnpm");
+  await type("Edit note", "");
+  await press("Save");
+  expect(alerts()).toContain("Write the note first");
+  expect(maybe("Edit note")).not.toBeNull();
+  await type("Edit note", "Use bun");
+  await press("Save");
+  expect(maybe("Edit note")).toBeNull();
+  expect(notes.map((item) => item.text)).toEqual(["Use bun"]);
+});
+
+test("a late reply for the previous agent is dropped, and the new-note draft is cleared", async () => {
+  notes = [note("n0", "Belongs to a1")];
+  hold = { agentId: "a1", release: () => undefined };
+  await draw();
+  await act(async () => undefined);
+  const late = hold.release;
+  notes = [note("n1", "Belongs to a2")];
+  hold = null;
+  await draw({ agentId: "a2" });
+  expect(container.textContent).toContain("Belongs to a2");
+  await type("New note", "half written");
+  await draw({ agentId: "a3" });
+  expect((labelled("New note") as HTMLTextAreaElement).value).toBe("");
+  await act(async () => late());
+  expect(container.textContent).not.toContain("Belongs to a1");
 });
