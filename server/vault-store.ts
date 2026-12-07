@@ -5,7 +5,15 @@ import { errorMessage } from "./errors.js";
 import type { Timers } from "./timers.js";
 import { TalkSchema, VaultFileSchema, type Talk, type VaultFile } from "./vault.js";
 
-const TalkFileSchema = z.object({ version: z.literal(1), agentId: z.string(), talk: TalkSchema });
+// Version 1 kept no session; it is read as it is and written again at version 2.
+const TalkFileSchema = z.union([
+  z.object({
+    version: z.literal(1),
+    agentId: z.string(),
+    talk: TalkSchema.omit({ session: true }),
+  }),
+  z.object({ version: z.literal(2), agentId: z.string(), talk: TalkSchema }),
+]);
 
 /**
  * The vault's folder, office/vault/: one file per conversation, so a turn's end writes that
@@ -46,7 +54,7 @@ export function createVaultStore(
     temp += 1;
     const tempFile = `${file}.tmp-${temp}`;
     try {
-      const text = `${JSON.stringify({ version: 1, agentId, talk })}\n`;
+      const text = `${JSON.stringify({ version: 2, agentId, talk })}\n`;
       await writeFile(tempFile, text, { encoding: "utf8", mode: 0o600 });
       await rename(tempFile, file);
     } catch (error) {

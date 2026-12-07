@@ -175,6 +175,11 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Open session": "เปิด session",
   "Open the writer": "เปิดตัวเขียน",
   "Open workspace": "เปิดพื้นที่ทำงาน",
+  "Open agent": "เปิด agent",
+  "Copy resume command": "คัดลอกคำสั่งทำต่อ",
+  "Resume command copied": "คัดลอกคำสั่งทำต่อแล้ว",
+  "Streamer mode is on, so the resume command is not sent to the office. Turn Streamer mode off in the office's settings to copy it.":
+    "โหมดสตรีมเมอร์เปิดอยู่ จึงไม่ส่งคำสั่งทำต่อไปยังออฟฟิศ ปิดโหมดสตรีมเมอร์ในการตั้งค่าออฟฟิศเพื่อคัดลอก",
   "Opening...": "กำลังเปิด...",
   "Outdoor scene": "ฉากภายนอก",
   "Paseo workspace": "พื้นที่ทำงาน Paseo",

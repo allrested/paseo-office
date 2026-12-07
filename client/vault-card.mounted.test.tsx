@@ -11,6 +11,7 @@ import { VaultCard } from "./vault-card.js";
 import { useOfficeStyles } from "./styles.js";
 
 const rpc = vi.hoisted(() => ({ search: vi.fn(), talk: vi.fn(), report: vi.fn() }));
+const host = vi.hoisted(() => ({ copy: vi.fn(async () => undefined) }));
 vi.mock("@getpaseo/plugin/client", () => ({
   useRpc: ({ name }: { name: string }) => {
     if (name === "office.vault.search.request") return rpc.search;
@@ -31,7 +32,13 @@ vi.mock("@getpaseo/plugin/client/ui", () => {
       value: props.value,
       onChange: (event: { target: { value: string } }) => props.onChangeText(event.target.value),
     });
-  return { Modal, Icon: () => null, TextInput };
+  return {
+    Modal,
+    Icon: () => null,
+    TextInput,
+    copyText: host.copy,
+    useToast: () => ({ show: () => undefined }),
+  };
 });
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -50,6 +57,9 @@ let container: HTMLElement;
 let root: Root;
 
 beforeEach(() => {
+  host.copy.mockClear();
+  closed.mockReset();
+  opened.mockReset();
   rpc.search.mockReset().mockResolvedValue({ on: true, hits: [HIT] });
   rpc.talk.mockReset().mockResolvedValue({
     talk: {
@@ -79,10 +89,12 @@ afterEach(() => {
   container.remove();
 });
 
-const onClose = () => undefined;
+const closed = vi.fn();
+const onClose = () => closed();
+const opened = vi.fn();
 function Card() {
   const styles = useOfficeStyles(THEME, false, false);
-  return <VaultCard open styles={styles} onClose={onClose} />;
+  return <VaultCard open styles={styles} onClose={onClose} onOpenAgent={opened} />;
 }
 const press = (label: string) =>
   act(async () => {
@@ -130,4 +142,67 @@ test("the prompt report shows how many prompts were clean and what each rule fou
   expect(container.textContent).toContain("3 of 4 prompts had nothing to improve");
   expect(container.textContent).toContain("No way to tell when it is done: 1");
   expect(container.textContent).toContain("“make it better”");
+});
+
+const RESUME = { provider: "claude", sessionId: "abc-123", cwd: "/work/it's" };
+async function openTalk(extra: object) {
+  rpc.talk.mockResolvedValue({
+    talk: { agentId: "a", name: "Builder", team: "shop-api", messages: [], ...extra },
+  });
+  await act(async () => root.render(<Card />));
+  await type("login");
+  await press("Find");
+  await press("Builder");
+}
+const has = (label: string) => container.querySelector(`button[aria-label^="${label}"]`) !== null;
+
+test("an old conversation has Open agent only, a new one has Copy resume command too", async () => {
+  opened.mockClear();
+  await openTalk({ agentOpen: true });
+  expect(has("Open agent")).toBe(true);
+  expect(has("Copy resume command")).toBe(false);
+  expect(container.textContent).not.toContain("Streamer mode");
+  await press("Open agent");
+  expect(opened).toHaveBeenCalledWith("a");
+  await press("Back");
+  await openTalk({ agentOpen: true, resume: RESUME });
+  expect(has("Open agent")).toBe(true);
+  expect(has("Copy resume command")).toBe(true);
+});
+
+test("Copy resume command puts exactly the command on the clipboard", async () => {
+  await openTalk({ agentOpen: true, resume: RESUME });
+  await press("Copy resume command");
+  expect(host.copy).toHaveBeenCalledWith(
+    "paseo import abc-123 --provider claude --cwd '/work/it'\\''s'",
+  );
+});
+
+test("a provider off the list offers no Copy, and a gone agent no Open agent", async () => {
+  await openTalk({ agentOpen: false, resume: { ...RESUME, provider: "codex" } });
+  expect(has("Open agent")).toBe(false);
+  expect(has("Copy resume command")).toBe(false);
+});
+
+test("a listed provider whose agent is gone has Copy and no Open agent", async () => {
+  await openTalk({ agentOpen: false, resume: RESUME });
+  expect(has("Open agent")).toBe(false);
+  expect(has("Copy resume command")).toBe(true);
+});
+
+test("Open agent closes the card before it opens the agent", async () => {
+  const order: string[] = [];
+  closed.mockImplementation(() => order.push("close"));
+  opened.mockImplementation(() => order.push("open"));
+  await openTalk({ agentOpen: true });
+  await press("Open agent");
+  expect(order).toEqual(["close", "open"]);
+});
+
+test("the note about Streamer mode shows only where the server says the command is held", async () => {
+  await openTalk({ agentOpen: true, resumeHeld: true });
+  expect(container.textContent).toContain("Streamer mode is on, so the resume command is not sent");
+  await press("Back");
+  await openTalk({ agentOpen: true });
+  expect(container.textContent).not.toContain("Streamer mode is on");
 });

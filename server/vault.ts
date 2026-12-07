@@ -3,16 +3,19 @@ import type { OfficeAgent } from "../shared/contracts.js";
 import { agentTitle } from "../shared/model.js";
 import { LOBBY } from "../shared/names.js";
 import {
+  resumeCommand,
   VAULT_HITS_MAX,
   VAULT_MESSAGES_MAX,
   VAULT_TALKS_MAX,
   VAULT_TEXT_MAX,
   VaultMessageSchema,
+  VaultSessionSchema,
   promptReport,
   searchWords,
   snippetOf,
   type PromptReport,
   type VaultHit,
+  type VaultSession,
   type VaultTalk,
 } from "../shared/vault.js";
 import { errorMessage } from "./errors.js";
@@ -27,6 +30,8 @@ export const TalkSchema = z.object({
   /** The last timeline sequence number read: what comes after is new. */
   seq: z.number(),
   messages: z.array(VaultMessageSchema),
+  /** Absent in a conversation kept before the vault kept sessions, or of a provider with none. */
+  session: VaultSessionSchema.optional(),
 });
 export type Talk = z.output<typeof TalkSchema>;
 
@@ -46,6 +51,8 @@ export interface VaultEntry {
 export interface VaultPorts {
   /** The newest entries of an agent's timeline, oldest first. */
   tail(agentId: string): Promise<readonly VaultEntry[]>;
+  /** The provider's session of an agent as Paseo reports it now; null when it reports none. */
+  session(agentId: string): Promise<VaultSession | null>;
   /** Whether the owner has turned the vault on; off, nothing is read or kept. */
   on(): boolean;
   /** One conversation as it is now; the caller writes it when it sees fit. */
@@ -53,6 +60,23 @@ export interface VaultPorts {
   /** A conversation the vault no longer keeps. */
   drop(agentId: string): void;
   log(message: string): void;
+}
+
+/**
+ * What a talk sends to a client. The folder and the session id are names the floor must not show
+ * while streamer mode is on, so `resume` goes only when it is off; whether the agent can be
+ * opened is not a name and always goes.
+ */
+export function talkSent(talk: VaultTalk, agentOpen: boolean, stepsNamed: boolean): VaultTalk {
+  const { resume, ...rest } = talk;
+  // Said only when a command would exist, so the page never blames Streamer mode for no command.
+  const held = !stepsNamed && resume !== undefined && resumeCommand(resume) !== null;
+  return {
+    ...rest,
+    ...(stepsNamed && resume !== undefined ? { resume } : {}),
+    ...(held ? { resumeHeld: true } : {}),
+    agentOpen,
+  };
 }
 
 export interface Vault {
@@ -72,6 +96,16 @@ function cut(text: string): string {
 
 function lastAt(talk: Talk): number {
   return talk.messages.at(-1)?.at ?? 0;
+}
+
+function sameSession(a: VaultSession | undefined, b: VaultSession): boolean {
+  return (
+    a !== undefined &&
+    a.provider === b.provider &&
+    a.sessionId === b.sessionId &&
+    a.nativeHandle === b.nativeHandle &&
+    a.cwd === b.cwd
+  );
 }
 
 /**
@@ -110,9 +144,20 @@ export function createVault(ports: VaultPorts, kept: VaultFile | null): Vault {
       talk.messages.push({ at: entry.at, role, text: cut(text) });
       added = true;
     }
-    if (!added) return;
-    talk.name = agentTitle(agent);
-    talk.team = team;
+    // The session is extra: a failure to read it must not cost the messages just read.
+    const session = await ports.session(agent.id).catch((error: unknown) => {
+      ports.log(`[office] session of ${agent.id}: ${errorMessage(error)}`);
+      return null;
+    });
+    // A session once kept stays when Paseo reports none now: the agent may be gone, the id is not.
+    const moved = session !== null && !sameSession(talk.session, session);
+    // A conversation with nothing said is not kept, session or no.
+    if (!added && !(moved && talks.has(agent.id))) return;
+    if (moved) talk.session = session;
+    if (added) {
+      talk.name = agentTitle(agent);
+      talk.team = team;
+    }
     if (talk.messages.length > VAULT_MESSAGES_MAX) {
       talk.messages = talk.messages.slice(-VAULT_MESSAGES_MAX);
     }
@@ -157,7 +202,14 @@ export function createVault(ports: VaultPorts, kept: VaultFile | null): Vault {
     talk(agentId) {
       const talk = talks.get(agentId);
       if (talk === undefined) return null;
-      return { agentId, name: talk.name, team: talk.team, messages: talk.messages };
+      const { session } = talk;
+      return {
+        agentId,
+        name: talk.name,
+        team: talk.team,
+        messages: talk.messages,
+        ...(session === undefined ? {} : { resume: session }),
+      };
     },
     report(from) {
       const prompts: string[] = [];

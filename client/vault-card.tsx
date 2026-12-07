@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./text.js";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { TextInput } from "./text.js";
 import { useRpc } from "@getpaseo/plugin/client";
 import { vaultReportRpc, vaultSearchRpc, vaultTalkRpc } from "../shared/contracts.js";
 import {
   RULE_TEXT,
+  resumeCommand,
   type PromptReport,
   type VaultHit,
   type VaultMessage,
@@ -84,7 +85,52 @@ function Message({ message, styles }: { message: VaultMessage; styles: OfficeSty
   );
 }
 
-function Talk({ talk, onBack, styles }: { talk: VaultTalk; onBack(): void; styles: OfficeStyles }) {
+const NEEDS_STREAMER_OFF =
+  "Streamer mode is on, so the resume command is not sent to the office. Turn Streamer mode off in the office's settings to copy it.";
+
+interface TalkProps {
+  talk: VaultTalk;
+  onBack(): void;
+  onOpenAgent(agentId: string): void;
+  styles: OfficeStyles;
+}
+
+/** Open agent and Copy resume command, for a conversation that has an agent or a kept session. */
+function TalkActions({ talk, onOpenAgent, styles }: Omit<TalkProps, "onBack">) {
+  const toast = useToast();
+  const command = talk.resume ? resumeCommand(talk.resume) : null;
+  const open = useCallback(() => onOpenAgent(talk.agentId), [onOpenAgent, talk.agentId]);
+  const copy = useCallback(async () => {
+    if (command === null) return;
+    await copyText(command);
+    toast.show("Resume command copied");
+  }, [command, toast]);
+  return (
+    <View style={layout.list}>
+      <View style={layout.search}>
+        {talk.agentOpen === true && (
+          <ActionButton
+            label="Open agent"
+            pendingLabel="Opening..."
+            onPress={open}
+            styles={styles}
+          />
+        )}
+        {command !== null && (
+          <ActionButton
+            label="Copy resume command"
+            pendingLabel="Copying..."
+            onPress={copy}
+            styles={styles}
+          />
+        )}
+      </View>
+      {talk.resumeHeld === true && <Text style={styles.host.note}>{NEEDS_STREAMER_OFF}</Text>}
+    </View>
+  );
+}
+
+function Talk({ talk, onBack, onOpenAgent, styles }: TalkProps) {
   return (
     <View style={styles.host.body}>
       <View style={layout.head}>
@@ -93,6 +139,7 @@ function Talk({ talk, onBack, styles }: { talk: VaultTalk; onBack(): void; style
         </Text>
         <ActionButton label="Back" pendingLabel="Back" onPress={onBack} styles={styles} />
       </View>
+      <TalkActions talk={talk} onOpenAgent={onOpenAgent} styles={styles} />
       <View style={layout.list}>
         {talk.messages.map((message) => (
           <Message key={`${message.at}:${message.role}`} message={message} styles={styles} />
@@ -182,11 +229,19 @@ function useVaultSearch() {
   return { draft, setDraft, found, talk, problem, submit, open, back };
 }
 
-function Search({ styles }: { styles: OfficeStyles }) {
+function Search({
+  onOpenAgent,
+  styles,
+}: {
+  onOpenAgent(agentId: string): void;
+  styles: OfficeStyles;
+}) {
   const { draft, setDraft, found, talk, problem, submit, open, back } = useVaultSearch();
   const submitNow = useCallback(() => void submit(), [submit]);
   const field = useMemo(() => [styles.fieldInput, layout.field], [styles]);
-  if (talk !== null) return <Talk talk={talk} onBack={back} styles={styles} />;
+  if (talk !== null) {
+    return <Talk talk={talk} onBack={back} onOpenAgent={onOpenAgent} styles={styles} />;
+  }
   return (
     <View style={styles.host.body}>
       <View style={layout.search}>
@@ -271,16 +326,25 @@ export interface VaultCardProps {
   open: boolean;
   styles: OfficeStyles;
   onClose(): void;
+  /** Opens the agent's own page; the card is already closed when it is called. */
+  onOpenAgent(agentId: string): void;
 }
 
 /** The history vault: a search of what was said, and the week's prompts against the prompt helper's rules. */
-export function VaultCard({ open, styles, onClose }: VaultCardProps) {
+export function VaultCard({ open, styles, onClose, onOpenAgent }: VaultCardProps) {
   const [tab, setTab] = useState<Tab>("search");
   const change = useCallback(
     (next: boolean) => {
       if (!next) onClose();
     },
     [onClose],
+  );
+  const openAgent = useCallback(
+    (agentId: string) => {
+      onClose();
+      onOpenAgent(agentId);
+    },
+    [onClose, onOpenAgent],
   );
   const icon = useMemo(
     () => <Icon name="Archive" size={18} color={String(styles.host.label.color)} />,
@@ -309,7 +373,11 @@ export function VaultCard({ open, styles, onClose }: VaultCardProps) {
                 styles={styles}
               />
             </View>
-            {tab === "search" ? <Search styles={styles} /> : <ReportTab styles={styles} />}
+            {tab === "search" ? (
+              <Search onOpenAgent={openAgent} styles={styles} />
+            ) : (
+              <ReportTab styles={styles} />
+            )}
           </View>
         )}
       </Modal.Content>

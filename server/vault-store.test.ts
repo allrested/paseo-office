@@ -34,6 +34,24 @@ function setup() {
   };
 }
 
+test("a version 1 file loads without a session, and a version 2 file keeps one", async () => {
+  const { store, clock } = setup();
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    join(directory, "old.json"),
+    JSON.stringify({ version: 1, agentId: "old", talk: talk("before") }),
+  );
+  const session = { provider: "codex", sessionId: "s-1", nativeHandle: "t-1", cwd: "/work" };
+  store.save("new", { ...talk("after"), session });
+  clock.advance(30_000);
+  await store.flush();
+  expect(JSON.parse(await readFile(join(directory, "new.json"), "utf8")).version).toBe(2);
+  expect(await store.load()).toEqual({
+    version: 1,
+    talks: { old: talk("before"), new: { ...talk("after"), session } },
+  });
+});
+
 test("a conversation is written to a file of its own, as it is when its time is up", async () => {
   const { store, clock, logs } = setup();
   expect(await store.load()).toBeNull();

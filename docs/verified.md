@@ -703,3 +703,11 @@ was taken within 4 seconds.
 
 Not seen: a real Hermes, by either way; a message arriving in a real chat; what a real
 `hermes send` prints when a platform refuses; the native app.
+
+## Resuming a conversation from the History vault
+
+On 2026-12-08, on the Paseo host of this office, for each of `claude`, a custom Claude provider
+and `opencode`, a one-prompt agent was archived and `paseo import <session id> --provider <p> --cwd
+<its folder>` returned the same agent with its conversation. Paseo refused a folder that was not
+the session's own ("Provider session cwd does not match import cwd"). Not checked: Codex and Kiro,
+which the office does not offer.

@@ -27,13 +27,61 @@ export const VaultHitSchema = z.object({
 });
 export type VaultHit = z.output<typeof VaultHitSchema>;
 
+/** The longest provider, session id, handle or folder the vault keeps; a longer one is not kept. */
+export const VAULT_SESSION_FIELD_MAX = 1000;
+
+const sessionField = z.string().min(1).max(VAULT_SESSION_FIELD_MAX);
+
+/** What Paseo needs to pick a conversation up again: the provider, its session id and the folder. */
+export const VaultSessionSchema = z.object({
+  provider: sessionField,
+  sessionId: sessionField,
+  /** The provider's own handle (a Codex thread id, a Claude resume token), when it reports one. */
+  nativeHandle: sessionField.optional(),
+  cwd: sessionField,
+});
+export type VaultSession = z.output<typeof VaultSessionSchema>;
+
 export const VaultTalkSchema = z.object({
   agentId: z.string(),
   name: z.string(),
   team: z.string(),
   messages: z.array(VaultMessageSchema),
+  /** Only where the vault kept a session: a conversation kept earlier, or a provider with none, has no resume. */
+  resume: VaultSessionSchema.optional(),
+  /** A resume command exists but Streamer mode kept it back: the page says to turn the mode off. */
+  resumeHeld: z.boolean().optional(),
+  /** The agent still exists, archived too. */
+  agentOpen: z.boolean().optional(),
 });
 export type VaultTalk = z.output<typeof VaultTalkSchema>;
+
+const RESUME_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const RESUME_PROVIDER = /^[a-z0-9_-]+$/;
+
+/**
+ * Whether `paseo import` was run for real with this provider (docs/verified.md): `claude`,
+ * `opencode`, and a custom Claude provider, whose id begins `claude-`. Codex and Kiro are not
+ * offered: the import was not checked for them.
+ */
+export function resumeOffered(provider: string): boolean {
+  return provider === "claude" || provider === "opencode" || provider.startsWith("claude-");
+}
+
+/**
+ * Paseo's own line to pick a conversation up again. It is pasted into a shell, so the folder is
+ * single-quoted (`'` written `'\''`), and an id or provider with a shell character, or a folder
+ * that is not absolute, gets no line.
+ */
+export function resumeCommand(
+  resume: VaultSession,
+  offered: (provider: string) => boolean = resumeOffered,
+): string | null {
+  const { provider, sessionId, cwd } = resume;
+  if (!RESUME_PROVIDER.test(provider) || !offered(provider)) return null;
+  if (!RESUME_ID.test(sessionId) || !cwd.startsWith("/")) return null;
+  return `paseo import ${sessionId} --provider ${provider} --cwd '${cwd.replaceAll("'", "'\\''")}'`;
+}
 
 /** The words of a search: lower case, none empty. Every one of them has to be in a message. */
 export function searchWords(query: string): string[] {

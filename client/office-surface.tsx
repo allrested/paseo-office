@@ -2510,7 +2510,12 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onFloorReplay={floorReplay.start}
         onClose={timeline.close}
       />
-      <VaultCard open={history.open} styles={styles} onClose={history.close} />
+      <VaultCard
+        open={history.open}
+        styles={styles}
+        onClose={history.close}
+        onOpenAgent={showAgentWorkspace}
+      />
       <AlertCard
         alert={alerts.open}
         nameOf={name}

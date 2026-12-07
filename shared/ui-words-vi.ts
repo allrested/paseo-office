@@ -179,6 +179,11 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Open session": "Mở phiên",
   "Open the writer": "Mở trình soạn",
   "Open workspace": "Mở không gian làm việc",
+  "Open agent": "Mở agent",
+  "Copy resume command": "Sao chép lệnh tiếp tục",
+  "Resume command copied": "Đã sao chép lệnh tiếp tục",
+  "Streamer mode is on, so the resume command is not sent to the office. Turn Streamer mode off in the office's settings to copy it.":
+    "Chế độ quay màn hình đang bật nên lệnh tiếp tục không được gửi đến văn phòng. Hãy tắt chế độ này trong cài đặt văn phòng để sao chép.",
   "Opening...": "Đang mở...",
   "Outdoor scene": "Cảnh ngoài trời",
   "Paseo workspace": "Không gian làm việc Paseo",

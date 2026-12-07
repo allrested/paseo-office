@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { GroupSessionUnavailable } from "./chat-service.js";
-import { liveAgentPorts, liveChatPorts, liveNotesPorts } from "./live-ports.js";
+import { liveAgentPorts, liveChatPorts, liveNotesPorts, liveVaultSession } from "./live-ports.js";
 import type { Paseo, PaseoHolder } from "./paseo-holder.js";
 import { ROSTER_MEMBER_KEY, type Roster } from "../shared/roster.js";
 
@@ -687,4 +687,22 @@ test("a chat image goes as bytes on a host without uploads, and when it cannot b
     await rm(home, { recursive: true, force: true });
   }
   expect(sent.map(({ options }) => options)).toEqual([bytes, bytes]);
+});
+
+test("the vault's session is read from the agent's persistence and folder; none where there is none", async () => {
+  const holderOf = (daemonAgent: object | null) =>
+    ({
+      require: () => ({
+        agents: { ref: () => ({ refresh: async () => daemonAgent && { agent: daemonAgent } }) },
+      }),
+    }) as unknown as PaseoHolder;
+  const persistence = { provider: "codex", sessionId: "s-1", nativeHandle: "t-1" };
+  expect(await liveVaultSession(holderOf({ persistence, cwd: "/work" }))("a")).toEqual({
+    ...persistence,
+    cwd: "/work",
+  });
+  expect(await liveVaultSession(holderOf({ persistence: null, cwd: "/work" }))("a")).toBeNull();
+  expect(await liveVaultSession(holderOf(null))("a")).toBeNull();
+  const huge = { persistence: { ...persistence, sessionId: "x".repeat(1001) }, cwd: "/work" };
+  expect(await liveVaultSession(holderOf(huge))("a")).toBeNull();
 });

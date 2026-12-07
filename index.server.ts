@@ -128,7 +128,7 @@ import {
 import type { CacheClock, NotifyLevel } from "./shared/settings.js";
 import { readForgotten, type Checkout } from "./server/forgotten-work.js";
 import { createUndo } from "./server/undo-turn.js";
-import { VAULT_TAIL_LIMIT, createVault, type Vault } from "./server/vault.js";
+import { VAULT_TAIL_LIMIT, createVault, talkSent, type Vault } from "./server/vault.js";
 import { TIMELINE_KEEP_MS, createTimelineLog, type TimelineLog } from "./server/timeline.js";
 import {
   NO_ROSTER,
@@ -152,6 +152,7 @@ import {
   liveHubPorts,
   liveJanitorPorts,
   liveNotesPorts,
+  liveVaultSession,
   readWriterModes,
   liveScriptLogPorts,
   liveSkillsPorts,
@@ -538,6 +539,7 @@ export function createOfficePlugin(
             item: entry.item,
           }));
         },
+        session: liveVaultSession(holder),
         on: () => vaultOn,
         save: (agentId, talk) => deps.vaultStore?.save(agentId, talk),
         drop: (agentId) => deps.vaultStore?.drop(agentId),
@@ -1442,7 +1444,17 @@ export function createOfficePlugin(
   });
   server.handle(vaultTalkRpc, async ({ agentId }) => {
     await vaultReady;
-    return { talk: vaultOn ? (vault?.talk(agentId) ?? null) : null };
+    const talk = vaultOn ? (vault?.talk(agentId) ?? null) : null;
+    if (talk === null) return { talk };
+    // An archived agent is still there to open; only one the daemon has forgotten is not.
+    const agentOpen = await Promise.resolve()
+      .then(() => holder.require().agents.ref(agentId).refresh())
+      .then((found) => found !== null)
+      .catch((error: unknown) => {
+        log(`[office] agent of ${agentId} for the vault: ${errorMessage(error)}`);
+        return false;
+      });
+    return { talk: talkSent(talk, agentOpen, stepsNamed) };
   });
   server.handle(vaultReportRpc, async () => {
     await vaultReady;
