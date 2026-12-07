@@ -20,8 +20,13 @@ const metadataMock = vi.hoisted(() => {
   const setMetadata = vi.fn(async () => undefined);
   return { setMetadata, ref: vi.fn(() => ({ setMetadata })) };
 });
+// The Notes tab asks the office over an RPC; its own test mounts it fully.
+const notesRpc = vi.hoisted(() => ({
+  call: async (_input: unknown): Promise<unknown> => undefined,
+}));
 vi.mock("@getpaseo/plugin/client", () => ({
   usePaseo: () => ({ agents: { ref: metadataMock.ref } }),
+  useRpc: () => (input: unknown) => notesRpc.call(input),
 }));
 
 // The renderer of ui blocks is still loading here: client/genui-card.mounted.test.tsx draws the live card.
@@ -1089,4 +1094,15 @@ test("a Stop that fails says why under the reply field, and Stop is there to pre
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
   expect(maybe("Stop")).not.toBeNull();
+});
+
+test("the Notes tab shows the session's notes beside Chat, Steps and Subagents", async () => {
+  const note = vi.fn(async () => ({ ok: true, notes: [], host: "Be brief.", can: true }));
+  notesRpc.call = note;
+  await draw();
+  await press("Session notes");
+  expect(note).toHaveBeenCalledWith({ op: "list", agentId: "a1" });
+  expect(container.textContent).toContain("Be brief.");
+  await press("Session chat");
+  expect(container.textContent).not.toContain("Be brief.");
 });

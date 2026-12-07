@@ -135,11 +135,12 @@ export function SessionButton({
   );
 }
 
-export type SessionDetailTab = "chat" | "steps" | "subagents";
+export type SessionDetailTab = "chat" | "steps" | "subagents" | "notes";
 const detailTabs = [
   { id: "chat", label: "Chat", icon: "MessageCircle" },
   { id: "steps", label: "Steps", icon: "ListChecks" },
   { id: "subagents", label: "Subagents", icon: "UsersRound" },
+  { id: "notes", label: "Notes", icon: "NotebookPen" },
 ] as const;
 
 export function SessionDetailTabs({

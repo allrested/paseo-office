@@ -1609,9 +1609,25 @@ a person at rest keeps theirs plain. The 2D floor and the Sessions row do not ch
 A line sent from a card joins the agent's running turn ("steer"), except Fix it, which is a
 prompt. With streamer mode on, a card names the tool and not the file or the command.
 
-**Pinned notes** (Settings) are said again to an agent whose conversation is compacted during a
-turn, as a line into that turn. A compaction of a resting agent sends nothing, since that would
-start a turn.
+**Pinned notes** come in two kinds. The host's (Settings) are one text for every session; a
+session's own are kept on the agent (`office.notes` in its metadata, at most 12 of 500
+characters), so they go with it. Both are said again to an agent whose conversation is compacted
+during a turn, as one line into that turn, once; a compaction of a resting agent sends nothing,
+since that would start a turn.
+
+A session's **Notes** tab shows the host's notes, read-only, with a link to Settings, and the
+session's own notes. Each has **Say now**, **Edit** and **Delete**, and a field adds one, with
+"n of 12" beside it. **Say now** to a working agent joins its turn and marks the note "Said 12m
+ago". To a resting agent it reads **Say now (starts a turn)** and takes a second press within 5
+seconds, since it sends a prompt. A refused change (a 13th note, one over 500 characters) is
+shown as the host words it. A host that has no `setMetadata`, or has refused a write, shows the
+host's notes and "This host cannot keep notes on a session."
+
+A note for an agent at rest, or waiting on a request, is not written to the agent at that moment:
+the office holds it on the host in `session-notes-held.json` (mode 600, beside the other office
+files) and writes it when the agent next works. The tab lists it meanwhile, and a compaction or
+**Say now** reads the held list first. A note written on another floor in between is overwritten,
+as the list is stored whole.
 
 **Stop repeated failing calls** (Settings, host-wide, off by default) goes one step further for
 a loop. When an agent asks permission for the very command or file edit that just failed three

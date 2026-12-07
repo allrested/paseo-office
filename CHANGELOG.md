@@ -4,6 +4,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **A session has notes of its own.** Its panel gets a **Notes** tab: the host's pinned notes,
+  read-only, and the session's own (500 characters, 12), each with **Say now**, **Edit** and
+  **Delete**, and a field to add one. **Say now** to a resting agent starts a turn, so it takes a
+  second press. After a compaction during a turn the office says the host's notes and the
+  session's, once.
+
 - **A clash is noticed within twenty minutes, and a warned person's name tag turns red.** Two
   agents changing one file are caught if the second change comes within 20 minutes, not 10. On the
   3D floor a person's tag is red while the office has an open loop, clash or port alert for their

@@ -45,6 +45,11 @@ export const RULES: readonly Rule[] = [
   [/^(\d+)m ago$/, (n) => `${n} mnt lalu`],
   [/^(\d+)h ago$/, (n) => `${n} jam lalu`],
   [/^(\d+)d ago$/, (n) => `${n} hr lalu`],
+  // The Notes tab: when a session's note was last said, and how many of its 12 are used.
+  [/^Said (\d+)m ago$/, (n) => `Diucapkan ${n} mnt lalu`],
+  [/^Said (\d+)h ago$/, (n) => `Diucapkan ${n} jam lalu`],
+  [/^Said (\d+)d ago$/, (n) => `Diucapkan ${n} hari lalu`],
+  [/^(\d+) of 12$/, (n) => `${n} dari 12`],
   [/^(\d+) min$/, (n) => `${n} mnt`],
   [/^(\d+) h$/, (n) => `${n} jam`],
   [/^(\d+) h (\d+) min$/, (h, m) => `${h} jam ${m} mnt`],

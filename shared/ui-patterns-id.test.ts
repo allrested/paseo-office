@@ -33,6 +33,7 @@ test("lines built from data keep their data and take Indonesian words", () => {
     ],
     ["Messages from others ignored: 3", "Pesan dari orang lain diabaikan: 3"],
     ["3 h ago", "3 jam lalu"],
+    ["Said 12m ago", "Diucapkan 12 mnt lalu"],
     ["16m ago", "16 mnt lalu"],
     ["2h ago", "2 jam lalu"],
     ["3d ago", "3 hr lalu"],

@@ -23,6 +23,7 @@ test("lines built from data keep their data and take Thai words", () => {
     ],
     ["Messages from others ignored: 3", "ข้อความจากผู้อื่นที่ถูกเมิน: 3"],
     ["3 h ago", "3 ชั่วโมงที่แล้ว"],
+    ["Said 12m ago", "พูดเมื่อ 12 นาทีที่แล้ว"],
     ["16m ago", "16 นาทีที่แล้ว"],
     ["2h ago", "2 ชั่วโมงที่แล้ว"],
     ["3d ago", "3 วันที่แล้ว"],

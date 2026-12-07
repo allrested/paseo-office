@@ -46,6 +46,11 @@ export const RULES: readonly Rule[] = [
   [/^(\d+)m ago$/, (n) => `${n} phút trước`],
   [/^(\d+)h ago$/, (n) => `${n} giờ trước`],
   [/^(\d+)d ago$/, (n) => `${n} ngày trước`],
+  // The Notes tab: when a session's note was last said, and how many of its 12 are used.
+  [/^Said (\d+)m ago$/, (n) => `Đã nói ${n} phút trước`],
+  [/^Said (\d+)h ago$/, (n) => `Đã nói ${n} giờ trước`],
+  [/^Said (\d+)d ago$/, (n) => `Đã nói ${n} ngày trước`],
+  [/^(\d+) of 12$/, (n) => `${n} trên 12`],
   [/^(\d+) min$/, (n) => `${n} phút`],
   [/^(\d+) h$/, (n) => `${n} giờ`],
   [/^(\d+) h (\d+) min$/, (h, m) => `${h} giờ ${m} phút`],

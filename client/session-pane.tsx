@@ -33,6 +33,7 @@ export interface SessionContext extends SessionPaneContext {
 export interface SessionPaneContext {
   actions: AgentActions;
   showWorkspace?(agentId: string): void;
+  openSettings?(): void;
   closeSession(agentId: string): void;
 }
 
@@ -93,6 +94,7 @@ function samePane(before: SessionPaneProps, after: SessionPaneProps): boolean {
     before.setReplyFiles === after.setReplyFiles &&
     before.context.actions === after.context.actions &&
     before.context.showWorkspace === after.context.showWorkspace &&
+    before.context.openSettings === after.context.openSettings &&
     before.context.closeSession === after.context.closeSession &&
     before.onOpenSubagent === after.onOpenSubagent &&
     JSON.stringify(before.subagents) === JSON.stringify(after.subagents) &&
@@ -121,7 +123,7 @@ export const SessionPane = memo(function SessionPane({
   styles,
   layout,
 }: SessionPaneProps) {
-  const { actions, showWorkspace, closeSession } = context;
+  const { actions, showWorkspace, openSettings, closeSession } = context;
   const draft = useMemo(
     () => ({
       text: reply,
@@ -157,6 +159,7 @@ export const SessionPane = memo(function SessionPane({
         styles={styles}
         layout={layout}
         onOpenWorkspace={onOpenWorkspace}
+        onOpenSettings={openSettings}
         hideClose={hideClose}
         inSheet={inSheet}
         onClose={onClose}

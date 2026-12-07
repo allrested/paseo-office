@@ -59,6 +59,7 @@ import {
   UNLISTED_LINE,
   composerPlaceholder,
 } from "./session-text.js";
+import { SessionNotes } from "./session-notes.js";
 import { SessionTranscript } from "./session-transcript.js";
 import type { OfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
@@ -89,6 +90,8 @@ export interface SessionPanelProps {
   layout: PluginSurfaceProps["layout"];
   /** Leaves the office for the agent's workspace; absent where the host cannot. */
   onOpenWorkspace: (() => void) | undefined;
+  /** Opens the office's settings, for the Notes tab's link; absent where the surface cannot. */
+  onOpenSettings?: () => void;
   onClose(): void;
   /** The workspace dialog already provides a close control. */
   hideClose?: boolean;
@@ -280,6 +283,26 @@ function CacheNote({ agent, styles }: { agent: OfficeAgent; styles: OfficeStyles
   );
 }
 
+/** The session's children, each a way to open it. */
+function Subagents({
+  subagents,
+  onOpen,
+  styles,
+}: {
+  subagents: readonly OfficeAgent[];
+  onOpen(id: string): void;
+  styles: OfficeStyles;
+}) {
+  return (
+    <>
+      {subagents.length === 0 && <Text style={styles.muted}>No subagents in this session.</Text>}
+      {subagents.map((child) => (
+        <SubagentRow key={child.id} agent={child} onOpen={onOpen} styles={styles} />
+      ))}
+    </>
+  );
+}
+
 interface AsksProps {
   agent: OfficeAgent;
   actions: AgentActions;
@@ -457,6 +480,7 @@ export function SessionPanel({
   styles,
   layout,
   onOpenWorkspace,
+  onOpenSettings,
   onClose,
   hideClose,
   inSheet,
@@ -516,21 +540,24 @@ export function SessionPanel({
         keyboardShouldPersistTaps="handled"
       >
         {tab === "subagents" && subagents && onOpenSubagent ? (
-          <>
-            {subagents.length === 0 && (
-              <Text style={styles.muted}>No subagents in this session.</Text>
-            )}
-            {subagents.map((child) => (
-              <SubagentRow key={child.id} agent={child} onOpen={onOpenSubagent} styles={styles} />
-            ))}
-          </>
+          <Subagents subagents={subagents} onOpen={onOpenSubagent} styles={styles} />
         ) : (
-          <Rows
-            appearance={agent?.appearance}
-            conversation={conversation}
-            steps={tab === "steps"}
-            name={name}
-            uiCards={uiCards}
+          tab !== "notes" && (
+            <Rows
+              appearance={agent?.appearance}
+              conversation={conversation}
+              steps={tab === "steps"}
+              name={name}
+              uiCards={uiCards}
+              styles={styles}
+            />
+          )
+        )}
+        {tab === "notes" && agent && (
+          <SessionNotes
+            agentId={agentId}
+            resting={agent.status !== "running"}
+            onOpenSettings={onOpenSettings}
             styles={styles}
           />
         )}

@@ -2339,9 +2339,10 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
       replies,
       actions,
       showWorkspace: showAgentWorkspace,
+      openSettings: settings.show,
       closeSession,
     }),
-    [model, replies, actions, showAgentWorkspace, closeSession],
+    [model, replies, actions, showAgentWorkspace, settings.show, closeSession],
   );
   const color = theme.colors.foreground;
   const controls = (

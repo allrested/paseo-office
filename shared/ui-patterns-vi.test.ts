@@ -29,6 +29,7 @@ test("lines built from data keep their data and take Vietnamese words", () => {
     ],
     ["Messages from others ignored: 3", "Tin nhắn từ người khác bị bỏ qua: 3"],
     ["3 h ago", "3 giờ trước"],
+    ["Said 12m ago", "Đã nói 12 phút trước"],
     ["16m ago", "16 phút trước"],
     ["2h ago", "2 giờ trước"],
     ["3d ago", "3 ngày trước"],
