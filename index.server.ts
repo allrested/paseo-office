@@ -58,6 +58,7 @@ import { createChatStore, type ChatStore } from "./server/chat-store.js";
 import { errorMessage } from "./server/errors.js";
 import { createHub, type HeldRosterFile } from "./server/hub.js";
 import { HeldRosterFileSchema } from "./server/roster.js";
+import { HeldNotesFileSchema, type HeldNotesFile } from "./server/session-notes-held.js";
 import { createWeatherService } from "./server/weather-service.js";
 import { createWeatherReader } from "./server/weather-read.js";
 import { createIncidentsCheck, type IncidentsCheckState } from "./server/incidents-check.js";
@@ -196,6 +197,7 @@ import {
   incidentsFile,
   notifySecretFile,
   heldRosterFile,
+  heldNotesFile,
   telegramFile,
   telegramStateFile,
   trackersFile,
@@ -299,6 +301,8 @@ export interface OfficePluginDeps {
   notifySecretFile: LifeFile<NotifySecretFile>;
   /** Where roster marks held back from agents at rest are kept; absent: none is held back. */
   heldRosterFile?: LifeFile<HeldRosterFile>;
+  /** Where session notes held back from agents at rest are kept; absent: held in memory only. */
+  heldNotesFile?: LifeFile<HeldNotesFile>;
   /** The host's `paseo` command, the daemon's home and what runs it; absent: no command. */
   stopCli?: Pick<AgentStopPorts, "cli" | "home" | "run">;
   /** The daemon's environment: a tracker with no saved connection takes its token from it. */
@@ -405,6 +409,59 @@ export function createOfficePlugin(
     home: deps.stopCli?.home ?? "",
     run: deps.stopCli?.run ?? (() => Promise.reject(new Error("This host cannot stop a turn"))),
   });
+  // The host's own pinned notes as they are said and shown: trimmed.
+  const hostNotes = () => pinnedNotes.trim();
+  // Session notes meant for agents a write would disturb, by agent id: kept in the office's own
+  // file, read from there at once, and written to the agent when it next works. A write moves an
+  // agent's last change on the host, so an agent at rest would rest from it, as the roster found.
+  const heldNotes = new Map<string, SessionNote[]>();
+  const heldNotesRead = (async () => {
+    try {
+      const kept = await deps.heldNotesFile?.load();
+      for (const [id, notes] of Object.entries(kept?.notes ?? {})) heldNotes.set(id, notes);
+    } catch (error) {
+      log(`[office] held session notes cannot be read: ${errorMessage(error)}`);
+    }
+  })();
+  const saveHeldNotes = () => {
+    void deps.heldNotesFile
+      ?.save({ version: 1, notes: Object.fromEntries(heldNotes) })
+      .catch((error: unknown) =>
+        log(`[office] held session notes cannot be saved: ${errorMessage(error)}`),
+      );
+  };
+  // Whether a write would change what the office shows of the agent: it rests, or it waits on a
+  // request.
+  const disturbs = (agent: { status: string; pendingPermissions?: readonly unknown[] }) =>
+    agent.status !== "running" || (agent.pendingPermissions?.length ?? 0) > 0;
+  // What the agent's notes are: the held ones when there are, else its metadata's.
+  async function sessionNotesOf(
+    agentId: string,
+    metadata: Readonly<Record<string, unknown>> | null | undefined,
+  ): Promise<SessionNote[]> {
+    await heldNotesRead;
+    return heldNotes.get(agentId) ?? storedNotes(metadata);
+  }
+  const notesJson = (notes: readonly SessionNote[]) =>
+    notes.length === 0 ? null : { v: 1, notes: notes.map((note) => ({ ...note })) };
+  // Writes what was held for an agent that works now, and lets it go once the host has it.
+  async function flushHeld(agentId: string): Promise<void> {
+    await heldNotesRead;
+    const held = heldNotes.get(agentId);
+    if (held === undefined || !holder.held()) return;
+    try {
+      await holder
+        .require()
+        .agents.ref(agentId)
+        .setMetadata({ [NOTES_KEY]: notesJson(held) });
+      if (heldNotes.get(agentId) === held) {
+        heldNotes.delete(agentId);
+        saveHeldNotes();
+      }
+    } catch (error) {
+      log(`[office] held session notes of ${agentId} not written: ${errorMessage(error)}`);
+    }
+  }
   const watchers = createWatchers({
     raised: (alert, agent) => {
       tell(alertNotice(alert, agent, officeName));
@@ -433,10 +490,13 @@ export function createOfficePlugin(
       const ref = holder.require().agents.ref(agentId);
       void (async () => {
         const current = await ref.refresh().catch(() => null);
-        const session = storedNotes(current?.agent.metadata).map((note) => note.text);
-        const host = pinnedNotes.trim();
+        const session = (await sessionNotesOf(agentId, current?.agent.metadata)).map(
+          (note) => note.text,
+        );
+        const host = hostNotes();
         if (host === "" && session.length === 0) return;
         await ref.send(pinnedNote(host, session), { activeTurnBehavior: "steer" });
+        if (current !== null && !disturbs(current.agent)) await flushHeld(agentId);
       })().catch((error: unknown) =>
         log(`[office] pinned notes to ${agentId}: ${errorMessage(error)}`),
       );
@@ -1421,27 +1481,18 @@ export function createOfficePlugin(
       return { ok: false as const, problem: errorMessage(error) };
     }
   });
-  // One change of a session's notes at a time: each reads the list and writes it whole.
+  // One change of a session's notes at a time: each reads the list and writes it whole, so a
+  // change from another floor between the read and the write is overwritten.
   let notesTurn: Promise<unknown> = Promise.resolve();
   const inNotesTurn = <Result>(run: () => Promise<Result>): Promise<Result> => {
     const next = notesTurn.then(run, run);
     notesTurn = next.catch(() => undefined);
     return next;
   };
-  // Whether the host keeps data on an agent (`entityMetadata`) is asked of it, with a write that
-  // changes nothing; a yes is kept, a no may be a bad moment.
-  let keepsMetadata = false;
-  async function canKeepNotes(ref: {
-    setMetadata?: (patch: Record<string, never>) => Promise<void>;
-  }) {
-    if (keepsMetadata) return true;
-    if (typeof ref.setMetadata !== "function") return false;
-    keepsMetadata = await ref.setMetadata({}).then(
-      () => true,
-      () => false,
-    );
-    return keepsMetadata;
-  }
+  // A write the host refused: it keeps no data on agents (`entityMetadata`). The next write that
+  // goes through clears it; until then the list says it cannot.
+  let notesRefused = false;
+  const noNotesHere = "This host keeps no notes on a session";
   server.handle(sessionNotesRpc, (input, context) => {
     holder.remember(context.paseo);
     return inNotesTurn(async () => {
@@ -1449,24 +1500,33 @@ export function createOfficePlugin(
         const ref = context.paseo.agents.ref(input.agentId);
         const current = await ref.refresh();
         if (current === null) return { ok: false as const, problem: "The session is gone" };
-        const host = pinnedNotes;
-        if (!(await canKeepNotes(ref))) {
-          if (input.op === "list") return { ok: true as const, notes: [], host, can: false };
-          return { ok: false as const, problem: "This host keeps no notes on a session" };
-        }
-        const notes = storedNotes(current.agent.metadata);
-        const keep = async (next: SessionNote[]) =>
-          ref.setMetadata({
-            [NOTES_KEY]:
-              next.length === 0 ? null : { v: 1, notes: next.map((note) => ({ ...note })) },
-          });
-        const shown = (list: SessionNote[]) => ({
-          ok: true as const,
-          notes: list,
-          host,
-          can: true,
-        });
+        const host = hostNotes();
+        const can = typeof ref.setMetadata === "function" && !notesRefused;
+        const shown = (list: SessionNote[]) => ({ ok: true as const, notes: list, host, can });
+        const notes = await sessionNotesOf(input.agentId, current.agent.metadata);
+        // A held list goes onto an agent that works now.
+        if (!disturbs(current.agent)) await flushHeld(input.agentId);
         if (input.op === "list") return shown(notes);
+        // Kept on the agent, or held for it when a write would disturb it. False: the host
+        // refused.
+        const keep = async (next: SessionNote[]): Promise<boolean> => {
+          if (typeof ref.setMetadata !== "function") return false;
+          if (disturbs(current.agent)) {
+            heldNotes.set(input.agentId, next);
+            saveHeldNotes();
+            return true;
+          }
+          try {
+            await ref.setMetadata({ [NOTES_KEY]: notesJson(next) });
+          } catch (error) {
+            notesRefused = true;
+            log(`[office] session notes not kept: ${errorMessage(error)}`);
+            return false;
+          }
+          notesRefused = false;
+          if (heldNotes.delete(input.agentId)) saveHeldNotes();
+          return true;
+        };
         if (input.op === "say") {
           const note = notes.find((candidate) => candidate.id === input.id);
           if (note === undefined) return { ok: false as const, problem: "That note is gone" };
@@ -1478,17 +1538,14 @@ export function createOfficePlugin(
           const said = markSaid(notes, note.id, deps.clock.now());
           if ("problem" in said) return { ok: false as const, problem: said.problem };
           // It was said: a time that cannot be kept does not undo that.
-          await keep(said).catch((error: unknown) =>
-            log(`[office] the time of a said note is not kept: ${errorMessage(error)}`),
-          );
-          return shown(said);
+          return shown((await keep(said)) ? said : notes);
         }
         let next: SessionNote[] | { problem: string };
         if (input.op === "add") next = addNote(notes, input.text, randomUUID().slice(0, 8));
         else if (input.op === "edit") next = editNote(notes, input.id, input.text);
         else next = deleteNote(notes, input.id);
         if ("problem" in next) return { ok: false as const, problem: next.problem };
-        await keep(next);
+        if (!(await keep(next))) return { ok: false as const, problem: noNotesHere };
         return shown(next);
       } catch (error) {
         log(`[office] session notes failed: ${errorMessage(error)}`);
@@ -1640,6 +1697,8 @@ export function createOfficePlugin(
     server.addHook("agent.turn.before", async ({ agent }, context) => {
       try {
         holder.remember(context.paseo);
+        // The agent works now: what was held for it goes onto it.
+        await flushHeld(agent.id);
         await undo.begin(agent.id, agent.cwd);
       } catch (error) {
         log(`[office] agent.turn.before failed: ${errorMessage(error)}`);
@@ -1857,6 +1916,7 @@ export default function contribute(server: PluginServerContext): () => Promise<v
       NotifySecretFileSchema,
     ),
     heldRosterFile: createLifeFile(heldRosterFile(process.env, homedir()), HeldRosterFileSchema),
+    heldNotesFile: createLifeFile(heldNotesFile(process.env, homedir()), HeldNotesFileSchema),
     telegramStore: createTelegramStore({
       tokenFile: telegramFile(process.env, homedir()),
       stateFile: telegramStateFile(process.env, homedir()),

@@ -34,6 +34,7 @@ import {
 import type { NotesStore, StoredNotes } from "./server/notes-writer.js";
 import type { SettingsKept } from "./server/settings-kept.js";
 import type { LifeFile } from "./server/life-store.js";
+import type { HeldNotesFile } from "./server/session-notes-held.js";
 import type { DutiesFile } from "./server/duty-service.js";
 import type { RunGh } from "./server/intake-github.js";
 import type { HermesRun, RunHermes } from "./server/hermes.js";
@@ -544,6 +545,8 @@ function setup(
   read: () => Promise<SettingsState>,
   options: {
     env?: NodeJS.ProcessEnv;
+    /** Where session notes held back from resting agents are kept; none by default. */
+    heldNotesFile?: LifeFile<HeldNotesFile>;
     fetchFn?: typeof fetch;
     chatStore?: ChatStore;
     /** The tracker connections saved from the settings; none by default. */
@@ -608,6 +611,7 @@ function setup(
     chatStore,
     fetchFn: options.fetchFn ?? (() => Promise.reject(new Error("Unexpected weather request"))),
     tenureFile: { load: async () => null, save: async () => {} },
+    ...(options.heldNotesFile === undefined ? {} : { heldNotesFile: options.heldNotesFile }),
     dutiesFile: {
       load: async () =>
         options.duties === undefined ? { version: 1, duties: [] } : options.duties,
@@ -3711,10 +3715,11 @@ const NOTES_ON: SettingsState =
 const sessionNotes = (made: ReturnType<typeof setup>, input: object) =>
   made.recorded.handlers.get("office.session.notes")?.(input, made.context);
 
-test("a session's notes are added, edited and deleted on the agent, and listed with the host's", async () => {
+test("a session's notes are added, edited and deleted on a working agent, and listed with the host's", async () => {
   const made = setup(async () => NOTES_ON);
-  const { directory, stop } = made;
+  const { directory, statuses, stop } = made;
   directory.agents.push(listedAgent("a1", "Mjd"));
+  statuses.set("a1", "running");
   await settle();
   expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toEqual({
     ok: true,
@@ -3722,6 +3727,8 @@ test("a session's notes are added, edited and deleted on the agent, and listed w
     host: "Never push to main.",
     can: true,
   });
+  // A list only reads.
+  expect(directory.agentMetadata).toBeUndefined();
   const added = (await sessionNotes(made, { op: "add", agentId: "a1", text: " Run tests " })) as {
     notes: { id: string; text: string }[];
   };
@@ -3748,7 +3755,68 @@ test("a session's notes are added, edited and deleted on the agent, and listed w
   await sessionNotes(made, { op: "delete", agentId: "a1", id });
   // The last note gone takes the key with it.
   expect(directory.agentMetadata?.a1?.["office.notes"]).toBeNull();
+  statuses.set("a2", "running");
   expect(await sessionNotes(made, { op: "list", agentId: "a2" })).toMatchObject({ ok: true });
+  await stop();
+});
+
+test("the host's notes are shown trimmed", async () => {
+  const made = setup(async () =>
+    NOTES_ON.status === "ready"
+      ? { ...NOTES_ON, values: { ...NOTES_ON.values, pinnedNotes: "  Never push.\n " } }
+      : NOTES_ON,
+  );
+  made.directory.agents.push(listedAgent("a1", "Mjd"));
+  await settle();
+  expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toMatchObject({
+    host: "Never push.",
+  });
+  await made.stop();
+});
+
+test("a note added to a resting agent is held, listed and said, and written once the agent works", async () => {
+  const file: { value: HeldNotesFile | null } = { value: null };
+  const made = setup(async () => NOTES_ON, {
+    heldNotesFile: {
+      load: async () => file.value,
+      save: async (next) => void (file.value = next),
+    },
+  });
+  const { directory, statuses, sent, context, recorded, stop } = made;
+  directory.agents.push({ ...listedAgent("a1", "Mjd"), status: "running" });
+  await settle();
+  const added = (await sessionNotes(made, { op: "add", agentId: "a1", text: "Run tests" })) as {
+    ok: true;
+    notes: { id: string; text: string }[];
+  };
+  const id = added.notes[0]!.id;
+  // Nothing is written to an agent at rest, and the host's file has the note.
+  expect(directory.agentMetadata).toBeUndefined();
+  expect(file.value).toEqual({ version: 1, notes: { a1: [{ id, text: "Run tests" }] } });
+  expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toMatchObject({
+    notes: [{ id, text: "Run tests" }],
+    can: true,
+  });
+  // A compaction's reminder says it though it is not on the agent yet.
+  statuses.set("a1", "running");
+  const office = openOffice(recorded, context);
+  await settle();
+  directory.timelines.set("a1", [
+    { turnId: "t1", seqEnd: 1, item: { type: "compaction", status: "completed" } },
+  ]);
+  made.clock.advance(5_000);
+  await settle();
+  expect(sent.map((item) => item.text).join("\n")).toContain("- Run tests");
+  await office.leave();
+  // When it works, it is written once and let go of.
+  statuses.set("a1", "idle");
+  await recorded.hooks.get("agent.turn.before")?.({ agent: hookAgent("a1") }, context);
+  await settle();
+  expect(directory.agentMetadata?.a1?.["office.notes"]).toEqual({
+    v: 1,
+    notes: [{ id, text: "Run tests" }],
+  });
+  expect(file.value).toEqual({ version: 1, notes: {} });
   await stop();
 });
 
@@ -3805,22 +3873,41 @@ test("say to a resting agent is refused without confirm and sent with it", async
   await stop();
 });
 
-test("a host that keeps no data on agents lists the host's notes only, and refuses a change", async () => {
+test("a host that refuses the write says so, and the next list says it cannot", async () => {
   const made = setup(async () => NOTES_ON);
-  const { directory, stop } = made;
+  const { directory, statuses, stop } = made;
   directory.agents.push(listedAgent("a1", "Mjd"));
+  statuses.set("a1", "running");
   directory.agentMetadataFailure = new Error("needs entityMetadata");
   await settle();
+  expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toMatchObject({ can: true });
+  expect(await sessionNotes(made, { op: "add", agentId: "a1", text: "x" })).toEqual({
+    ok: false,
+    problem: "This host keeps no notes on a session",
+  });
   expect(await sessionNotes(made, { op: "list", agentId: "a1" })).toEqual({
     ok: true,
     notes: [],
     host: "Never push to main.",
     can: false,
   });
-  expect(await sessionNotes(made, { op: "add", agentId: "a1", text: "x" })).toEqual({
-    ok: false,
-    problem: "This host keeps no notes on a session",
-  });
+  await stop();
+});
+
+test("say does not depend on the host keeping notes: it is said, and the time is not kept", async () => {
+  const made = setup(async () => NOTES_ON);
+  const { directory, statuses, sent, stop } = made;
+  directory.agents.push(listedAgent("a1", "Mjd"));
+  directory.agentMetadata = {
+    a1: { "office.notes": { v: 1, notes: [{ id: "n1", text: "Run tests" }] } },
+  };
+  statuses.set("a1", "running");
+  directory.agentMetadataFailure = new Error("needs entityMetadata");
+  await settle();
+  expect(
+    await sessionNotes(made, { op: "say", agentId: "a1", id: "n1", confirm: false }),
+  ).toMatchObject({ ok: true, notes: [{ id: "n1", text: "Run tests" }] });
+  expect(sent.map((item) => item.text)).toEqual(["Run tests"]);
   await stop();
 });
 
