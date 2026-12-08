@@ -1223,6 +1223,29 @@ there; the buttons are From the start, ten minutes back or on, Pause or Resume, 
 one archived since cannot be drawn. The lists, the boards and the cards stay today's, and so do
 the staff scenes, the weather and the sound, which follow the device's clock.
 
+**Record**, in that bar, saves the replay as a video. It is offered only where the 3D scene reported when it started
+that it can: the browser has `MediaRecorder` and a canvas that streams (`captureStream`), the device has a fine pointer
+(a mouse or trackpad) and photos are allowed. It is never in the phone app, whose scene is a WebView that cannot keep a
+download. Pressing it starts the replay again from its beginning at the same speed (`start(timeline, speed)`) and the
+scene records the floor's canvas, at 30 frames a second, with the clip's recorder (`ui/timelapse.js`): MP4 where the
+browser can write it, WebM otherwise, with no sound. A replay that would take more than three minutes at its speed is
+not recorded, and the bar says to pick a higher speed (at 600 times the clock, where there is none higher, it says the range is too long; a day takes 144 s at 600 times the clock, so is recorded there
+and not at 120). The bar says **Recording** while it runs.
+
+Only a replay that reaches its own end is saved. A pause, a seek, a skip, a change of speed, **Back to now**, a new
+replay, **Stop recording** (which replaces Record while it runs and leaves the replay going), another floor, another view, the tab being hidden (its animation frames stop, so the video would freeze), the bar going away, the scene stopping, a recorder error and a recording that runs
+past three minutes (a hard stop in the scene, so memory cannot grow without bound; two seconds' grace are given for
+the replay's own end) each throw the video away: its pieces are dropped, its stream is stopped, and the office says it
+was not saved. A partial video is never downloaded. At the end the scene shows **Replay recorded (size)** with **Save**
+and **Close** at the foot of the floor, and **Save** downloads `office-replay-YYYY-MM-DD-HH-MM.mp4` (or `.webm`). The
+download waits for that press because the replay ends minutes after the press that began it, and a browser may refuse a
+download that comes from a timer. A video not saved within ten minutes is dropped, since it is held in memory. The video is made in the browser and goes nowhere but that download: no network call
+is made, and its address is revoked after the download, when it is closed or when it is dropped.
+
+Upstream's office records the whole browser tab instead. That asks the browser's screen-share question, which the
+office's frame cannot ask (a question of the page, not of an embedded frame), and it would record the replay bar and
+whatever else is on screen, so it is not taken: the floor's own canvas is recorded.
+
 **This week** adds the last seven days up: time at work, turns started, edits, commands, cost where
 the provider reports one, the busiest team (not shown under Streamer mode), and a bar for each 24 hours. **Plan** breaks the same
 seven days down by agent, provider, team, day and kind of call (see Plan and machine tools).

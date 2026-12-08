@@ -4,6 +4,16 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Record a replay as a video.** **Replay on the floor** has **Record** where the browser can
+  (`MediaRecorder`, a canvas that streams, a mouse or trackpad; never in the phone app): the replay
+  starts again from its beginning at the same speed, the floor's canvas is recorded at 30 frames a
+  second (MP4 where the browser can, WebM otherwise) and, when the replay reaches its end, **Save**
+  downloads it. A replay longer than three minutes at its speed is not recorded: pick a higher
+  speed. A pause, seek, skip, speed change, **Stop recording**, **Back to now**, another floor or view, a hidden tab, or an error
+  throws the recording away and says so; a partial video is never saved. The video is made in the
+  browser and leaves it only through that download. Upstream's whole-tab capture is not taken: it
+  needs the browser's screen-share question, which the frame cannot ask.
+
 - **The week as a picture (the scene's card).** The 3D scene can draw the week as a 1080 × 1350
   picture card over the floor: the office as it stands, the hours at work, turns, edits, commands
   and cost (**Not reported** where none was reported), the busiest day and team and a bar for each

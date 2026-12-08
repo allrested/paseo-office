@@ -808,6 +808,15 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Replay paused": "หยุดเล่นย้อนหลังชั่วคราว",
   "From the start": "ตั้งแต่เริ่มต้น",
   "Back to now": "กลับสู่ปัจจุบัน",
+  Record: "อัดวิดีโอ",
+  Recording: "กำลังอัดวิดีโอ",
+  "Pick a higher speed to record: a recording is at most three minutes.":
+    "เลือกความเร็วที่สูงขึ้นเพื่ออัดวิดีโอ: วิดีโอยาวได้ไม่เกินสามนาที",
+  "The recording was stopped and was not saved.": "หยุดการอัดวิดีโอแล้วและไม่ได้บันทึกไว้",
+  "The floor could not start recording.": "ชั้นนี้เริ่มอัดวิดีโอไม่ได้",
+  "This range is too long to record: a recording is at most three minutes.":
+    "ช่วงเวลานี้ยาวเกินกว่าจะอัดวิดีโอ: วิดีโอยาวได้ไม่เกินสามนาที",
+  "Stop recording": "หยุดอัดวิดีโอ",
   "Nobody was seen at this moment": "ไม่เห็นใครในช่วงเวลานี้",
   "1 person on the floor": "1 คนบนพื้นออฟฟิศ",
   Yesterday: "เมื่อวาน",

@@ -17,4 +17,13 @@ export default {
   'paseo.recap.sending': 'Đang gửi tới chat nhóm…',
   'paseo.recap.postFailed': 'Ảnh quá lớn để gửi. Hãy lưu ảnh thay vào đó.',
   'paseo.recap.drawFailed': 'Không vẽ được ảnh.',
+  // (bản ghi xem lại, paseo-replay-record.js)
+  'paseo.record.label': 'Bản ghi xem lại',
+  'paseo.record.ready': 'Đã ghi xong phần xem lại ({size}).',
+  'paseo.record.close': 'Đóng',
+  'paseo.record.notSaved': 'Bản ghi chưa được lưu.',
+  'paseo.record.failed': 'Ghi hình thất bại và chưa được lưu.',
+  'paseo.record.cap': 'Bản ghi dài quá ba phút nên chưa được lưu.',
+  'paseo.record.floor': 'Đã đổi tầng nên bản ghi chưa được lưu.',
+  'paseo.record.hidden': 'Tab đã bị ẩn nên bản ghi chưa được lưu.',
 };

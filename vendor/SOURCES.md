@@ -81,7 +81,8 @@ The following copied files include changes marked with `// PASEO:`.
 - `src/office/ui/tips.js`: the bell card is dropped (a click on the bell in Paseo also has the
   stand-up notes written), and a card's look calls `setView(null)`, so Overview is not shown
   pressed and a resize does not refit under the card.
-- `src/office/ui/timelapse.js`: the clip's file is named `office-clip-...`.
+- `src/office/ui/timelapse.js`: the clip's file is named `office-clip-...`, and `recorder` (the clip's chooser of
+  MP4 or WebM) is exported for `paseo-replay-record.js` (marked `// PASEO:`).
 - `src/office/ui/clip-music.js`: `musicTrack` returns null while `sfx.on` is false, so the music,
   and the audio context that carries it into the recording, exist only while the Sound setting is
   on.
@@ -215,6 +216,14 @@ no scene in it, so `client/world/duty-plan.test.ts` runs it), `paseo-recap-card.
 project names and a cost only where one was reported; the first has no scene in it, so
 `client/world/recap.test.ts` runs it, the second shoots the office as `paseo-group-photo.js` does and shows the
 card with its own Save, Copy and Post to team chat, which hands a 288 × 360 JPEG to `onRecapPost`),
+`paseo-replay-rule.js` and `paseo-replay-record.js` (a replay on the floor as a video; upstream records the whole tab,
+which asks the browser's screen-share question, and the frame cannot ask it, so this records the floor's canvas at 30
+frames a second with the clip's recorder; the first has no scene in it, so `client/world/replay-record.test.ts` runs it:
+what makes a stop a save, the three-minute cap and the file's name. The second draws the floor into a canvas, keeps the
+chunks, and ends with a save only when the host says the replay reached its own end; any other end, and the three-minute
+hard stop, drops the chunks and the stream's tracks, so a partial video is never kept. A finished video waits behind its
+own Save, a press inside the frame, since the replay ends minutes after the press that began it and a download from a
+timer may be refused. It makes no network call),
 `paseo-sign.js` (the picture on the lobby's sign and the reception's plaque, with the host's
 brand; the entry puts it on the material upstream's floor made), and the lively floor:
 `paseo-leisure-plan.js` (who gets up from a rest, when and for what; no scene in it, so

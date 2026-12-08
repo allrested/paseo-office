@@ -19,7 +19,7 @@ import {
   type PluginScreenProps,
   type PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
-import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import {
   LOBBY,
   notesReadRpc,
@@ -65,6 +65,7 @@ import { weatherEntry } from "./weather-text.js";
 import { incidentLine, incidentsEntry } from "./incidents-text.js";
 import { UiLanguage, useT } from "./ui-language.js";
 import { FloorReplayBar, useFloorReplay } from "./use-floor-replay.js";
+import type { RecorderLink } from "./floor-replay.js";
 import { janitorNote, janitorRows } from "./context-text.js";
 import { JanitorCard } from "./janitor-card.js";
 import { TimelineCard } from "./timeline-card.js";
@@ -706,6 +707,8 @@ interface SurfaceBodyProps {
   onPhotoReady: ReturnType<typeof useGroupPhoto>["onPhotoReady"];
   /** The 3D floor's recap picture: told when it can be drawn, and given the posted JPEG. */
   recap: Pick<ReturnType<typeof useRecap>, "onRecapReady" | "onRecapPost">;
+  /** The 3D floor's recorder, for the replay's Record. */
+  record: RecorderLink;
   fullscreen?: { active: boolean; toggle(): void } | undefined;
   office: OfficeState;
   model: OfficeModel;
@@ -760,6 +763,7 @@ interface SurfaceBodyProps {
 function SurfaceBody({
   onPhotoReady,
   recap,
+  record,
   fullscreen,
   office,
   model,
@@ -826,6 +830,7 @@ function SurfaceBody({
         onPhotoReady={onPhotoReady}
         onRecapReady={recap.onRecapReady}
         onRecapPost={recap.onRecapPost}
+        record={record}
         fullscreen={fullscreen}
         model={model}
         theme={theme}
@@ -2212,7 +2217,10 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const view = officeView({ choice: viewChoice.choice, problem: sceneProblem });
   const floorDrawn = office.loaded && floorLive && (view === "3d" || view === "2d");
   // The 3D floor alone shows a replay: the lists, the boards and the cards stay today's.
-  const floorReplay = useFloorReplay(office.state, floorLive, view === "3d");
+  const toast = useToast();
+  const t = useT();
+  const tellReplay = useCallback((text: string) => toast.show(t(text)), [toast, t]);
+  const floorReplay = useFloorReplay(office.state, floorLive, view === "3d", floorHost, tellReplay);
   const kept = keptSelection(selectedId, model.agents, floorLive);
   // A selection whose agent left is dropped, so the card does not reopen if that agent returns.
   useEffect(() => {
@@ -2412,6 +2420,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
             <SurfaceBody
               onPhotoReady={onPhotoReady}
               recap={recap}
+              record={floorReplay.sceneLink}
               fullscreen={full.available ? full : undefined}
               office={office}
               model={floorReplay.shown(model)}

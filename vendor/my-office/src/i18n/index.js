@@ -112,6 +112,15 @@ export const OURS = {
   'paseo.recap.sending': 'Sending to team chat…',
   'paseo.recap.postFailed': 'The picture is too large to send. Save it instead.',
   'paseo.recap.drawFailed': 'Could not draw the picture.',
+  // (a replay recorded as a video, paseo-replay-record.js; Save is ui.wrapped.save and the saved line ui.clip.saved)
+  'paseo.record.label': 'Replay recording',
+  'paseo.record.ready': 'Replay recorded ({size}).',
+  'paseo.record.close': 'Close',
+  'paseo.record.notSaved': 'The recording was not saved.',
+  'paseo.record.failed': 'The recording failed and was not saved.',
+  'paseo.record.cap': 'The recording ran past three minutes and was not saved.',
+  'paseo.record.floor': 'The floor changed, so the recording was not saved.',
+  'paseo.record.hidden': 'The tab was hidden, so the recording was not saved.',
 };
 
 const get = (dict, key) => { let o = dict; for (const k of key.split('.')) { if (o == null || typeof o !== 'object' || !own(o, k)) return undefined; o = o[k]; } return o; };

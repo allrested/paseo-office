@@ -276,4 +276,7 @@ body.is-photo #paseo-note { bottom: 118px; }
 .recap-btn:hover { border-color: var(--o-muted); }
 .recap-btn:focus-visible { outline: 2px solid var(--o-fg); outline-offset: 2px; }
 @media (pointer: coarse) { .recap-btn { min-height: 44px; } }
+/* a replay recorded and waiting for Save (paseo-replay-record.js): at the foot of the floor, under the note */
+.record-ready { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--o-surface); color: var(--o-fg); border: 1px solid var(--o-border); font-size: 13px; }
+.record-line { min-width: 0; }
 `;

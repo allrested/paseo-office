@@ -254,9 +254,20 @@ export interface WorldStartOptions {
    * card's Post to team chat. Absent: the card has no such button.
    */
   onRecapPost?(photo: string): void;
+  /**
+   * What a recording of the floor (`recordStart`) is doing. The scene says `unsupported` while it
+   * starts when it cannot record here (no MediaRecorder or `captureStream`, no fine pointer, or
+   * `photo` is false): then Record is not offered. `failed` is a recording the scene ended itself
+   * (a recorder error, the three-minute cap, a change of floor) and discarded; `saved` is the
+   * file's download, started by a press of the scene's own Save.
+   */
+  onRecord?(state: WorldRecordState): void;
   /** False hides Photo mode: a WebView cannot keep a download. Absent: Photo mode is offered. */
   photo?: boolean;
 }
+
+/** What a recording of the floor is doing, as the scene tells it (`WorldStartOptions.onRecord`). */
+export type WorldRecordState = "recording" | "saved" | "failed" | "unsupported";
 
 /** A change of floor: the floors are numbered from 1, the office's own host's first. */
 export interface WorldFloorChange {
@@ -278,6 +289,18 @@ export interface WorldApi {
    * answer is true once the call is sent: the page says in a note when it cannot draw.
    */
   openRecap?(recap: WorldRecap): boolean;
+  /**
+   * Starts recording the floor's canvas at 30 frames a second. False when it cannot (not
+   * supported here, or a recording is already running, which is left as it was). Through the
+   * bridge the answer is true once the call is sent: the page says `unsupported` at start.
+   */
+  recordStart?(): boolean;
+  /**
+   * Ends the recording. `true` is the replay reaching its own end: the video is made and the
+   * scene offers a Save for it (a download needs a press inside the frame). `false` is any
+   * interruption: nothing is kept. Nothing recording: nothing happens.
+   */
+  recordStop?(save: boolean): void;
   version: number;
   start(options: WorldStartOptions): void;
   /** Gives the graphics context back; the page is thrown away after it. */
