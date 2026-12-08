@@ -87,7 +87,7 @@ export default {
   'paseo.recap.close': 'Tutup',
   'paseo.recap.copied': 'Gambar disalin. Tempel ke unggahanmu.',
   'paseo.recap.copyFailed': 'Browser tidak mengizinkan menyalin gambar: pakai "{button}".',
-  'paseo.recap.posted': 'Terkirim ke obrolan tim.',
+  'paseo.recap.sending': 'Mengirim ke obrolan tim…',
   'paseo.recap.postFailed': 'Gambar terlalu besar untuk dikirim. Simpan saja.',
   'paseo.recap.drawFailed': 'Gambar tidak bisa dibuat.',
 };

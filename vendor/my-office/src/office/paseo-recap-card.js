@@ -22,6 +22,8 @@ const pad = (n) => String(n).padStart(2, '0');
 const dateText = (ms) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 // the day a window of 24 hours ends in (the last window ends now)
 const weekday = (from, style) => new Date(from + DAY_MS - 1).toLocaleDateString(locale(), { weekday: style });
+// the window's end: its weekday and its date are both the day the window ends in, as the By day rows have it
+const endOf = (from) => from + DAY_MS - 1;
 // hours as shown (one decimal): the number that picks the plural is the one on the card
 const hours = (ms) => { const n = Math.round((ms / 3600000) * 10) / 10; return { n, h: num(n, 1) }; };
 
@@ -36,12 +38,14 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 
-// text cut to a width, with an ellipsis, so a long name cannot run off the card
+// text cut to a width, with an ellipsis, so a long name cannot run off the card; never more than 200 characters are
+// measured (cut by code points, so no character is split)
 function fit(g, text, width) {
-  if (g.measureText(text).width <= width) return text;
-  let cut = text;
-  while (cut.length > 1 && g.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
-  return `${cut}…`;
+  let cut = [...String(text)];
+  if (cut.length > 200) cut = cut.slice(0, 200);
+  if (cut.length === [...String(text)].length && g.measureText(text).width <= width) return text;
+  while (cut.length > 1 && g.measureText(`${cut.join('')}…`).width > width) cut.pop();
+  return `${cut.join('')}…`;
 }
 
 /**
@@ -58,12 +62,15 @@ export function paintRecap(canvas, recap, shot, logo) {
   g.textBaseline = 'middle'; g.textAlign = 'left';
   // header: the logo, the office's name, the week
   let x = 60;
-  if (logo) { g.drawImage(logo, 60, 52, 64, 64); x = 144; }
+  if (logo && logo.width && logo.height) {
+    const k = Math.min(64 / logo.width, 64 / logo.height), lw = logo.width * k, lh = logo.height * k;
+    g.drawImage(logo, 60 + (64 - lw) / 2, 52 + (64 - lh) / 2, lw, lh); x = 144;
+  }
   g.fillStyle = '#F6EFE4'; g.font = `800 34px ${FONT}`;
   g.fillText(fit(g, recap.name, 470), x, 84);
   g.fillStyle = '#A9B1C4'; g.font = `600 28px ${FONT}`; g.textAlign = 'right';
   g.fillText(`${dateText(recap.from)} – ${dateText(recap.to)}`, W - 60, 84); g.textAlign = 'left';
-  g.fillStyle = '#FFFFFF'; g.font = `800 64px ${FONT}`; g.fillText(tr('paseo.recap.title'), 60, 178);
+  g.fillStyle = '#FFFFFF'; g.font = `800 64px ${FONT}`; g.fillText(fit(g, tr('paseo.recap.title'), W - 120), 60, 178);
   // the office as it stands, cropped to fill its frame
   const fx = 60, fy = 236, fw = W - 120, fh = 470;
   g.save(); roundRect(g, fx, fy, fw, fh, 28); g.clip();
@@ -73,7 +80,7 @@ export function paintRecap(canvas, recap, shot, logo) {
   }
   g.restore(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; roundRect(g, fx, fy, fw, fh, 28); g.stroke();
   // the headline number
-  g.fillStyle = '#FFB86B'; g.font = `800 96px ${FONT}`; g.fillText(tr('paseo.recap.hours', hours(recap.workMs)), 60, 790);
+  g.fillStyle = '#FFB86B'; g.font = `800 96px ${FONT}`; g.fillText(fit(g, tr('paseo.recap.hours', hours(recap.workMs)), W - 120), 60, 790);
   // four tiles
   const cost = recap.costUsd === null ? tr('paseo.recap.notReported') : `$${num(recap.costUsd, 2)}`;
   const tiles = [
@@ -88,7 +95,7 @@ export function paintRecap(canvas, recap, shot, logo) {
   });
   // the busiest day and team (no team line in streamer mode: not even its label)
   const lines = [
-    recap.busiestDay === null ? null : tr('paseo.recap.busiestDay', { day: weekday(recap.busiestDay, 'long'), date: dateText(recap.busiestDay) }),
+    recap.busiestDay === null ? null : tr('paseo.recap.busiestDay', { day: weekday(recap.busiestDay, 'long'), date: dateText(endOf(recap.busiestDay)) }),
     recap.streamer || !recap.busiestTeam ? null : tr('paseo.recap.busiestTeam', { name: recap.busiestTeam }),
   ].filter(Boolean);
   g.fillStyle = '#E6EBF5'; g.font = `600 30px ${FONT}`;
@@ -112,9 +119,10 @@ export function postCopy(card, make = () => document.createElement('canvas')) {
   out.width = POST_WIDTH; out.height = POST_HEIGHT;
   const g = out.getContext('2d');
   if (!g) return null;
-  g.drawImage(card, 0, 0, POST_WIDTH, POST_HEIGHT);
+  try { g.drawImage(card, 0, 0, POST_WIDTH, POST_HEIGHT); } catch { return null; }
   for (const quality of QUALITIES) {
-    const data = out.toDataURL('image/jpeg', quality);
+    let data;
+    try { data = out.toDataURL('image/jpeg', quality); } catch { return null; }   // (a canvas the browser marks tainted throws)
     if (data.length <= POST_MAX && POST_FORM.test(data)) return data;
   }
   return null;

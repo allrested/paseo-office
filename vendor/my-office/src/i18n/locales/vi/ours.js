@@ -14,7 +14,7 @@ export default {
   'paseo.recap.close': 'Đóng',
   'paseo.recap.copied': 'Đã sao chép ảnh. Hãy dán vào bài đăng của bạn.',
   'paseo.recap.copyFailed': 'Trình duyệt không cho sao chép ảnh: hãy dùng "{button}".',
-  'paseo.recap.posted': 'Đã đăng lên chat nhóm.',
+  'paseo.recap.sending': 'Đang gửi tới chat nhóm…',
   'paseo.recap.postFailed': 'Ảnh quá lớn để gửi. Hãy lưu ảnh thay vào đó.',
   'paseo.recap.drawFailed': 'Không vẽ được ảnh.',
 };

@@ -14,7 +14,7 @@ export default {
   'paseo.recap.close': 'ปิด',
   'paseo.recap.copied': 'คัดลอกภาพแล้ว วางลงในโพสต์ของคุณได้เลย',
   'paseo.recap.copyFailed': 'เบราว์เซอร์ไม่อนุญาตให้คัดลอกภาพ: ใช้ "{button}" แทน',
-  'paseo.recap.posted': 'โพสต์ลงแชตทีมแล้ว',
+  'paseo.recap.sending': 'กำลังส่งไปยังแชตทีม…',
   'paseo.recap.postFailed': 'ภาพใหญ่เกินกว่าจะส่ง ให้บันทึกภาพแทน',
   'paseo.recap.drawFailed': 'วาดภาพไม่ได้',
 };

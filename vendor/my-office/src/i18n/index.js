@@ -109,7 +109,7 @@ export const OURS = {
   'paseo.recap.close': 'Close',
   'paseo.recap.copied': 'Image copied. Paste it into your post.',
   'paseo.recap.copyFailed': 'Your browser would not copy the image: use "{button}" instead.',
-  'paseo.recap.posted': 'Posted to team chat.',
+  'paseo.recap.sending': 'Sending to team chat…',
   'paseo.recap.postFailed': 'The picture is too large to send. Save it instead.',
   'paseo.recap.drawFailed': 'Could not draw the picture.',
 };

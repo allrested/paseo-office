@@ -90,6 +90,24 @@ test("cost is Not reported when none was reported, and never an estimate", () =>
   expect(withCost.texts.join("\n")).toContain("$12.5");
 });
 
+test("the busiest day's weekday and date come from the same moment, the window's end", () => {
+  // a window that starts at 15:00 on Monday 26 October and ends at 14:59 on Tuesday the 27th
+  const from = new Date(2026, 9, 26, 15).getTime();
+  const card = canvas();
+  paintRecap(card, recap({ busiestDay: from }), shot, null);
+  const end = new Date(from + DAY - 1);
+  const want = `Busiest day: ${end.toLocaleDateString("en-US", { weekday: "long" })} ${end.toLocaleDateString("en-US", { day: "numeric", month: "short" })}`;
+  expect(want).toBe("Busiest day: Tuesday Oct 27");
+  expect(card.texts).toContain(want);
+});
+
+test("a logo that cannot be drawn leaves the card without it, and a long name is cut", () => {
+  const card = canvas();
+  const logo = { width: 200, height: 100 };
+  paintRecap(card, recap({ name: "x".repeat(5000) }), shot, logo);
+  expect(card.texts.every((text) => [...text].length <= 201)).toBe(true);
+});
+
 test("the file is named for the day the week ends", () => {
   expect(recapFileName(new Date(2026, 9, 27, 23, 30).getTime())).toBe("office-week-2026-10-27.png");
 });
@@ -143,6 +161,18 @@ test("a browser that cannot make a JPEG gives nothing to post", () => {
     height: 0,
     getContext: () => ({ drawImage: () => undefined }),
     toDataURL: () => "data:image/png;base64,iVBOR",
+  });
+  expect(postCopy({ width: 1080, height: 1350 }, make)).toBeNull();
+});
+
+test("a canvas that throws when asked for a JPEG gives nothing to post", () => {
+  const make = () => ({
+    width: 0,
+    height: 0,
+    getContext: () => ({ drawImage: () => undefined }),
+    toDataURL: () => {
+      throw new Error("tainted");
+    },
   });
   expect(postCopy({ width: 1080, height: 1350 }, make)).toBeNull();
 });

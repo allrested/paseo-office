@@ -17,7 +17,9 @@ export function closeRecap() {
   if (!open) return;
   document.removeEventListener('keydown', open.onKey, true);
   open.root.remove();
+  const back = open.back;
   open = null;
+  if (back?.isConnected) back.focus();
 }
 
 // the office as it stands now, copied in the same task as the frame is drawn (the browser clears the canvas after)
@@ -32,9 +34,9 @@ function officeShot() {
   return copy;
 }
 
-// the logo is a data: image only; anything else is left off, as the sign leaves it
+// the logo is a data: raster image only (no SVG); anything else is left off
 function loadLogo(url) {
-  if (typeof url !== 'string' || !url.startsWith('data:image/')) return Promise.resolve(null);
+  if (typeof url !== 'string' || !/^data:image\/(png|jpeg|webp|gif)[;,]/.test(url)) return Promise.resolve(null);
   return new Promise((resolve) => {
     const image = new Image();
     image.onload = () => resolve(image);
@@ -59,6 +61,7 @@ export function openRecap(recap, onPost) {
   const shot = officeShot();
   if (!shot) return false;
   closeRecap();
+  const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const card = document.createElement('canvas');
   const root = el('div', 'recap-cover'), view = el('div', 'recap-card'), bar = el('div', 'recap-bar');
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', tr('paseo.recap.label'));
@@ -84,7 +87,7 @@ export function openRecap(recap, onPost) {
     const data = postCopy(card);
     if (!data) { host.toast(tr('paseo.recap.postFailed')); return; }
     onPost(data);
-    host.toast(tr('paseo.recap.posted'));
+    host.toast(tr('paseo.recap.sending'));   // (sent, not posted: the host says how it went)
     closeRecap();
   };
   bar.append(button(saveLabel, save), button(tr('ui.wrapped.copy'), copy));
@@ -95,10 +98,14 @@ export function openRecap(recap, onPost) {
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeRecap(); } };
   document.addEventListener('keydown', onKey, true);
   document.getElementById('stage-wrap').append(root);
-  open = { root, onKey };
+  open = { root, onKey, back };
   // the card shows at once with the office in it; the logo, if there is one, is added when it has loaded
   paintRecap(card, recap, shot, null);
-  loadLogo(recap.logo).then((logo) => { if (logo && open?.root === root) paintRecap(card, recap, shot, logo); });
+  // a logo that will not draw leaves the card as it was: paint again without it
+  loadLogo(recap.logo).then((logo) => {
+    if (!logo || open?.root !== root) return;
+    try { paintRecap(card, recap, shot, logo); } catch { paintRecap(card, recap, shot, null); }
+  }).catch(() => {});
   bar.querySelector('button')?.focus();
   return true;
 }
