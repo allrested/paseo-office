@@ -288,7 +288,7 @@ export const RULES: readonly Rule[] = [
   [/^This message has (\d+) tasks\.$/, (n) => `ข้อความนี้มี ${n} งาน`],
   [
     /^Unable to clean up (\d+) of (\d+)\. The first reason: (.+)$/,
-    (failed, all, why) => `เคลียร์ไม่ได้ ${failed} จาก ${all} เหตุผลแรก: ${why}`,
+    (failed, all, why) => `เคลียร์ไม่ได้ ${failed} จาก ${all} เหตุผลแรก: ${reasonOf(why)}`,
   ],
   [/^What a skill of (.+) should teach$/, (team) => `skill ของ ${team} ควรสอนอะไร`],
   [/^Workspace (.+) · Rename team$/, (name) => `พื้นที่ทำงาน ${name} · เปลี่ยนชื่อทีม`],
@@ -376,6 +376,37 @@ export const RULES: readonly Rule[] = [
     (bot) => `เชื่อมต่อในชื่อ @${bot} แล้ว ส่งข้อความไปยังแชตแล้ว`,
   ],
   [/^Messages from others ignored: (\d+)$/, (n) => `ข้อความจากผู้อื่นที่ถูกเมิน: ${n}`],
+  // The refusals of the forgotten-work rows: the counts and paths are the host's, the words ours.
+  [
+    /^(\d+) files? (?:is|are) not committed\. Commit or discard them first\.$/,
+    (n) => `${n} ไฟล์ยังไม่ได้ commit ให้ commit หรือทิ้งก่อน`,
+  ],
+  [
+    /^(\d+) commits? (?:is|are) on no remote\. Push them first\.$/,
+    (n) => `${n} commit ยังไม่อยู่ใน remote ใดเลย ให้ push ก่อน`,
+  ],
+  [
+    /^The repository has (\d+) (?:stash|stashes)\. Apply or drop them first\.$/,
+    (n) => `ที่เก็บโค้ดมี stash ${n} รายการ ให้ apply หรือทิ้งก่อน`,
+  ],
+  [
+    /^(\d+) agents? (?:has|have) this folder as its working folder \(running, resting, closed or archived agents all count\)\.$/,
+    (n) => `${n} agent ใช้โฟลเดอร์นี้เป็นโฟลเดอร์ทำงาน (นับทั้ง agent ที่กำลังทำงาน พัก ปิด หรือเก็บถาวร)`,
+  ],
+  [
+    /^(.+) could not be read, so what is inside it is not known\.$/,
+    (p) => `อ่าน ${p} ไม่ได้ จึงไม่รู้ว่าข้างในมีอะไร`,
+  ],
+  [/^There is a repository inside this folder, at (.+)\.$/, (p) => `มีที่เก็บโค้ดอยู่ในโฟลเดอร์นี้ ที่ ${p}`],
+  [/^(.+) The worktree is left alone\.$/, (f) => `${translatePattern(f)} ปล่อย worktree ไว้ตามเดิม`],
+  [
+    /^The removal was interrupted and may be partial\. (.+) Check again\.$/,
+    (s) => `การลบถูกขัดจังหวะและอาจเสร็จเพียงบางส่วน ${translatePattern(s)} ตรวจสอบอีกครั้ง`,
+  ],
+  [
+    /^Unable to branch(?:: ([\s\S]*))?$/,
+    (why) => `ไม่สามารถแตกแขนง${why === undefined ? "" : `: ${reasonOf(why)}`}`,
+  ],
   // A failure reads "Unable to <the button>: <why>". The why is the host's own, as it said it,
   // unless it is a line the office wrote itself.
   [

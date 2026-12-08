@@ -1119,4 +1119,58 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Lệnh gọi bao gồm cả bảy ngày trong phạm vi nhật ký của văn phòng: nhật ký giữ tối đa 40.000 dấu và bỏ dấu cũ nhất trước.",
   Web: "Web",
   Skill: "Skill",
+  "This place could not be read, so it is left alone. Check again.":
+    "Không đọc được nơi này nên để nguyên. Hãy kiểm tra lại.",
+  "This is the repository's own checkout, not a linked worktree: it is never removed.":
+    "Đây là bản checkout của chính kho mã, không phải worktree liên kết: không bao giờ bị xóa.",
+  "A Paseo workspace has this worktree. Archive the workspace in Paseo to remove it.":
+    "Một không gian làm việc Paseo đang có worktree này. Hãy lưu trữ không gian làm việc đó trong Paseo để xóa nó.",
+  "This worktree is locked (git worktree lock). Unlock it first.":
+    "Worktree này đã bị khóa (git worktree lock). Hãy mở khóa trước.",
+  "That list is out of date. Check again.": "Danh sách đó đã cũ. Hãy kiểm tra lại.",
+  "Needs a second press.": "Cần nhấn lần thứ hai.",
+  "The folder is too large to look through for repositories inside it.":
+    "Thư mục quá lớn để duyệt tìm kho mã bên trong.",
+  "The agents could not be listed, so the worktree is left alone. Try again.":
+    "Không liệt kê được các agent nên để nguyên worktree. Hãy thử lại.",
+  "The repository's own checkout could not be found.":
+    "Không tìm thấy bản checkout của chính kho mã.",
+  "Another worktree of this repository is inside this folder, so it is left alone.":
+    "Một worktree khác của kho mã này nằm trong thư mục này nên để nguyên.",
+  "It has files git is told not to watch (skip-worktree or assume-unchanged), or that could not be read, so the worktree is left alone.":
+    "Có tệp mà git được bảo không theo dõi (skip-worktree hoặc assume-unchanged), hoặc không đọc được, nên để nguyên worktree.",
+  "git refused to remove it": "git từ chối xóa nó",
+  "The folder can no longer be read: it may be gone or half removed.":
+    "Không còn đọc được thư mục: có thể nó đã mất hoặc bị xóa dở.",
+  "The folder is still there.": "Thư mục vẫn còn đó.",
+  "No workspace has this folder, so there is no agent to give it to.":
+    "Không không gian làm việc nào có thư mục này nên không có agent nào để giao.",
+  "This place could not be read, so nothing is sent. Check again.":
+    "Không đọc được nơi này nên không gửi gì. Hãy kiểm tra lại.",
+  "Nothing is unfinished here now.": "Hiện không còn gì dang dở ở đây.",
+  "An agent of this workspace is at work now. Give it the work when it rests.":
+    "Một agent của không gian làm việc này đang làm việc. Hãy giao việc khi nó nghỉ.",
+  "The system did not permit stopping a process this agent left running":
+    "Hệ thống không cho phép dừng một tiến trình mà agent này để lại đang chạy",
+  "The agent is no longer closed, so nothing more was stopped; clean up again once it is closed":
+    "Agent không còn đóng nữa nên không dừng thêm gì; hãy dọn lại khi nó đã đóng",
+  "This agent has a request waiting for you; answer it before cleaning up":
+    "Agent này có một yêu cầu đang chờ bạn; hãy trả lời trước khi dọn",
+  "A process this agent left running could not be stopped":
+    "Không dừng được một tiến trình mà agent này để lại đang chạy",
+  "The process list could not be read, so nothing was stopped":
+    "Không đọc được danh sách tiến trình nên không dừng gì cả",
+  "ps showed no process environments, so an agent's processes cannot be told apart and nothing was stopped":
+    "ps không hiển thị môi trường của tiến trình nên không phân biệt được tiến trình của từng agent và không dừng gì cả",
+  "The daemon's place in the process list could not be proved, so nothing was stopped":
+    "Không chứng minh được vị trí của daemon trong danh sách tiến trình nên không dừng gì cả",
+  "Clean-up on a Mac is off: it has not been run on a Mac, and is switched on in the office settings":
+    "Dọn dẹp trên Mac đang tắt: nó chưa từng được chạy trên Mac, và được bật trong cài đặt văn phòng",
+  "This agent's id is the daemon's own: its processes cannot be told from the daemon's":
+    "ID của agent này chính là của daemon: không phân biệt được tiến trình của nó với của daemon",
+  "This host does not know the agent": "Máy chủ này không biết agent đó",
+  "This agent has no saved session to resume, so it stays open":
+    "Agent này không có phiên đã lưu để tiếp tục nên vẫn mở",
+  "The agent is not idle; clean up once its turn has ended":
+    "Agent không rảnh; hãy dọn khi lượt của nó đã kết thúc",
 };

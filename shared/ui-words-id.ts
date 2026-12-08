@@ -1127,4 +1127,58 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Panggilan mencakup seluruh tujuh hari sejauh log kantor menjangkau: log menyimpan paling banyak 40.000 tanda dan membuang yang terlama lebih dulu.",
   Web: "Web",
   Skill: "Skill",
+  "This place could not be read, so it is left alone. Check again.":
+    "Tempat ini tidak dapat dibaca, jadi dibiarkan. Periksa lagi.",
+  "This is the repository's own checkout, not a linked worktree: it is never removed.":
+    "Ini adalah checkout milik repositori itu sendiri, bukan worktree tertaut: tidak pernah dihapus.",
+  "A Paseo workspace has this worktree. Archive the workspace in Paseo to remove it.":
+    "Sebuah workspace Paseo memiliki worktree ini. Arsipkan workspace itu di Paseo untuk menghapusnya.",
+  "This worktree is locked (git worktree lock). Unlock it first.":
+    "Worktree ini terkunci (git worktree lock). Buka kuncinya dulu.",
+  "That list is out of date. Check again.": "Daftar itu sudah usang. Periksa lagi.",
+  "Needs a second press.": "Perlu tekan kedua kali.",
+  "The folder is too large to look through for repositories inside it.":
+    "Folder terlalu besar untuk ditelusuri guna mencari repositori di dalamnya.",
+  "The agents could not be listed, so the worktree is left alone. Try again.":
+    "Agen tidak dapat didaftar, jadi worktree dibiarkan. Coba lagi.",
+  "The repository's own checkout could not be found.":
+    "Checkout milik repositori itu tidak ditemukan.",
+  "Another worktree of this repository is inside this folder, so it is left alone.":
+    "Worktree lain dari repositori ini ada di dalam folder ini, jadi dibiarkan.",
+  "It has files git is told not to watch (skip-worktree or assume-unchanged), or that could not be read, so the worktree is left alone.":
+    "Ada berkas yang diperintahkan git untuk tidak diawasi (skip-worktree atau assume-unchanged), atau yang tidak dapat dibaca, jadi worktree dibiarkan.",
+  "git refused to remove it": "git menolak menghapusnya",
+  "The folder can no longer be read: it may be gone or half removed.":
+    "Folder tidak dapat dibaca lagi: mungkin sudah hilang atau terhapus sebagian.",
+  "The folder is still there.": "Folder masih ada.",
+  "No workspace has this folder, so there is no agent to give it to.":
+    "Tidak ada workspace yang memiliki folder ini, jadi tidak ada agen untuk diberi pekerjaan.",
+  "This place could not be read, so nothing is sent. Check again.":
+    "Tempat ini tidak dapat dibaca, jadi tidak ada yang dikirim. Periksa lagi.",
+  "Nothing is unfinished here now.": "Sekarang tidak ada yang belum selesai di sini.",
+  "An agent of this workspace is at work now. Give it the work when it rests.":
+    "Seorang agen di workspace ini sedang bekerja. Berikan pekerjaannya saat ia beristirahat.",
+  "The system did not permit stopping a process this agent left running":
+    "Sistem tidak mengizinkan penghentian proses yang ditinggalkan agen ini",
+  "The agent is no longer closed, so nothing more was stopped; clean up again once it is closed":
+    "Agen ini tidak lagi tertutup, jadi tidak ada lagi yang dihentikan; bersihkan lagi setelah ia tertutup",
+  "This agent has a request waiting for you; answer it before cleaning up":
+    "Agen ini punya permintaan yang menunggu Anda; jawab dulu sebelum membersihkan",
+  "A process this agent left running could not be stopped":
+    "Proses yang ditinggalkan agen ini tidak dapat dihentikan",
+  "The process list could not be read, so nothing was stopped":
+    "Daftar proses tidak dapat dibaca, jadi tidak ada yang dihentikan",
+  "ps showed no process environments, so an agent's processes cannot be told apart and nothing was stopped":
+    "ps tidak menampilkan lingkungan proses, jadi proses sebuah agen tidak dapat dibedakan dan tidak ada yang dihentikan",
+  "The daemon's place in the process list could not be proved, so nothing was stopped":
+    "Posisi daemon dalam daftar proses tidak dapat dibuktikan, jadi tidak ada yang dihentikan",
+  "Clean-up on a Mac is off: it has not been run on a Mac, and is switched on in the office settings":
+    "Pembersihan di Mac mati: belum pernah dijalankan di Mac, dan dinyalakan di pengaturan kantor",
+  "This agent's id is the daemon's own: its processes cannot be told from the daemon's":
+    "ID agen ini adalah milik daemon: prosesnya tidak dapat dibedakan dari proses daemon",
+  "This host does not know the agent": "Host ini tidak mengenal agen itu",
+  "This agent has no saved session to resume, so it stays open":
+    "Agen ini tidak punya sesi tersimpan untuk dilanjutkan, jadi tetap terbuka",
+  "The agent is not idle; clean up once its turn has ended":
+    "Agen tidak sedang diam; bersihkan setelah gilirannya selesai",
 };

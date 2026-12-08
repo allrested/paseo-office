@@ -309,7 +309,36 @@ export type ForgottenActResult = { ok: true } | { ok: false; problem: string };
 
 const refuse = (problem: string): ForgottenActResult => ({ ok: false, problem });
 
-const STALE = "That list is out of date. Check again.";
+/**
+ * The refusals with fixed words, and the builders of those with a path or a state in them. They
+ * are exported so that a test can run each through the translators: a refusal added here without
+ * words in `shared/ui-words-*.ts` or a rule in `shared/ui-patterns-*.ts` fails it.
+ */
+export const REFUSALS = {
+  stale: "That list is out of date. Check again.",
+  secondPress: "Needs a second press.",
+  tooLarge: "The folder is too large to look through for repositories inside it.",
+  agentsUnlisted: "The agents could not be listed, so the worktree is left alone. Try again.",
+  noMain: "The repository's own checkout could not be found.",
+  worktreeInside: "Another worktree of this repository is inside this folder, so it is left alone.",
+  notWatched:
+    "It has files git is told not to watch (skip-worktree or assume-unchanged), or that could not be read, so the worktree is left alone.",
+  gitRefused: "git refused to remove it",
+  unreadAfterInterrupt: "The folder can no longer be read: it may be gone or half removed.",
+  stillThere: "The folder is still there.",
+  noWorkspace: "No workspace has this folder, so there is no agent to give it to.",
+  unreadGive: "This place could not be read, so nothing is sent. Check again.",
+  nothingUnfinished: "Nothing is unfinished here now.",
+  busy: "An agent of this workspace is at work now. Give it the work when it rests.",
+} as const;
+export const unreadableFolder = (folder: string) =>
+  `${folder} could not be read, so what is inside it is not known.`;
+export const nestedAt = (path: string) => `There is a repository inside this folder, at ${path}.`;
+export const leftAloneAfter = (found: string) => `${found} The worktree is left alone.`;
+export const interruptedAfter = (state: string) =>
+  `The removal was interrupted and may be partial. ${state} Check again.`;
+
+const STALE = REFUSALS.stale;
 
 /** The most folders the walk below a worktree looks into before it gives up. */
 const WALK_LIMIT = 100_000;
@@ -328,17 +357,16 @@ export async function nestedRepository(
   let looked = 0;
   for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
     looked += 1;
-    if (looked > limit)
-      return "The folder is too large to look through for repositories inside it.";
+    if (looked > limit) return REFUSALS.tooLarge;
     let entries;
     try {
       entries = await readdir(folder, { withFileTypes: true });
     } catch {
-      return `${folder} could not be read, so what is inside it is not known.`;
+      return unreadableFolder(folder);
     }
     for (const entry of entries) {
       if (entry.name === ".git" && folder !== root) {
-        return `There is a repository inside this folder, at ${join(folder, entry.name)}.`;
+        return nestedAt(join(folder, entry.name));
       }
       // A link is not entered: git removes the link, not what it points at.
       if (entry.isDirectory()) pending.push(join(folder, entry.name));
@@ -415,7 +443,7 @@ function refusalText(error: unknown): string {
   const said = (error as { stderr?: unknown } | null)?.stderr;
   const own = error instanceof Error ? error.message : "";
   const text = (typeof said === "string" ? said : own).trim().replace(/\s+/g, " ");
-  return (text === "" ? "git refused to remove it" : text).slice(0, 400);
+  return (text === "" ? REFUSALS.gitRefused : text).slice(0, 400);
 }
 
 /** A run that was cut off, by the timeout or a signal, rather than one git ended itself. */
@@ -454,30 +482,26 @@ export async function removeWorktree(
   try {
     folders = await ports.agentFolders();
   } catch {
-    return refuse("The agents could not be listed, so the worktree is left alone. Try again.");
+    return refuse(REFUSALS.agentsUnlisted);
   }
   const refusal = removalRefusal(item, await agentsIn(folder, folders, real));
   if (refusal !== null) return refuse(refusal);
   if (main === null || root === null) {
-    return refuse("The repository's own checkout could not be found.");
+    return refuse(REFUSALS.noMain);
   }
   const paths = [...(await forms(folder, real)), root, main];
   // Another worktree inside this one is deleted with it, whatever this one's status says.
   for (const other of others) {
     if (await isWithin(other, root, real)) {
-      return refuse(
-        "Another worktree of this repository is inside this folder, so it is left alone.",
-      );
+      return refuse(REFUSALS.worktreeInside);
     }
   }
   const found = await (ports.nested ?? nestedRepository)(root);
   if (found !== null) {
-    return refuse(withheld(`${found} The worktree is left alone.`, paths, ports.named));
+    return refuse(withheld(leftAloneAfter(found), paths, ports.named));
   }
   if (!(await watchesEverything(ports.exec, root))) {
-    return refuse(
-      "It has files git is told not to watch (skip-worktree or assume-unchanged), or that could not be read, so the worktree is left alone.",
-    );
+    return refuse(REFUSALS.notWatched);
   }
   try {
     await ports.exec("git", ["worktree", "remove", "--", folder], {
@@ -489,10 +513,8 @@ export async function removeWorktree(
   } catch (error) {
     if (!interrupted(error)) return refuse(withheld(refusalText(error), paths, ports.named));
     const left = await readAgain(place, ports.exec, real);
-    const state = left.item.unread
-      ? "The folder can no longer be read: it may be gone or half removed."
-      : "The folder is still there.";
-    return refuse(`The removal was interrupted and may be partial. ${state} Check again.`);
+    const state = left.item.unread ? REFUSALS.unreadAfterInterrupt : REFUSALS.stillThere;
+    return refuse(interruptedAfter(state));
   }
   return { ok: true };
 }
@@ -508,15 +530,15 @@ export async function giveForgotten(
   ports: ForgottenActPorts,
 ): Promise<ForgottenActResult> {
   if (place.workspaceId === null) {
-    return refuse("No workspace has this folder, so there is no agent to give it to.");
+    return refuse(REFUSALS.noWorkspace);
   }
   const { item } = await readAgain(place, ports.exec, ports.real ?? fsRealpath);
-  if (item.unread) return refuse("This place could not be read, so nothing is sent. Check again.");
+  if (item.unread) return refuse(REFUSALS.unreadGive);
   if (item.changed + item.unpushed + item.stashes === 0) {
-    return refuse("Nothing is unfinished here now.");
+    return refuse(REFUSALS.nothingUnfinished);
   }
   if (await ports.busyAgent(place.workspaceId)) {
-    return refuse("An agent of this workspace is at work now. Give it the work when it rests.");
+    return refuse(REFUSALS.busy);
   }
   const prompt = forgottenPrompt(ports.named ? item : { ...item, branch: null });
   const agentId = await ports.restingAgent(place.workspaceId);
@@ -541,7 +563,7 @@ export function actOnForgotten(
     if (place === null) return refuse(STALE);
     try {
       if (input.op === "give") return await giveForgotten(place, ports);
-      if (input.confirm !== true) return refuse("Needs a second press.");
+      if (input.confirm !== true) return refuse(REFUSALS.secondPress);
       return await removeWorktree(place, ports);
     } catch (error) {
       const paths = await forms(place.folder, ports.real ?? fsRealpath);

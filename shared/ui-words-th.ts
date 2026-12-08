@@ -1086,4 +1086,56 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "การเรียกครอบคลุมทั้งเจ็ดวันเท่าที่บันทึกของสำนักงานย้อนไปถึง: เก็บได้มากที่สุด 40,000 รายการ และทิ้งรายการเก่าสุดก่อน",
   Web: "เว็บ",
   Skill: "Skill",
+  "This place could not be read, so it is left alone. Check again.":
+    "อ่านที่นี่ไม่ได้ จึงปล่อยไว้ตามเดิม ตรวจสอบอีกครั้ง",
+  "This is the repository's own checkout, not a linked worktree: it is never removed.":
+    "นี่คือ checkout ของที่เก็บโค้ดเอง ไม่ใช่ worktree ที่เชื่อมไว้: จะไม่ถูกลบเลย",
+  "A Paseo workspace has this worktree. Archive the workspace in Paseo to remove it.":
+    "พื้นที่ทำงาน Paseo มี worktree นี้อยู่ ให้เก็บถาวรพื้นที่ทำงานนั้นใน Paseo เพื่อลบ",
+  "This worktree is locked (git worktree lock). Unlock it first.":
+    "worktree นี้ถูกล็อก (git worktree lock) ปลดล็อกก่อน",
+  "That list is out of date. Check again.": "รายการนั้นล้าสมัยแล้ว ตรวจสอบอีกครั้ง",
+  "Needs a second press.": "ต้องกดครั้งที่สอง",
+  "The folder is too large to look through for repositories inside it.":
+    "โฟลเดอร์ใหญ่เกินกว่าจะค้นหาที่เก็บโค้ดภายในได้",
+  "The agents could not be listed, so the worktree is left alone. Try again.":
+    "แสดงรายการ agent ไม่ได้ จึงปล่อย worktree ไว้ตามเดิม ลองอีกครั้ง",
+  "The repository's own checkout could not be found.": "ไม่พบ checkout ของที่เก็บโค้ดเอง",
+  "Another worktree of this repository is inside this folder, so it is left alone.":
+    "worktree อื่นของที่เก็บโค้ดนี้อยู่ในโฟลเดอร์นี้ จึงปล่อยไว้ตามเดิม",
+  "It has files git is told not to watch (skip-worktree or assume-unchanged), or that could not be read, so the worktree is left alone.":
+    "มีไฟล์ที่ git ถูกสั่งไม่ให้เฝ้าดู (skip-worktree หรือ assume-unchanged) หรืออ่านไม่ได้ จึงปล่อย worktree ไว้ตามเดิม",
+  "git refused to remove it": "git ปฏิเสธที่จะลบ",
+  "The folder can no longer be read: it may be gone or half removed.":
+    "อ่านโฟลเดอร์ไม่ได้อีกแล้ว: อาจหายไปหรือถูกลบไปครึ่งหนึ่ง",
+  "The folder is still there.": "โฟลเดอร์ยังอยู่",
+  "No workspace has this folder, so there is no agent to give it to.":
+    "ไม่มีพื้นที่ทำงานใดมีโฟลเดอร์นี้ จึงไม่มี agent ให้มอบงาน",
+  "This place could not be read, so nothing is sent. Check again.":
+    "อ่านที่นี่ไม่ได้ จึงไม่ได้ส่งอะไร ตรวจสอบอีกครั้ง",
+  "Nothing is unfinished here now.": "ตอนนี้ไม่มีงานค้างที่นี่",
+  "An agent of this workspace is at work now. Give it the work when it rests.":
+    "agent ของพื้นที่ทำงานนี้กำลังทำงานอยู่ มอบงานให้เมื่อมันพัก",
+  "The system did not permit stopping a process this agent left running":
+    "ระบบไม่อนุญาตให้หยุดโปรเซสที่ agent นี้ปล่อยให้ทำงานค้างไว้",
+  "The agent is no longer closed, so nothing more was stopped; clean up again once it is closed":
+    "agent ไม่ได้ปิดอยู่อีกแล้ว จึงไม่ได้หยุดอะไรเพิ่ม เคลียร์อีกครั้งเมื่อมันปิดแล้ว",
+  "This agent has a request waiting for you; answer it before cleaning up":
+    "agent นี้มีคำขอที่รอคุณอยู่ ตอบก่อนแล้วค่อยเคลียร์",
+  "A process this agent left running could not be stopped":
+    "หยุดโปรเซสที่ agent นี้ปล่อยให้ทำงานค้างไว้ไม่ได้",
+  "The process list could not be read, so nothing was stopped": "อ่านรายการโปรเซสไม่ได้ จึงไม่ได้หยุดอะไร",
+  "ps showed no process environments, so an agent's processes cannot be told apart and nothing was stopped":
+    "ps ไม่แสดงสภาพแวดล้อมของโปรเซส จึงแยกโปรเซสของแต่ละ agent ไม่ได้และไม่ได้หยุดอะไร",
+  "The daemon's place in the process list could not be proved, so nothing was stopped":
+    "พิสูจน์ตำแหน่งของ daemon ในรายการโปรเซสไม่ได้ จึงไม่ได้หยุดอะไร",
+  "Clean-up on a Mac is off: it has not been run on a Mac, and is switched on in the office settings":
+    "การเคลียร์บน Mac ปิดอยู่: ยังไม่เคยรันบน Mac และเปิดได้ในการตั้งค่าออฟฟิศ",
+  "This agent's id is the daemon's own: its processes cannot be told from the daemon's":
+    "id ของ agent นี้คือของ daemon เอง: แยกโปรเซสของมันออกจากของ daemon ไม่ได้",
+  "This host does not know the agent": "โฮสต์นี้ไม่รู้จัก agent นั้น",
+  "This agent has no saved session to resume, so it stays open":
+    "agent นี้ไม่มีเซสชันที่บันทึกไว้ให้ทำต่อ จึงยังเปิดอยู่",
+  "The agent is not idle; clean up once its turn has ended":
+    "agent ไม่ได้ว่างอยู่ เคลียร์เมื่อรอบของมันจบแล้ว",
 };
