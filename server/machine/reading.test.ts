@@ -103,3 +103,16 @@ test("the forgotten come first, then the largest", () => {
   );
   expect(reading.agents.map((agent) => agent.agentId)).toEqual(["left", "big", "small"]);
 });
+
+test("whether an agent's runtime can be closed is carried into its row, and left out when not given", () => {
+  const reading = machine(
+    [
+      { ...known("a", "idle"), closable: false },
+      { ...known("b", "idle"), closable: true },
+      known("c", "idle"),
+    ],
+    [process(1, "a", 3), process(2, "b", 2), process(3, "c", 1)],
+  );
+  expect(reading.agents.map((agent) => agent.closable)).toEqual([false, true, undefined]);
+  expect("closable" in reading.agents[2]!).toBe(false);
+});

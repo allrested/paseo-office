@@ -344,7 +344,7 @@ test("partial metrics stay unavailable and expanded hosts disclose their known r
   expect(container.textContent).toContain("CPU cores · 2");
 });
 
-test("the host's details are read when the card opens, shown under System, and refreshed there", async () => {
+test("the host's details are read when the card opens, shown under System only, and refreshed there", async () => {
   rpc.details.mockResolvedValue({
     hostname: "test-machine",
     readAt: Date.now(),
@@ -475,4 +475,89 @@ test("a healthy host has no line", async () => {
   for (const phrase of ["Memory pressure", "full", "Swap in use", "Disk almost", "CPU is at"]) {
     expect(container.textContent).not.toContain(phrase);
   }
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+const refreshButton = () =>
+  container.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]');
+
+test("Refresh pressed twice reads twice, one after the other, and the last reading is the one shown", async () => {
+  rpc.details.mockResolvedValueOnce({ ...DETAILS, hostname: "first" });
+  await show(reading([IDLE]));
+  await section("System");
+  expect(container.textContent).toContain("first");
+  rpc.details.mockResolvedValueOnce({ ...DETAILS, hostname: "second" });
+  await act(async () => refreshButton()!.click());
+  rpc.details.mockResolvedValueOnce({ ...DETAILS, hostname: "third" });
+  await act(async () => refreshButton()!.click());
+  expect(rpc.details).toHaveBeenCalledTimes(3);
+  expect(container.textContent).toContain("third");
+  expect(container.textContent).not.toContain("second");
+});
+
+test("a Refresh pressed while a read is under way starts nothing, and the slow answer is kept", async () => {
+  const slow = deferred<typeof DETAILS>();
+  rpc.details.mockReturnValueOnce(slow.promise);
+  await show(reading([IDLE]));
+  await section("System");
+  expect(refreshButton()!.disabled).toBe(true);
+  await act(async () => refreshButton()!.click());
+  expect(rpc.details).toHaveBeenCalledTimes(1);
+  await act(async () => slow.resolve({ ...DETAILS, hostname: "slow-one" }));
+  expect(container.textContent).toContain("slow-one");
+});
+
+test("a read that ends after the card has closed sets nothing and breaks nothing", async () => {
+  const slow = deferred<typeof DETAILS>();
+  rpc.details.mockReturnValueOnce(slow.promise);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await show(reading([IDLE]));
+  await act(async () => root.render(<div />));
+  await act(async () => slow.resolve({ ...DETAILS, hostname: "late" }));
+  expect(container.textContent).not.toContain("late");
+  const failing = deferred<typeof DETAILS>();
+  rpc.details.mockReturnValueOnce(failing.promise);
+  await show(reading([IDLE]));
+  await act(async () => root.render(<div />));
+  await act(async () => failing.reject(new Error("gone")));
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+});
+
+test("a failed details read keeps the memory verdict, shows its error under System, and none on Overview", async () => {
+  rpc.details.mockRejectedValue(new Error("no details"));
+  await show({ ...reading([IDLE]), memory: { usedBytes: 95, totalBytes: 100 } });
+  expect(container.textContent).toContain("Memory is 95% full");
+  expect(container.textContent).not.toContain("could not be read");
+  await section("System");
+  expect(container.textContent).toContain("Host details could not be read. Try refreshing.");
+  expect(container.textContent).toContain("Memory is 95% full");
+});
+
+test("a Mac whose pressure was not read gives no memory verdict, but CPU still counts", async () => {
+  rpc.details.mockResolvedValue(DETAILS);
+  const full = { usedBytes: 95, totalBytes: 100 };
+  await show({ ...reading([]), perAgent: false, memory: full });
+  expect(container.textContent).not.toContain("Memory is");
+  await show({ ...reading([]), perAgent: false, memory: full, cpuPercent: 97 });
+  expect(container.textContent).toContain("CPU is at 97%");
+});
+
+test("no clean-up is suggested, or offered, for an idle agent that cannot be closed", async () => {
+  rpc.details.mockResolvedValue(DETAILS);
+  const stuck = agent({ agentId: "s", rssBytes: 2 * 1024 ** 3, closable: false });
+  await show({ ...reading([stuck]), pressure: "warning" });
+  expect(container.textContent).toContain("Close apps you do not need");
+  expect(container.textContent).not.toContain("idle session");
+  await section("Agents");
+  expect(container.querySelector('button[aria-label^="Close runtime"]')).toBeNull();
 });

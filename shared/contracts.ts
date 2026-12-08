@@ -783,6 +783,12 @@ export const MachineAgentSchema = z.object({
   idleSince: z.string().nullable(),
   /** Idle for FORGOTTEN_AFTER_MS with a port open, or closed with processes left. */
   forgotten: z.boolean(),
+  /**
+   * For an idle agent: whether closing its runtime can work, which needs a saved session to
+   * resume and no request waiting on the owner. Absent from an older version of this server and
+   * for an agent in another state: read it as true.
+   */
+  closable: z.boolean().optional(),
 });
 export type MachineAgent = z.output<typeof MachineAgentSchema>;
 

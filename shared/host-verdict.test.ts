@@ -173,3 +173,28 @@ test("the idle-session suggestion belongs to memory and swap, not to a full disk
     "1 idle session holds 2.0 GB: clean up",
   );
 });
+
+test("an idle agent whose runtime cannot be closed (no saved session, a request pending) is not counted", () => {
+  const agents = [
+    agent({ agentId: "1", rssBytes: 2 * GIB }),
+    agent({ agentId: "2", rssBytes: 3 * GIB, closable: false }),
+    agent({ agentId: "3", rssBytes: 1 * GIB, closable: true }),
+  ];
+  expect(hostVerdict(machine({ pressure: "warning", agents }), null)?.suggestion).toBe(
+    "2 idle sessions hold 3.0 GB: clean up",
+  );
+  const only = [agent({ rssBytes: 3 * GIB, closable: false })];
+  expect(hostVerdict(machine({ pressure: "warning", agents: only }), null)?.suggestion).toBe(
+    "Close apps you do not need",
+  );
+});
+
+test("a Mac whose pressure was not read has no memory verdict, and its swap, disk and CPU still apply", () => {
+  const full = { usedBytes: 95 * GIB, totalBytes: 100 * GIB };
+  const mac = machine({ perAgent: false, memory: full });
+  expect(hostVerdict(mac, null)).toBeNull();
+  expect(hostVerdict({ ...mac, cpuPercent: 97 }, null)?.text).toBe("CPU is at 97%");
+  expect(hostVerdict(mac, details({ swap: { used: 4 * GIB, total: 8 * GIB } }))?.text).toBe(
+    "Swap in use: 4.0 GB",
+  );
+});

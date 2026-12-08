@@ -11,6 +11,7 @@ import { LocalHostDetails, useHostDetails } from "./host-details.js";
 import { ActionButton } from "./action-button.js";
 import {
   agentLine,
+  cleanupOffered,
   agentRowLabel,
   formatBytes,
   machineTitle,
@@ -385,8 +386,8 @@ function MachineBody({
   // A host that cannot close an agent's runtime can still stop what a closed agent left behind.
   const canClose = machine.canCloseRuntime !== false;
   const cleanable = useMemo(
-    () => left.filter((agent) => canClose || agent.status === "closed"),
-    [left, canClose],
+    () => left.filter((agent) => cleanupOffered(machine, agent)),
+    [left, machine],
   );
   const cleanAll = useCallback(
     () => cleanUp(cleanable.map((agent) => agent.agentId)),
@@ -399,8 +400,9 @@ function MachineBody({
     [cleanable, rowAction],
   );
   const forOther = useCallback(
-    (agent: MachineAgent) => (canClose && agent.status === "idle" ? CLOSE : null),
-    [canClose],
+    (agent: MachineAgent) =>
+      agent.status === "idle" && cleanupOffered(machine, agent) ? CLOSE : null,
+    [machine],
   );
   const leftRunning =
     left.length > 0 ? (

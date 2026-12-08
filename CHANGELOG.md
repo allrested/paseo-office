@@ -20,7 +20,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   80% or more), then swap in use (over 1 GiB and over a quarter of its size), then a nearly full
   disk (under 10% or 5 GiB free), then a CPU over 90%. Against memory or swap it offers "3 idle
   sessions hold 4.1 GB: clean up" when idle agents hold memory and the host can close their
-  runtimes. A healthy host has no line. The host's details (swap and disk) are now read when the
+  runtimes and the agent can be resumed. A healthy host has no line. The host's details (swap and disk) are now read when the
   card opens, not when **System** is. **Not run on a Mac**: the pressure read is tested on recorded
   output only; a failed or unreadable one leaves the pressure out.
 

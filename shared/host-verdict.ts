@@ -1,6 +1,12 @@
 import type { Machine } from "./contracts.js";
 import type { HostDetails } from "./host-details.js";
-import { formatBytes, memoryPercent, memoryTone, type HostTone } from "./machine-text.js";
+import {
+  cleanupOffered,
+  formatBytes,
+  memoryPercent,
+  memoryTone,
+  type HostTone,
+} from "./machine-text.js";
 
 export interface HostVerdict {
   tone: HostTone;
@@ -19,10 +25,11 @@ const CPU_BUSY = 90;
 
 const FREE_MEMORY = "Close apps you do not need";
 
-/** The idle agents that hold memory, and only where this host can close an idle agent's runtime. */
+/** The idle agents that hold memory and that the card itself offers to clean up. */
 function idleHolding(machine: Machine) {
-  if (machine.canCloseRuntime === false) return [];
-  return machine.agents.filter((agent) => agent.status === "idle" && agent.rssBytes > 0);
+  return machine.agents.filter(
+    (agent) => agent.status === "idle" && agent.rssBytes > 0 && cleanupOffered(machine, agent),
+  );
 }
 
 /** What to suggest against a tight memory: the idle sessions' clean-up when there is one. */
@@ -36,8 +43,10 @@ function memorySuggestion(machine: Machine): string {
 
 function memoryVerdict(machine: Machine): HostVerdict | null {
   const { pressure } = machine;
-  // A Mac that reports its pressure is judged by it: Activity Monitor's figure runs high on a
-  // healthy Mac. Without a reading the percentage is all there is.
+  // A Mac is judged by its pressure alone: Activity Monitor's figure runs high on a healthy Mac, so
+  // a Mac whose pressure was not read has no memory verdict. `perAgent` is set on a Mac's reading
+  // and on no other.
+  if (pressure === undefined && machine.perAgent !== undefined) return null;
   if (pressure !== undefined) {
     if (pressure === "normal") return null;
     return {
