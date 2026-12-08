@@ -11,10 +11,12 @@ import {
   lastAssistantText,
   type ChatServicePorts,
 } from "./chat-service.js";
+import { BRANCH_TEXT_MAX } from "../shared/branch-text.js";
+import { branchTurnsOf, type BranchLedger, type BranchPorts } from "./branch.js";
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
 import type { ForgottenActPorts } from "./forgotten-work.js";
-import type { ChatImage, WriterModes } from "../shared/contracts.js";
+import type { ChatImage, SentUpload, WriterModes } from "../shared/contracts.js";
 import { storeSentImages } from "./sent-upload.js";
 import {
   NO_ROSTER,
@@ -215,6 +217,23 @@ export function liveAgentPorts(
 }
 
 /**
+ * What a send names its images by. An image that cannot be kept as an upload still goes to the
+ * agent, as bytes.
+ */
+export async function sentWith(
+  images: ChatImage[] | undefined,
+  uploads: string | null,
+): Promise<{ images?: ChatImage[]; attachments?: SentUpload[] }> {
+  if (!images) return {};
+  if (uploads === null) return { images };
+  try {
+    return { attachments: await storeSentImages(images, uploads) };
+  } catch {
+    return { images };
+  }
+}
+
+/**
  * The team chat's ports on the daemon's own API; the holder is set by every hook and handler.
  * With the host's uploads folder, a sent image is kept there so the message's row names it.
  */
@@ -222,16 +241,6 @@ export function liveChatPorts(
   holder: PaseoHolder,
   uploads: string | null = null,
 ): Pick<ChatServicePorts, "send" | "readTurn"> {
-  // An image that cannot be kept still goes to the agent, as bytes.
-  const sentWith = async (images: ChatImage[] | undefined) => {
-    if (!images) return {};
-    if (uploads === null) return { images };
-    try {
-      return { attachments: await storeSentImages(images, uploads) };
-    } catch {
-      return { images };
-    }
-  };
   return {
     async send(agentId, prompt, images, delivery) {
       const ref = holder.require().agents.ref(agentId);
@@ -243,7 +252,7 @@ export function liveChatPorts(
       await ref.send(prompt, {
         activeTurnBehavior: "steer",
         ...(delivery ? { messageId: delivery.messageId } : {}),
-        ...(await sentWith(images)),
+        ...(await sentWith(images, uploads)),
       });
     },
     // The hook's own recipe (PluginHookEvents["agent.turn.after"]): the latest whole turn, kept
@@ -290,6 +299,78 @@ export function liveChatPorts(
       if (privateTurn) return { matches: true, privateTurn: true, text: null };
       return { matches: true, text: lastAssistantText(items.slice(index + 1)) };
     },
+  };
+}
+
+const BRANCH_PAGE = 200;
+const BRANCH_PAGES = 5;
+
+/**
+ * A branch's ports on the daemon's own API; the holder is set by the handler. The source's
+ * conversation is read from the newest whole turns back, a page at a time, until it holds enough
+ * text or the pages run out.
+ */
+export function liveBranchPorts(
+  holder: PaseoHolder,
+  uploads: string | null,
+  ledger: BranchLedger,
+): BranchPorts {
+  return {
+    async source(agentId) {
+      const result = await holder.require().agents.ref(agentId).refresh();
+      if (result === null) return null;
+      const { agent } = result;
+      return {
+        name: agent.title?.trim() || "Agent",
+        provider: agent.provider,
+        model: agent.runtimeInfo?.model || agent.model || null,
+        workspaceId: agent.workspaceId ?? null,
+        folder: agent.cwd,
+      };
+    },
+    async turns(agentId) {
+      const timeline = holder.require().agents.ref(agentId).timeline;
+      const newestLast: { type: string; text?: unknown }[][] = [];
+      let items: { type: string; text?: unknown }[] = [];
+      let page = await timeline.refetch({
+        direction: "tail",
+        limit: BRANCH_PAGE,
+        wholeTurns: true,
+      });
+      for (let pages = 1; ; pages += 1) {
+        if (page.error) throw new Error(page.error);
+        newestLast.unshift(page.entries.map((entry) => entry.item));
+        items = newestLast.flat();
+        const said = branchTurnsOf(items).reduce((sum, turn) => sum + turn.text.length, 0);
+        if (said >= BRANCH_TEXT_MAX || !page.hasOlder || !page.startCursor || pages >= BRANCH_PAGES)
+          break;
+        page = await timeline.refetch({
+          direction: "before",
+          cursor: page.startCursor,
+          limit: BRANCH_PAGE,
+          wholeTurns: true,
+        });
+      }
+      return branchTurnsOf(items);
+    },
+    async defaultModel(provider, folder) {
+      const paseo = holder.require();
+      const { entries } = await paseo.providers.waitForReady({ cwd: folder });
+      const entry = entries.find((candidate) => candidate.provider === provider);
+      const models = (entry?.models ?? []).filter((model) => model.isSelectable !== false);
+      const model = models.find((candidate) => candidate.isDefault) ?? models[0];
+      if (model === undefined) throw new Error(`The provider ${provider} offers no model`);
+      return model.id;
+    },
+    sentWith: (images) => sentWith(images, uploads),
+    async start({ workspaceId, provider, ...rest }) {
+      const agent = await holder
+        .require()
+        .workspaces.ref(workspaceId)
+        .agents.create({ config: { provider }, ...rest });
+      return agent.id;
+    },
+    ledger,
   };
 }
 

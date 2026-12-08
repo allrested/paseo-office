@@ -153,6 +153,7 @@ import {
 import { tidyAgent } from "./server/janitor.js";
 import {
   liveAgentPorts,
+  liveBranchPorts,
   liveChatPorts,
   liveForgottenPorts,
   liveHubPorts,
@@ -213,6 +214,7 @@ import {
 } from "./server/paths.js";
 import { readScriptLog } from "./server/script-log.js";
 import { readSkills } from "./server/skills.js";
+import { createBranch, createBranchLedger } from "./server/branch.js";
 import { nodeClock, type Clock } from "./server/timers.js";
 import {
   chatRpc,
@@ -227,6 +229,7 @@ import {
   notifySecretRpc,
   hermesTestRpc,
   agentStopRpc,
+  branchRpc,
   notesModesRpc,
   settingsKeptDismissRpc,
   settingsKeptRestoreRpc,
@@ -1029,6 +1032,8 @@ export function createOfficePlugin(
     ? join(paseoHome(deps.env, homedir()), "uploads")
     : null;
   const chatPorts = liveChatPorts(holder, uploadsDir);
+  const branchLedger = createBranchLedger(() => deps.clock.now());
+  const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger);
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,
@@ -1387,6 +1392,10 @@ export function createOfficePlugin(
       return { ok: false as const, problem: errorMessage(error) };
     }
   });
+  server.handle(branchRpc, async (input, context) => {
+    holder.remember(context.paseo);
+    return createBranch(branchPorts, input);
+  });
   server.handle(incidentsDismissRpc, ({ ids }) =>
     guarded("incidents dismiss", async () => ({ dismissed: await incidents.dismiss(ids) })),
   );
@@ -1741,6 +1750,7 @@ export function createOfficePlugin(
     server.addHook("agent.turn.after", async ({ agent, outcome, turnId }, context) => {
       // Not waited for: a second snapshot takes as long as the first, and nothing here needs it.
       // Called whatever the setting, so the agent's undo is no longer held as "working".
+      branchLedger.ended(agent.id);
       undo
         .end(agent.id, turnId)
         .catch((error: unknown) => log(`[office] undo read failed: ${errorMessage(error)}`));
@@ -1820,6 +1830,7 @@ export function createOfficePlugin(
     }),
     server.addHook("agent.close.after", async ({ agent }) => {
       try {
+        branchLedger.ended(agent.id);
         office.agentGone(agent.id, "closed");
         undo.forget(agent.id);
         await writer.agentClosed(agent.id);
@@ -1834,6 +1845,7 @@ export function createOfficePlugin(
     }),
     server.addHook("agent.archive.after", async ({ agent }) => {
       try {
+        branchLedger.ended(agent.id);
         office.agentGone(agent.id, "archived");
         undo.forget(agent.id);
         await writer.agentArchived(agent.id);

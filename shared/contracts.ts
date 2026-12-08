@@ -1296,6 +1296,26 @@ export const agentStopRpc = defineRpc({
   ]),
 });
 
+const BranchResultSchema = z.union([
+  z.object({ ok: z.literal(true), agentId: z.string() }),
+  z.object({ ok: z.literal(false), problem: z.string() }),
+]);
+export type BranchResult = z.output<typeof BranchResultSchema>;
+/**
+ * Starts a new agent in the source session's workspace, on its provider and model, whose prompt
+ * is `task` and then the source's last turns as text. The source is not touched. `problem` says
+ * why none was started, among them the limits: three at once, twelve an hour.
+ */
+export const branchRpc = defineRpc({
+  name: "office.branch.request",
+  input: z.object({
+    agentId: z.string().min(1),
+    task: z.string().min(1).max(POST_TEXT_MAX),
+    images: z.array(ChatImageSchema).min(1).max(CHAT_IMAGE_LIMIT).optional(),
+  }),
+  output: BranchResultSchema,
+});
+
 export const notifyTestRpc = defineRpc({
   name: "office.notify.test.request",
   input: z.object({}),

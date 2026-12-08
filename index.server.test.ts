@@ -1237,6 +1237,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.notify.secret.request",
     "office.hermes.test.request",
     "office.agent.stop.request",
+    "office.branch.request",
     "office.incidents.dismiss.request",
     "office.timeline.request",
     "office.forgotten.request",
@@ -3676,6 +3677,17 @@ test("on a host whose SDK cannot cancel, Stop runs the host's paseo agent stop",
       "/home/owner/.paseo",
     ],
   ]);
+  await stop();
+});
+
+test("a branch of an agent with no workspace is refused through the entry", async () => {
+  const { recorded, context, stop } = setup(async () => notesSettings("", "Asia/Riyadh"));
+  await settle();
+  const ask = recorded.handlers.get("office.branch.request");
+  expect(await ask?.({ agentId: "a1", task: "Write the docs" }, context)).toEqual({
+    ok: false,
+    problem: "A lobby agent has no workspace to branch in.",
+  });
   await stop();
 });
 
