@@ -133,9 +133,10 @@ type Trackers = Pick<IncidentsState, "jiraReady" | "sentryReady" | "scheduleErro
 interface HarnessProps {
   scheduleError: string | null;
   incidents: Trackers | undefined;
+  macHost?: boolean;
 }
 
-function Harness({ scheduleError, incidents }: HarnessProps) {
+function Harness({ scheduleError, incidents, macHost }: HarnessProps) {
   const styles = useOfficeStyles(THEME, false, false);
   return (
     <HostSwitches
@@ -145,6 +146,7 @@ function Harness({ scheduleError, incidents }: HarnessProps) {
       deviceProblem={null}
       scheduleError={scheduleError}
       incidents={incidents}
+      macHost={macHost}
     />
   );
 }
@@ -203,6 +205,7 @@ beforeEach(() => {
     telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
+    macCleanup: false,
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -299,6 +302,7 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         telegramCold: false,
         telegramLands: "backlog",
         handOverWhenOut: false,
+        macCleanup: false,
         notifyUrl: "",
         notifyLevel: "danger",
         hermesTarget: "",
@@ -394,6 +398,7 @@ test("the switch keeps the notes settings when it saves", async () => {
       telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
+      macCleanup: false,
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -997,4 +1002,20 @@ test("when the providers cannot be read the section says so", async () => {
   providersProblem = "Unable to read the providers: the daemon is away";
   await mount();
   expect(container.textContent).toContain("Unable to read the providers: the daemon is away");
+});
+
+test("Clean up on a Mac is shown on a Mac host only, off at first, and saves macCleanup with its hint", async () => {
+  await mount();
+  expect(container.querySelector('[aria-label="Clean up on a Mac"]')).toBeNull();
+  await act(async () =>
+    root.render(<Harness scheduleError={null} incidents={undefined} macHost />),
+  );
+  const control = container.querySelector<HTMLElement>('[aria-label="Clean up on a Mac"]')!;
+  expect(control.getAttribute("aria-checked")).toBe("false");
+  expect(container.textContent).toContain("This has not been run on a Mac");
+  expect(container.textContent).toContain(
+    "sends SIGTERM to the processes a closed agent left running",
+  );
+  await act(async () => control.click());
+  expect(saved.map((save) => save.values.macCleanup)).toEqual([true]);
 });

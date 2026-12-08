@@ -271,3 +271,16 @@ test("a reason that is itself a failure is not translated again, however deep it
   const long = "y".repeat(301);
   expect(translatePattern(`Unable to start branch: ${long}`).endsWith(`: ${long}`)).toBe(true);
 });
+
+test("the Host card's verdict keeps its figures and takes Thai words", () => {
+  expect(translatePattern("Memory is 93% full")).toBe("หน่วยความจำเต็ม 93%");
+  expect(translatePattern("Swap in use: 3.0 GB")).toBe("swap ที่ใช้อยู่: 3.0 GB");
+  expect(translatePattern("Disk almost full: 4.0 GB free")).toBe("ดิสก์เกือบเต็ม: เหลือว่าง 4.0 GB");
+  expect(translatePattern("CPU is at 96%")).toBe("CPU อยู่ที่ 96%");
+  expect(translatePattern("3 idle sessions hold 4.1 GB: clean up")).toBe(
+    "session ที่ว่างอยู่ 3 รายการใช้ 4.1 GB: ล้างข้อมูล",
+  );
+  expect(translatePattern("1 idle session holds 2.0 GB: clean up")).toBe(
+    "session ที่ว่างอยู่ 1 รายการใช้ 2.0 GB: ล้างข้อมูล",
+  );
+});

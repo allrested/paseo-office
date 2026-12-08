@@ -7,7 +7,7 @@ const NOW = Date.parse("2026-11-16T12:00:00.000Z");
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 
 function process(pid: number, agentId: string, rssBytes: number): AgentProcess {
-  return { pid, ppid: 1, startTime: pid, agentId, name: "node", rssBytes };
+  return { pid, ppid: 1, startTime: String(pid), agentId, name: "node", rssBytes };
 }
 
 function known(id: string, status: KnownAgent["status"], updatedAt = ago(0)): KnownAgent {
@@ -102,4 +102,17 @@ test("the forgotten come first, then the largest", () => {
     [process(1, "small", 10), process(2, "big", 500), process(3, "left", 20)],
   );
   expect(reading.agents.map((agent) => agent.agentId)).toEqual(["left", "big", "small"]);
+});
+
+test("whether an agent's runtime can be closed is carried into its row, and left out when not given", () => {
+  const reading = machine(
+    [
+      { ...known("a", "idle"), closable: false },
+      { ...known("b", "idle"), closable: true },
+      known("c", "idle"),
+    ],
+    [process(1, "a", 3), process(2, "b", 2), process(3, "c", 1)],
+  );
+  expect(reading.agents.map((agent) => agent.closable)).toEqual([false, true, undefined]);
+  expect("closable" in reading.agents[2]!).toBe(false);
 });

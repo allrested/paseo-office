@@ -13,6 +13,8 @@ export interface KnownAgent {
   status: AgentStatus;
   /** The agent record's last change: for an idle agent, about when its turn ended. */
   updatedAt: string | null;
+  /** See MachineAgent.closable; unset where it is not known. */
+  closable?: boolean;
 }
 
 export interface MachineInput {
@@ -53,6 +55,7 @@ export function buildMachine(input: MachineInput): Machine {
       ports,
       idleSince: agent.status === "idle" ? agent.updatedAt : null,
       forgotten: forgotten(agent, ports, input.now),
+      ...(agent.closable === undefined ? {} : { closable: agent.closable }),
     });
   }
   agents.sort(

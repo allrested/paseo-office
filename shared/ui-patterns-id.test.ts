@@ -302,3 +302,16 @@ test("a reason that is itself a failure is not translated again, however deep it
   const long = "y".repeat(301);
   expect(translatePattern(`Unable to start branch: ${long}`).endsWith(`: ${long}`)).toBe(true);
 });
+
+test("the Host card's verdict keeps its figures and takes Indonesian words", () => {
+  expect(translatePattern("Memory is 93% full")).toBe("Memori terisi 93%");
+  expect(translatePattern("Swap in use: 3.0 GB")).toBe("Swap terpakai: 3.0 GB");
+  expect(translatePattern("Disk almost full: 4.0 GB free")).toBe("Disk hampir penuh: sisa 4.0 GB");
+  expect(translatePattern("CPU is at 96%")).toBe("CPU di 96%");
+  expect(translatePattern("3 idle sessions hold 4.1 GB: clean up")).toBe(
+    "3 sesi menganggur memakai 4.1 GB: bersihkan",
+  );
+  expect(translatePattern("1 idle session holds 2.0 GB: clean up")).toBe(
+    "1 sesi menganggur memakai 2.0 GB: bersihkan",
+  );
+});

@@ -2048,6 +2048,11 @@ export function OfficeSurface(props: OfficeSurfaceInput) {
   );
 }
 
+/** Only a Mac's reading carries whether its clean-up is on. */
+function isMacReading(reading: Machine | null): boolean {
+  return reading !== null && reading.macCleanup !== undefined;
+}
+
 function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice }) {
   const { layout, navigation, onOpenSettings, floors } = props;
   const focusRoomId = "workspaceId" in props ? props.workspaceId : null;
@@ -2065,7 +2070,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const actions = useAgentActions(homeState.canStop === true);
   const boardActions = useBoardActions();
   const startLine = useAutoStartLine(office.state.autoStart);
-  const { machine: reading, cleanUp } = useMachine();
+  const { machine: reading, cleanUp, note: cleanupNote } = useMachine();
   const tidy = useJanitor();
   const dismissIncidents = useIncidents();
   const [janitorOpen, setJanitorOpen] = useState(false);
@@ -2519,6 +2524,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         machine={machine}
         open={machineOpen}
         cleanUp={cleanUp}
+        note={cleanupNote}
         onOpenWorkspace={showWorkspace}
         styles={styles}
         onClose={closeMachine}
@@ -2673,6 +2679,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         street={street}
         sound={sound}
         boards={boardChoices}
+        macHost={isMacReading(reading)}
       />
     </View>
   );

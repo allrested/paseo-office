@@ -783,6 +783,12 @@ export const MachineAgentSchema = z.object({
   idleSince: z.string().nullable(),
   /** Idle for FORGOTTEN_AFTER_MS with a port open, or closed with processes left. */
   forgotten: z.boolean(),
+  /**
+   * For an idle agent: whether closing its runtime can work, which needs a saved session to
+   * resume and no request waiting on the owner. Absent from an older version of this server and
+   * for an agent in another state: read it as true.
+   */
+  closable: z.boolean().optional(),
 });
 export type MachineAgent = z.output<typeof MachineAgentSchema>;
 
@@ -805,6 +811,16 @@ export const MachineSchema = z.object({
    * offered. Absent from an older version of this server, which ran only on Linux: read it as true.
    */
   perAgent: z.boolean().optional(),
+  /**
+   * On a Mac only: whether the host setting that switches clean-up on is on. Absent elsewhere and
+   * from an older version of this server: clean-up is then not held back.
+   */
+  macCleanup: z.boolean().optional(),
+  /**
+   * The memory pressure macOS reports (`kern.memorystatus_vm_pressure_level`: 1, 2, 4). Absent
+   * where the host has none (Linux), when the read failed, and from an older version of this server.
+   */
+  pressure: z.enum(["normal", "warning", "critical"]).optional(),
 });
 export type Machine = z.output<typeof MachineSchema>;
 
@@ -826,6 +842,8 @@ export const CleanupResultSchema = z.object({
   agentId: z.string(),
   ok: z.boolean(),
   error: z.string().nullable(),
+  /** Said with an ok result: something the clean-up could not verify. Absent from an older server. */
+  note: z.string().nullable().optional(),
 });
 export type CleanupResult = z.output<typeof CleanupResultSchema>;
 

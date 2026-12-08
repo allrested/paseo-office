@@ -48,6 +48,18 @@ export function namedMachine(
   };
 }
 
+/**
+ * Whether the card offers to clean this agent up: a closed agent's leftovers always, an idle
+ * agent only where the host can close a runtime and this agent's can be. The card's buttons and
+ * the verdict's "clean up" suggestion both ask this, so one never offers what the other refuses.
+ */
+export function cleanupOffered(machine: Machine, agent: MachineAgent): boolean {
+  // A Mac's clean-up is off until the owner switches it on.
+  if (machine.macCleanup === false) return false;
+  if (agent.status === "closed") return true;
+  return agent.status === "idle" && machine.canCloseRuntime !== false && agent.closable !== false;
+}
+
 /** Memory in use as a whole percent; null without a reading. */
 export function memoryPercent(machine: Machine): number | null {
   const { memory } = machine;
@@ -135,6 +147,12 @@ export interface CleanupOutcome {
   agentId: string;
   ok: boolean;
   error: string | null;
+  note?: string | null | undefined;
+}
+
+/** The first note an ok result carries (what the clean-up could not verify); null when none. */
+export function cleanupNote(results: readonly CleanupOutcome[]): string | null {
+  return results.find((result) => result.ok && result.note)?.note ?? null;
 }
 
 /**

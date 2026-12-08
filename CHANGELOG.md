@@ -4,6 +4,30 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
+  **Clean up** can work on a Mac by the rules Linux has, behind a new setting, **Clean up on a Mac**
+  (host setting `macCleanup`, off, shown on a Mac host only): off, a Mac refuses clean-up and the
+  card offers no button. On, what a closed agent left behind is asked to end (SIGTERM, never
+  SIGKILL), an idle agent's runtime is closed only where the host's SDK can close one, and an agent
+  at work, one with a request waiting, an unknown id, the daemon's own agent ids and the daemon's
+  chain are refused. A Mac's processes come from `ps`, and an id counts only from a process's
+  environment, never its arguments. On Linux too, the agent is read again before each signal, and a
+  process that started after the press is not signalled; a signal refused with "not permitted" is
+  now reported, not counted as done. A pid is signalled only if its start time and command line, read
+  again just before the signal, are what they were when it was listed. **Not run on a Mac**: written
+  against the commands' documented output and tested with recorded `ps` output and a fake runner
+  only, which is why it is off. A Mac's idle close reads as done with a note that the provider's exit was not seen; any signal error but "already gone" is now a failure.
+
+- **Say why the host is slow.** The top of the **Host** card, on Linux and macOS, has one line when
+  the host is under strain, with one suggestion: the first cause that applies wins, memory pressure
+  (a Mac's own level, read with `sysctl -n kern.memorystatus_vm_pressure_level`; elsewhere memory at
+  80% or more), then swap in use (over 1 GiB and over a quarter of its size), then a nearly full
+  disk (under 10% or 5 GiB free), then a CPU over 90%. Against memory or swap it offers "3 idle
+  sessions hold 4.1 GB: clean up" when idle agents hold memory and the host can close their
+  runtimes and the agent can be resumed. A healthy host has no line. The host's details (swap and disk) are now read when the
+  card opens, not when **System** is. **Not run on a Mac**: the pressure read is tested on recorded
+  output only; a failed or unreadable one leaves the pressure out.
+
 - **Record a replay as a video.** **Replay on the floor** has **Record** where the browser can
   (`MediaRecorder`, a canvas that streams, a mouse or trackpad; never in the phone app): the replay
   starts again from its beginning at the same speed, the floor's canvas is recorded at 30 frames a

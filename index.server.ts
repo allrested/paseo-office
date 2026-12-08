@@ -176,7 +176,8 @@ import { cleanUpAgent } from "./server/machine/cleanup.js";
 import { liveCleanupPorts, liveMachinePorts } from "./server/machine/live-ports.js";
 import { hostDetailsRpc, type HostSample } from "./shared/host-details.js";
 import { recordSample } from "./server/machine/details.js";
-import { MAC_CLEANUP_REFUSAL } from "./server/machine/macos.js";
+import { MAC_CLEANUP_OFF, macProcReader, runCommand, type Run } from "./server/machine/macos.js";
+import { linuxProcReader } from "./server/machine/proc.js";
 import { createMachineReader, readDetails } from "./server/machine/machine.js";
 import { machineTitle } from "./shared/machine-text.js";
 import { createMachineWatch } from "./server/machine/watch.js";
@@ -344,6 +345,8 @@ export interface MachineHost {
   cgroupRoot: string;
   /** `process.platform`. */
   platform: string;
+  /** Runs a program on a Mac; the system's by default. A test hands in a recording one. */
+  run?: Run;
   /** The office's own process: it and its ancestors are never asked to end. */
   selfPid: number;
   /** Sends SIGTERM. */
@@ -721,10 +724,13 @@ export function createOfficePlugin(
   const hostAlert = createHostAlert((percent) =>
     tell(hostNotice(percent, deps.clock.now(), officeName)),
   );
+  // A Mac's clean-up is off until the owner switches it on: it has not been run on a Mac.
+  let macCleanupOn = false;
   const reader = createMachineReader({
     procRoot: deps.machine.procRoot,
     cgroupRoot: deps.machine.cgroupRoot,
     platform: deps.machine.platform,
+    macCleanup: () => macCleanupOn,
     ...liveMachinePorts(holder, () => deps.clock.now()),
   });
   const machine = createMachineWatch({
@@ -778,8 +784,13 @@ export function createOfficePlugin(
   });
   const ssh = createSshMonitor(deps.env, homedir(), deps.machine.procRoot);
   const cleanupPorts = {
-    procRoot: deps.machine.procRoot,
+    // A Mac reads `ps`; any other host /proc, where a host without one finds no process to stop.
+    proc:
+      deps.machine.platform === "darwin"
+        ? macProcReader(deps.machine.run ?? runCommand, deps.machine.selfPid)
+        : linuxProcReader(deps.machine.procRoot),
     selfPid: deps.machine.selfPid,
+    now: () => deps.clock.now(),
     stop: deps.machine.stop,
     sleep: deps.machine.sleep,
     ...liveCleanupPorts(holder),
@@ -1089,6 +1100,10 @@ export function createOfficePlugin(
     hermesTarget = "";
     agentModels = {};
     keepWatching = false;
+    if (macCleanupOn) {
+      macCleanupOn = false;
+      machine.refresh();
+    }
     handOverOn = false;
     loopGuard = false;
     warnFirst = false;
@@ -1137,6 +1152,10 @@ export function createOfficePlugin(
     chatLines = chatWords(state.values.chatCulture);
     pinnedNotes = state.values.pinnedNotes;
     keepWatching = state.values.keepWatching;
+    if (macCleanupOn !== state.values.macCleanup) {
+      macCleanupOn = state.values.macCleanup;
+      machine.refresh();
+    }
     planHidden = new Set(state.values.planHidden);
     handOverOn = state.values.handOverWhenOut;
     loopGuard = state.values.loopGuard;
@@ -1258,11 +1277,11 @@ export function createOfficePlugin(
   server.handle(cleanupRpc, (input, context) => {
     holder.remember(context.paseo);
     return guarded("cleanup", async () => {
-      if (deps.machine.platform === "darwin") {
+      if (deps.machine.platform === "darwin" && !macCleanupOn) {
         const refused = input.agentIds.map((agentId) => ({
           agentId,
           ok: false,
-          error: MAC_CLEANUP_REFUSAL,
+          error: MAC_CLEANUP_OFF,
         }));
         return { results: refused };
       }

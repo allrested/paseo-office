@@ -3,13 +3,15 @@ import { View, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import { OfficeModal as Modal } from "./office-modal.js";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import type { HostDetails } from "../shared/host-details.js";
 import type { Machine, MachineAgent, OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
 import { ForgottenWork, SubagentModels } from "./host-work.js";
 import { HostViews, NO_SSH, type SshDiscovery } from "./ssh-hosts.js";
-import { LocalHostDetails } from "./host-details.js";
+import { LocalHostDetails, useHostDetails } from "./host-details.js";
 import { ActionButton } from "./action-button.js";
 import {
   agentLine,
+  cleanupOffered,
   agentRowLabel,
   formatBytes,
   machineTitle,
@@ -19,6 +21,7 @@ import {
   readAtText,
   type HostTone,
 } from "../shared/machine-text.js";
+import { hostVerdict } from "../shared/host-verdict.js";
 import { closestLimit, planTone, resetText, type PlanUsage } from "../shared/plan-usage.js";
 import { PlanPickerContext, usePlanUsageValue, type PlanPicker } from "./use-plan-usage.js";
 import { SegmentPill } from "./segment-pill.js";
@@ -344,6 +347,37 @@ const HOST_TABS = [
 ] as const;
 type HostTab = (typeof HOST_TABS)[number]["id"];
 
+/** Why the host is slow, in a line and a suggestion; nothing while it is healthy. */
+function VerdictLine({
+  machine,
+  details,
+  styles,
+}: {
+  machine: Machine;
+  details: HostDetails | null;
+  styles: OfficeStyles;
+}) {
+  const verdict = useMemo(() => hostVerdict(machine, details), [machine, details]);
+  if (verdict === null) return null;
+  return (
+    <View style={styles.host.group}>
+      <Text style={styles.stripNote[verdict.tone]}>{verdict.text}</Text>
+      {verdict.suggestion !== null && <Text style={styles.host.note}>{verdict.suggestion}</Text>}
+    </View>
+  );
+}
+
+/** What the Left running group says under its rows about clean-up. */
+function cleanupNote(machine: Machine, canClose: boolean, cleanable: number): string {
+  if (machine.macCleanup === false) {
+    return "Clean-up on a Mac is off. Switch it on in the office settings.";
+  }
+  if (canClose) {
+    return "Cleaning up closes an idle agent, which its next prompt resumes, and stops what a closed agent left behind.";
+  }
+  return `This host cannot close an idle agent's runtime.${cleanable > 0 ? " Cleaning up stops what a closed agent left behind." : ""}`;
+}
+
 function MachineBody({
   machine,
   cleanUp,
@@ -353,6 +387,7 @@ function MachineBody({
   agents = NO_AGENTS,
 }: MachineBodyProps) {
   const [tab, setTab] = useState<HostTab>("overview");
+  const read = useHostDetails();
   const now = Date.parse(machine.readAt);
   const left = useMemo(() => machine.agents.filter((agent) => agent.forgotten), [machine.agents]);
   const others = useMemo(
@@ -362,8 +397,8 @@ function MachineBody({
   // A host that cannot close an agent's runtime can still stop what a closed agent left behind.
   const canClose = machine.canCloseRuntime !== false;
   const cleanable = useMemo(
-    () => left.filter((agent) => canClose || agent.status === "closed"),
-    [left, canClose],
+    () => left.filter((agent) => cleanupOffered(machine, agent)),
+    [left, machine],
   );
   const cleanAll = useCallback(
     () => cleanUp(cleanable.map((agent) => agent.agentId)),
@@ -376,8 +411,9 @@ function MachineBody({
     [cleanable, rowAction],
   );
   const forOther = useCallback(
-    (agent: MachineAgent) => (canClose && agent.status === "idle" ? CLOSE : null),
-    [canClose],
+    (agent: MachineAgent) =>
+      agent.status === "idle" && cleanupOffered(machine, agent) ? CLOSE : null,
+    [machine],
   );
   const leftRunning =
     left.length > 0 ? (
@@ -390,11 +426,7 @@ function MachineBody({
           cleanUp={cleanUp}
           styles={styles}
         />
-        <Text style={styles.rowMeta}>
-          {canClose
-            ? "Cleaning up closes an idle agent, which its next prompt resumes, and stops what a closed agent left behind."
-            : `This host cannot close an idle agent's runtime.${cleanable.length > 0 ? " Cleaning up stops what a closed agent left behind." : ""}`}
-        </Text>
+        <Text style={styles.rowMeta}>{cleanupNote(machine, canClose, cleanable.length)}</Text>
         {cleanable.length > 1 ? (
           <ActionButton
             label={`Clean up all ${cleanable.length}`}
@@ -408,6 +440,7 @@ function MachineBody({
     ) : null;
   return (
     <View style={styles.host.body}>
+      <VerdictLine machine={machine} details={read.details} styles={styles} />
       <View role="group" aria-label="Host sections" style={styles.host.tabs}>
         {HOST_TABS.map((each) => (
           <SegmentPill
@@ -473,10 +506,16 @@ function MachineBody({
         </>
       )}
       {tab === "system" && (
-        <LocalHostDetails machine={machine} workspaces={workspaces} styles={styles} />
+        <LocalHostDetails machine={machine} workspaces={workspaces} read={read} styles={styles} />
       )}
     </View>
   );
+}
+
+/** What the last clean-up could not verify, though it went through. */
+function CleanupNote({ note, styles }: { note?: string | null; styles: OfficeStyles }) {
+  if (!note) return null;
+  return <Text style={styles.host.note}>{note}</Text>;
 }
 
 export interface MachineCardProps {
@@ -487,6 +526,8 @@ export interface MachineCardProps {
   ssh?: SshDiscovery;
   open: boolean;
   cleanUp(agentIds: readonly string[]): Promise<void>;
+  /** What the last clean-up went through without being able to verify; shown above the card. */
+  note?: string | null;
   /** Opens a workspace of this host; absent where the surface cannot. */
   onOpenWorkspace?: (workspaceId: string) => void;
   styles: OfficeStyles;
@@ -501,6 +542,7 @@ export function MachineCard({
   agents,
   open,
   cleanUp,
+  note,
   onOpenWorkspace,
   styles,
   onClose,
@@ -522,14 +564,17 @@ export function MachineCard({
         {visible && (
           <HostViews discovery={ssh} hasLocal={machine !== null} styles={styles}>
             {machine ? (
-              <MachineBody
-                workspaces={workspaces}
-                agents={agents}
-                machine={machine}
-                cleanUp={cleanUp}
-                onOpenWorkspace={onOpenWorkspace}
-                styles={styles}
-              />
+              <>
+                <CleanupNote note={note} styles={styles} />
+                <MachineBody
+                  workspaces={workspaces}
+                  agents={agents}
+                  machine={machine}
+                  cleanUp={cleanUp}
+                  onOpenWorkspace={onOpenWorkspace}
+                  styles={styles}
+                />
+              </>
             ) : (
               <Text style={styles.host.note}>
                 Local resource readings are unavailable on this host.

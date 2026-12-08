@@ -153,15 +153,18 @@ function SystemReadings({ details, styles }: { details: HostDetails; styles: Off
   );
 }
 
-export function LocalHostDetails({
-  machine,
-  workspaces,
-  styles,
-}: {
-  machine: Machine;
-  workspaces: readonly OfficeWorkspace[];
-  styles: OfficeStyles;
-}) {
+export interface HostDetailsRead {
+  details: HostDetails | null;
+  error: string;
+  loading: boolean;
+  refresh(): void;
+}
+
+/**
+ * The host's details, read once when the card opens and again on Refresh. The verdict at the top
+ * of the card needs the swap and the disk, so it cannot wait for the System section.
+ */
+export function useHostDetails(): HostDetailsRead {
   const read = useRpc(hostDetailsRpc);
   const [details, setDetails] = useState<HostDetails | null>(null);
   const [error, setError] = useState("");
@@ -175,7 +178,7 @@ export function LocalHostDetails({
     async function load() {
       try {
         const value = await read({});
-        if (current) setDetails(value);
+        if (current) setDetails(value ?? null);
       } catch {
         if (current) setError("Host details could not be read. Try refreshing.");
       } finally {
@@ -187,6 +190,20 @@ export function LocalHostDetails({
       current = false;
     };
   }, [read, revision]);
+  return { details, error, loading, refresh };
+}
+
+export function LocalHostDetails({
+  machine,
+  workspaces,
+  read: { details, error, loading, refresh },
+  styles,
+}: {
+  machine: Machine;
+  workspaces: readonly OfficeWorkspace[];
+  read: HostDetailsRead;
+  styles: OfficeStyles;
+}) {
   const services = useMemo(() => {
     const ports = machine.agents
       .filter((a) => a.ports.length)

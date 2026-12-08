@@ -76,6 +76,15 @@ export const RULES: readonly Rule[] = [
   [/^Fullest context (\d+)%$/, (n) => `Konteks terpenuh ${n}%`],
   [/^(\d+) contexts nearly full$/, (n) => `${n} konteks hampir penuh`],
   [/^Memory (\d+)%$/, (n) => `Memori ${n}%`],
+  // The Host card's verdict: why the host is slow, and what to do about it.
+  [/^Memory is (\d+)% full$/, (n) => `Memori terisi ${n}%`],
+  [/^Swap in use: (.+)$/, (size) => `Swap terpakai: ${size}`],
+  [/^Disk almost full: (.+) free$/, (size) => `Disk hampir penuh: sisa ${size}`],
+  [/^CPU is at (\d+)%$/, (n) => `CPU di ${n}%`],
+  [
+    /^(\d+) idle sessions? holds? (.+): clean up$/,
+    (n, size) => `${n} sesi menganggur memakai ${size}: bersihkan`,
+  ],
   [/^All sessions · (\d+)$/, (n) => `Semua sesi · ${n}`],
   // A heading's name as it is read out, with its count: "To do, 3". Needs you's is its own
   // shape, below.

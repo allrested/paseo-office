@@ -4,6 +4,8 @@ import {
   agentLine,
   agentRowLabel,
   cleanupFailure,
+  cleanupNote,
+  cleanupOffered,
   formatBytes,
   formatDuration,
   hostNote,
@@ -135,4 +137,32 @@ test("an agent the office numbered goes by its office name on the host", () => {
   // Nothing to rename: the same reading, so nothing downstream redraws.
   expect(namedMachine(reading, new Map([["a2", {}]]))).toBe(reading);
   expect(namedMachine(null, new Map())).toBeNull();
+});
+
+test("a Mac whose clean-up is off offers none, closed agents' leftovers included", () => {
+  const base: Machine = {
+    readAt: "2026-11-18T09:00:00.000Z",
+    memory: null,
+    cpuPercent: null,
+    agents: [],
+    canCloseRuntime: true,
+    perAgent: true,
+  };
+  const closed = { agentId: "a", status: "closed" } as MachineAgent;
+  const idle = { agentId: "b", status: "idle" } as MachineAgent;
+  expect(cleanupOffered({ ...base, macCleanup: false }, closed)).toBe(false);
+  expect(cleanupOffered({ ...base, macCleanup: false }, idle)).toBe(false);
+  expect(cleanupOffered({ ...base, macCleanup: true }, closed)).toBe(true);
+  expect(cleanupOffered(base, closed)).toBe(true);
+});
+
+test("a clean-up note is the first one a result carries, and a failure alone is not a note", () => {
+  expect(cleanupNote([{ agentId: "a", ok: true, error: null }])).toBeNull();
+  expect(
+    cleanupNote([
+      { agentId: "a", ok: true, error: null },
+      { agentId: "b", ok: true, error: null, note: "The exit was not seen" },
+    ]),
+  ).toBe("The exit was not seen");
+  expect(cleanupNote([{ agentId: "a", ok: false, error: "x", note: "y" }])).toBeNull();
 });

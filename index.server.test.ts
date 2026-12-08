@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { createOfficePlugin } from "./index.server.js";
+import { createOfficePlugin, type MachineHost } from "./index.server.js";
+import { MAC_CLEANUP_OFF, MAC_LISTING_FAILED } from "./server/machine/macos.js";
 import { EMPTY_BOARDS, type BoardStore } from "./server/board-store.js";
 import { emptyChat, type ChatData, type ChatStore } from "./server/chat-store.js";
 import { createFakeClock, settle } from "./server/fake-clock.js";
@@ -141,6 +142,7 @@ const ON: SettingsState = {
     telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
+    macCleanup: false,
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -191,6 +193,7 @@ const OFF: SettingsState = {
     telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
+    macCleanup: false,
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -571,6 +574,8 @@ function setup(
     settingsKept?: LifeFile<SettingsKept>;
     /** The host's /proc and cgroup, as `fakeHost` makes them; none by default. */
     machineRoots?: { procRoot: string; cgroupRoot: string };
+    /** What of the host's process access a test replaces: a Mac's platform and its `ps`. */
+    machine?: Partial<MachineHost>;
     /** The host's `paseo` command and what runs it; none by default, as on a host without one. */
     stopCli?: NonNullable<Parameters<typeof createOfficePlugin>[1]["stopCli"]>;
   } = {},
@@ -654,6 +659,7 @@ function setup(
       selfPid: 1,
       stop: (pid) => void stopped.push(pid),
       sleep: async () => undefined,
+      ...options.machine,
     },
     skillFolders: [{ label: ".claude", path: "/nonexistent-skills" }],
     hostTimeZone: "Asia/Riyadh",
@@ -834,6 +840,7 @@ function notesSettings(
       telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
+      macCleanup: false,
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -858,7 +865,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 22 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 23 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1145,6 +1152,83 @@ test("a cleanup answers for each agent once, and leaves one that could not resum
       },
     ],
   });
+  expect(stopped).toEqual([]);
+  await stop();
+});
+
+const MAC_ON: SettingsState = {
+  ...ON,
+  values: { ...ON.values, macCleanup: true },
+} as SettingsState;
+
+test("a clean-up on a Mac that is switched on reads ps, and with no readable listing stops nothing and says why", async () => {
+  const asked: string[][] = [];
+  const { recorded, statuses, stopped, context, stop } = setup(async () => MAC_ON, {
+    machine: {
+      platform: "darwin",
+      run: async (file, args) => {
+        asked.push([file, ...args]);
+        return null;
+      },
+    },
+  });
+  statuses.set("gone", "closed");
+  await settle();
+  const cleanup = recorded.handlers.get("office.machine.cleanup.request");
+  expect(await cleanup?.({ agentIds: ["gone"] }, context)).toEqual({
+    results: [{ agentId: "gone", ok: false, error: MAC_LISTING_FAILED }],
+  });
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every(([file]) => file === "ps")).toBe(true);
+  expect(stopped).toEqual([]);
+  await stop();
+});
+
+test("settings that cannot be read switch a Mac's clean-up off, as every other switch", async () => {
+  let state: SettingsState = MAC_ON;
+  const asked: string[][] = [];
+  const { recorded, statuses, context, stop } = setup(async () => state, {
+    machine: {
+      platform: "darwin",
+      run: async (file, args) => {
+        asked.push([file, ...args]);
+        return null;
+      },
+    },
+  });
+  statuses.set("gone", "closed");
+  await settle();
+  state = { status: "invalid", revision: "bad", error: "macCleanup: Required" };
+  for (const listener of recorded.listeners) listener(state);
+  await settle();
+  const cleanup = recorded.handlers.get("office.machine.cleanup.request");
+  expect(await cleanup?.({ agentIds: ["gone"] }, context)).toEqual({
+    results: [{ agentId: "gone", ok: false, error: MAC_CLEANUP_OFF }],
+  });
+  expect(asked).toEqual([]);
+  await stop();
+});
+
+test("a clean-up on a Mac is refused while its setting is off, and asks the host nothing", async () => {
+  const asked: string[][] = [];
+  const { recorded, statuses, stopped, context, stop } = setup(async () => ON, {
+    machine: {
+      platform: "darwin",
+      run: async (file, args) => {
+        asked.push([file, ...args]);
+        return null;
+      },
+    },
+  });
+  statuses.set("gone", "closed");
+  const cleanup = recorded.handlers.get("office.machine.cleanup.request");
+  expect(await cleanup?.({ agentIds: ["gone", "other"] }, context)).toEqual({
+    results: [
+      { agentId: "gone", ok: false, error: MAC_CLEANUP_OFF },
+      { agentId: "other", ok: false, error: MAC_CLEANUP_OFF },
+    ],
+  });
+  expect(asked).toEqual([]);
   expect(stopped).toEqual([]);
   await stop();
 });
@@ -1543,6 +1627,7 @@ const NOTES: SettingsState = {
     telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
+    macCleanup: false,
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -1691,6 +1776,7 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       telegramCold: false,
       telegramLands: "backlog",
       handOverWhenOut: false,
+      macCleanup: false,
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -2195,6 +2281,7 @@ const JIRA_ON: SettingsState = {
     telegramCold: false,
     telegramLands: "backlog",
     handOverWhenOut: false,
+    macCleanup: false,
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",

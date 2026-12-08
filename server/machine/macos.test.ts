@@ -5,7 +5,9 @@ import {
   lastAgentId,
   macAgentProcesses,
   macMemory,
+  macProcReader,
   parseDf,
+  parsePressure,
   parseLsofListeners,
   parsePs,
   parsePsEnvironment,
@@ -16,6 +18,15 @@ import {
   readMacHostDetails,
   type Run,
 } from "./macos.js";
+import {
+  AGENT_MOVED,
+  NOT_PERMITTED,
+  UNVERIFIED_CLOSE,
+  cleanUpAgent,
+  type CleanupAgent,
+  type CleanupPorts,
+} from "./cleanup.js";
+import { FAKE_LSTART, fakeMacPs, type FakeMac, type FakeMacProcess } from "./fake-proc.js";
 import { createMachineReader, readDetails } from "./machine.js";
 import type { KnownAgent } from "./reading.js";
 
@@ -189,11 +200,13 @@ test("a Mac whose ps shows no environment has memory and CPU and no agent, says 
     cpuPercent: 11,
     agents: [],
     canCloseRuntime: false,
+    macCleanup: false,
     perAgent: false,
   });
   expect(asked.map((command) => command[0]).toSorted()).toEqual([
     "lsof",
     "ps",
+    "sysctl",
     "sysctl",
     "top",
     "vm_stat",
@@ -280,7 +293,7 @@ const PS_E = `  PID  PPID   RSS COMMAND
   201   200 30000 /bin/zsh -c node my app.js --flag=a=b PASEO_AGENT_ID=${ID_A} ${ENV}
   202   201 20000 node /Users/me/my project/server.js --title=x PASEO_AGENT_ID=${ID_A} ${ENV}
   300   100 40000 /usr/local/bin/claude PASEO_AGENT_ID=${ID_B} ${ENV}
-  301     1 10000 node /tmp/orphan.js PASEO_AGENT_ID=${ID_B} ${ENV}
+  301     1 10000 node /tmp/orphan.js ${ENV} PASEO_AGENT_ID=${ID_B}
   400   500  1000 grep PASEO_AGENT_ID=${ID_A} ${ENV}
   500     1  5000 /bin/zsh ${ENV}
   600   200  2000 sh -c echo PASEO_AGENT_ID=fake ${ENV} PASEO_AGENT_ID=${ID_A}
@@ -397,7 +410,7 @@ test("lsof gives each process's listening ports", () => {
 const AGENT_A: KnownAgent = { id: ID_A, title: "Build", status: "idle", updatedAt: null };
 const AGENT_B: KnownAgent = { id: ID_B, title: null, status: "running", updatedAt: null };
 
-test("a Mac reads memory, process counts and ports by agent, and still offers no clean-up", async () => {
+test("a Mac reads memory, process counts and ports by agent, and, with no Paseo given to close a runtime, offers none", async () => {
   const reader = createMacMachineReader({
     now: () => NOW,
     liveAgents: async () => [AGENT_A, AGENT_B],
@@ -442,4 +455,549 @@ test("a Mac whose ps fails keeps the card without a breakdown", async () => {
     run: fakeRun({ sysctl: SYSCTL, vm_stat: vmStat(16384, 1), top: TOP }),
   });
   expect(await reader.read()).toMatchObject({ perAgent: false, agents: [] });
+});
+
+test("parsePressure reads the level sysctl prints: 1 normal, 2 warning, 4 critical", () => {
+  // Recorded from `sysctl -n kern.memorystatus_vm_pressure_level`: a number and a newline.
+  expect(parsePressure("1\n")).toBe("normal");
+  expect(parsePressure("2\n")).toBe("warning");
+  expect(parsePressure("4\n")).toBe("critical");
+  expect(parsePressure(" 4 ")).toBe("critical");
+});
+
+test("parsePressure leaves a level it does not know, or no number, absent", () => {
+  for (const text of [
+    "",
+    "\n",
+    "3\n",
+    "0\n",
+    "critical\n",
+    "sysctl: unknown oid\n",
+    "1 2\n",
+    "2x",
+  ]) {
+    expect(parsePressure(text), JSON.stringify(text)).toBeUndefined();
+  }
+});
+
+function pressureRun(level: string | null, asked: string[][] = []): Run {
+  const rest = fakeRun({ sysctl: SYSCTL, vm_stat: vmStat(16384, 280000), top: TOP, ps: PS });
+  return async (file, args, ...more) => {
+    if (file === "sysctl" && args.includes("kern.memorystatus_vm_pressure_level")) {
+      asked.push([file, ...args]);
+      return level;
+    }
+    return rest(file, args, ...more);
+  };
+}
+
+test("a Mac's reading carries the memory pressure sysctl names, read with a fixed command", async () => {
+  const asked: string[][] = [];
+  const reader = createMacMachineReader({
+    now: () => NOW,
+    liveAgents: NO_AGENTS,
+    daemonPid: 100,
+    run: pressureRun("2\n", asked),
+  });
+  expect((await reader.read()).pressure).toBe("warning");
+  expect(asked).toEqual([["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]]);
+});
+
+test("a pressure read that fails or is garbage leaves it absent and the rest of the reading intact", async () => {
+  for (const level of [
+    null,
+    "sysctl: unknown oid 'kern.memorystatus_vm_pressure_level'\n",
+    "9\n",
+  ]) {
+    const reader = createMacMachineReader({
+      now: () => NOW,
+      liveAgents: NO_AGENTS,
+      daemonPid: 100,
+      run: pressureRun(level),
+    });
+    const machine = await reader.read();
+    expect("pressure" in machine).toBe(false);
+    expect(machine.memory).toEqual({ usedBytes: 472000 * 16384, totalBytes: 17179869184 });
+    expect(machine.cpuPercent).toBe(11);
+  }
+});
+
+// A Mac as the office runs on it: launchd (1), the daemon's supervisor (20) and worker (30), and the
+// plugin (100), its own process and a child of the worker. The providers are children of the worker,
+// not of the plugin: agent A's runtime (200) and agent B's, at work (300). What a closed agent left
+// is an orphan under launchd with its id in its environment (400, with a child 401).
+const SECRET = "SECRET_TOKEN=hunter2";
+const MAC_ENV = `${ENV} ${SECRET}`;
+const D_ID = "d1b2c3d4-0000-4000-8000-000000000004";
+const PLUGIN = 100;
+// The press: after every fixture process started.
+const PRESS_AT = Date.UTC(2026, 10, 27, 12, 0, 0);
+
+function macWorld(): FakeMacProcess[] {
+  return [
+    { pid: 1, ppid: 0, args: "/sbin/launchd" },
+    { pid: 20, ppid: 1, args: "node /opt/paseo/supervisor.js", env: MAC_ENV },
+    { pid: 30, ppid: 20, args: "node /opt/paseo/worker.js", env: MAC_ENV },
+    { pid: PLUGIN, ppid: 30, args: "node /plugins/office/server.js", env: MAC_ENV },
+    { pid: 200, ppid: 30, args: "claude --model x", env: `${MAC_ENV} PASEO_AGENT_ID=${ID_A}` },
+    { pid: 300, ppid: 30, args: "claude", env: `${MAC_ENV} PASEO_AGENT_ID=${ID_B}` },
+    { pid: 400, ppid: 1, args: "node /tmp/a.js", env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}` },
+    {
+      pid: 401,
+      ppid: 400,
+      args: `node "my app.js" --x='a b' --y=PASEO_AGENT_ID=z`,
+      env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
+    },
+  ];
+}
+
+interface MacHarness {
+  mac: FakeMac;
+  ports: CleanupPorts;
+  stopped: number[];
+  closed: string[];
+}
+
+function macHarness(
+  agents: Record<string, CleanupAgent>,
+  patch: Partial<CleanupPorts> = {},
+  processes: FakeMacProcess[] = macWorld(),
+): MacHarness {
+  const mac: FakeMac = { processes, asked: [] };
+  const stopped: number[] = [];
+  const closed: string[] = [];
+  const ports: CleanupPorts = {
+    proc: macProcReader(fakeMacPs(mac), PLUGIN),
+    selfPid: PLUGIN,
+    now: () => PRESS_AT,
+    agent: async (id) => agents[id] ?? null,
+    closeRuntime: async (id) => void closed.push(id),
+    stop: (pid) => void stopped.push(pid),
+    sleep: async () => {},
+    ...patch,
+  };
+  return { mac, ports, stopped, closed };
+}
+
+const CLOSED: CleanupAgent = { status: "closed", resumable: true, pending: false };
+const IDLE: CleanupAgent = { status: "idle", resumable: true, pending: false };
+
+function clone(agent: CleanupAgent): CleanupAgent {
+  return { ...agent };
+}
+
+test("a Mac clean-up never signals the daemon's chain, an agent at work, an unknown id, or a pid whose start time changed", async () => {
+  // The supervisor above the plugin carries agent D's id: D's processes cannot be told from the
+  // daemon's children.
+  const own = macWorld();
+  own[1] = {
+    pid: 20,
+    ppid: 1,
+    args: "node supervisor.js",
+    env: `${MAC_ENV} PASEO_AGENT_ID=${D_ID}`,
+  };
+  own.push({ pid: 500, ppid: 30, args: "node x.js", env: `${MAC_ENV} PASEO_AGENT_ID=${D_ID}` });
+  const chain = macHarness({ [D_ID]: clone(CLOSED) }, {}, own);
+  expect((await cleanUpAgent(chain.ports, D_ID)).ok).toBe(false);
+  expect(chain.stopped).toEqual([]);
+
+  const busy = macHarness({ [ID_B]: { status: "running", resumable: true, pending: false } });
+  expect((await cleanUpAgent(busy.ports, ID_B)).ok).toBe(false);
+  expect((await cleanUpAgent(busy.ports, "no-such-agent")).error).toBe(
+    "This host does not know the agent",
+  );
+  expect(busy.stopped).toEqual([]);
+  expect(busy.closed).toEqual([]);
+
+  // 400 ends while 401's pid goes to a process that started later: only 400 is asked.
+  const reused = macHarness({ [ID_GONE]: clone(CLOSED) });
+  reused.ports.stop = (pid) => {
+    reused.stopped.push(pid);
+    const row = reused.mac.processes.find((candidate) => candidate.pid === 401);
+    if (row !== undefined) row.lstart = "Fri Nov 27 09:59:59 2026";
+  };
+  expect((await cleanUpAgent(reused.ports, ID_GONE)).ok).toBe(true);
+  expect(reused.stopped).toEqual([400]);
+});
+
+test("a closed agent's leftovers are asked to end on a Mac: orphans under launchd, never the daemon's or another agent's", async () => {
+  const { ports, stopped, closed, mac } = macHarness({ [ID_GONE]: clone(CLOSED) });
+  expect(await cleanUpAgent(ports, ID_GONE)).toEqual({ agentId: ID_GONE, ok: true, error: null });
+  expect(stopped).toEqual([400, 401]);
+  expect(closed).toEqual([]);
+  expect(mac.asked.every((command) => command[0] === "ps")).toBe(true);
+});
+
+test("a Mac's identity is read first, then the agent, then the signal follows at once", async () => {
+  const { ports, mac } = macHarness({ [ID_GONE]: clone(CLOSED) });
+  const events: string[] = [];
+  const run = fakeMacPs(mac);
+  ports.proc = macProcReader(async (file, args, ...more) => {
+    if (args[0] === "-Eww") events.push(`read ${args[4]}`);
+    return run(file, args, ...more);
+  }, PLUGIN);
+  const agent = ports.agent;
+  ports.agent = async (id) => {
+    events.push("agent");
+    return agent(id);
+  };
+  ports.stop = (pid) => void events.push(`stop ${pid}`);
+  await cleanUpAgent(ports, ID_GONE);
+  expect(events).toEqual([
+    "agent",
+    "read 400",
+    "read 401",
+    "read 400",
+    "agent",
+    "stop 400",
+    "read 401",
+    "agent",
+    "stop 401",
+  ]);
+});
+
+test("the ps calls that read a start time run in UTC, and no other call changes the environment", async () => {
+  const seen: { args: string[]; env: unknown }[] = [];
+  const mac: FakeMac = { processes: macWorld(), asked: [] };
+  const run = fakeMacPs(mac);
+  const spy: Run = async (file, args, timeout, buffer, env) => {
+    seen.push({ args: [...args], env });
+    return run(file, args, timeout, buffer);
+  };
+  await macProcReader(spy, PLUGIN).agentProcesses(ID_GONE);
+  const reads = seen.filter((call) => call.args[0] === "-Eww");
+  expect(reads.length).toBeGreaterThan(0);
+  for (const call of reads) expect(call.env).toEqual({ TZ: "UTC0" });
+  for (const call of seen.filter((other) => other.args[0] !== "-Eww")) {
+    expect(call.env).toBeUndefined();
+  }
+});
+
+test("an idle agent on a Mac whose Paseo cannot close a runtime is refused and nothing is signalled", async () => {
+  const { ports, stopped } = macHarness(
+    { [ID_A]: clone(IDLE) },
+    {
+      closeRuntime: async () => {
+        throw new Error("This host cannot close an agent's runtime");
+      },
+    },
+  );
+  expect(await cleanUpAgent(ports, ID_A)).toEqual({
+    agentId: ID_A,
+    ok: false,
+    error: "This host cannot close an agent's runtime",
+  });
+  expect(stopped).toEqual([]);
+});
+
+test("an idle agent's provider is a child of the worker, so the close is all that happens, and the result is ok with a note that the exit was not seen", async () => {
+  const { ports, stopped, closed } = macHarness({ [ID_A]: clone(IDLE) });
+  expect(await cleanUpAgent(ports, ID_A)).toEqual({
+    agentId: ID_A,
+    ok: true,
+    error: null,
+    note: UNVERIFIED_CLOSE,
+  });
+  expect(closed).toEqual([ID_A]);
+  // Nothing of the provider (200) is signalled: it is not counted as the plugin's to see.
+  expect(stopped).toEqual([]);
+});
+
+test("an idle agent's runtime close that leaves an orphan has the orphan asked to end", async () => {
+  const world = macWorld();
+  world.push({ pid: 210, ppid: 1, args: "node dev.js", env: `${MAC_ENV} PASEO_AGENT_ID=${ID_A}` });
+  const { ports, stopped, closed } = macHarness({ [ID_A]: clone(IDLE) }, {}, world);
+  // The same honest outcome with an orphan in sight: the provider's exit is no better seen.
+  expect(await cleanUpAgent(ports, ID_A)).toEqual({
+    agentId: ID_A,
+    ok: true,
+    error: null,
+    note: UNVERIFIED_CLOSE,
+  });
+  expect(closed).toEqual([ID_A]);
+  expect(stopped).toEqual([210]);
+});
+
+test("a pid whose start time is the same but whose command changed is not signalled", async () => {
+  const { ports, stopped, mac } = macHarness({ [ID_GONE]: clone(CLOSED) });
+  ports.stop = (pid) => {
+    stopped.push(pid);
+    const row = mac.processes.find((candidate) => candidate.pid === 401);
+    if (row !== undefined) {
+      row.args = "postgres -D /data";
+    }
+  };
+  expect((await cleanUpAgent(ports, ID_GONE)).ok).toBe(true);
+  expect(stopped).toEqual([400]);
+});
+
+test("a ps that fails after the listing means no signal for the pids it could not read", async () => {
+  const { ports, stopped, mac } = macHarness({ [ID_GONE]: clone(CLOSED) });
+  mac.failWhen = (args) => args[0] === "-Eww";
+  expect((await cleanUpAgent(ports, ID_GONE)).ok).toBe(true);
+  expect(stopped).toEqual([]);
+  // Only 401's read fails: 400 is still asked to end.
+  const half = macHarness({ [ID_GONE]: clone(CLOSED) });
+  half.mac.failWhen = (args) => args[4] === "401";
+  expect((await cleanUpAgent(half.ports, ID_GONE)).ok).toBe(true);
+  expect(half.stopped).toEqual([400]);
+});
+
+test("a listing that fails, is empty, or lacks the plugin refuses the whole clean-up, without the environment in the error", async () => {
+  const failing = macHarness({ [ID_GONE]: clone(CLOSED) });
+  failing.mac.failWhen = (args) => args[0] === "-axEww";
+  const empty = macHarness({ [ID_GONE]: clone(CLOSED) }, {}, []);
+  const noPlugin = macHarness(
+    { [ID_GONE]: clone(CLOSED) },
+    {},
+    macWorld().filter((p) => p.pid !== PLUGIN),
+  );
+  const orphaned = macHarness(
+    { [ID_GONE]: clone(CLOSED) },
+    {},
+    macWorld().filter((p) => p.pid !== 20),
+  );
+  for (const harness of [failing, empty, noPlugin, orphaned]) {
+    const result = await cleanUpAgent(harness.ports, ID_GONE);
+    expect(result.ok).toBe(false);
+    expect(result.error).not.toBeNull();
+    expect(result.error).not.toContain("hunter2");
+    expect(harness.stopped).toEqual([]);
+  }
+});
+
+test("a ps that shows no environment, even for the plugin itself, refuses clean-up with its own reason", async () => {
+  const bare = macWorld();
+  for (const row of bare) delete row.env;
+  const { ports, stopped } = macHarness({ [ID_GONE]: clone(CLOSED) }, {}, bare);
+  const result = await cleanUpAgent(ports, ID_GONE);
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain("environment");
+  expect(stopped).toEqual([]);
+});
+
+test("a process that ends before the signal does not fail a Mac clean-up; one that may not be signalled does", async () => {
+  const gone = macHarness({ [ID_GONE]: clone(CLOSED) });
+  gone.ports.stop = (pid) => {
+    gone.stopped.push(pid);
+    throw Object.assign(new Error("kill ESRCH"), { code: "ESRCH" });
+  };
+  expect((await cleanUpAgent(gone.ports, ID_GONE)).ok).toBe(true);
+  expect(gone.stopped).toEqual([400, 401]);
+  const denied = macHarness({ [ID_GONE]: clone(CLOSED) });
+  denied.ports.stop = (pid) => {
+    denied.stopped.push(pid);
+    throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+  };
+  expect(await cleanUpAgent(denied.ports, ID_GONE)).toEqual({
+    agentId: ID_GONE,
+    ok: false,
+    error: NOT_PERMITTED,
+  });
+  expect(denied.stopped).toEqual([400, 401]);
+});
+
+const HEX = /^[0-9a-f]{64}$/;
+
+test("an identity is a hash of the start time and the command, never the text, and unreadable ones are none", async () => {
+  const reader = macProcReader(fakeMacPs({ processes: macWorld(), asked: [] }), PLUGIN);
+  const identity = await reader.startOf(400);
+  expect(identity).toMatch(HEX);
+  expect(identity).toBe(await reader.startOf(400));
+  expect(await reader.startOf(401)).not.toBe(identity);
+  expect(await reader.startOf(4242)).toBeNull();
+  for (const pid of [0, 1.5, -1, Number.NaN, 2 ** 60]) expect(await reader.startOf(pid)).toBeNull();
+  for (const output of ["", "garbage\n", `${FAKE_LSTART}\n`, "not a time node x\n"]) {
+    const odd = macProcReader(async () => output, PLUGIN);
+    expect(await odd.startOf(400), JSON.stringify(output)).toBeNull();
+  }
+});
+
+test("the listed processes hold a hash, and no environment text, for their identity", async () => {
+  const { ports } = macHarness({});
+  const found = await ports.proc.agentProcesses(ID_GONE);
+  expect(found.map((process) => process.pid)).toEqual([400, 401]);
+  expect(found[0]?.startTime).toMatch(HEX);
+  expect(JSON.stringify(found)).not.toContain("hunter2");
+  expect(JSON.stringify(found)).not.toContain("/Users/me");
+  expect(await ports.proc.ancestors(PLUGIN)).toEqual(new Set([PLUGIN, 30, 20, 1]));
+  expect(await ports.proc.chainAgentIds(PLUGIN)).toEqual(new Set());
+});
+
+async function leftoversOf(world: FakeMacProcess[], id: string): Promise<number[]> {
+  const proc = macProcReader(fakeMacPs({ processes: world, asked: [] }), PLUGIN);
+  return (await proc.agentProcesses(id)).map((process) => process.pid);
+}
+
+test("an orphan that names the id only in its arguments is never the agent's, whatever it is", async () => {
+  // `( grep PASEO_AGENT_ID=<id> app.log & )`, nohup, screen -dm and a tmux server are reparented to
+  // launchd, and their environment carries no id: only their arguments do.
+  const world = macWorld();
+  world.push(
+    { pid: 450, ppid: 1, args: `grep PASEO_AGENT_ID=${ID_GONE} app.log`, env: MAC_ENV },
+    { pid: 451, ppid: 1, args: `nohup sh -c 'echo PASEO_AGENT_ID=${ID_GONE}'`, env: MAC_ENV },
+    { pid: 452, ppid: 1, args: `tmux new -d 'x PASEO_AGENT_ID=${ID_GONE}'`, env: MAC_ENV },
+    { pid: 453, ppid: 1, args: `screen -dm PASEO_AGENT_ID=${ID_GONE}` },
+  );
+  expect(await leftoversOf(world, ID_GONE)).toEqual([400, 401]);
+  const { ports, stopped } = macHarness({ [ID_GONE]: clone(CLOSED) }, {}, world);
+  expect((await cleanUpAgent(ports, ID_GONE)).ok).toBe(true);
+  expect(stopped).toEqual([400, 401]);
+});
+
+test("an environment that names two different agents belongs to neither, and an empty id is no id", async () => {
+  const world = macWorld();
+  world.push(
+    // A value that holds another id's token, ahead of the process's own.
+    {
+      pid: 460,
+      ppid: 1,
+      args: "node a.js",
+      env: `${ENV} NOTE=x PASEO_AGENT_ID=${ID_B} OTHER=1 PASEO_AGENT_ID=${ID_GONE}`,
+    },
+    { pid: 461, ppid: 1, args: "node b.js", env: `${ENV} PASEO_AGENT_ID= HOME=/x` },
+    { pid: 462, ppid: 1, args: "node c.js", env: `${ENV} PASEO_AGENT_ID=` },
+  );
+  expect(await leftoversOf(world, ID_GONE)).toEqual([400, 401]);
+  expect(await leftoversOf(world, ID_B)).toEqual([]);
+});
+
+test("a repeated token for the same agent is still that agent's", async () => {
+  const world = macWorld();
+  world.push({
+    pid: 470,
+    ppid: 1,
+    args: `node d.js PASEO_AGENT_ID=${ID_GONE}`,
+    env: `${ENV} PASEO_AGENT_ID=${ID_GONE} X=1 PASEO_AGENT_ID=${ID_GONE}`,
+  });
+  expect(await leftoversOf(world, ID_GONE)).toEqual([400, 401, 470]);
+});
+
+test("a newline in an environment forges a row that names no real process, and the real one is dropped", async () => {
+  const world = macWorld();
+  world.push({
+    pid: 480,
+    ppid: 1,
+    args: "node e.js",
+    env: `${ENV} NOTE=x\n999 1 5000 node f.js PASEO_AGENT_ID=${ID_GONE}\n481 1 5000 node g.js ${ENV} PASEO_AGENT_ID=${ID_GONE}`,
+  });
+  world.push({ pid: 481, ppid: 1, args: "node g.js", env: `${ENV} X=1` });
+  expect(await leftoversOf(world, ID_GONE)).toEqual([400, 401]);
+});
+
+test("a process whose arguments read differs from its listing line belongs to nobody", async () => {
+  const mac: FakeMac = { processes: macWorld(), asked: [] };
+  const run = fakeMacPs(mac);
+  const lying: Run = async (file, args, ...more) =>
+    args[0] === "-ww" && args[4] === "401" ? "something else entirely\n" : run(file, args, ...more);
+  expect((await macProcReader(lying, PLUGIN).agentProcesses(ID_GONE)).map((p) => p.pid)).toEqual([
+    400,
+  ]);
+  const failing: Run = async (file, args, ...more) =>
+    args[0] === "-ww" ? null : run(file, args, ...more);
+  // With no arguments read at all not even the plugin's own environment is proved.
+  await expect(macProcReader(failing, PLUGIN).agentProcesses(ID_GONE)).rejects.toThrow(
+    /environments/,
+  );
+});
+
+test("a Mac agent resumed between the press and the signal has nothing signalled", async () => {
+  const state = clone(CLOSED);
+  const { ports, stopped } = macHarness({ [ID_GONE]: state });
+  const stop = ports.stop;
+  ports.stop = (pid) => {
+    stop(pid);
+    state.status = "running";
+  };
+  expect(await cleanUpAgent(ports, ID_GONE)).toEqual({
+    agentId: ID_GONE,
+    ok: false,
+    error: AGENT_MOVED,
+  });
+  expect(stopped).toEqual([400]);
+});
+
+test("a Mac process that started in or after the press second is not signalled; the single-digit day is read", async () => {
+  const world = macWorld();
+  // "Mon Dec  7 10:15:02 2026": the day is padded with a space.
+  const press = Date.UTC(2026, 11, 7, 10, 15, 0);
+  world[6] = { ...world[6]!, lstart: "Mon Dec  7 10:15:02 2026" };
+  world[7] = { ...world[7]!, lstart: "Mon Dec  7 09:59:59 2026" };
+  world.push({
+    pid: 490,
+    ppid: 1,
+    args: "node late.js",
+    env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
+    lstart: "Mon Dec  7 10:15:00 2026",
+  });
+  // Both clocks are truncated: a second before the press second is refused, two before is safe.
+  world.push({
+    pid: 491,
+    ppid: 1,
+    args: "node near.js",
+    env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
+    lstart: "Mon Dec  7 10:14:59 2026",
+  });
+  world.push({
+    pid: 492,
+    ppid: 1,
+    args: "node old.js",
+    env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
+    lstart: "Mon Dec  7 10:14:58 2026",
+  });
+  const { ports, stopped } = macHarness({ [ID_GONE]: clone(CLOSED) }, { now: () => press }, world);
+  expect((await cleanUpAgent(ports, ID_GONE)).ok).toBe(true);
+  expect(stopped).toEqual([401, 492]);
+});
+
+test("a start time that does not parse, or is not a date, is never signalled", async () => {
+  for (const lstart of [
+    "Fri Nov 27 09:00 2026",
+    "Fri Feb 30 09:00:00 2026",
+    "garbage text here ok",
+    "Fri Foo 27 09:00:00 2026",
+  ]) {
+    const world = macWorld();
+    for (const row of world) row.lstart = lstart;
+    const { ports, stopped } = macHarness({ [ID_GONE]: clone(CLOSED) }, {}, world);
+    await cleanUpAgent(ports, ID_GONE);
+    expect(stopped, lstart).toEqual([]);
+  }
+});
+
+test("the Mac reader reports the Paseo it runs under as able to close a runtime", async () => {
+  const base = {
+    now: () => NOW,
+    liveAgents: async () => [AGENT_A],
+    daemonPid: 100,
+    run: fakeRun({ sysctl: SYSCTL, vm_stat: vmStat(16384, 1), top: TOP, ps: PS_E }),
+  };
+  expect((await createMacMachineReader(base).read()).canCloseRuntime).toBe(false);
+  const able = createMacMachineReader({ ...base, canCloseRuntime: () => true });
+  expect((await able.read()).canCloseRuntime).toBe(true);
+});
+
+test("a Mac lists a closed agent's leftovers as the Linux reading does, and asks an unknown id once", async () => {
+  const asked: string[] = [];
+  const reader = createMacMachineReader({
+    now: () => NOW,
+    liveAgents: async () => [AGENT_A],
+    daemonPid: 100,
+    agent: async (id) => {
+      asked.push(id);
+      return id === ID_GONE ? { id, title: null, status: "closed", updatedAt: null } : null;
+    },
+    run: fakeRun({
+      sysctl: SYSCTL,
+      vm_stat: vmStat(16384, 1),
+      top: TOP,
+      ps: `${PS_E}  720     1  4000 node left.js ${ENV} PASEO_AGENT_ID=${ID_GONE}\n`,
+      lsof: LSOF,
+    }),
+  });
+  const first = await reader.read();
+  expect(first.agents.map((agent) => agent.agentId)).toContain(ID_GONE);
+  await reader.read();
+  // B is not live here and unknown, GONE is closed: each asked once per reading at most, strangers once.
+  expect(asked.filter((id) => id === ID_B)).toHaveLength(1);
 });
