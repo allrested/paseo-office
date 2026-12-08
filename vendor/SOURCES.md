@@ -210,7 +210,12 @@ never on Escape or a bare modifier key or while the frame has no active user act
 is tried again on the next press, 'ready' and 'unsupported' are final), `paseo-style.js` (the page's
 stylesheet, in Paseo's design language, the tour's cards included), `paseo-modules.js` (generated: the kept modules in start-up order),
 `paseo-duty-plan.js` (the host's duty board: the pantry board's rows, its tooltip, and who acts out which duty next;
-no scene in it, so `client/world/duty-plan.test.ts` runs it), `paseo-sign.js` (the picture on the lobby's sign and the reception's plaque, with the host's
+no scene in it, so `client/world/duty-plan.test.ts` runs it), `paseo-recap-card.js` and `paseo-recap.js` (the week as a 1080 × 1350 picture card, after upstream's
+`ui/wrapped.js`: the card is drawn from the numbers the host gives (`openRecap`), not from `/api/wrapped`, with no
+project names and a cost only where one was reported; the first has no scene in it, so
+`client/world/recap.test.ts` runs it, the second shoots the office as `paseo-group-photo.js` does and shows the
+card with its own Save, Copy and Post to team chat, which hands a 288 × 360 JPEG to `onRecapPost`),
+`paseo-sign.js` (the picture on the lobby's sign and the reception's plaque, with the host's
 brand; the entry puts it on the material upstream's floor made), and the lively floor:
 `paseo-leisure-plan.js` (who gets up from a rest, when and for what; no scene in it, so
 `client/world/leisure.test.ts` runs it) and `paseo-leisure.js` (which moves the people with

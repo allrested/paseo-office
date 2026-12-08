@@ -189,6 +189,86 @@ export function weekRecap(timeline: Timeline): WeekRecap {
 }
 
 /**
+ * The week as the Timeline card has it, for the scene's picture card (`openRecap`). Times are
+ * milliseconds; `busiestDay` and each day's `from` are the start of a 24-hour window, and the
+ * last window ends at `to`. `costUsd` is null when no provider reported a cost: the card says so
+ * and never estimates. With `streamer` the card leaves the team's name off.
+ */
+export interface WorldRecap {
+  name: string;
+  /** A `data:` image URL, or null. */
+  logo: string | null;
+  from: number;
+  to: number;
+  workMs: number;
+  turns: number;
+  edits: number;
+  commands: number;
+  costUsd: number | null;
+  busiestDay: number | null;
+  busiestTeam: string | null;
+  days: { from: number; workMs: number }[];
+  streamer: boolean;
+}
+
+/**
+ * The week as the scene's picture card takes it. Under Streamer mode the team is null as well as
+ * flagged, so its name never crosses into the frame. The busiest day is the start of the 24 hours
+ * (as `days` has it) with the most work; null when nobody worked.
+ */
+export function recapOf(
+  timeline: Timeline,
+  brand: { name: string; logoUrl: string | null },
+  streamer: boolean,
+): WorldRecap {
+  const week = weekRecap(timeline);
+  let busiestDay: number | null = null;
+  let most = 0;
+  // A tie goes to the earliest day.
+  for (const day of week.days) {
+    if (day.workMs > most) {
+      most = day.workMs;
+      busiestDay = day.from;
+    }
+  }
+  return {
+    name: brand.name,
+    logo: brand.logoUrl,
+    from: timeline.from,
+    to: timeline.to,
+    workMs: week.workMs,
+    turns: week.prompts,
+    edits: week.edits,
+    commands: week.commands,
+    costUsd: week.costUsd,
+    busiestDay,
+    busiestTeam: streamer ? null : week.busiestTeam,
+    days: week.days,
+    streamer,
+  };
+}
+
+/**
+ * The week's figures as lines, as This week shows them, in the words `say` gives. Streamer mode
+ * leaves the busiest team out.
+ */
+export function recapLines(
+  week: WeekRecap,
+  streamer: boolean,
+  say: (text: string) => string,
+): string[] {
+  const lines = [
+    [say("At work"), say(durationText(week.workMs))],
+    [say("Turns"), String(week.prompts)],
+    [say("Edits"), String(week.edits)],
+    [say("Commands"), String(week.commands)],
+    [say("Cost"), week.costUsd === null ? say("Not reported") : `$${week.costUsd.toFixed(2)}`],
+  ];
+  if (!streamer) lines.push([say("Busiest team"), week.busiestTeam ?? say("None")]);
+  return lines.map(([label, value]) => `${label}: ${value}`);
+}
+
+/**
  * Calls by kind, most first: `read`, `edit`, `command`, `web`, `subagent`, and each MCP server and
  * skill as `mcp:<server>` and `skill:<name>`. They count what the 5-second reads saw, as the
  * edits and commands do, and say nothing of cost. A skill with no name kept is `skill`. With

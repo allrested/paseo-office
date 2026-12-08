@@ -24,7 +24,7 @@ import {
   type Translate,
 } from "../shared/upstream/chat-engine.js";
 import type { ChatData, ChatStore } from "./chat-store.js";
-import { isOfficePhoto } from "./group-photo.js";
+import { PHOTO_LIMIT_TEXT, createPhotoLimit, isOfficePhoto } from "./group-photo.js";
 import { errorMessage } from "./errors.js";
 import type { DirectoryView } from "./hub.js";
 import { autoGroupPrompt, matchingLobbyTaskAnswer } from "./chat-group.js";
@@ -320,6 +320,7 @@ export async function createChatService(ports: ChatServicePorts): Promise<ChatSe
     ports.emit({ op: "all", messages: wireMessages(), pinned: engine.state.pinned });
   }
 
+  const photoLimit = createPhotoLimit(() => clock.now());
   const engine: ChatEngine = createChatEngine({
     tr,
     now: () => clock.now(),
@@ -730,8 +731,12 @@ export async function createChatService(ports: ChatServicePorts): Promise<ChatSe
       switch (input.op) {
         case "photo": {
           if (!isOfficePhoto(input.data))
-            return { ok: false, error: "The office photo is not a valid 480 × 360 JPEG." };
+            return { ok: false, error: "The photo is not a valid 480 × 360 or 288 × 360 JPEG." };
+          // Before the ID is taken, so a refused photo can be sent again with its own ID.
+          if (photoLimit.has(input.requestId)) return OK;
+          if (photoLimit.full()) return { ok: false, error: PHOTO_LIMIT_TEXT };
           if (!engine.fresh(`office-photo:${input.requestId}`)) return OK;
+          photoLimit.record(input.requestId);
           const pictures = engine.state.msgs.filter((message) => message.photo);
           for (const old of pictures.slice(
             0,

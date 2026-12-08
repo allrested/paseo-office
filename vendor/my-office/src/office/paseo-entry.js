@@ -5,6 +5,7 @@
 import { state } from './core/state.js';
 import { MODULES } from './paseo-modules.js';
 import { captureGroupPhoto } from './paseo-group-photo.js';
+import { closeRecap, openRecap } from './paseo-recap.js';
 import { host } from './paseo-host.js';
 import { STYLE } from './paseo-style.js';
 import { CSS2DObject } from '../../three/addons/renderers/CSS2DRenderer.js';
@@ -68,6 +69,7 @@ let stickies = [];
 let boardRows = [];
 let problem = () => {};
 let onMachine = null;
+let onRecapPost = null;
 let stopped = false;
 // Where each person who is away from their desk is ("Fetching the lunch"), as upstream's session list said it
 // (people/outings.js whereabouts): looked at once a second of the scene's clock, and told to the host when it changes.
@@ -374,6 +376,7 @@ const api = {
     host.street = host.scene === 'city';
     host.streetKit = host.street ? options.street?.kit ?? null : null;
     host.photo = options.photo !== false;
+    onRecapPost = typeof options.onRecapPost === 'function' ? (photo) => { if (!stopped) options.onRecapPost(photo); } : null;
     host.limits = () => limits;
     host.stickies = () => stickies;
     host.boardRows = () => boardRows;
@@ -462,6 +465,7 @@ const api = {
     glass.reset();
     stopWatchingAudio();
     closePlace();
+    closeRecap();
     renderer.dispose();
     renderer.forceContextLoss();
   },
@@ -569,6 +573,16 @@ const api = {
   setDuties(list) { if (!started || stopped) return; host.duties = Array.isArray(list) ? list : null; },
   /** The host's readings, for the server racks and the wall screen; null when unknown. */
   captureGroupPhoto() { return started && !stopped ? captureGroupPhoto() : null; },
+  /**
+   * The week as a 1080 × 1350 picture card over the floor (paseo-recap.js), from { name, logo, from, to, workMs, turns,
+   * edits, commands, costUsd, busiestDay, busiestTeam, days: [{ from, workMs }], streamer }. Save, Copy and Close are
+   * the card's own; Post to team chat is there only when the host gave onRecapPost. False where nothing can be drawn.
+   */
+  openRecap(recap) {
+    const drawn = started && !stopped && openRecap(recap, onRecapPost);
+    if (!drawn && started && !stopped) host.toast(tr('paseo.recap.drawFailed'));
+    return drawn;
+  },
   setMachine(snapshot) {
     if (!started) return;
     setMacSnap(snapshot || null);

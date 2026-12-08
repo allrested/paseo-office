@@ -1224,8 +1224,33 @@ one archived since cannot be drawn. The lists, the boards and the cards stay tod
 the staff scenes, the weather and the sound, which follow the device's clock.
 
 **This week** adds the last seven days up: time at work, turns started, edits, commands, cost where
-the provider reports one, the busiest team, and a bar for each 24 hours. **Plan** breaks the same
+the provider reports one, the busiest team (not shown under Streamer mode), and a bar for each 24 hours. **Plan** breaks the same
 seven days down by agent, provider, team, day and kind of call (see Plan and machine tools).
+
+The scene can draw the week as a picture: a 1080 × 1350 card (`openRecap` in the scene's API) with the
+office as it stands on top, then the hours at work, tiles for turns, edits, commands and cost
+(**Not reported** where no provider reported one, never an estimate), the busiest day and team, a bar
+for each day, and the office's name and logo. **Save** downloads `office-week-YYYY-MM-DD.png`, **Copy**
+puts it on the clipboard where the browser allows and says to save where it does not, and **Post to
+team chat** (only where the host gave `onRecapPost`) sends a 288 × 360 JPEG, at the best quality
+that fits the group photo's 96,000 characters; a picture that cannot be made that small is not sent.
+With Streamer mode on the team's name is left off. The picture is made in the browser and goes
+nowhere unless one of those three is pressed.
+
+**Recap picture**, a button in **This week**, opens that card. It is offered only on a live 3D floor
+in a browser or the desktop app, never in the phone app's scene; it closes the Timeline card, as
+Replay on the floor does, and draws the week as it stands in the card. Where it is not offered,
+**This week** has **Copy as text** instead: the figures as lines (time at work, turns, edits,
+commands, cost, busiest team), and with Streamer mode on the busiest team is not among them. Under
+Streamer mode the team's name is not sent to the scene at all. **Post to team chat** takes the
+group photo's way: the same `photo` request of the chat service, the same 96,000-character limit
+and the same checks, so the picture is one of the six photos the chat keeps and no agent is
+prompted with it. The service accepts a 288 × 360 JPEG there as well as the office photo's
+480 × 360. The host keeps at most six photos a minute, across every device, and refuses the seventh
+with a fixed note. The chat shows it as it shows an office photo, with the label "Office photo". The
+card says only that it is sending; the office then shows one note, "Posted to team chat" or the
+host's reason for refusing. With Streamer mode on, **This week** also leaves its **Busiest team**
+figure out.
 
 The office's server keeps this log itself (`server/timeline.ts`, `office/timeline.jsonl`, mode 600):
 each change of an agent's state, the kind of each tool call (never its file, command or text) and

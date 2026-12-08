@@ -121,3 +121,17 @@ test("id/ours.js has Indonesian for each of Paseo's own strings, and for no othe
   assert.deepEqual(Object.keys(ours), Object.keys(OURS), "keys differ from OURS in the stand-in");
   for (const [key, source] of Object.entries(OURS)) checkLeaf(`ours.${key}`, source, ours[key]);
 });
+
+for (const language of ["vi", "th"]) {
+  test(`${language}/ours.js has the recap card's lines, and only lines that are in OURS`, async () => {
+    const ours = await loadOurs(language);
+    assert.ok(ours, `locales/${language}/ours.js is missing`);
+    const recap = Object.keys(OURS).filter((key) => key.startsWith("paseo.recap."));
+    assert.deepEqual(
+      Object.keys(ours).filter((key) => key.startsWith("paseo.recap.")),
+      recap,
+    );
+    for (const key of Object.keys(ours)) assert.ok(key in OURS, `${key} is not in OURS`);
+    for (const [key, value] of Object.entries(ours)) checkLeaf(`ours.${key}`, OURS[key], value);
+  });
+}

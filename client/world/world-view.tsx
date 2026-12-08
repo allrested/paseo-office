@@ -21,6 +21,8 @@ import type { WorldApi, WorldStartOptions } from "./world-api.js";
 import { focusApp, openWorldFrame } from "./world-frame.web.js";
 import { WorldLoading } from "./world-loading.js";
 import type { GroupPhotoCapture } from "../use-group-photo.js";
+import type { OpenRecap } from "../use-recap.js";
+import { recapOf } from "../../shared/timeline.js";
 import { messageOf } from "./world-loader.js";
 import {
   useHomeDeparture,
@@ -32,6 +34,10 @@ import {
 
 export interface WorldViewProps {
   onPhotoReady?: ((capture: GroupPhotoCapture | null) => void) | undefined;
+  /** Told when the scene can draw the week's picture (and with null when it cannot any more). */
+  onRecapReady?: ((open: OpenRecap | null) => void) | undefined;
+  /** The picture's JPEG after Post to team chat; absent, the card has no such button. */
+  onRecapPost?: ((photo: string) => void) | undefined;
   scene?: WorldStartOptions["scene"];
   night?: boolean | undefined;
   streetOn?: boolean | null;
@@ -112,6 +118,8 @@ function WorldScene({
   model,
   fullscreen,
   onPhotoReady,
+  onRecapReady,
+  onRecapPost,
   theme,
   styles,
   plan,
@@ -176,6 +184,7 @@ function WorldScene({
     street,
     onSound: sound.set,
     onProblem,
+    onRecapPost,
   });
   useEffect(() => {
     latest.current = {
@@ -202,6 +211,7 @@ function WorldScene({
       street,
       onSound: sound.set,
       onProblem,
+      onRecapPost,
     };
   }, [
     model,
@@ -227,6 +237,7 @@ function WorldScene({
     street,
     sound.set,
     onProblem,
+    onRecapPost,
   ]);
 
   // A tab that was never shown has no size: it loads nothing and starts nothing.
@@ -300,6 +311,15 @@ function WorldScene({
     onPhotoReady(() => api.captureGroupPhoto?.() ?? null);
     return () => onPhotoReady(null);
   }, [api, onPhotoReady]);
+
+  useEffect(() => {
+    if (!api?.openRecap || !onRecapReady || !brand) return undefined;
+    onRecapReady(
+      (timeline, streamer) =>
+        api.openRecap?.(recapOf(timeline, worldBrand(brand), streamer)) ?? false,
+    );
+    return () => onRecapReady(null);
+  }, [api, brand, onRecapReady]);
 
   const fullscreenActive = fullscreen?.active ?? false;
   useEffect(() => {

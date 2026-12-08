@@ -191,3 +191,37 @@ test("a native renderer advertises group photos after startup and releases a pen
   await expect(waiting).resolves.toBeNull();
   expect(ready).toHaveBeenLastCalledWith(null);
 });
+
+const RECAP = {
+  name: "build-box",
+  logo: null,
+  from: 0,
+  to: 1,
+  workMs: 0,
+  turns: 0,
+  edits: 0,
+  commands: 0,
+  costUsd: null,
+  busiestDay: null,
+  busiestTeam: null,
+  days: [],
+  streamer: false,
+};
+
+test("openRecap is forwarded to the page with the week", () => {
+  const { api, posted } = bridge();
+  expect(api.openRecap?.(RECAP)).toBe(true);
+  expect(posted).toEqual([{ call: "openRecap", args: [RECAP] }]);
+});
+
+test("a recap picture posted from the page reaches onRecapPost, and is offered only when it was given", () => {
+  const posted: { call: string; args: { callbacks: string[] }[] }[] = [];
+  const b = createWorldBridge((text) => posted.push(JSON.parse(text)));
+  const onRecapPost = vi.fn();
+  b.api.start(options({ onRecapPost }));
+  expect(posted[0]?.args[0]?.callbacks).toContain("onRecapPost");
+  b.receive(JSON.stringify({ callback: "onRecapPost", args: ["data:image/jpeg;base64,/9j/AA=="] }));
+  expect(onRecapPost).toHaveBeenCalledWith("data:image/jpeg;base64,/9j/AA==");
+  b.api.start(options());
+  expect(posted[1]?.args[0]?.callbacks).not.toContain("onRecapPost");
+});

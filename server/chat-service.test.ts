@@ -1341,7 +1341,10 @@ test("group photos reach every chat once, survive a retry after restart, and nev
   expect(photos()).toMatchObject([{ photo: shot.data, from: "me" }]);
   expect(h.changes.filter((c) => c.op === "add" && c.message.kind === "photo")).toHaveLength(1);
   expect(h.sent).toHaveLength(0);
-  for (let i = 2; i <= 8; i++) await h.service.request({ ...shot, requestId: `click-${i}` });
+  for (let i = 2; i <= 8; i++) {
+    h.clock.advance(20_000);
+    await h.service.request({ ...shot, requestId: `click-${i}` });
+  }
   expect(photos().filter((m) => m.photo)).toHaveLength(6);
   expect(
     h.changes.filter((c) => c.op === "update" && c.message.kind === "photo" && !c.message.photo),
@@ -1353,6 +1356,36 @@ test("group photos reach every chat once, survive a retry after restart, and nev
   await restarted.service.request(shot);
   expect(restarted.service.snapshot().messages.filter((m) => m.kind === "photo")).toHaveLength(8);
   await restarted.service.stop();
+});
+
+test("a recap picture, a 288 × 360 JPEG, is kept like a group photo", async () => {
+  const h = await harness();
+  const data = jpegFrame(288);
+  expect(await h.service.request({ op: "photo", requestId: "recap-1", data })).toEqual({
+    ok: true,
+  });
+  expect(h.service.snapshot().messages.filter((m) => m.kind === "photo")).toMatchObject([
+    { photo: data, from: "me" },
+  ]);
+  await h.service.stop();
+});
+
+test("photos are limited to six a minute across the host, and a refused one can be sent again", async () => {
+  const h = await harness();
+  const shoot = (id: string) =>
+    h.service.request({ op: "photo", requestId: id, data: jpegFrame() });
+  for (let i = 1; i <= 6; i++) expect(await shoot(`p${i}`)).toEqual({ ok: true });
+  // A retry of a photo already kept is not a new photo.
+  expect(await shoot("p1")).toEqual({ ok: true });
+  const refused = await shoot("p7");
+  expect(refused).toEqual({
+    ok: false,
+    error: "Too many photos in a minute. Try again shortly.",
+  });
+  h.clock.advance(61_000);
+  expect(await shoot("p7")).toEqual({ ok: true });
+  expect(h.service.snapshot().messages.filter((m) => m.kind === "photo")).toHaveLength(7);
+  await h.service.stop();
 });
 
 test("a malformed or oversized group photo or a JPEG with different dimensions cannot enter the chat", async () => {

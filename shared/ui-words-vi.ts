@@ -306,6 +306,13 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Write a message": "Viết tin nhắn",
   "Your Jira site, such as https://your-site.atlassian.net.":
     "Trang Jira của bạn, ví dụ https://your-site.atlassian.net.",
+  "Too many photos in a minute. Try again shortly.":
+    "Quá nhiều ảnh trong một phút. Thử lại sau giây lát.",
+  "The photo is not a valid 480 × 360 or 288 × 360 JPEG.":
+    "Ảnh không phải JPEG 480 × 360 hoặc 288 × 360 hợp lệ.",
+  "Posted to team chat": "Đã đăng lên chat nhóm",
+  "Recap picture": "Ảnh tổng kết",
+  "Another photo is still being sent.": "Một ảnh khác vẫn đang được gửi.",
   "Replay on the floor": "Xem lại trên sàn",
   Replay: "Xem lại",
   Pause: "Tạm dừng",

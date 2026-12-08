@@ -3,6 +3,9 @@ import type { OfficeScene } from "../../shared/settings.js";
 import type { WordsLanguage } from "../../shared/scene-language.js";
 import type { DutyChore, LifeEvent } from "../../shared/contracts.js";
 import type { Milestone, Trophies } from "../../shared/trophies.js";
+import type { WorldRecap } from "../../shared/timeline.js";
+
+export type { WorldRecap };
 import type { PluginTheme } from "@getpaseo/plugin";
 
 /**
@@ -246,6 +249,11 @@ export interface WorldStartOptions {
   onSound?(on: boolean): void;
   /** Fullscreen belongs to the surface containing the floor and both sidebars. */
   onToggleFullscreen?(): void;
+  /**
+   * The recap picture's JPEG (288 × 360, within the group photo's limit) after a press on the
+   * card's Post to team chat. Absent: the card has no such button.
+   */
+  onRecapPost?(photo: string): void;
   /** False hides Photo mode: a WebView cannot keep a download. Absent: Photo mode is offered. */
   photo?: boolean;
 }
@@ -264,6 +272,12 @@ export interface WorldFloorChange {
 export interface WorldApi {
   /** A small JPEG of the current floor, where this renderer supports capture. */
   captureGroupPhoto?(): string | null;
+  /**
+   * Draws the week as a 1080 × 1350 card over the floor, with Save, Copy, Post to team chat (only
+   * with `onRecapPost`) and Close. False where the scene cannot draw it. Through the bridge the
+   * answer is true once the call is sent: the page says in a note when it cannot draw.
+   */
+  openRecap?(recap: WorldRecap): boolean;
   version: number;
   start(options: WorldStartOptions): void;
   /** Gives the graphics context back; the page is thrown away after it. */

@@ -1,0 +1,20 @@
+export default {
+  // (thẻ ảnh tổng kết tuần, paseo-recap-card.js và paseo-recap.js; the other lines stay English where this file has none)
+  'paseo.recap.label': 'Ảnh tổng kết',
+  'paseo.recap.title': 'Tuần của tôi ở văn phòng',
+  'paseo.recap.hours': { other: '{h} giờ làm việc' },
+  'paseo.recap.turns': 'lượt',
+  'paseo.recap.edits': 'lần sửa tệp',
+  'paseo.recap.commands': 'lệnh đã chạy',
+  'paseo.recap.cost': 'chi phí',
+  'paseo.recap.notReported': 'Chưa báo cáo',
+  'paseo.recap.busiestDay': 'Ngày bận nhất: {day} {date}',
+  'paseo.recap.busiestTeam': 'Nhóm bận nhất: {name}',
+  'paseo.recap.post': 'Đăng lên chat nhóm',
+  'paseo.recap.close': 'Đóng',
+  'paseo.recap.copied': 'Đã sao chép ảnh. Hãy dán vào bài đăng của bạn.',
+  'paseo.recap.copyFailed': 'Trình duyệt không cho sao chép ảnh: hãy dùng "{button}".',
+  'paseo.recap.sending': 'Đang gửi tới chat nhóm…',
+  'paseo.recap.postFailed': 'Ảnh quá lớn để gửi. Hãy lưu ảnh thay vào đó.',
+  'paseo.recap.drawFailed': 'Không vẽ được ảnh.',
+};

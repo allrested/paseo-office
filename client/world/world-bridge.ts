@@ -142,6 +142,10 @@ export function createWorldBridge(
     setStreamer: sender("setStreamer"),
     setGraphics: sender("setGraphics"),
     setNotes: sender("setNotes"),
+    openRecap(recap) {
+      send({ call: "openRecap", args: [recap] });
+      return true;
+    },
   };
 
   return {

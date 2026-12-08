@@ -306,6 +306,13 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Write a message": "Tulis pesan",
   "Your Jira site, such as https://your-site.atlassian.net.":
     "Situs Jira Anda, misalnya https://your-site.atlassian.net.",
+  "Too many photos in a minute. Try again shortly.":
+    "Terlalu banyak foto dalam semenit. Coba lagi sebentar lagi.",
+  "The photo is not a valid 480 × 360 or 288 × 360 JPEG.":
+    "Foto tidak berupa JPEG 480 × 360 atau 288 × 360 yang valid.",
+  "Posted to team chat": "Terkirim ke obrolan tim",
+  "Recap picture": "Gambar rekap",
+  "Another photo is still being sent.": "Foto lain masih dikirim.",
   "Replay on the floor": "Putar ulang di lantai",
   Replay: "Putar ulang",
   Pause: "Jeda",

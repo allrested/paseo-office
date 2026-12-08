@@ -1,0 +1,20 @@
+export default {
+  // (การ์ดภาพสรุปสัปดาห์, paseo-recap-card.js และ paseo-recap.js)
+  'paseo.recap.label': 'ภาพสรุป',
+  'paseo.recap.title': 'สัปดาห์ของฉันในออฟฟิศ',
+  'paseo.recap.hours': { other: '{h} ชั่วโมงที่ทำงาน' },
+  'paseo.recap.turns': 'ครั้งที่สั่งงาน',
+  'paseo.recap.edits': 'การแก้ไฟล์',
+  'paseo.recap.commands': 'คำสั่งที่รัน',
+  'paseo.recap.cost': 'ค่าใช้จ่าย',
+  'paseo.recap.notReported': 'ไม่มีรายงาน',
+  'paseo.recap.busiestDay': 'วันที่งานเยอะที่สุด: {day} {date}',
+  'paseo.recap.busiestTeam': 'ทีมที่งานเยอะที่สุด: {name}',
+  'paseo.recap.post': 'โพสต์ลงแชตทีม',
+  'paseo.recap.close': 'ปิด',
+  'paseo.recap.copied': 'คัดลอกภาพแล้ว วางลงในโพสต์ของคุณได้เลย',
+  'paseo.recap.copyFailed': 'เบราว์เซอร์ไม่อนุญาตให้คัดลอกภาพ: ใช้ "{button}" แทน',
+  'paseo.recap.sending': 'กำลังส่งไปยังแชตทีม…',
+  'paseo.recap.postFailed': 'ภาพใหญ่เกินกว่าจะส่ง ให้บันทึกภาพแทน',
+  'paseo.recap.drawFailed': 'วาดภาพไม่ได้',
+};
