@@ -1,5 +1,11 @@
 # Upstream Parity Implementation Plan
 
+> **Status (0.7.0):** Changes 1 to 11 shipped in 0.7.0. "Close idle sessions after" (Task 11.3) was
+> built and then removed, because the Paseo host already collects idle sessions after an hour by
+> default. Change 12 (Rewrite it clearly) is held on branch `feat/rewrite` (draft PR #160) until it
+> passes a security review and a live run. Clean-up on a Mac ships off by default and has not been
+> run on a Mac. The text below is the plan as it was written.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The office gains what my-office has and it lacked, by the SDK alone: a longer clash window
