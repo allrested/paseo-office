@@ -1104,9 +1104,9 @@ export const UI_TH: Readonly<Record<string, string>> = {
   None: "ไม่มี",
   "The draft goes to that provider and counts against its plan.":
     "ฉบับร่างจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
-  "This draft is too long to rewrite: 2,000 characters at most.":
-    "ฉบับร่างนี้ยาวเกินกว่าจะเขียนใหม่ได้: สูงสุด 2,000 ตัวอักษร",
   "The rewrite is longer than a message can hold, so it was not used.":
     "ข้อความที่เขียนใหม่ยาวเกินกว่าที่ข้อความหนึ่งรับได้ จึงไม่ได้ใช้",
   "Rewrite cannot run on this provider.": "การเขียนใหม่ไม่สามารถทำงานบนผู้ให้บริการนี้ได้",
+  "Rewritten. Undo is available.": "เขียนใหม่แล้ว ยกเลิกได้",
+  "Rewrite needs Claude on this host.": "การเขียนใหม่ต้องใช้ Claude บนโฮสต์นี้",
 };

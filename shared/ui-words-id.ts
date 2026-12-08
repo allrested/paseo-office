@@ -1147,9 +1147,9 @@ export const UI_ID: Readonly<Record<string, string>> = {
   None: "Tidak ada",
   "The draft goes to that provider and counts against its plan.":
     "Draf dikirim ke penyedia itu dan dihitung pada paketnya.",
-  "This draft is too long to rewrite: 2,000 characters at most.":
-    "Draf ini terlalu panjang untuk ditulis ulang: paling banyak 2.000 karakter.",
   "The rewrite is longer than a message can hold, so it was not used.":
     "Hasil tulis ulang lebih panjang dari yang dapat dimuat sebuah pesan, jadi tidak dipakai.",
   "Rewrite cannot run on this provider.": "Tulis ulang tidak dapat berjalan di provider ini.",
+  "Rewritten. Undo is available.": "Ditulis ulang. Urungkan tersedia.",
+  "Rewrite needs Claude on this host.": "Tulis ulang memerlukan Claude di host ini.",
 };

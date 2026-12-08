@@ -97,18 +97,23 @@ vi.mock("@getpaseo/plugin/client", () => ({
 }));
 
 let providersProblem: string | null = null;
+let onlyCodex = false;
 vi.mock("./use-new-agent.js", () => ({
   useProviderOptions: () => ({
     problem: providersProblem,
     providers: [
-      {
-        id: "claude",
-        label: "Claude",
-        models: [
-          { id: "opus", label: "Opus", isDefault: true },
-          { id: "sonnet", label: "Sonnet", isDefault: false },
-        ],
-      },
+      ...(onlyCodex
+        ? []
+        : [
+            {
+              id: "claude",
+              label: "Claude",
+              models: [
+                { id: "opus", label: "Opus", isDefault: true },
+                { id: "sonnet", label: "Sonnet", isDefault: false },
+              ],
+            },
+          ]),
       { id: "codex", label: "Codex", models: [{ id: "gpt", label: "GPT", isDefault: true }] },
     ],
   }),
@@ -161,6 +166,7 @@ beforeEach(() => {
   modesAnswer = CLAUDE_MODES;
   saveError = null;
   providersProblem = null;
+  onlyCodex = false;
   answer = null;
   stored = {
     archiveOnDeparture: false,
@@ -1024,17 +1030,38 @@ test("Rewrite with is empty by default, says where the draft goes, and saves pro
   ]);
 });
 
-test("Rewrite with shows the chosen provider's models, saves a model, resets it with another provider, and None clears both", async () => {
+test("Rewrite with shows the chosen provider's models, saves a model, and None clears both", async () => {
   stored = { ...stored, rewriteProvider: "claude", rewriteModel: "sonnet" };
   await mount();
   expect(modelPill("Rewrite with", "Claude").getAttribute("aria-pressed")).toBe("true");
   expect(modelPill("Model for Rewrite", "Sonnet").getAttribute("aria-pressed")).toBe("true");
   await act(async () => modelPill("Model for Rewrite", "Opus").click());
-  await act(async () => modelPill("Rewrite with", "Codex").click());
   await act(async () => modelPill("Rewrite with", "None").click());
   expect(saved.map((save) => [save.values.rewriteProvider, save.values.rewriteModel])).toEqual([
     ["claude", "opus"],
-    ["codex", ""],
+    ["", ""],
+  ]);
+});
+
+test("Rewrite with offers only a provider that can rewrite", async () => {
+  await mount();
+  const group = container.querySelector('[role="group"][aria-label="Rewrite with"]')!;
+  expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+    "None",
+    "Claude",
+  ]);
+  expect(container.textContent).not.toContain("Rewrite needs Claude on this host.");
+});
+
+test("Rewrite with says it needs Claude when the host has none, and a stored provider that cannot rewrite shows as not set and clears on save", async () => {
+  onlyCodex = true;
+  stored = { ...stored, rewriteProvider: "codex", rewriteModel: "gpt" };
+  await mount();
+  expect(container.textContent).toContain("Rewrite needs Claude on this host.");
+  expect(modelPill("Rewrite with", "None").getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector('[role="group"][aria-label="Model for Rewrite"]')).toBeNull();
+  await act(async () => modelPill("Rewrite with", "None").click());
+  expect(saved.map((save) => [save.values.rewriteProvider, save.values.rewriteModel])).toEqual([
     ["", ""],
   ]);
 });

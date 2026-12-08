@@ -14,7 +14,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   the answer away if its turn touched any tool. The draft (2,000 characters at most; photos are
   counted, never sent) goes to that provider and counts against its plan; the provider's own
   session files keep it. One at a time, twenty an hour, 45 seconds in all. The prompt helper offers
-  **Rewrite it clearly** once a provider is chosen; the answer replaces the draft only if it is
+  **Rewrite it clearly** once Claude is chosen,
+  the only provider the picker offers; the answer replaces the draft only if it is
   unchanged, **Undo suggestion** puts it back, and nothing is sent for you.
 - **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
   **Clean up** can work on a Mac by the rules Linux has, behind a new setting, **Clean up on a Mac**

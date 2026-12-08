@@ -343,8 +343,12 @@ export function HostSwitches({
             saveProblem={saveProblem}
             styles={styles}
           />
-          <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
-          <RewriteWith values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <ProviderSettings
+            values={stored}
+            change={change}
+            saveProblem={saveProblem}
+            styles={styles}
+          />
           <ArchiveSetting
             values={stored}
             change={change}
@@ -720,14 +724,28 @@ function BacklogGate({
   );
 }
 
-/** The model the office starts each provider's agents on, over the providers the host has ready. */
+/** The two settings that choose a provider's model, over the providers the host has ready. */
+function ProviderSettings(props: Omit<TrackerFieldsProps, "incidents">) {
+  const found = useProviderOptions();
+  return (
+    <>
+      <AgentModels {...props} {...found} />
+      <RewriteWith {...props} {...found} />
+    </>
+  );
+}
+
+type ProvidersFound = ReturnType<typeof useProviderOptions>;
+
+/** The model the office starts each provider's agents on. */
 function AgentModels({
   values: stored,
   change,
   saveProblem,
   styles,
-}: Omit<TrackerFieldsProps, "incidents">) {
-  const { providers, problem: providersProblem } = useProviderOptions();
+  providers,
+  problem: providersProblem,
+}: Omit<TrackerFieldsProps, "incidents"> & ProvidersFound) {
   const save = useCallback(
     (next: Record<string, string>) => change(AGENT_MODELS_LABEL, { agentModels: next }),
     [change],
@@ -750,8 +768,9 @@ function RewriteWith({
   change,
   saveProblem,
   styles,
-}: Omit<TrackerFieldsProps, "incidents">) {
-  const { providers, problem: providersProblem } = useProviderOptions();
+  providers,
+  problem: providersProblem,
+}: Omit<TrackerFieldsProps, "incidents"> & ProvidersFound) {
   const save = useCallback(
     (next: Rewriter) =>
       change(REWRITE_WITH_LABEL, { rewriteProvider: next.provider, rewriteModel: next.model }),

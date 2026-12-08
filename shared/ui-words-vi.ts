@@ -1139,9 +1139,9 @@ export const UI_VI: Readonly<Record<string, string>> = {
   None: "Không có",
   "The draft goes to that provider and counts against its plan.":
     "Bản nháp được gửi đến nhà cung cấp đó và tính vào gói của họ.",
-  "This draft is too long to rewrite: 2,000 characters at most.":
-    "Bản nháp này quá dài để viết lại: tối đa 2.000 ký tự.",
   "The rewrite is longer than a message can hold, so it was not used.":
     "Bản viết lại dài hơn mức một tin nhắn chứa được nên không được dùng.",
   "Rewrite cannot run on this provider.": "Viết lại không chạy được trên provider này.",
+  "Rewritten. Undo is available.": "Đã viết lại. Có thể hoàn tác.",
+  "Rewrite needs Claude on this host.": "Viết lại cần Claude trên host này.",
 };

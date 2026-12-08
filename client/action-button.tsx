@@ -18,6 +18,8 @@ export interface ActionButtonProps {
   id?: string;
   /** The key that presses it, shown after its label: "Approve (Y)". */
   hint?: string;
+  /** Takes the keyboard focus when it appears, for a button that replaces the one just pressed. */
+  focusOnMount?: boolean;
 }
 
 // Same as server/errors.ts errorMessage; client code may not import server/.
@@ -62,6 +64,7 @@ export function ActionButton({
   name,
   id,
   hint,
+  focusOnMount = false,
 }: ActionButtonProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +77,10 @@ export function ActionButton({
       mounted.current = false;
     };
   }, []);
+  const button = useRef<View>(null);
+  useEffect(() => {
+    if (focusOnMount) button.current?.focus();
+  }, [focusOnMount]);
   const press = useCallback(() => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -106,10 +113,11 @@ export function ActionButton({
   return (
     <View style={styles.actionButton}>
       <Pressable
+        ref={button}
         nativeID={id}
         accessibilityRole="button"
         accessibilityLabel={pending || name === undefined ? `${shown}${key}` : t(name)}
-        aria-busy={pending}
+        aria-busy={pending || undefined}
         disabled={dim}
         onPress={press}
         style={style}

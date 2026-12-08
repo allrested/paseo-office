@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act, useMemo, useState } from "react";
+import { act, useCallback, useMemo, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -17,6 +17,7 @@ interface RewriteInput {
   text: string;
   language: string;
   photos: number;
+  maxChars?: number;
 }
 const sent: RewriteInput[] = [];
 vi.mock("@getpaseo/plugin/client", () => ({
@@ -34,13 +35,19 @@ const image = { id: 1, name: "screen.png", data: "eA==", mimeType: "image/jpeg" 
 let root: Root;
 let container: HTMLDivElement;
 let setDraft: ChatDraft["setText"];
+/** Every call the helper made to the draft's setter. */
+const setterCalls = vi.fn();
 function Harness({ recipient, photo }: { recipient: string | null; photo: boolean }) {
   const styles = useOfficeStyles(theme, false, false);
   const [text, setText] = useState("");
   setDraft = setText;
+  const spy = useCallback<ChatDraft["setText"]>((next) => {
+    setterCalls(next);
+    setText(next);
+  }, []);
   const draft = useMemo(
-    () => ({ text, setText, recipient, images: photo ? [image] : [], replyTo: null }),
-    [text, recipient, photo],
+    () => ({ text, setText: spy, recipient, images: photo ? [image] : [], replyTo: null }),
+    [text, spy, recipient, photo],
   );
   return (
     <UiLanguage>
@@ -66,6 +73,7 @@ beforeEach(() => {
   hostStatus = "ready";
   locale = "en";
   sent.length = 0;
+  setterCalls.mockClear();
   rewriteAnswer = async () => ({ ok: true, text: "Goal: x" });
   vi.useFakeTimers();
   container = document.createElement("div");
@@ -179,7 +187,9 @@ test("the button shows for a directed draft with text only, and the press replac
   await type("make the menu better");
   rewriteAnswer = async () => ({ ok: true, text: WELL_WRITTEN });
   await press(REWRITE);
-  expect(sent).toEqual([{ text: "make the menu better", language: "en", photos: 0 }]);
+  expect(sent).toEqual([
+    { text: "make the menu better", language: "en", photos: 0, maxChars: 600 },
+  ]);
   expect(value()).toBe(WELL_WRITTEN);
   await press("Undo suggestion");
   expect(value()).toBe("make the menu better");
@@ -243,11 +253,10 @@ test("a late answer is dropped when the recipient changed, the draft was sent, o
   await type("make the menu better");
   release = held();
   await press(REWRITE);
-  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  setterCalls.mockClear();
   await act(async () => root.unmount());
   await release({ ok: true, text: WELL_WRITTEN });
-  expect(errors).not.toHaveBeenCalled();
-  errors.mockRestore();
+  expect(setterCalls).not.toHaveBeenCalled();
   root = createRoot(container);
 });
 
@@ -306,24 +315,15 @@ test("a call that throws shows the generic failure text", async () => {
   expect(value()).toBe("make the menu better");
 });
 
-test("a draft over 2,000 characters is not sent, and says it is too long", async () => {
-  rewriteOn();
-  await render("a");
-  await type("a".repeat(2_001));
-  await press(REWRITE);
-  expect(sent).toEqual([]);
-  expect(container.textContent).toContain(
-    "This draft is too long to rewrite: 2,000 characters at most.",
-  );
-});
-
 test("the language sent follows the interface language, and photos are counted", async () => {
   rewriteOn();
   locale = "th";
   await render("a", true);
   await type("make the menu better");
   await press("เขียนใหม่ให้ชัดเจน");
-  expect(sent).toEqual([{ text: "make the menu better", language: "th", photos: 1 }]);
+  expect(sent).toEqual([
+    { text: "make the menu better", language: "th", photos: 1, maxChars: 600 },
+  ]);
 });
 
 test("an answer longer than a message can hold is not put in the box", async () => {
@@ -336,4 +336,68 @@ test("an answer longer than a message can hold is not put in the box", async () 
   expect(container.textContent).toContain(
     "The rewrite is longer than a message can hold, so it was not used.",
   );
+});
+
+test("the request carries the composer's own length as the most the answer may be", async () => {
+  rewriteOn();
+  await render("a");
+  await type("make the menu better");
+  await press(REWRITE);
+  expect(sent[0]?.maxChars).toBe(600);
+});
+
+test("only a provider that can rewrite gets the button", async () => {
+  hostValues = { ...hostValues, rewriteProvider: "codex" };
+  await render("a");
+  await type("make the menu better");
+  expect(button(REWRITE)).toBeNull();
+  expect(sent).toEqual([]);
+});
+
+test("an answer from before the chat was switched away and back is dropped", async () => {
+  rewriteOn();
+  await render("a");
+  await type("make the menu better");
+  const release = held();
+  await press(REWRITE);
+  await render("b");
+  await render("a");
+  await release({ ok: true, text: WELL_WRITTEN });
+  expect(value()).toBe("make the menu better");
+  expect(button("Undo suggestion")).toBeNull();
+});
+
+test("a second rewrite after an edit undoes back to the edited text", async () => {
+  rewriteOn();
+  await render("a");
+  await type("make the menu better");
+  rewriteAnswer = async () => ({ ok: true, text: "Goal: one" });
+  await press(REWRITE);
+  await type("Goal: one, and dark mode");
+  rewriteAnswer = async () => ({ ok: true, text: "Goal: two" });
+  await press(REWRITE);
+  expect(value()).toBe("Goal: two");
+  await press("Undo suggestion");
+  expect(value()).toBe("Goal: one, and dark mode");
+});
+
+test("on success focus moves to Undo suggestion and a polite status says so, in the interface language", async () => {
+  rewriteOn();
+  locale = "id";
+  await render("a");
+  await type("make the menu better");
+  await press("Tulis ulang dengan jelas");
+  const undo = button("Urungkan saran");
+  expect(undo).toBeTruthy();
+  expect(document.activeElement).toBe(undo);
+  const status = container.querySelector('[role="status"]');
+  expect(status?.getAttribute("aria-live")).toBe("polite");
+  expect(status?.textContent).toBe("Ditulis ulang. Urungkan tersedia.");
+});
+
+test("the busy state is only written while a rewrite is at work", async () => {
+  rewriteOn();
+  await render("a");
+  await type("make the menu better");
+  expect(button(REWRITE)?.hasAttribute("aria-busy")).toBe(false);
 });

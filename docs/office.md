@@ -473,19 +473,24 @@ archive that fails is tried again, three times in all, and logged without the dr
 stays known until it is archived. Errors reach the client as fixed texts (`off`, `empty`, `busy`,
 `tooMany`, `timeout`, `failed`, `usedTool`), never a provider's error.
 
-In the client (`client/prompt-coach.tsx`, `client/rewrite-with-row.tsx`) the setting is a provider
-picker (None, the default, or a ready provider) and, under it, that provider's models (the
-provider's default first); choosing None clears both fields, choosing another provider resets the
-model, and a press saves both together. Until the host's settings are read, the helper treats the
-setting as empty. With it set, a directed draft that has text gets **Rewrite it clearly** beside
-the helper's tips; while a rewrite is at work the button is disabled and reads "Rewriting…". The
-answer is plain text (never rendered as markdown or HTML) and is never sent: it replaces the draft
-only if the box still holds exactly the text that was sent, so a draft edited meanwhile, a changed
-recipient, a sent message or a closed composer drops the late answer without a word. **Undo
-suggestion** puts the original back while the box still holds the rewrite. A refusal shows its
-fixed text under the helper, in the interface language; a call that throws shows the usual
-"Unable to rewrite it clearly". A draft over 2,000 characters is not sent and says it is too
-long; an answer longer than a message can hold (600 characters) is not put in the box.
+In the client (`client/prompt-coach.tsx`, `client/rewrite-with-row.tsx`) the setting is a picker of
+None (the default) and the ready providers that can rewrite, which is Claude only
+(`rewriteCapable`), and under it that provider's models (the provider's default first). Choosing
+None clears both fields and a press saves both together. With no Claude on the host the row says
+"Rewrite needs Claude on this host."; a stored provider that cannot rewrite shows as None and the
+next save clears it. Until the host's settings are read, or while the stored provider cannot
+rewrite, the helper treats the setting as empty and offers nothing. With it set, a directed draft
+that has text gets **Rewrite it clearly** beside the helper's tips; every request carries
+`maxChars` of 600, the composer's own limit, so the model is told to fit. While a rewrite is at
+work the button is disabled, busy and reads "Rewriting…". The answer is plain text (never
+rendered as markdown or HTML) and is never sent: it replaces the draft only if the box still holds
+exactly the text that was sent, so a draft edited meanwhile, a changed recipient, a sent message or
+a closed composer drops the late answer without a word. When it replaces the draft, focus moves to
+**Undo suggestion** and a polite status says "Rewritten. Undo is available."; Undo puts the
+original back while the box still holds the rewrite. A refusal shows its fixed text under the
+helper, in the interface language; a call that throws shows the usual "Unable to rewrite it
+clearly". An answer over 600 characters, which the server's cut to `maxChars` should prevent, is a
+backstop: it is not put in the box and the helper says so.
 
 [Desktop Office controls](workspace-controls.webp) · [Phone Office controls](workspace-controls-mobile.webp)
 
