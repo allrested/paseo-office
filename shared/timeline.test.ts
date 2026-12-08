@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { callCounts, groupLanes, type Timeline, type TimelineLane } from "./timeline.js";
+import {
+  DAY_MS,
+  callCounts,
+  groupLanes,
+  recapLines,
+  recapOf,
+  weekRecap,
+  type Timeline,
+  type TimelineLane,
+} from "./timeline.js";
 import type { ActivityKind } from "./names.js";
 
 function lane(id: string, team: string, provider: string, steps: [ActivityKind, string?][]) {
@@ -79,4 +88,73 @@ test("groupLanes gathers lanes per agent, provider and team", () => {
     ["b", ["b"]],
     ["c", ["c"]],
   ]);
+});
+
+const HOUR_MS = 3_600_000;
+const BRAND = { name: "Acme", logoUrl: "data:image/png;base64,AAAA" };
+const WEEK: Timeline = {
+  from: 0,
+  to: 7 * DAY_MS,
+  lanes: [
+    {
+      ...lane("a", "shop", "claude", []),
+      spans: [
+        { from: 2 * DAY_MS, to: 2 * DAY_MS + 3 * HOUR_MS, state: "work" },
+        { from: 5 * DAY_MS, to: 5 * DAY_MS + HOUR_MS, state: "work" },
+      ],
+      edits: 4,
+      commands: 2,
+      costUsd: 1.5,
+    },
+  ],
+};
+
+test("recapOf carries the week's figures in milliseconds, the brand and the busiest day", () => {
+  const week = weekRecap(WEEK);
+  const recap = recapOf(WEEK, BRAND, false);
+  expect(recap).toEqual({
+    name: "Acme",
+    logo: "data:image/png;base64,AAAA",
+    from: 0,
+    to: 7 * DAY_MS,
+    workMs: 4 * HOUR_MS,
+    turns: 2,
+    edits: 4,
+    commands: 2,
+    costUsd: 1.5,
+    busiestDay: week.days[2]!.from,
+    busiestTeam: "shop",
+    days: week.days,
+    streamer: false,
+  });
+});
+
+test("recapOf under Streamer mode never carries the team's name", () => {
+  const recap = recapOf(WEEK, BRAND, true);
+  expect(recap.streamer).toBe(true);
+  expect(recap.busiestTeam).toBeNull();
+  expect(JSON.stringify(recap)).not.toContain("shop");
+});
+
+test("recapOf of a week with nobody at work has no busiest day or team", () => {
+  const recap = recapOf(
+    { from: 0, to: 7 * DAY_MS, lanes: [] },
+    { name: "Acme", logoUrl: null },
+    false,
+  );
+  expect(recap).toMatchObject({ workMs: 0, busiestDay: null, busiestTeam: null, logo: null });
+});
+
+test("recapLines gives the figures one to a line and leaves the team out in Streamer mode", () => {
+  const say = (text: string) => text;
+  expect(recapLines(weekRecap(WEEK), false, say)).toEqual([
+    "At work: 4 h",
+    "Turns: 2",
+    "Edits: 4",
+    "Commands: 2",
+    "Cost: $1.50",
+    "Busiest team: shop",
+  ]);
+  expect(recapLines(weekRecap(WEEK), true, say).join("\n")).not.toContain("shop");
+  expect(recapLines(weekRecap({ ...WEEK, lanes: [] }), false, say)).toContain("Busiest team: None");
 });

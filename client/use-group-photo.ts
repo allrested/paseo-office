@@ -9,6 +9,10 @@ interface Shot {
   data: string;
 }
 
+const newRequestId = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 /** One in-flight action per office. Repeat an unacknowledged post with its original picture and ID. */
 export function useGroupPhoto() {
   const call = useRpc(chatRpc);
@@ -27,10 +31,7 @@ export function useGroupPhoto() {
           throw new Error(
             "The office could not take a photo. Try again when the 3D floor is ready.",
           );
-        const requestId =
-          globalThis.crypto?.randomUUID?.() ??
-          `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-        shot.current = { requestId, data: data.data };
+        shot.current = { requestId: newRequestId(), data: data.data };
       }
       const result = await call({ op: "photo", ...shot.current });
       if (!result.ok) {
@@ -44,5 +45,21 @@ export function useGroupPhoto() {
     });
     return pending.current;
   }, [call, capture]);
-  return { onPhotoReady, onGroupPhoto: capture ? send : undefined };
+  // A picture made elsewhere (the recap) takes the same RPC and the same one-at-a-time guard. It is
+  // sent once: the person presses Post again if it is refused, so there is no shot to keep.
+  const postPhoto = useCallback(
+    (data: string) => {
+      if (pending.current) return Promise.reject(new Error("Another photo is still being sent."));
+      const run = async () => {
+        const result = await call({ op: "photo", requestId: newRequestId(), data });
+        if (!result.ok) throw new Error(result.error);
+      };
+      pending.current = run().finally(() => {
+        pending.current = null;
+      });
+      return pending.current;
+    },
+    [call],
+  );
+  return { onPhotoReady, onGroupPhoto: capture ? send : undefined, postPhoto };
 }

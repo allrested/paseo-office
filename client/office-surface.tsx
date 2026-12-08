@@ -50,6 +50,7 @@ import { useRosterTeams } from "./use-roster.js";
 import { useChatSeen } from "./chat-seen.js";
 import { TeamChatPreview } from "./team-chat-preview.js";
 import { useGroupPhoto } from "./use-group-photo.js";
+import { useRecap } from "./use-recap.js";
 import { ChatPanel, FloatingTeamChat } from "./chat-panel.js";
 import { unreadCount, unreadLabel } from "./chat-text.js";
 import {
@@ -703,6 +704,8 @@ function SettingsButton({ onOpen, compact, touchScreen, color, styles }: Setting
 
 interface SurfaceBodyProps {
   onPhotoReady: ReturnType<typeof useGroupPhoto>["onPhotoReady"];
+  /** The 3D floor's recap picture: told when it can be drawn, and given the posted JPEG. */
+  recap: Pick<ReturnType<typeof useRecap>, "onRecapReady" | "onRecapPost">;
   fullscreen?: { active: boolean; toggle(): void } | undefined;
   office: OfficeState;
   model: OfficeModel;
@@ -756,6 +759,7 @@ interface SurfaceBodyProps {
 
 function SurfaceBody({
   onPhotoReady,
+  recap,
   fullscreen,
   office,
   model,
@@ -820,6 +824,8 @@ function SurfaceBody({
     return (
       <World
         onPhotoReady={onPhotoReady}
+        onRecapReady={recap.onRecapReady}
+        onRecapPost={recap.onRecapPost}
         fullscreen={fullscreen}
         model={model}
         theme={theme}
@@ -2291,7 +2297,8 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const selected = selectAgentDetail(kept, model, office.state.activity);
   // The panels size their controls for the surface they are in, not only for the device.
   const panelLayout = useMemo(() => ({ ...layout, compact }), [layout, compact]);
-  const { onPhotoReady, onGroupPhoto } = useGroupPhoto();
+  const { onPhotoReady, onGroupPhoto, postPhoto } = useGroupPhoto();
+  const recap = useRecap(postPhoto);
   const chatTasks = useMessengerTasks(
     board,
     panels.sidebars,
@@ -2404,6 +2411,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
           >
             <SurfaceBody
               onPhotoReady={onPhotoReady}
+              recap={recap}
               fullscreen={full.available ? full : undefined}
               office={office}
               model={floorReplay.shown(model)}
@@ -2509,7 +2517,9 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
       <TimelineCard
         open={timeline.open}
         styles={styles}
+        streamer={recap.streamer}
         onFloorReplay={floorReplay.start}
+        onRecapPicture={recap.onRecapPicture}
         onClose={timeline.close}
       />
       <VaultCard

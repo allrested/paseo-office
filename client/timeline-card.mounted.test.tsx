@@ -15,12 +15,18 @@ const MIN = 60_000;
 const NOW = Date.parse("2026-11-23T12:00:00.000Z");
 
 const rpc = vi.hoisted(() => ({ timeline: vi.fn() }));
+const ui = vi.hoisted(() => ({ copyText: vi.fn(), toast: vi.fn() }));
 vi.mock("@getpaseo/plugin/client", () => ({ useRpc: () => rpc.timeline }));
 vi.mock("@getpaseo/plugin/client/ui", () => {
   const Modal = (props: { title: string; open: boolean; children: ReactNode }) =>
     props.open ? createElement("section", { "aria-label": props.title }, props.children) : null;
   Modal.Content = (props: { children: ReactNode }) => createElement("div", null, props.children);
-  return { Modal, Icon: () => null };
+  return {
+    Modal,
+    Icon: () => null,
+    copyText: ui.copyText,
+    useToast: () => ({ show: ui.toast }),
+  };
 });
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -57,6 +63,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   onClose.mockClear();
+  ui.copyText.mockReset().mockResolvedValue(undefined);
+  ui.toast.mockReset();
   rpc.timeline
     .mockReset()
     .mockImplementation(async ({ from, to }: { from: number; to: number }) => ({
@@ -74,9 +82,29 @@ afterEach(() => {
 });
 
 type OnFloor = NonNullable<Parameters<typeof TimelineCard>[0]["onFloorReplay"]>;
-function Card({ open = true, onFloor }: { open?: boolean; onFloor?: OnFloor }) {
+type OnRecap = NonNullable<Parameters<typeof TimelineCard>[0]["onRecapPicture"]>;
+function Card({
+  open = true,
+  onFloor,
+  onRecap,
+  streamer = false,
+}: {
+  open?: boolean;
+  onFloor?: OnFloor;
+  onRecap?: OnRecap;
+  streamer?: boolean;
+}) {
   const styles = useOfficeStyles(THEME, false, false);
-  return <TimelineCard open={open} styles={styles} onFloorReplay={onFloor} onClose={onClose} />;
+  return (
+    <TimelineCard
+      open={open}
+      styles={styles}
+      streamer={streamer}
+      onFloorReplay={onFloor}
+      onRecapPicture={onRecap}
+      onClose={onClose}
+    />
+  );
 }
 const show = () => act(async () => root.render(<Card />));
 const press = (label: string) =>
@@ -163,4 +191,58 @@ test("Replay on the floor hands the range and the speed over and closes the card
   await press("Replay on the floor");
   expect(onFloor).toHaveBeenCalledWith(timelineOf(NOW - 60 * MIN, NOW), 120);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+const button = (label: string) => container.querySelector(`button[aria-label="${label}"]`);
+
+test("Recap picture is offered in This week only with a handler, hands the week over and closes the card", async () => {
+  await show();
+  await press("This week");
+  expect(button("Recap picture")).toBeNull();
+  await press("1 hour");
+  const onRecap = vi.fn();
+  await act(async () => root.render(<Card onRecap={onRecap} />));
+  expect(button("Recap picture")).toBeNull();
+  await press("This week");
+  await press("Recap picture");
+  expect(onRecap).toHaveBeenCalledWith(timelineOf(NOW - 7 * 24 * 60 * MIN, NOW));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("without a 3D floor This week gains Copy as text: the figures as lines, with the team", async () => {
+  await show();
+  await press("This week");
+  await press("Copy as text");
+  expect(ui.copyText).toHaveBeenCalledWith(
+    [
+      "At work: 30 min",
+      "Turns: 1",
+      "Edits: 3",
+      "Commands: 2",
+      "Cost: $0.75",
+      "Busiest team: shop-api",
+    ].join("\n"),
+  );
+  expect(ui.toast).toHaveBeenCalledWith("Copied");
+  // Where the picture is offered, the text is not: one way out each.
+  await act(async () => root.render(<Card onRecap={vi.fn()} />));
+  expect(button("Copy as text")).toBeNull();
+});
+
+test("Copy as text leaves the busiest team out in Streamer mode", async () => {
+  await act(async () => root.render(<Card streamer />));
+  await press("This week");
+  await press("Copy as text");
+  const text = String(ui.copyText.mock.calls[0]?.[0]);
+  expect(text).toContain("Cost: $0.75");
+  expect(text).not.toContain("shop-api");
+  expect(text).not.toContain("Busiest team");
+});
+
+test("a copy the clipboard refuses says so on the button", async () => {
+  ui.copyText.mockRejectedValue(new Error("denied"));
+  await show();
+  await press("This week");
+  await press("Copy as text");
+  expect(container.textContent).toContain("Unable to copy as text: denied");
 });

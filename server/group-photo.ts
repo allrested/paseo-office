@@ -1,5 +1,11 @@
 import { GroupPhotoSchema } from "../shared/contracts.js";
 
+/** The office photo is 480 × 360; the recap picture is 288 × 360, the card's 4:5. */
+const SIZES: readonly (readonly [width: number, height: number])[] = [
+  [480, 360],
+  [288, 360],
+];
+
 /** Check the JPEG's frame size before keeping or broadcasting a client's data URL. */
 export function isOfficePhoto(data: string): boolean {
   if (!GroupPhotoSchema.safeParse(data).success) return false;
@@ -27,8 +33,10 @@ export function isOfficePhoto(data: string): boolean {
         framed ||
         length < 11 ||
         image[at + 4] !== 8 ||
-        image.readUInt16BE(at + 5) !== 360 ||
-        image.readUInt16BE(at + 7) !== 480
+        !SIZES.some(
+          ([width, height]) =>
+            image.readUInt16BE(at + 5) === height && image.readUInt16BE(at + 7) === width,
+        )
       )
         return false;
       framed = true;

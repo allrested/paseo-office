@@ -1355,6 +1355,18 @@ test("group photos reach every chat once, survive a retry after restart, and nev
   await restarted.service.stop();
 });
 
+test("a recap picture, a 288 × 360 JPEG, is kept like a group photo", async () => {
+  const h = await harness();
+  const data = jpegFrame(288);
+  expect(await h.service.request({ op: "photo", requestId: "recap-1", data })).toEqual({
+    ok: true,
+  });
+  expect(h.service.snapshot().messages.filter((m) => m.kind === "photo")).toMatchObject([
+    { photo: data, from: "me" },
+  ]);
+  await h.service.stop();
+});
+
 test("a malformed or oversized group photo or a JPEG with different dimensions cannot enter the chat", async () => {
   const h = await harness();
   for (const data of [

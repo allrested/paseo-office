@@ -38,6 +38,8 @@ export interface WorldLatest {
   onTenure?: WorldStartOptions["onTenure"];
   onSound(on: boolean): void;
   onProblem(message: string): void;
+  /** The recap picture's JPEG, for Post to team chat; absent, the card has no such button. */
+  onRecapPost?: ((photo: string) => void) | undefined;
 }
 
 /**
@@ -71,6 +73,9 @@ export function worldStartOptions(
       ? { language: extras.language, words: extras.words }
       : {}),
     ...(extras.photo === undefined ? {} : { photo: extras.photo }),
+    ...(latest.current.onRecapPost === undefined
+      ? {}
+      : { onRecapPost: (photo: string) => latest.current.onRecapPost?.(photo) }),
     onSelect: (agentId) => {
       if (agentId !== null) focus();
       latest.current.onSelectAgent(agentId);

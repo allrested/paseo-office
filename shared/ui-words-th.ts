@@ -302,6 +302,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Write a message": "เขียนข้อความ",
   "Your Jira site, such as https://your-site.atlassian.net.":
     "ไซต์ Jira ของคุณ เช่น https://your-site.atlassian.net",
+  "Recap picture": "รูปสรุปสัปดาห์",
+  "Another photo is still being sent.": "ยังส่งรูปอื่นอยู่",
   "Replay on the floor": "ย้อนหลังบนพื้นออฟฟิศ",
   Replay: "ย้อนหลัง",
   Pause: "หยุดชั่วคราว",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useRpc } from "@getpaseo/plugin/client";
 import { timelineRpc } from "../shared/contracts.js";
 import {
@@ -11,6 +11,7 @@ import {
   doingAt,
   WEEKDAYS,
   durationText,
+  recapLines,
   weekRecap,
   type ReplaySpeed,
   type Timeline,
@@ -23,6 +24,7 @@ import { OfficeModal as Modal } from "./office-modal.js";
 import { PlanEatersCard } from "./plan-eaters-card.js";
 import { SegmentPill } from "./segment-pill.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 
 type Tab = TimelineRange | "week" | "plan";
 const WEEK_MS = 7 * DAY_MS;
@@ -147,8 +149,23 @@ function Figure({ label, value, styles }: { label: string; value: string; styles
   );
 }
 
-function Week({ timeline, styles }: { timeline: Timeline; styles: OfficeStyles }) {
+interface WeekProps {
+  timeline: Timeline;
+  streamer: boolean;
+  onRecapPicture: ((timeline: Timeline) => void) | undefined;
+  styles: OfficeStyles;
+}
+
+function Week({ timeline, streamer, onRecapPicture, styles }: WeekProps) {
   const recap = useMemo(() => weekRecap(timeline), [timeline]);
+  const toast = useToast();
+  const t = useT();
+  const picture = useCallback(async () => onRecapPicture?.(timeline), [onRecapPicture, timeline]);
+  // The picture where there is a 3D floor to draw it; the same figures as text everywhere else.
+  const copy = useCallback(async () => {
+    await copyText(recapLines(recap, streamer, t).join("\n"));
+    toast.show(t("Copied"));
+  }, [recap, streamer, t, toast]);
   const most = Math.max(1, ...recap.days.map((day) => day.workMs));
   const bars = useMemo(
     () =>
@@ -205,6 +222,23 @@ function Week({ timeline, styles }: { timeline: Timeline; styles: OfficeStyles }
       <Text style={styles.host.note}>
         Counted from what the office saw while it was open, in the 24 hours each bar ends.
       </Text>
+      <View style={layout.controls}>
+        {onRecapPicture === undefined ? (
+          <ActionButton
+            label="Copy as text"
+            pendingLabel="Copy as text"
+            onPress={copy}
+            styles={styles}
+          />
+        ) : (
+          <ActionButton
+            label="Recap picture"
+            pendingLabel="Recap picture"
+            onPress={picture}
+            styles={styles}
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -385,6 +419,13 @@ export interface TimelineCardProps {
    * 3D floor is showing, and then no button offers it.
    */
   onFloorReplay?(timeline: Timeline, speed: ReplaySpeed): void;
+  /**
+   * Draws the week as a picture over the floor; the card closes for it. Absent where no live 3D
+   * floor can draw one, and then This week offers Copy as text instead.
+   */
+  onRecapPicture?(timeline: Timeline): void;
+  /** Streamer mode: the busiest team is left out of what is copied. */
+  streamer: boolean;
   onClose(): void;
 }
 
@@ -392,7 +433,14 @@ export interface TimelineCardProps {
  * What each agent was at over the last hours, a lane each, replayed at up to 120 times the
  * clock; and the week in figures. It shows what the office saw while it was open.
  */
-export function TimelineCard({ open, styles, onFloorReplay, onClose }: TimelineCardProps) {
+export function TimelineCard({
+  open,
+  styles,
+  streamer,
+  onFloorReplay,
+  onRecapPicture,
+  onClose,
+}: TimelineCardProps) {
   const [tab, setTab] = useState<Tab>("1h");
   const [speed, setSpeed] = useState<ReplaySpeed>(60);
   // The week and the plan read the same seven days.
@@ -408,6 +456,13 @@ export function TimelineCard({ open, styles, onFloorReplay, onClose }: TimelineC
     onClose();
     onFloorReplay(timeline, speed);
   }, [timeline, onFloorReplay, stop, onClose, speed]);
+  const recapOnFloor = useCallback(
+    (week: Timeline) => {
+      onClose();
+      onRecapPicture?.(week);
+    },
+    [onClose, onRecapPicture],
+  );
   const choose = useCallback(
     (next: Tab) => {
       stop();
@@ -470,7 +525,14 @@ export function TimelineCard({ open, styles, onFloorReplay, onClose }: TimelineC
             {timeline === null && problem === null && (
               <Text style={styles.host.empty}>Reading the timeline...</Text>
             )}
-            {timeline !== null && tab === "week" && <Week timeline={timeline} styles={styles} />}
+            {timeline !== null && tab === "week" && (
+              <Week
+                timeline={timeline}
+                streamer={streamer}
+                onRecapPicture={onRecapPicture === undefined ? undefined : recapOnFloor}
+                styles={styles}
+              />
+            )}
             {timeline !== null && tab === "plan" && (
               <PlanEatersCard timeline={timeline} styles={styles} />
             )}

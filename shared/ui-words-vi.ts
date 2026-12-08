@@ -306,6 +306,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Write a message": "Viết tin nhắn",
   "Your Jira site, such as https://your-site.atlassian.net.":
     "Trang Jira của bạn, ví dụ https://your-site.atlassian.net.",
+  "Recap picture": "Ảnh tổng kết",
+  "Another photo is still being sent.": "Một ảnh khác vẫn đang được gửi.",
   "Replay on the floor": "Xem lại trên sàn",
   Replay: "Xem lại",
   Pause: "Tạm dừng",

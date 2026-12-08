@@ -1237,6 +1237,18 @@ that fits the group photo's 96,000 characters; a picture that cannot be made tha
 With Streamer mode on the team's name is left off. The picture is made in the browser and goes
 nowhere unless one of those three is pressed.
 
+**Recap picture**, a button in **This week**, opens that card. It is offered only on a live 3D floor
+in a browser or the desktop app, never in the phone app's scene; it closes the Timeline card, as
+Replay on the floor does, and draws the week as it stands in the card. Where it is not offered,
+**This week** has **Copy as text** instead: the figures as lines (time at work, turns, edits,
+commands, cost, busiest team), and with Streamer mode on the busiest team is not among them. Under
+Streamer mode the team's name is not sent to the scene at all. **Post to team chat** takes the
+group photo's way: the same `photo` request of the chat service, the same 96,000-character limit
+and the same checks, so the picture is one of the six photos the chat keeps and no agent is
+prompted with it. The service accepts a 288 × 360 JPEG there as well as the office photo's
+480 × 360. The chat shows it as it shows an office photo, with the label "Office photo". If the
+host refuses the post, a note gives the host's words; the card has already said "Posted" by then.
+
 The office's server keeps this log itself (`server/timeline.ts`, `office/timeline.jsonl`, mode 600):
 each change of an agent's state, the kind of each tool call (never its file, command or text) and
 for an MCP server's or a skill's call also its name (never its arguments, 50 characters at most, hidden under Streamer mode), and each rise of its cost, for eight days and at most 40,000 marks. It sees only while an office

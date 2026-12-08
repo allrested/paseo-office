@@ -730,7 +730,7 @@ export async function createChatService(ports: ChatServicePorts): Promise<ChatSe
       switch (input.op) {
         case "photo": {
           if (!isOfficePhoto(input.data))
-            return { ok: false, error: "The office photo is not a valid 480 × 360 JPEG." };
+            return { ok: false, error: "The photo is not a valid 480 × 360 or 288 × 360 JPEG." };
           if (!engine.fresh(`office-photo:${input.requestId}`)) return OK;
           const pictures = engine.state.msgs.filter((message) => message.photo);
           for (const old of pictures.slice(
