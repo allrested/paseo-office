@@ -6,6 +6,7 @@ import {
   macAgentProcesses,
   macMemory,
   parseDf,
+  parsePressure,
   parseLsofListeners,
   parsePs,
   parsePsEnvironment,
@@ -194,6 +195,7 @@ test("a Mac whose ps shows no environment has memory and CPU and no agent, says 
   expect(asked.map((command) => command[0]).toSorted()).toEqual([
     "lsof",
     "ps",
+    "sysctl",
     "sysctl",
     "top",
     "vm_stat",
@@ -442,4 +444,69 @@ test("a Mac whose ps fails keeps the card without a breakdown", async () => {
     run: fakeRun({ sysctl: SYSCTL, vm_stat: vmStat(16384, 1), top: TOP }),
   });
   expect(await reader.read()).toMatchObject({ perAgent: false, agents: [] });
+});
+
+test("parsePressure reads the level sysctl prints: 1 normal, 2 warning, 4 critical", () => {
+  // Recorded from `sysctl -n kern.memorystatus_vm_pressure_level`: a number and a newline.
+  expect(parsePressure("1\n")).toBe("normal");
+  expect(parsePressure("2\n")).toBe("warning");
+  expect(parsePressure("4\n")).toBe("critical");
+  expect(parsePressure(" 4 ")).toBe("critical");
+});
+
+test("parsePressure leaves a level it does not know, or no number, absent", () => {
+  for (const text of [
+    "",
+    "\n",
+    "3\n",
+    "0\n",
+    "critical\n",
+    "sysctl: unknown oid\n",
+    "1 2\n",
+    "2x",
+  ]) {
+    expect(parsePressure(text), JSON.stringify(text)).toBeUndefined();
+  }
+});
+
+function pressureRun(level: string | null, asked: string[][] = []): Run {
+  const rest = fakeRun({ sysctl: SYSCTL, vm_stat: vmStat(16384, 280000), top: TOP, ps: PS });
+  return async (file, args, ...more) => {
+    if (file === "sysctl" && args.includes("kern.memorystatus_vm_pressure_level")) {
+      asked.push([file, ...args]);
+      return level;
+    }
+    return rest(file, args, ...more);
+  };
+}
+
+test("a Mac's reading carries the memory pressure sysctl names, read with a fixed command", async () => {
+  const asked: string[][] = [];
+  const reader = createMacMachineReader({
+    now: () => NOW,
+    liveAgents: NO_AGENTS,
+    daemonPid: 100,
+    run: pressureRun("2\n", asked),
+  });
+  expect((await reader.read()).pressure).toBe("warning");
+  expect(asked).toEqual([["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]]);
+});
+
+test("a pressure read that fails or is garbage leaves it absent and the rest of the reading intact", async () => {
+  for (const level of [
+    null,
+    "sysctl: unknown oid 'kern.memorystatus_vm_pressure_level'\n",
+    "9\n",
+  ]) {
+    const reader = createMacMachineReader({
+      now: () => NOW,
+      liveAgents: NO_AGENTS,
+      daemonPid: 100,
+      run: pressureRun(level),
+    });
+    const machine = await reader.read();
+    expect("pressure" in machine).toBe(false);
+    expect(machine.memory).toEqual({ usedBytes: 472000 * 16384, totalBytes: 17179869184 });
+    expect(machine.cpuPercent).toBe(11);
+  }
 });

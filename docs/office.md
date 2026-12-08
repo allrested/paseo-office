@@ -2056,6 +2056,8 @@ agent left behind is not listed on a Mac. Clean-up is still refused on a Mac, so
 ever signalled there (`canCloseRuntime: false`): it waits until the readings have been seen on a
 Mac. The readings were built from the commands' documented output (see `docs/verified.md`).
 
+At the top of the Host card, on Linux and macOS, one line says why the host is slow, with one suggestion, and nothing is shown while it is healthy. The first cause that applies wins: memory pressure (on a Mac the level `sysctl -n kern.memorystatus_vm_pressure_level` prints, 1, 2 or 4 for normal, warning or critical; where that is not read, memory at 80% of the host's or more), then swap in use (over 1 GiB and over a quarter of its size), then a disk with under 10% or 5 GiB free, then a CPU over 90%. Against memory or swap the suggestion is "3 idle sessions hold 4.1 GB: clean up" (the memory of the idle agents summed) when idle agents hold memory and this host can close an idle agent's runtime, else "Close apps you do not need". Swap and disk come from the details, which the card reads when it opens. A failed or unreadable pressure read leaves `pressure` out of the reading and the rest of it intact. Not seen on a Mac: see `docs/verified.md`.
+
 In **Host → This instance → Details**, inspect system swap, disk space on the home filesystem, load averages and the largest process groups by resident memory. RAM and CPU history covers up to 30 minutes of Office readings. With **Keep watching** on, the
 host is read every minute with no office open, so that history has no gap, and memory at 90% goes
 to the webhook. The same view lists workspace services, agent listening ports, workspaces with changed lines and measured npm and pip cache sizes. **Refresh** takes another snapshot.

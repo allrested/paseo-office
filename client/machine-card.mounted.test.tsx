@@ -77,6 +77,7 @@ let root: Root;
 
 beforeEach(() => {
   cleanUp.mockClear();
+  rpc.details.mockReset();
   rpc.discover.mockReset().mockResolvedValue({ servers: [], discoveryIncomplete: false });
   rpc.read.mockReset().mockResolvedValue({ status: "ok", hosts: [] });
   container = document.createElement("div");
@@ -343,7 +344,7 @@ test("partial metrics stay unavailable and expanded hosts disclose their known r
   expect(container.textContent).toContain("CPU cores · 2");
 });
 
-test("System reads local diagnostics when it is opened, refreshes and leaves with its tab", async () => {
+test("the host's details are read when the card opens, shown under System, and refreshed there", async () => {
   rpc.details.mockResolvedValue({
     hostname: "test-machine",
     readAt: Date.now(),
@@ -356,7 +357,7 @@ test("System reads local diagnostics when it is opened, refreshes and leaves wit
     history: [],
   });
   await labels(reading([IDLE]));
-  expect(rpc.details).not.toHaveBeenCalled();
+  expect(rpc.details).toHaveBeenCalledTimes(1);
   const click = async (name: string) => {
     const b = container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
     expect(b).not.toBeNull();
@@ -426,4 +427,52 @@ test("Overview has only the closest limit that counts, and Plan lists every prov
   const on = container.querySelector<HTMLElement>('[role="switch"][aria-label^="Claude"]');
   await act(async () => on!.click());
   expect(setCounted).toHaveBeenLastCalledWith("claude", false);
+});
+
+async function show(machine: Machine): Promise<void> {
+  await act(async () => root.render(<Card machine={machine} />));
+}
+
+const DETAILS = {
+  hostname: "test-machine",
+  readAt: Date.now(),
+  cores: 2,
+  load: [1, 2, 3],
+  swap: { used: 0, total: 0 },
+  disk: null,
+  apps: [],
+  caches: [],
+  history: [],
+};
+
+test("a slow host says why at the top of the card, above the sections, whichever one is shown", async () => {
+  rpc.details.mockResolvedValue({
+    ...DETAILS,
+    swap: { used: 4 * 1024 ** 3, total: 8 * 1024 ** 3 },
+  });
+  const idle = agent({ agentId: "i1", rssBytes: 2 * 1024 ** 3 });
+  await act(async () => root.render(<Card machine={reading([idle])} />));
+  const text = container.textContent ?? "";
+  expect(text).toContain("Swap in use: 4.0 GB");
+  expect(text).toContain("1 idle session holds 2.0 GB: clean up");
+  expect(text.indexOf("Swap in use")).toBeLessThan(text.indexOf("Overview"));
+  await section("Agents");
+  expect(container.textContent).toContain("Swap in use: 4.0 GB");
+});
+
+test("a Mac's memory pressure is the line, and no clean-up is suggested where none is offered", async () => {
+  rpc.details.mockResolvedValue(DETAILS);
+  const idle = agent({ agentId: "i1", rssBytes: 2 * 1024 ** 3 });
+  await show({ ...reading([idle], false), pressure: "critical" });
+  expect(container.textContent).toContain("Memory pressure is critical");
+  expect(container.textContent).toContain("Close apps you do not need");
+  expect(container.textContent).not.toContain("idle session");
+});
+
+test("a healthy host has no line", async () => {
+  rpc.details.mockResolvedValue(DETAILS);
+  await act(async () => root.render(<Card machine={reading([IDLE])} />));
+  for (const phrase of ["Memory pressure", "full", "Swap in use", "Disk almost", "CPU is at"]) {
+    expect(container.textContent).not.toContain(phrase);
+  }
 });

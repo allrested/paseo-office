@@ -4,6 +4,16 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Say why the host is slow.** The top of the **Host** card, on Linux and macOS, has one line when
+  the host is under strain, with one suggestion: the first cause that applies wins, memory pressure
+  (a Mac's own level, read with `sysctl -n kern.memorystatus_vm_pressure_level`; elsewhere memory at
+  80% or more), then swap in use (over 1 GiB and over a quarter of its size), then a nearly full
+  disk (under 10% or 5 GiB free), then a CPU over 90%. Against memory or swap it offers "3 idle
+  sessions hold 4.1 GB: clean up" when idle agents hold memory and the host can close their
+  runtimes. A healthy host has no line. The host's details (swap and disk) are now read when the
+  card opens, not when **System** is. **Not run on a Mac**: the pressure read is tested on recorded
+  output only; a failed or unreadable one leaves the pressure out.
+
 - **Record a replay as a video.** **Replay on the floor** has **Record** where the browser can
   (`MediaRecorder`, a canvas that streams, a mouse or trackpad; never in the phone app): the replay
   starts again from its beginning at the same speed, the floor's canvas is recorded at 30 frames a

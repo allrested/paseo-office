@@ -123,6 +123,20 @@ export function macMemory(sysctl: Sysctl | null, vm: VmStat | null): MemoryReadi
   return { usedBytes: Math.min(used, sysctl.memsize), totalBytes: sysctl.memsize };
 }
 
+const PRESSURE_LEVELS: Readonly<Record<string, NonNullable<Machine["pressure"]>>> = {
+  "1": "normal",
+  "2": "warning",
+  "4": "critical",
+};
+
+/**
+ * The output of `sysctl -n kern.memorystatus_vm_pressure_level`: one number, 1 normal, 2 warning,
+ * 4 critical. Anything else is no reading, so the card says nothing of pressure rather than guess.
+ */
+export function parsePressure(text: string): Machine["pressure"] {
+  return PRESSURE_LEVELS[text.trim()];
+}
+
 /** The busy share of the last sample in `top -l 2 -n 0 -s 1`, 0 to 100; null when it has none. */
 export function parseTopCpu(text: string): number | null {
   const idles = [...text.matchAll(/^CPU usage:.*?([\d.,]+)% idle/gm)];
@@ -192,6 +206,7 @@ export const MAC_CLEANUP_REFUSAL =
   "The office does not stop processes on a Mac until its readings have been seen there";
 
 const sysctlArgs = ["-n", "hw.memsize", "hw.ncpu", "vm.loadavg", "vm.swapusage"];
+const pressureArgs = ["-n", "kern.memorystatus_vm_pressure_level"];
 const environmentArgs = ["-axEww", "-o", "pid=,ppid=,rss=,command="];
 const listenerArgs = ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"];
 
@@ -340,19 +355,25 @@ export interface MacReaderPorts {
 export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise<Machine> } {
   return {
     async read() {
-      const [sysctlText, vmText, topText, psText, lsofText, live] = await Promise.all([
-        ports.run("sysctl", sysctlArgs),
-        ports.run("vm_stat", []),
-        ports.run("top", ["-l", "2", "-n", "0", "-s", "1"], CPU_TIMEOUT_MS),
-        ports.run("ps", environmentArgs, CPU_TIMEOUT_MS, ENVIRONMENT_MAX_BUFFER),
-        ports.run("lsof", listenerArgs, CPU_TIMEOUT_MS, ENVIRONMENT_MAX_BUFFER),
-        ports.liveAgents(),
-      ]);
+      const [sysctlText, pressureText, vmText, topText, psText, lsofText, live] = await Promise.all(
+        [
+          ports.run("sysctl", sysctlArgs),
+          ports.run("sysctl", pressureArgs),
+          ports.run("vm_stat", []),
+          ports.run("top", ["-l", "2", "-n", "0", "-s", "1"], CPU_TIMEOUT_MS),
+          ports.run("ps", environmentArgs, CPU_TIMEOUT_MS, ENVIRONMENT_MAX_BUFFER),
+          ports.run("lsof", listenerArgs, CPU_TIMEOUT_MS, ENVIRONMENT_MAX_BUFFER),
+          ports.liveAgents(),
+        ],
+      );
       const memory = macMemory(
         sysctlText === null ? null : parseSysctl(sysctlText),
         vmText === null ? null : parseVmStat(vmText),
       );
       const cpuPercent = topText === null ? null : parseTopCpu(topText);
+      // A failed or unreadable level leaves the key out: an older card reads a payload without it.
+      const pressure = pressureText === null ? undefined : parsePressure(pressureText);
+      const pressureKey = pressure === undefined ? {} : { pressure };
       const found =
         psText === null
           ? null
@@ -369,6 +390,7 @@ export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise
           agents: [],
           canCloseRuntime: false,
           perAgent: false,
+          ...pressureKey,
         };
       }
       return {
@@ -383,6 +405,7 @@ export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise
         }),
         canCloseRuntime: false,
         perAgent: true,
+        ...pressureKey,
       };
     },
   };

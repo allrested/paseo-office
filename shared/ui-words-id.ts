@@ -577,6 +577,11 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Library view": "Tampilan perpustakaan",
   "Loading quick messages…": "Memuat pesan cepat…",
   "Lobby task": "Tugas lobi",
+  "Memory pressure is high": "Tekanan memori tinggi",
+  "Memory pressure is critical": "Tekanan memori kritis",
+  "Close apps you do not need": "Tutup aplikasi yang tidak Anda perlukan",
+  "Free up disk space": "Kosongkan ruang disk",
+  "See the largest processes under System": "Lihat proses terbesar di System",
   "Memory not read": "Memori belum dibaca",
   "This host cannot tell which process an agent started, so memory is not shown by agent and no clean-up is offered. The System section lists the largest processes.":
     "Host ini tidak dapat mengetahui proses mana yang dimulai oleh agen, jadi memori tidak ditampilkan per agen dan tidak ada pembersihan. Bagian System mencantumkan proses terbesar.",

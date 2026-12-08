@@ -76,6 +76,15 @@ export const RULES: readonly Rule[] = [
   [/^Fullest context (\d+)%$/, (n) => `context เต็มที่สุด ${n}%`],
   [/^(\d+) contexts nearly full$/, (n) => `context ใกล้เต็ม ${n} รายการ`],
   [/^Memory (\d+)%$/, (n) => `หน่วยความจำ ${n}%`],
+  // The Host card's verdict: why the host is slow, and what to do about it.
+  [/^Memory is (\d+)% full$/, (n) => `หน่วยความจำเต็ม ${n}%`],
+  [/^Swap in use: (.+)$/, (size) => `swap ที่ใช้อยู่: ${size}`],
+  [/^Disk almost full: (.+) free$/, (size) => `ดิสก์เกือบเต็ม: เหลือว่าง ${size}`],
+  [/^CPU is at (\d+)%$/, (n) => `CPU อยู่ที่ ${n}%`],
+  [
+    /^(\d+) idle sessions? holds? (.+): clean up$/,
+    (n, size) => `session ที่ว่างอยู่ ${n} รายการใช้ ${size}: ล้างข้อมูล`,
+  ],
   [/^All sessions · (\d+)$/, (n) => `session ทั้งหมด · ${n}`],
   // A heading's name as it is read out, with its count: "To do, 3". Needs you's is its own
   // shape, below.

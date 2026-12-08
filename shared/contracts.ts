@@ -805,6 +805,11 @@ export const MachineSchema = z.object({
    * offered. Absent from an older version of this server, which ran only on Linux: read it as true.
    */
   perAgent: z.boolean().optional(),
+  /**
+   * The memory pressure macOS reports (`kern.memorystatus_vm_pressure_level`: 1, 2, 4). Absent
+   * where the host has none (Linux), when the read failed, and from an older version of this server.
+   */
+  pressure: z.enum(["normal", "warning", "critical"]).optional(),
 });
 export type Machine = z.output<typeof MachineSchema>;
 

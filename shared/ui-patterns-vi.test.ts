@@ -300,3 +300,16 @@ test("a reason that is itself a failure is not translated again, however deep it
   const long = "y".repeat(301);
   expect(translatePattern(`Unable to start branch: ${long}`).endsWith(`: ${long}`)).toBe(true);
 });
+
+test("the Host card's verdict keeps its figures and takes Vietnamese words", () => {
+  expect(translatePattern("Memory is 93% full")).toBe("Bộ nhớ đã đầy 93%");
+  expect(translatePattern("Swap in use: 3.0 GB")).toBe("Swap đang dùng: 3.0 GB");
+  expect(translatePattern("Disk almost full: 4.0 GB free")).toBe("Ổ đĩa gần đầy: còn trống 4.0 GB");
+  expect(translatePattern("CPU is at 96%")).toBe("CPU ở mức 96%");
+  expect(translatePattern("3 idle sessions hold 4.1 GB: clean up")).toBe(
+    "3 phiên nhàn rỗi đang giữ 4.1 GB: dọn dẹp",
+  );
+  expect(translatePattern("1 idle session holds 2.0 GB: clean up")).toBe(
+    "1 phiên nhàn rỗi đang giữ 2.0 GB: dọn dẹp",
+  );
+});

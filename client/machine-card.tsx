@@ -3,10 +3,11 @@ import { View, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import { OfficeModal as Modal } from "./office-modal.js";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import type { HostDetails } from "../shared/host-details.js";
 import type { Machine, MachineAgent, OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
 import { ForgottenWork, SubagentModels } from "./host-work.js";
 import { HostViews, NO_SSH, type SshDiscovery } from "./ssh-hosts.js";
-import { LocalHostDetails } from "./host-details.js";
+import { LocalHostDetails, useHostDetails } from "./host-details.js";
 import { ActionButton } from "./action-button.js";
 import {
   agentLine,
@@ -19,6 +20,7 @@ import {
   readAtText,
   type HostTone,
 } from "../shared/machine-text.js";
+import { hostVerdict } from "../shared/host-verdict.js";
 import { closestLimit, planTone, resetText, type PlanUsage } from "../shared/plan-usage.js";
 import { PlanPickerContext, usePlanUsageValue, type PlanPicker } from "./use-plan-usage.js";
 import { SegmentPill } from "./segment-pill.js";
@@ -344,6 +346,26 @@ const HOST_TABS = [
 ] as const;
 type HostTab = (typeof HOST_TABS)[number]["id"];
 
+/** Why the host is slow, in a line and a suggestion; nothing while it is healthy. */
+function VerdictLine({
+  machine,
+  details,
+  styles,
+}: {
+  machine: Machine;
+  details: HostDetails | null;
+  styles: OfficeStyles;
+}) {
+  const verdict = useMemo(() => hostVerdict(machine, details), [machine, details]);
+  if (verdict === null) return null;
+  return (
+    <View style={styles.host.group}>
+      <Text style={styles.stripNote[verdict.tone]}>{verdict.text}</Text>
+      {verdict.suggestion !== null && <Text style={styles.host.note}>{verdict.suggestion}</Text>}
+    </View>
+  );
+}
+
 function MachineBody({
   machine,
   cleanUp,
@@ -353,6 +375,7 @@ function MachineBody({
   agents = NO_AGENTS,
 }: MachineBodyProps) {
   const [tab, setTab] = useState<HostTab>("overview");
+  const read = useHostDetails();
   const now = Date.parse(machine.readAt);
   const left = useMemo(() => machine.agents.filter((agent) => agent.forgotten), [machine.agents]);
   const others = useMemo(
@@ -408,6 +431,7 @@ function MachineBody({
     ) : null;
   return (
     <View style={styles.host.body}>
+      <VerdictLine machine={machine} details={read.details} styles={styles} />
       <View role="group" aria-label="Host sections" style={styles.host.tabs}>
         {HOST_TABS.map((each) => (
           <SegmentPill
@@ -473,7 +497,7 @@ function MachineBody({
         </>
       )}
       {tab === "system" && (
-        <LocalHostDetails machine={machine} workspaces={workspaces} styles={styles} />
+        <LocalHostDetails machine={machine} workspaces={workspaces} read={read} styles={styles} />
       )}
     </View>
   );
