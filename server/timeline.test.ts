@@ -1,10 +1,19 @@
 import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
-import { doingAt, durationText, weekRecap, DAY_MS } from "../shared/timeline.js";
+import {
+  LANE_STEPS_MAX,
+  callCounts,
+  doingAt,
+  durationText,
+  weekRecap,
+  DAY_MS,
+} from "../shared/timeline.js";
 import {
   TIMELINE_MARKS_MAX,
   TIMELINE_MARKS_SLACK,
+  TimelineFileSchema,
   createTimelineLog,
+  timelineSent,
   type TimelineFile,
 } from "./timeline.js";
 
@@ -100,6 +109,7 @@ test("a lane holds what an agent was at, in order, with its steps and what it co
         { at: 11 * MIN, kind: "edit" },
         { at: 12 * MIN, kind: "test" },
       ],
+      calls: { edit: 1, command: 1 },
       edits: 1,
       commands: 1,
       costUsd: 0.5,
@@ -266,4 +276,78 @@ test("a kept file is written whole once at the start, without its old marks", ()
   const second = setup(first.saved(), 9 * DAY_MS);
   expect(second.writes).toEqual(["rewrite 0"]);
   expect(second.saved()).toEqual({ version: 1, who: {}, marks: [] });
+});
+
+test("streamer mode names no server or skill, and the log keeps n", () => {
+  const { log, at, clock, saved } = setup();
+  at(0, agent("a"));
+  at(10, agent("a", { status: "running" }));
+  clock(11);
+  log.steps({ a: { kind: "tool", key: "c1", use: { server: "acme-ops" } } });
+  clock(12);
+  log.steps({ a: { kind: "skill", key: "c2", use: { skill: "release" } } });
+  clock(13);
+  log.steps({ a: { kind: "tool", key: "c3" } });
+  expect(
+    saved()
+      ?.marks.filter((mark) => mark.k !== undefined)
+      .map((mark) => mark.n),
+  ).toEqual(["mcp:acme-ops", "skill:release", undefined]);
+  const read = log.read(0, 30 * MIN);
+  expect(read.lanes[0]?.steps.map((step) => step.n)).toEqual([
+    "mcp:acme-ops",
+    "skill:release",
+    undefined,
+  ]);
+  expect(timelineSent(read, true)).toEqual(read);
+  const hidden = timelineSent(read, false);
+  expect(hidden.lanes[0]?.steps.map((step) => step.n)).toEqual([
+    "mcp:a server",
+    "skill:a skill",
+    undefined,
+  ]);
+  expect(JSON.stringify(hidden)).not.toMatch(/acme-ops|release/);
+  // The log itself is not changed by what was sent.
+  expect(log.read(0, 30 * MIN).lanes[0]?.steps[0]?.n).toBe("mcp:acme-ops");
+});
+
+test("calls are counted over every step of the range, not only the newest ones sent", () => {
+  const { log, at, clock } = setup();
+  at(0, agent("a"));
+  at(1, agent("a", { status: "running" }));
+  const total = LANE_STEPS_MAX + 50;
+  for (let index = 0; index < total; index += 1) {
+    clock(2);
+    log.steps({
+      a: { kind: "read", key: `r${index}`, ...(index < 10 ? { use: { server: "acme-ops" } } : {}) },
+    });
+  }
+  const lane = log.read(0, 30 * MIN).lanes[0]!;
+  expect(lane.steps).toHaveLength(LANE_STEPS_MAX);
+  expect(lane.calls).toEqual({ "mcp:acme-ops": 10, read: total - 10 });
+  expect(callCounts({ from: 0, to: 1, lanes: [lane] }, true)).toEqual([
+    { kind: "read", count: total - 10 },
+    { kind: "mcp:acme-ops", count: 10 },
+  ]);
+});
+
+test("streamer mode merges the named counts into one server and one skill", () => {
+  const { log, at, clock } = setup();
+  at(0, agent("a"));
+  at(1, agent("a", { status: "running" }));
+  clock(2);
+  log.steps({ a: { kind: "tool", key: "1", use: { server: "acme-ops" } } });
+  log.steps({ a: { kind: "tool", key: "2", use: { server: "other" } } });
+  log.steps({ a: { kind: "skill", key: "3", use: { skill: "release" } } });
+  log.steps({ a: { kind: "read", key: "4" } });
+  const read = log.read(0, 30 * MIN);
+  const hidden = timelineSent(read, false);
+  expect(hidden.lanes[0]?.calls).toEqual({ "mcp:a server": 2, "skill:a skill": 1, read: 1 });
+  expect(JSON.stringify(hidden)).not.toMatch(/acme-ops|other|release/);
+  expect(read.lanes[0]?.calls?.["mcp:acme-ops"]).toBe(1);
+});
+
+test("a mark without a name still loads", () => {
+  const kept = { version: 1 as const, who: {}, marks: [{ t: 1, a: "a", k: "read" as const }] };
+  expect(TimelineFileSchema.safeParse(kept).success).toBe(true);
 });

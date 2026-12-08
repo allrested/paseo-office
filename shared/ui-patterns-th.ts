@@ -136,6 +136,7 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) process(?:es)? · resident memory$/, (n) => `${n} โพรเซส · หน่วยความจำที่ใช้อยู่`],
   [/^([\d.]+ ?[KMGT]?B) free$/, (size) => `ว่าง ${size}`],
   [/^(\d[\d hdmin]*) at work$/, (time) => `ทำงานมา ${translatePattern(time)}`],
+  [/^(\d+) calls$/, (n) => `${n} การเรียก`],
   [/^(.+) does not report its context$/, (name) => `${name} ไม่รายงาน context`],
   [
     /^(.+) has no mode "(.+)": the writer starts in (.+)\.$/,

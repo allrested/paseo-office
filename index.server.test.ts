@@ -3969,3 +3969,52 @@ test("a compaction says nothing when the host and the session have no notes", as
   await office.leave();
   await stop();
 });
+
+/** Agent a1 running, at an MCP call, as the office's reads of its timeline see it. */
+async function a1AtAServer(streamerMode: boolean) {
+  const state = {
+    ...ON,
+    values: { ...(ON as { values: object }).values, streamerMode },
+  } as SettingsState;
+  const made = setup(async () => state);
+  made.directory.agents.push({ ...listedAgent("a1", "Mjd"), status: "running" });
+  await settle();
+  const office = openOffice(made.recorded, made.context);
+  await settle();
+  made.directory.timelines.set("a1", [
+    {
+      turnId: "t1",
+      item: {
+        type: "tool_call",
+        callId: "c1",
+        name: "mcp__acme-ops__run",
+        status: "running",
+        detail: { type: "unknown" },
+      },
+    },
+  ]);
+  made.clock.advance(5_000);
+  await settle();
+  const sent = made.clock.now();
+  const timeline = await made.recorded.handlers.get("office.timeline.request")?.(
+    { from: 0, to: sent },
+    made.context,
+  );
+  return { ...made, office, timeline: JSON.stringify(timeline) };
+}
+
+test("a step's server never reaches the floor, and streamer mode hides it from the timeline", async () => {
+  for (const streamerMode of [false, true]) {
+    const { office, timeline, stop } = await a1AtAServer(streamerMode);
+    const doing = office.events
+      .map((event) => (event as { doing?: Record<string, object> }).doing)
+      .filter((entry) => entry !== undefined);
+    expect(doing.length).toBeGreaterThan(0);
+    expect(JSON.stringify(doing)).not.toContain("use");
+    expect(JSON.stringify(doing)).not.toContain("acme-ops");
+    expect(timeline).toContain(streamerMode ? "mcp:a server" : "mcp:acme-ops");
+    if (streamerMode) expect(timeline).not.toContain("acme-ops");
+    await office.leave();
+    await stop();
+  }
+});

@@ -1224,11 +1224,12 @@ one archived since cannot be drawn. The lists, the boards and the cards stay tod
 the staff scenes, the weather and the sound, which follow the device's clock.
 
 **This week** adds the last seven days up: time at work, turns started, edits, commands, cost where
-the provider reports one, the busiest team, and a bar for each 24 hours.
+the provider reports one, the busiest team, and a bar for each 24 hours. **Plan** breaks the same
+seven days down by agent, provider, team, day and kind of call (see Plan and machine tools).
 
 The office's server keeps this log itself (`server/timeline.ts`, `office/timeline.jsonl`, mode 600):
 each change of an agent's state, the kind of each tool call (never its file, command or text) and
-each rise of its cost, for eight days and at most 40,000 marks. It sees only while an office
+for an MCP server's or a skill's call also its name (never its arguments, 50 characters at most, hidden under Streamer mode), and each rise of its cost, for eight days and at most 40,000 marks. It sees only while an office
 surface is open on some device, at the directory's changes and the 5-second activity reads. A time
 the office was closed is a gap in every lane, not a rest, and the week's figures count only what
 was seen. `office.timeline.request` reads it. The file is a line per mark: a change adds lines to its end,
@@ -1784,9 +1785,16 @@ moments of a turn may already be in its before tree, and is then not undone.
 
 ## Plan and machine tools
 
-- **What eats your plan.** Under This week in the Timeline card: the five agents that used the
-  most in the last seven days, by cost where their provider reports one and by time at work
-  otherwise. It is as detailed as what Paseo reports per agent, and counts what the office saw.
+- **What eats your plan.** The **Plan** tab of the Timeline card, for the last seven days, with a
+  choice of **By agent**, **By provider**, **By team**, **By day** and **By kind of call**. The
+  first four rank by cost where the lanes' provider reports one and by time at work otherwise, and
+  a row shows both when it has both, costed rows come first with their bars measured against the largest cost, then the rows with no cost reported under a line saying so, measured against their own longest time, and a row whose cost covers only some of its agents says so; By day is by time at work only, since a cost is not told by
+  day. A provider's row also shows its closest limit as Paseo reports it, with when it resets.
+  By kind of call counts calls: reads, edits, commands, web, sub-agents, skills, and each MCP
+  server and skill by the name the call used (counted from the 5-second reads, like the edits, over every call in the log, not only the newest 600 a lane sends; the log keeps at most 40,000 marks, so a busy week may reach back less than seven days).
+  Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and
+  a share of the weekly limit in money is not shown either; the card says so. With Streamer mode on
+  the host sends "a server" and "a skill" in place of the names. It counts what the office saw.
 - **Forgotten work.** In the Host card, **Check** looks in each workspace's folder, and in the
   other worktrees of its repository, for files not committed, commits no remote has, and stashes
   (`office.forgotten.request`, `server/forgotten-work.ts`). Each row gives the workspace's name,

@@ -137,6 +137,7 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) process(?:es)? · resident memory$/, (n) => `${n} tiến trình · bộ nhớ thường trú`],
   [/^([\d.]+ ?[KMGT]?B) free$/, (size) => `${size} trống`],
   [/^(\d[\d hdmin]*) at work$/, (time) => `${translatePattern(time)} làm việc`],
+  [/^(\d+) calls$/, (n) => `${n} lệnh gọi`],
   [/^(.+) does not report its context$/, (name) => `${name} không báo cáo ngữ cảnh`],
   [
     /^(.+) has no mode "(.+)": the writer starts in (.+)\.$/,

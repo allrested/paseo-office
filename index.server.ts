@@ -134,7 +134,13 @@ import {
 } from "./server/forgotten-work.js";
 import { createUndo } from "./server/undo-turn.js";
 import { VAULT_TAIL_LIMIT, createVault, talkSent, type Vault } from "./server/vault.js";
-import { TIMELINE_KEEP_MS, createTimelineLog, type TimelineLog } from "./server/timeline.js";
+import {
+  TIMELINE_KEEP_MS,
+  createTimelineLog,
+  timelineSent,
+  type TimelineLog,
+} from "./server/timeline.js";
+import { floorSteps } from "./server/activity.js";
 import {
   NO_ROSTER,
   ROSTER_MEMBER_KEY,
@@ -528,7 +534,8 @@ export function createOfficePlugin(
       hubPorts.startActivity(running, (activity, doing, ...rest) => {
         timeline?.steps(doing);
         trophies?.steps(doing);
-        onChange(activity, doing, ...rest);
+        // The floor never gets the name of a server or a skill, streamer mode or not.
+        onChange(activity, floorSteps(doing), ...rest);
       }),
   });
   void secretRead.then(() => hub.setNotify({ signed: signingSecret !== "" }));
@@ -1451,7 +1458,7 @@ export function createOfficePlugin(
     if (timeline === null) return { ok: false as const, problem: "The timeline cannot be read" };
     const end = Math.min(to, deps.clock.now());
     const start = Math.max(from, end - TIMELINE_KEEP_MS);
-    return { ok: true as const, timeline: timeline.read(start, end) };
+    return { ok: true as const, timeline: timelineSent(timeline.read(start, end), stepsNamed) };
   });
   server.handle(forgottenRpc, async () => ({
     items: forgottenSent(await readForgotten(checkouts, execCommand), stepsNamed),

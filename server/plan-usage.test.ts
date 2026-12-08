@@ -117,3 +117,19 @@ test("a reset is told from now, in the largest two units", () => {
   expect(resetText(now + 130 * min, now)).toBe("resets in 2 h 10 min");
   expect(resetText(now + 50 * 60 * min, now)).toBe("resets in 2 d 2 h");
 });
+
+test("closestLimit of one provider is that provider's fullest window, and null with none", () => {
+  const provider = {
+    provider: "codex",
+    name: "Codex",
+    plan: null,
+    windows: [
+      { id: "5h", label: "5 hours", usedPct: 40, resetsAt: null },
+      { id: "wk", label: "Week", usedPct: 82, resetsAt: 5 },
+      { id: "mo", label: "Month", usedPct: 82, resetsAt: null },
+    ],
+  };
+  // On a tie the first window read stays.
+  expect(closestLimit([provider])?.window.id).toBe("wk");
+  expect(closestLimit([{ ...provider, windows: [] }])).toBeNull();
+});

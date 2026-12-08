@@ -6,6 +6,7 @@ import {
   DAY_MS,
   LANE_STEPS_MAX,
   TIMELINE_STATES,
+  callKind,
   isCommand,
   isEdit,
   type Timeline,
@@ -32,6 +33,8 @@ export const MarkSchema = z.object({
   a: z.string(),
   s: z.enum(STATES).optional(),
   k: z.enum(ACTIVITY_KINDS).optional(),
+  /** What a call `k` used: `mcp:<server>` or `skill:<name>`. A name from outside, cut short. */
+  n: z.string().max(60).optional(),
   c: z.number().optional(),
 });
 type Mark = z.output<typeof MarkSchema>;
@@ -190,7 +193,8 @@ export function createTimelineLog(ports: TimelinePorts, kept: TimelineFile | nul
       for (const [id, step] of Object.entries(doing)) {
         if (calls.get(id) === step.key || states.get(id) === undefined) continue;
         calls.set(id, step.key);
-        add({ t, a: id, k: step.kind });
+        const n = nameOfUse(step.use);
+        add({ t, a: id, k: step.kind, ...(n === undefined ? {} : { n }) });
         changed = true;
       }
       if (changed) saved();
@@ -232,7 +236,7 @@ export function createTimelineLog(ports: TimelinePorts, kept: TimelineFile | nul
           lane.since = mark.t;
         }
         if (mark.t < from) continue;
-        if (mark.k !== undefined) countStep(lane.lane, mark.t, mark.k);
+        if (mark.k !== undefined) countStep(lane.lane, mark.t, mark.k, mark.n);
         if (mark.c !== undefined) lane.lane.costUsd = (lane.lane.costUsd ?? 0) + mark.c;
       }
       const lanes: TimelineLane[] = [];
@@ -248,8 +252,49 @@ export function createTimelineLog(ports: TimelinePorts, kept: TimelineFile | nul
   };
 }
 
-function countStep(lane: TimelineLane, at: number, kind: ActivityKind): void {
-  lane.steps.push({ at, kind });
+function nameOfUse(use: ActivityStep["use"]): string | undefined {
+  if (use?.server !== undefined) return `mcp:${use.server}`;
+  if (use?.skill !== undefined) return `skill:${use.skill}`;
+  return undefined;
+}
+
+/**
+ * The timeline as a client gets it: with streamer mode on (`named` false) every name is "a server"
+ * or "a skill". The log keeps the real ones, since its file is the host's.
+ */
+export function timelineSent(timeline: Timeline, named: boolean): Timeline {
+  if (named) return timeline;
+  const hide = (n: string) => (n.startsWith("mcp:") ? "mcp:a server" : "skill:a skill");
+  return {
+    ...timeline,
+    lanes: timeline.lanes.map(({ calls, ...lane }) => ({
+      ...lane,
+      steps: lane.steps.map(({ n, ...step }) => (n === undefined ? step : { ...step, n: hide(n) })),
+      ...(calls === undefined ? {} : { calls: hiddenCalls(calls, hide) }),
+    })),
+  };
+}
+
+/** Counts with every named server or skill merged into the one hidden key. */
+function hiddenCalls(
+  calls: Readonly<Record<string, number>>,
+  hide: (n: string) => string,
+): Record<string, number> {
+  const merged: Record<string, number> = {};
+  for (const [kind, count] of Object.entries(calls)) {
+    const key = kind.includes(":") ? hide(kind) : kind;
+    merged[key] = (merged[key] ?? 0) + count;
+  }
+  return merged;
+}
+
+function countStep(lane: TimelineLane, at: number, kind: ActivityKind, n?: string): void {
+  lane.steps.push({ at, kind, ...(n === undefined ? {} : { n }) });
+  // Counted here, before the steps are cut to the newest `LANE_STEPS_MAX`.
+  const call = callKind(kind, n);
+  if (call !== null) {
+    lane.calls = { ...lane.calls, [call]: (lane.calls?.[call] ?? 0) + 1 };
+  }
   if (isEdit(kind)) lane.edits += 1;
   if (isCommand(kind)) lane.commands += 1;
 }

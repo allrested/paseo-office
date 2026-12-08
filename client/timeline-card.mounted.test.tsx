@@ -134,6 +134,17 @@ test("This week asks for seven days and shows the figures", async () => {
   );
 });
 
+test("Plan asks for seven days and breaks them down; This week no longer lists the agents", async () => {
+  await show();
+  await press("This week");
+  expect(container.textContent).not.toContain("What eats your plan");
+  await press("Plan breakdown");
+  expect(rpc.timeline).toHaveBeenLastCalledWith({ from: NOW - 7 * 24 * 60 * MIN, to: NOW });
+  expect(container.textContent).toContain("What eats your plan");
+  expect(container.querySelector('[aria-label="Builder: $0.75, 30 min at work"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="By kind of call"]')).not.toBeNull();
+});
+
 test("a host that cannot read the timeline says why", async () => {
   rpc.timeline.mockResolvedValue({ ok: false, problem: "The timeline cannot be read" });
   await show();

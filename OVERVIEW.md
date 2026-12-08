@@ -44,6 +44,8 @@ The Host card’s **Check** for forgotten work runs `git status`, `git log`, `gi
 
 On Paseo 0.18.2 and later, an image you send from Office is written to the host’s own uploads folder, `uploads/` in the Paseo home, where Paseo keeps the images of its composer, so the chat can show it. Only the host’s user can read it, and Office does not delete it.
 
+The timeline Office keeps on the Paseo host (`office/timeline.jsonl`) holds, for each tool call, its kind and, for a call to an MCP server or a skill, that server’s or skill’s name: the name only, never the call’s arguments, cut to 50 characters, and kept only when it is made of letters, digits and `. @ : / - _`. It stays on the host; the Office screens read it from there to draw the Plan tab and it is sent nowhere else. With Streamer mode on, they receive “a server” and “a skill” in its place. The **Plan** tab counts these calls; no cost is worked out for them.
+
 Another host’s floor is drawn from what the app itself reads from that host: its agents’ names, status and workspaces. Office stores none of it. A reply or a permission answer given on that floor goes to that host only.
 
 **Always allow** on a request approves it and sends the provider’s own suggested rule back with the approval. The provider then saves that rule where the rule says: for Claude Code in the session, in the project’s `.claude/settings.local.json` or `.claude/settings.json`, or in `~/.claude/settings.json`. The line under the button names the rule and the place before you press. Office writes none of these files and makes up no rule.

@@ -8,7 +8,12 @@ export type TimelineState = (typeof TIMELINE_STATES)[number];
 const SpanSchema = z.object({ from: z.number(), to: z.number(), state: z.enum(TIMELINE_STATES) });
 export type TimelineSpan = z.output<typeof SpanSchema>;
 
-const StepSchema = z.object({ at: z.number(), kind: z.enum(ACTIVITY_KINDS) });
+/** `n` is `mcp:<server>` or `skill:<name>` on a call that used one. */
+const StepSchema = z.object({
+  at: z.number(),
+  kind: z.enum(ACTIVITY_KINDS),
+  n: z.string().max(60).optional(),
+});
 export type TimelineStep = z.output<typeof StepSchema>;
 
 /** The most steps of one lane that are sent: the newest. The counts cover them all. */
@@ -25,6 +30,11 @@ export const TimelineLaneSchema = z.object({
   /** Tool calls in the range by what they were for: files changed, commands run. */
   edits: z.number(),
   commands: z.number(),
+  /**
+   * Calls by kind over every step of the range, the ones past `LANE_STEPS_MAX` too: the keys
+   * `callCounts` writes (`read`, `edit`, `mcp:<server>`...). Absent in an older payload.
+   */
+  calls: z.record(z.string(), z.number()).optional(),
   /** What the agent's turns cost in the range; null when its provider says no cost. */
   costUsd: z.number().nullable(),
 });
@@ -109,6 +119,8 @@ export function durationText(ms: number): string {
   return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 export interface WeekRecap {
   /** Time at work, of every agent together. */
   workMs: number;
@@ -122,33 +134,6 @@ export interface WeekRecap {
   busiestTeam: string | null;
   /** Time at work in each of the 24 hours ending at `to`, oldest first. */
   days: { from: number; workMs: number }[];
-}
-
-export interface PlanEater {
-  id: string;
-  name: string;
-  team: string;
-  workMs: number;
-  /** Null when its provider says no cost. */
-  costUsd: number | null;
-}
-
-/** The lanes that used the most: by cost where a provider says one, else by time at work. */
-export function planEaters(timeline: Timeline, most = 5): PlanEater[] {
-  return timeline.lanes
-    .map((lane) => ({
-      id: lane.id,
-      name: lane.name,
-      team: lane.team,
-      costUsd: lane.costUsd,
-      workMs: lane.spans.reduce(
-        (total, span) => total + (span.state === "work" ? span.to - span.from : 0),
-        0,
-      ),
-    }))
-    .filter((eater) => eater.workMs > 0 || (eater.costUsd ?? 0) > 0)
-    .sort((a, b) => (b.costUsd ?? 0) - (a.costUsd ?? 0) || b.workMs - a.workMs)
-    .slice(0, most);
 }
 
 function overlap(span: TimelineSpan, from: number, to: number): number {
@@ -201,4 +186,57 @@ export function weekRecap(timeline: Timeline): WeekRecap {
     busiestTeam,
     days,
   };
+}
+
+/**
+ * Calls by kind, most first: `read`, `edit`, `command`, `web`, `subagent`, and each MCP server and
+ * skill as `mcp:<server>` and `skill:<name>`. They count what the 5-second reads saw, as the
+ * edits and commands do, and say nothing of cost. A skill with no name kept is `skill`. With
+ * `named` false the names are not shown: every server is `mcp:a server`, every skill
+ * `skill:a skill`.
+ */
+export function callCounts(timeline: Timeline, named: boolean): { kind: string; count: number }[] {
+  const counts = new Map<string, number>();
+  const bump = (kind: string, by: number) => {
+    const hidden = kind.startsWith("mcp:") ? "mcp:a server" : "skill:a skill";
+    const key = named || !kind.includes(":") ? kind : hidden;
+    counts.set(key, (counts.get(key) ?? 0) + by);
+  };
+  for (const lane of timeline.lanes) {
+    if (lane.calls !== undefined) {
+      for (const [kind, count] of Object.entries(lane.calls)) bump(kind, count);
+      continue;
+    }
+    for (const step of lane.steps) {
+      const kind = callKind(step.kind, step.n);
+      if (kind !== null) bump(kind, 1);
+    }
+  }
+  return [...counts]
+    .map(([kind, count]) => ({ kind, count }))
+    .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind));
+}
+
+/** The key a call is counted under, or null for a kind that is not counted. */
+export function callKind(kind: ActivityKind, n: string | undefined): string | null {
+  if (n !== undefined) return n;
+  if (isEdit(kind)) return "edit";
+  if (isCommand(kind)) return "command";
+  return ["read", "web", "skill", "subagent"].includes(kind) ? kind : null;
+}
+
+/**
+ * The lanes gathered under one agent, provider or team, in the lanes' order. An agent is told by
+ * its id: two agents may share a name.
+ */
+export function groupLanes(
+  timeline: Timeline,
+  by: "agent" | "provider" | "team",
+): { key: string; lanes: TimelineLane[] }[] {
+  const groups = new Map<string, TimelineLane[]>();
+  for (const lane of timeline.lanes) {
+    const key = { agent: lane.id, provider: lane.provider, team: lane.team }[by];
+    groups.set(key, [...(groups.get(key) ?? []), lane]);
+  }
+  return [...groups].map(([key, lanes]) => ({ key, lanes }));
 }

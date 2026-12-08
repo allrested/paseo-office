@@ -9,10 +9,9 @@ import {
   REPLAY_SPEEDS,
   TIMELINE_RANGES,
   doingAt,
+  WEEKDAYS,
   durationText,
-  planEaters,
   weekRecap,
-  type PlanEater,
   type ReplaySpeed,
   type Timeline,
   type TimelineLane,
@@ -21,10 +20,11 @@ import {
 } from "../shared/timeline.js";
 import { ActionButton } from "./action-button.js";
 import { OfficeModal as Modal } from "./office-modal.js";
+import { PlanEatersCard } from "./plan-eaters-card.js";
 import { SegmentPill } from "./segment-pill.js";
 import type { OfficeStyles } from "./styles.js";
 
-type Tab = TimelineRange | "week";
+type Tab = TimelineRange | "week" | "plan";
 const WEEK_MS = 7 * DAY_MS;
 /** A replay's head moves this often; each move is this long times the speed. */
 const TICK_MS = 100;
@@ -53,8 +53,6 @@ function clockText(at: number): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function stateColor(styles: OfficeStyles, state: TimelineState): string {
   const dot = { work: "running", wait: "warning", fail: "danger", rest: "idle" } as const;
@@ -149,14 +147,8 @@ function Figure({ label, value, styles }: { label: string; value: string; styles
   );
 }
 
-function eaterText(eater: PlanEater): string {
-  const worked = `${durationText(eater.workMs)} at work`;
-  return eater.costUsd === null ? worked : `$${eater.costUsd.toFixed(2)}, ${worked}`;
-}
-
 function Week({ timeline, styles }: { timeline: Timeline; styles: OfficeStyles }) {
   const recap = useMemo(() => weekRecap(timeline), [timeline]);
-  const eaters = useMemo(() => planEaters(timeline), [timeline]);
   const most = Math.max(1, ...recap.days.map((day) => day.workMs));
   const bars = useMemo(
     () =>
@@ -213,27 +205,6 @@ function Week({ timeline, styles }: { timeline: Timeline; styles: OfficeStyles }
       <Text style={styles.host.note}>
         Counted from what the office saw while it was open, in the 24 hours each bar ends.
       </Text>
-      <View style={styles.host.group}>
-        <Text accessibilityRole="header" style={styles.host.title}>
-          What eats your plan
-        </Text>
-        {eaters.map((eater) => (
-          <View
-            key={eater.id}
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={`${eater.name}: ${eaterText(eater)}`}
-            style={layout.laneHead}
-          >
-            <Text style={styles.host.name} numberOfLines={1}>
-              {eater.name}
-            </Text>
-            <Text style={styles.host.note}>
-              {eater.team} · {eaterText(eater)}
-            </Text>
-          </View>
-        ))}
-      </View>
     </View>
   );
 }
@@ -424,10 +395,12 @@ export interface TimelineCardProps {
 export function TimelineCard({ open, styles, onFloorReplay, onClose }: TimelineCardProps) {
   const [tab, setTab] = useState<Tab>("1h");
   const [speed, setSpeed] = useState<ReplaySpeed>(60);
-  const ms = tab === "week" ? WEEK_MS : (TIMELINE_RANGES.find((r) => r.id === tab)?.ms ?? 0);
+  // The week and the plan read the same seven days.
+  const wide = tab === "week" || tab === "plan";
+  const ms = wide ? WEEK_MS : (TIMELINE_RANGES.find((r) => r.id === tab)?.ms ?? 0);
   const [replaying, setReplaying] = useState(false);
   const { timeline, problem } = useTimeline(open, ms, !replaying);
-  const { replay, toggle, stop } = useReplay(tab === "week" ? null : timeline, speed);
+  const { replay, toggle, stop } = useReplay(wide ? null : timeline, speed);
   useEffect(() => setReplaying(replay !== null), [replay]);
   const replayOnFloor = useCallback(() => {
     if (timeline === null || onFloorReplay === undefined) return;
@@ -479,6 +452,15 @@ export function TimelineCard({ open, styles, onFloorReplay, onClose }: TimelineC
                 onPress={choose}
                 styles={styles}
               />
+              <SegmentPill
+                value="plan"
+                name="Plan breakdown"
+                text="Plan"
+                on={tab === "plan"}
+                disabled={false}
+                onPress={choose}
+                styles={styles}
+              />
             </View>
             {problem && (
               <Text accessibilityRole="alert" style={styles.actionError}>
@@ -489,7 +471,10 @@ export function TimelineCard({ open, styles, onFloorReplay, onClose }: TimelineC
               <Text style={styles.host.empty}>Reading the timeline...</Text>
             )}
             {timeline !== null && tab === "week" && <Week timeline={timeline} styles={styles} />}
-            {timeline !== null && tab !== "week" && (
+            {timeline !== null && tab === "plan" && (
+              <PlanEatersCard timeline={timeline} styles={styles} />
+            )}
+            {timeline !== null && tab !== "week" && tab !== "plan" && (
               <Lanes
                 timeline={timeline}
                 replay={replay}

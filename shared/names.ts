@@ -42,4 +42,9 @@ export interface ActivityStep {
   result?: TestResult;
   /** What the call is at: a file's name, a command, a site. Only from a host whose streamer mode is off. */
   label?: string;
+  /**
+   * The MCP server or skill the call used, a name only. Held for the timeline's log and never sent
+   * to the floor: the poller's reader strips it first.
+   */
+  use?: { server?: string; skill?: string };
 }
