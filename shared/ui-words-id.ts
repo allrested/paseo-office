@@ -1140,4 +1140,15 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Model yang dipilih untuk Tulis ulang tidak tersedia di host ini.",
   "The rewrite tried to use a tool, so its answer was thrown away.":
     "Penulisan ulang mencoba memakai alat, sehingga jawabannya dibuang.",
+  "Rewrite it clearly": "Tulis ulang dengan jelas",
+  "Rewriting…": "Menulis ulang…",
+  "Rewrite with": "Tulis ulang dengan",
+  "Model for Rewrite": "Model untuk Tulis ulang",
+  None: "Tidak ada",
+  "The draft goes to that provider and counts against its plan.":
+    "Draf dikirim ke penyedia itu dan dihitung pada paketnya.",
+  "This draft is too long to rewrite: 2,000 characters at most.":
+    "Draf ini terlalu panjang untuk ditulis ulang: paling banyak 2.000 karakter.",
+  "The rewrite is longer than a message can hold, so it was not used.":
+    "Hasil tulis ulang lebih panjang dari yang dapat dimuat sebuah pesan, jadi tidak dipakai.",
 };

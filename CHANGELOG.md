@@ -11,7 +11,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   sent) goes to that provider and counts against its plan. The agent is refused every tool by the
   permission hook, runs in the office's own empty folder in the provider's most restricted mode, and
   is archived after every outcome; an answer from a turn that touched any tool is thrown away. One at
-  a time, twenty an hour, 45 seconds. The button and the picker follow in the client.
+  a time, twenty an hour, 45 seconds. The prompt helper offers **Rewrite it clearly** once a provider is
+  chosen; the answer replaces the draft only if it is unchanged, **Undo suggestion** puts it back, and
+  nothing is sent for you.
 - **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
   **Clean up** can work on a Mac by the rules Linux has, behind a new setting, **Clean up on a Mac**
   (host setting `macCleanup`, off, shown on a Mac host only): off, a Mac refuses clean-up and the

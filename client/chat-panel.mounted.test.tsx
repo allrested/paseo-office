@@ -43,7 +43,8 @@ vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
   useRpc: () => call,
   useSettings: () => ({
     status: "ready",
-    values: quickDocument,
+    // The prompt helper reads the host's Rewrite with from the same hook; empty here.
+    values: { ...quickDocument, rewriteProvider: "", rewriteModel: "" },
     revision: "1",
     save: async (value: typeof quickDocument) => {
       quickDocument = value;

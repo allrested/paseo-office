@@ -109,6 +109,7 @@ export function ActionButton({
         nativeID={id}
         accessibilityRole="button"
         accessibilityLabel={pending || name === undefined ? `${shown}${key}` : t(name)}
+        aria-busy={pending}
         disabled={dim}
         onPress={press}
         style={style}

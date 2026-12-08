@@ -444,6 +444,20 @@ an archive that fails is logged without the draft. Errors reach the client as fi
 Streamer mode does not apply: the draft is the owner's own text going to the provider they chose.
 Neither the draft nor the answer is logged or kept.
 
+In the client (`client/prompt-coach.tsx`, `client/rewrite-with-row.tsx`) the setting is a provider
+picker (None, the default, or a ready provider) and, under it, that provider's models (the
+provider's default first); choosing None clears both fields, choosing another provider resets the
+model, and a press saves both together. Until the host's settings are read, the helper treats the
+setting as empty. With it set, a directed draft that has text gets **Rewrite it clearly** beside
+the helper's tips; while a rewrite is at work the button is disabled and reads "Rewriting…". The
+answer is plain text (never rendered as markdown or HTML) and is never sent: it replaces the draft
+only if the box still holds exactly the text that was sent, so a draft edited meanwhile, a changed
+recipient, a sent message or a closed composer drops the late answer without a word. **Undo
+suggestion** puts the original back while the box still holds the rewrite. A refusal shows its
+fixed text under the helper, in the interface language; a call that throws shows the usual
+"Unable to rewrite it clearly". A draft over 2,000 characters is not sent and says it is too
+long; an answer longer than a message can hold (600 characters) is not put in the box.
+
 [Desktop Office controls](workspace-controls.webp) · [Phone Office controls](workspace-controls-mobile.webp)
 
 - **Attention** lists the agents that need you, then the office's cards, each only while it has

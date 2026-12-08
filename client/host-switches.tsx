@@ -35,6 +35,7 @@ import { SegmentPill } from "./segment-pill.js";
 import { LabeledSwitch } from "./labeled-switch.js";
 import { NOTES_DAYS_LABEL, NotesDays } from "./notes-days.js";
 import { AGENT_MODELS_LABEL, AgentModelsRow } from "./agent-models-row.js";
+import { REWRITE_WITH_LABEL, RewriteWithRow, type Rewriter } from "./rewrite-with-row.js";
 import { useProviderOptions } from "./use-new-agent.js";
 import { NOTES_MODE_LABEL, NotesModeRow } from "./notes-mode-row.js";
 import { TeamsSettings } from "./teams-settings.js";
@@ -75,6 +76,7 @@ type HostSetting =
   | typeof NOTES_DAYS_LABEL
   | typeof NOTES_MODE_LABEL
   | typeof AGENT_MODELS_LABEL
+  | typeof REWRITE_WITH_LABEL
   | typeof FLOOR_PLAN_LABEL
   | "Jira projects"
   | "Jira issue types"
@@ -342,6 +344,7 @@ export function HostSwitches({
             styles={styles}
           />
           <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <RewriteWith values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <ArchiveSetting
             values={stored}
             change={change}
@@ -736,6 +739,36 @@ function AgentModels({
       providersProblem={providersProblem}
       onSave={save}
       problem={saveProblem(AGENT_MODELS_LABEL)}
+      styles={styles}
+    />
+  );
+}
+
+/** The provider and model the prompt helper's Rewrite sends a draft to; empty is off. */
+function RewriteWith({
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents">) {
+  const { providers, problem: providersProblem } = useProviderOptions();
+  const save = useCallback(
+    (next: Rewriter) =>
+      change(REWRITE_WITH_LABEL, { rewriteProvider: next.provider, rewriteModel: next.model }),
+    [change],
+  );
+  const value = useMemo(
+    () =>
+      stored === null ? null : { provider: stored.rewriteProvider, model: stored.rewriteModel },
+    [stored],
+  );
+  return (
+    <RewriteWithRow
+      value={value}
+      providers={providers}
+      providersProblem={providersProblem}
+      onSave={save}
+      problem={saveProblem(REWRITE_WITH_LABEL)}
       styles={styles}
     />
   );

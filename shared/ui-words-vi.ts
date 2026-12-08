@@ -1132,4 +1132,15 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Model được chọn cho Viết lại không có trên máy chủ này.",
   "The rewrite tried to use a tool, so its answer was thrown away.":
     "Bản viết lại đã cố dùng một công cụ nên câu trả lời bị bỏ.",
+  "Rewrite it clearly": "Viết lại cho rõ ràng",
+  "Rewriting…": "Đang viết lại…",
+  "Rewrite with": "Viết lại bằng",
+  "Model for Rewrite": "Model cho Viết lại",
+  None: "Không có",
+  "The draft goes to that provider and counts against its plan.":
+    "Bản nháp được gửi đến nhà cung cấp đó và tính vào gói của họ.",
+  "This draft is too long to rewrite: 2,000 characters at most.":
+    "Bản nháp này quá dài để viết lại: tối đa 2.000 ký tự.",
+  "The rewrite is longer than a message can hold, so it was not used.":
+    "Bản viết lại dài hơn mức một tin nhắn chứa được nên không được dùng.",
 };

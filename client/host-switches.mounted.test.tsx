@@ -1010,6 +1010,35 @@ test("when the providers cannot be read the section says so", async () => {
   expect(container.textContent).toContain("Unable to read the providers: the daemon is away");
 });
 
+test("Rewrite with is empty by default, says where the draft goes, and saves provider and model together", async () => {
+  await mount();
+  expect(container.textContent).toContain("Rewrite with");
+  expect(container.textContent).toContain(
+    "The draft goes to that provider and counts against its plan.",
+  );
+  expect(modelPill("Rewrite with", "None").getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector('[role="group"][aria-label="Model for Rewrite"]')).toBeNull();
+  await act(async () => modelPill("Rewrite with", "Claude").click());
+  expect(saved.map((save) => [save.values.rewriteProvider, save.values.rewriteModel])).toEqual([
+    ["claude", ""],
+  ]);
+});
+
+test("Rewrite with shows the chosen provider's models, saves a model, resets it with another provider, and None clears both", async () => {
+  stored = { ...stored, rewriteProvider: "claude", rewriteModel: "sonnet" };
+  await mount();
+  expect(modelPill("Rewrite with", "Claude").getAttribute("aria-pressed")).toBe("true");
+  expect(modelPill("Model for Rewrite", "Sonnet").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => modelPill("Model for Rewrite", "Opus").click());
+  await act(async () => modelPill("Rewrite with", "Codex").click());
+  await act(async () => modelPill("Rewrite with", "None").click());
+  expect(saved.map((save) => [save.values.rewriteProvider, save.values.rewriteModel])).toEqual([
+    ["claude", "opus"],
+    ["codex", ""],
+    ["", ""],
+  ]);
+});
+
 test("Clean up on a Mac is shown on a Mac host only, off at first, and saves macCleanup with its hint", async () => {
   await mount();
   expect(container.querySelector('[aria-label="Clean up on a Mac"]')).toBeNull();
