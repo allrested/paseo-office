@@ -2,6 +2,7 @@ import type { OfficeAgent, OfficeWorkspace } from "./contracts.js";
 import {
   agentsFromSnapshot,
   foldersOf,
+  kindsOf,
   applyAgentUpdate,
   applyWorkspaceUpdate,
   sortAgents,
@@ -49,6 +50,8 @@ export interface DirectoryPaseo {
 export interface DirectoryView {
   /** Server-only workspace paths for repository history. */
   folders?: Readonly<Record<string, string>>;
+  /** Server-only: whether each workspace is a worktree Paseo made, kept beside `folders`. */
+  workspaceKinds?: Readonly<Record<string, "worktree" | "other">>;
   agents: readonly OfficeAgent[];
   workspaces: readonly OfficeWorkspace[];
 }
@@ -90,6 +93,7 @@ export async function openPaseoDirectory(
   let agents = new Map<string, OfficeAgent>();
   let workspaces = new Map<string, OfficeWorkspace>();
   let folders: Record<string, string> = {};
+  let workspaceKinds: Record<string, "worktree" | "other"> = {};
   let haveAgents = false,
     haveWorkspaces = false;
   function emit(): void {
@@ -97,6 +101,7 @@ export async function openPaseoDirectory(
     try {
       onChange({
         folders,
+        workspaceKinds,
         agents: newestAgents(agents.values()),
         workspaces: sortWorkspaces(workspaces.values()),
       });
@@ -133,6 +138,7 @@ export async function openPaseoDirectory(
     snapshot: (snapshot) => {
       haveWorkspaces = true;
       folders = foldersOf(snapshot.entries);
+      workspaceKinds = kindsOf(snapshot.entries);
       workspaces = workspacesFromSnapshot(snapshot.entries);
       emit();
     },
@@ -140,7 +146,13 @@ export async function openPaseoDirectory(
       if (message.type !== "workspace_update") return;
       const update = message.payload as WorkspaceUpdateInput;
       folders = { ...folders };
-      delete folders[update.kind === "remove" ? update.id : update.workspace.id];
+      const id = update.kind === "remove" ? update.id : update.workspace.id;
+      delete folders[id];
+      workspaceKinds = { ...workspaceKinds };
+      delete workspaceKinds[id];
+      if (update.kind === "upsert") {
+        workspaceKinds = { ...workspaceKinds, ...kindsOf([update.workspace]) };
+      }
       if (update.kind === "upsert") folders = { ...folders, ...foldersOf([update.workspace]) };
       workspaces = applyWorkspaceUpdate(workspaces, update);
       emit();

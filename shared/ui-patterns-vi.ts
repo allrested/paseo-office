@@ -319,6 +319,10 @@ export const RULES: readonly Rule[] = [
   [/^Started (.+)$/, (title) => `Đã bắt đầu ${title}`],
   [/^Delete task: (.+)$/, (text) => `Xoá việc: ${text}`],
   [/^Delete note: (.+)$/, (text) => `Xoá ghi chú: ${text}`],
+  // The forgotten-work rows' buttons by the place they act on.
+  [/^Open: (.+)$/, (name) => `Mở: ${name}`],
+  [/^Give to an agent: (.+)$/, (name) => `Giao cho agent: ${name}`],
+  [/^Remove worktree: (.+)$/, (name) => `Xóa worktree: ${name}`],
   // The Notes tab's buttons by the note they act on.
   [/^Say now: (.+)$/, (text) => `Nói ngay: ${text}`],
   [/^Edit: (.+)$/, (text) => `Sửa: ${text}`],

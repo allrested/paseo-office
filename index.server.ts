@@ -126,7 +126,12 @@ import {
   type Notice,
 } from "./shared/notify.js";
 import type { CacheClock, NotifyLevel } from "./shared/settings.js";
-import { readForgotten, type Checkout } from "./server/forgotten-work.js";
+import {
+  actOnForgotten,
+  forgottenSent,
+  readForgotten,
+  type Checkout,
+} from "./server/forgotten-work.js";
 import { createUndo } from "./server/undo-turn.js";
 import { VAULT_TAIL_LIMIT, createVault, talkSent, type Vault } from "./server/vault.js";
 import { TIMELINE_KEEP_MS, createTimelineLog, type TimelineLog } from "./server/timeline.js";
@@ -149,6 +154,7 @@ import { tidyAgent } from "./server/janitor.js";
 import {
   liveAgentPorts,
   liveChatPorts,
+  liveForgottenPorts,
   liveHubPorts,
   liveJanitorPorts,
   liveNotesPorts,
@@ -228,6 +234,7 @@ import {
   timelineRpc,
   alertDismissRpc,
   alertsRpc,
+  forgottenActRpc,
   forgottenRpc,
   vaultReportRpc,
   vaultSearchRpc,
@@ -579,7 +586,10 @@ export function createOfficePlugin(
   const stopCheckouts = hub.watch((view) => {
     checkouts = (view?.workspaces ?? []).flatMap((workspace) => {
       const folder = view?.folders?.[workspace.id];
-      return folder ? [{ workspaceId: workspace.id, name: workspace.name, folder }] : [];
+      const workspaceKind = view?.workspaceKinds?.[workspace.id] ?? "other";
+      return folder
+        ? [{ workspaceId: workspace.id, name: workspace.name, folder, workspaceKind }]
+        : [];
     });
   });
   // What each agent's turns have cost, as the directory last reported; the boards' time and cost.
@@ -1431,8 +1441,20 @@ export function createOfficePlugin(
     return { ok: true as const, timeline: timeline.read(start, end) };
   });
   server.handle(forgottenRpc, async () => ({
-    items: await readForgotten(checkouts, execCommand),
+    items: forgottenSent(await readForgotten(checkouts, execCommand), stepsNamed),
   }));
+  // Whatever goes wrong inside is an answer; it is held back as a whole while Streamer mode is on.
+  server.handle(forgottenActRpc, (input, context) => {
+    holder.remember(context.paseo);
+    return actOnForgotten(input, {
+      ...liveForgottenPorts(holder),
+      named: stepsNamed,
+      exec: execCommand,
+    }).then((answer) => {
+      if (!answer.ok) log(`[office] forgotten work ${input.op} refused: ${answer.problem}`);
+      return answer;
+    });
+  });
   server.handle(alertsRpc, async () => ({ alerts: watchers.alerts() }));
   server.handle(alertDismissRpc, async ({ id }) => {
     watchers.dismiss(id);

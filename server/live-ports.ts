@@ -13,6 +13,7 @@ import {
 } from "./chat-service.js";
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
+import type { ForgottenActPorts } from "./forgotten-work.js";
 import type { ChatImage, WriterModes } from "../shared/contracts.js";
 import { storeSentImages } from "./sent-upload.js";
 import {
@@ -396,6 +397,71 @@ async function defaultAgentConfig(paseo: Paseo, cwd: string, wanted: string): Pr
   return {
     provider: `${entry.provider}/${model.id}`,
     ...(modeId ? { modeId } : {}),
+  };
+}
+
+const AGENT_PAGE = 200;
+
+/** Every agent the daemon lists, of any state, as pages; `keep` picks what is wanted. */
+async function listAgents(
+  paseo: Paseo,
+  filter: {
+    statuses?: ("idle" | "running" | "closed" | "error" | "initializing")[];
+    archived: boolean;
+  },
+): Promise<AgentSnapshotPayload[]> {
+  const found: AgentSnapshotPayload[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await paseo.agents.list({
+      includeBackground: true,
+      filter: {
+        ...(filter.statuses ? { statuses: filter.statuses } : {}),
+        includeArchived: filter.archived,
+        includeInternal: true,
+        includeBackground: true,
+      },
+      sort: [{ key: "updated_at", direction: "desc" }],
+      page: { limit: AGENT_PAGE, cursor },
+    });
+    for (const { agent } of page.entries) found.push(agent);
+    cursor =
+      page.pageInfo.hasMore && page.pageInfo.nextCursor !== null
+        ? page.pageInfo.nextCursor
+        : undefined;
+  } while (cursor !== undefined);
+  return found;
+}
+
+/** What an action on a forgotten-work row asks of the daemon; the holder is set by the handler. */
+export function liveForgottenPorts(
+  holder: PaseoHolder,
+): Omit<ForgottenActPorts, "exec" | "real" | "named"> {
+  return {
+    agentFolders: async () =>
+      (await listAgents(holder.require(), { archived: true })).map((agent) => agent.cwd),
+    async busyAgent(workspaceId) {
+      const working = await listAgents(holder.require(), {
+        statuses: ["running", "initializing"],
+        archived: false,
+      });
+      return working.some((agent) => agent.workspaceId === workspaceId);
+    },
+    async restingAgent(workspaceId) {
+      const agents = await listAgents(holder.require(), { statuses: ["idle"], archived: false });
+      return (
+        agents.find((agent) => agent.workspaceId === workspaceId && availableForOfficeWork(agent))
+          ?.id ?? null
+      );
+    },
+    send: (agentId, prompt) => holder.require().agents.ref(agentId).send(prompt),
+    async startAgent({ workspaceId, folder, prompt }) {
+      const paseo = holder.require();
+      const config = await defaultAgentConfig(paseo, folder, "");
+      await paseo.workspaces
+        .ref(workspaceId)
+        .agents.create({ config, title: "Forgotten work", prompt });
+    },
   };
 }
 

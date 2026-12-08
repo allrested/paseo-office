@@ -4,10 +4,24 @@ import { agentTitle } from "./model.js";
 
 /** A checkout with work nobody has finished: files not committed, commits on no remote, a stash. */
 export const ForgottenSchema = z.object({
+  /** Issued by the server for this check, random: it says nothing of the folder or the branch. */
+  id: z.string(),
   /** The team's name, or the folder's for a worktree no workspace has. */
   name: z.string(),
   /** Null for a worktree no workspace has. */
   workspaceId: z.string().nullable(),
+  /** Null while Streamer mode is on: the server holds the folder back, so no client ever has it. */
+  folder: z.string().nullable(),
+  /** Null for a detached HEAD, a repository with no commit yet, and while Streamer mode is on. */
+  branch: z.string().nullable(),
+  /** "linked" is a worktree made with `git worktree add`; "main" is the repository's own checkout. */
+  kind: z.enum(["main", "linked"]),
+  /** A linked worktree git was told to keep (`git worktree lock`). */
+  locked: z.boolean(),
+  /** Some read of git failed, so `kind`, `locked`, `branch` and the counts are not to be trusted: no Remove. */
+  unread: z.boolean(),
+  /** The workspace's own kind: Paseo made it as a worktree, or not; null with no workspace. */
+  workspaceKind: z.enum(["worktree", "other"]).nullable(),
   changed: z.number(),
   unpushed: z.number(),
   stashes: z.number(),
@@ -28,6 +42,45 @@ export function forgottenText(item: Forgotten): string {
   ]
     .filter((part) => part !== null)
     .join(", ");
+}
+
+/**
+ * What an agent is told about a checkout. The branch is named when the item carries one; the
+ * server drops it from the item while Streamer mode is on.
+ */
+export function forgottenPrompt(item: Forgotten): string {
+  const where = item.branch === null ? "this checkout" : `this checkout (branch ${item.branch})`;
+  return `Office notice: ${where} has unfinished work: ${forgottenText(item)}. Commit it, push it, or report why not. Change nothing else.`;
+}
+
+/**
+ * Why a worktree is not removed, or null when nothing stands in the way. `agentsIn` is how many
+ * agents, of any state, have the folder or a folder inside it as their working folder. Each
+ * reason has its own words, and the unread row comes first: nothing else about it is believed.
+ * Only a worktree no Paseo workspace has is removed from here: archiving a workspace does more.
+ */
+export function removalRefusal(item: Forgotten, agentsIn: number): string | null {
+  if (item.unread) return "This place could not be read, so it is left alone. Check again.";
+  if (item.kind !== "linked") {
+    return "This is the repository's own checkout, not a linked worktree: it is never removed.";
+  }
+  if (item.workspaceId !== null) {
+    return "A Paseo workspace has this worktree. Archive the workspace in Paseo to remove it.";
+  }
+  if (item.locked) return "This worktree is locked (git worktree lock). Unlock it first.";
+  if (item.changed > 0) {
+    return `${count(item.changed, "file is", "files are")} not committed. Commit or discard them first.`;
+  }
+  if (item.unpushed > 0) {
+    return `${count(item.unpushed, "commit is", "commits are")} on no remote. Push them first.`;
+  }
+  if (item.stashes > 0) {
+    return `The repository has ${count(item.stashes, "stash", "stashes")}. Apply or drop them first.`;
+  }
+  if (agentsIn > 0) {
+    return `${count(agentsIn, "agent has", "agents have")} this folder as its working folder (running, resting, closed or archived agents all count).`;
+  }
+  return null;
 }
 
 export interface CoordinatorModels {

@@ -320,6 +320,8 @@ interface MachineBodyProps {
   agents?: readonly OfficeAgent[];
   machine: Machine;
   cleanUp(agentIds: readonly string[]): Promise<void>;
+  /** Opens a workspace of this host; absent where the surface cannot. */
+  onOpenWorkspace?: (workspaceId: string) => void;
   styles: OfficeStyles;
 }
 
@@ -345,6 +347,7 @@ type HostTab = (typeof HOST_TABS)[number]["id"];
 function MachineBody({
   machine,
   cleanUp,
+  onOpenWorkspace,
   styles,
   workspaces = NO_WORKSPACES,
   agents = NO_AGENTS,
@@ -466,7 +469,7 @@ function MachineBody({
             />
           )}
           <SubagentModels agents={agents} styles={styles} />
-          <ForgottenWork styles={styles} />
+          <ForgottenWork styles={styles} onOpenWorkspace={onOpenWorkspace} />
         </>
       )}
       {tab === "system" && (
@@ -484,6 +487,8 @@ export interface MachineCardProps {
   ssh?: SshDiscovery;
   open: boolean;
   cleanUp(agentIds: readonly string[]): Promise<void>;
+  /** Opens a workspace of this host; absent where the surface cannot. */
+  onOpenWorkspace?: (workspaceId: string) => void;
   styles: OfficeStyles;
   onClose(): void;
 }
@@ -496,6 +501,7 @@ export function MachineCard({
   agents,
   open,
   cleanUp,
+  onOpenWorkspace,
   styles,
   onClose,
 }: MachineCardProps) {
@@ -521,6 +527,7 @@ export function MachineCard({
                 agents={agents}
                 machine={machine}
                 cleanUp={cleanUp}
+                onOpenWorkspace={onOpenWorkspace}
                 styles={styles}
               />
             ) : (

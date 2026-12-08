@@ -119,10 +119,12 @@ files, commits no remote has, and stashes. A row offers
 - **Give to an agent**: a prompt, to a resting agent of that workspace or else a new one there,
   that says what was found and asks it to commit, push or report, changing nothing else;
 - **Remove worktree**, after a second press, only for a linked worktree that is clean: nothing
-  uncommitted, nothing unpushed, no stash, not locked, not the main checkout, and no agent of any
-  state in it. The office reads the folder again at the press and runs `git worktree remove`
-  without `--force`, so git refuses what the office misjudged. A worktree Paseo owns is archived
-  through Paseo instead, without force.
+  uncommitted, nothing unpushed, no stash, not locked, not the main checkout, no other repository
+  inside it, no file git is told not to watch, and no agent of any state in it. The office reads
+  the folder again at the press and runs `git worktree remove` without `--force`. It is offered
+  only for a worktree no Paseo workspace has: archiving a workspace does more (its agents,
+  terminals and teardown commands), so a row whose workspace is known says to archive it in
+  Paseo. Files git ignores go with the folder, and the second press says so.
 
 With streamer mode on a row names the workspace and not the folder.
 

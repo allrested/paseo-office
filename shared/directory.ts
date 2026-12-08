@@ -137,6 +137,8 @@ export interface DirectoryPullRequestInput {
 /** The fields the office reads from a workspace descriptor. */
 export interface DirectoryWorkspaceInput {
   workspaceDirectory?: string | null;
+  /** How the host made the workspace; an older host does not say. */
+  workspaceKind?: "directory" | "local_checkout" | "checkout" | "worktree";
   projectRootPath?: string | null;
   id: string;
   name: string;
@@ -401,6 +403,17 @@ export function applyAgentUpdate(
   if (projected.costUsd === undefined && lastCost !== undefined) projected.costUsd = lastCost;
   next.set(projected.id, projected);
   return next;
+}
+
+/** Which workspaces are worktrees Paseo made; the others (a plain folder, a checkout) are "other". */
+export function kindsOf(
+  workspaces: ReadonlyMap<string, DirectoryWorkspaceInput> | readonly DirectoryWorkspaceInput[],
+): Record<string, "worktree" | "other"> {
+  const kinds: Record<string, "worktree" | "other"> = {};
+  for (const w of workspaces.values()) {
+    if (!w.archivingAt) kinds[w.id] = w.workspaceKind === "worktree" ? "worktree" : "other";
+  }
+  return kinds;
 }
 
 export function foldersOf(

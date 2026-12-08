@@ -1152,6 +1152,24 @@ export const forgottenRpc = defineRpc({
   output: z.object({ items: z.array(ForgottenSchema) }),
 });
 
+/**
+ * Something to do about a row of the last check, named by the row's opaque `id` alone: the server
+ * holds the folder, so a client never sends one. `give` hands the work to an agent; `remove` takes
+ * a clean linked worktree away and needs `confirm`, the second press.
+ */
+export const forgottenActRpc = defineRpc({
+  name: "office.forgotten.act",
+  input: z.object({
+    op: z.enum(["give", "remove"]),
+    id: z.string().min(1).max(100),
+    confirm: z.boolean().optional(),
+  }),
+  output: z.union([
+    z.object({ ok: z.literal(true) }),
+    z.object({ ok: z.literal(false), problem: z.string() }),
+  ]),
+});
+
 /** What the office noticed and nobody dismissed, newest first. */
 export const alertsRpc = defineRpc({
   name: "office.alerts.request",

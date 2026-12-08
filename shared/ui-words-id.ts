@@ -340,6 +340,22 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Setiap agen dari alat yang membaca folder ini memilikinya.",
   "Every checkout is committed and pushed.": "Semua checkout sudah di-commit dan di-push.",
   "First prompt": "Prompt pertama",
+  Branch: "Cabang",
+  "no branch checked out": "tidak ada cabang yang di-checkout",
+  "linked worktree": "worktree tertaut",
+  locked: "terkunci",
+  "could not be read": "tidak dapat dibaca",
+  Open: "Buka",
+  "Give to an agent": "Berikan ke agen",
+  "Remove worktree": "Hapus worktree",
+  "Press again within 5 s. This runs git worktree remove without force. Files git ignores, such as .env, local databases and build output, are deleted with the folder.":
+    "Tekan lagi dalam 5 dtk. Ini menjalankan git worktree remove tanpa paksa. File yang diabaikan git, seperti .env, basis data lokal, dan hasil build, ikut terhapus bersama folder.",
+  "Nothing is unfinished here. The worktree can be removed.":
+    "Tidak ada yang belum selesai di sini. Worktree ini dapat dihapus.",
+  "Nothing is unfinished here. The worktree is locked.":
+    "Tidak ada yang belum selesai di sini. Worktree ini terkunci.",
+  "Archive the workspace in Paseo to remove its worktree.":
+    "Arsipkan workspace di Paseo untuk menghapus worktree-nya.",
   "Forgotten work": "Pekerjaan terlupa",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Hijau sedang bekerja, kuning menunggu Anda, merah berhenti karena galat, abu-abu istirahat. Celah berarti kantor sedang ditutup. Tanda-tandanya adalah pemanggilan alat.",

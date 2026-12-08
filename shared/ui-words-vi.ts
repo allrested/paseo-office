@@ -340,6 +340,22 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Mọi agent của công cụ đọc các thư mục này đều có chúng.",
   "Every checkout is committed and pushed.": "Mọi checkout đều đã commit và push.",
   "First prompt": "Prompt đầu tiên",
+  Branch: "Nhánh",
+  "no branch checked out": "không có nhánh nào được checkout",
+  "linked worktree": "worktree liên kết",
+  locked: "đã khóa",
+  "could not be read": "không đọc được",
+  Open: "Mở",
+  "Give to an agent": "Giao cho agent",
+  "Remove worktree": "Xóa worktree",
+  "Press again within 5 s. This runs git worktree remove without force. Files git ignores, such as .env, local databases and build output, are deleted with the folder.":
+    "Nhấn lại trong 5 giây. Thao tác này chạy git worktree remove không ép buộc. Các tệp git bỏ qua, như .env, cơ sở dữ liệu cục bộ và kết quả build, bị xóa cùng thư mục.",
+  "Nothing is unfinished here. The worktree can be removed.":
+    "Ở đây không còn gì dang dở. Có thể xóa worktree này.",
+  "Nothing is unfinished here. The worktree is locked.":
+    "Ở đây không còn gì dang dở. Worktree này đã bị khóa.",
+  "Archive the workspace in Paseo to remove its worktree.":
+    "Hãy lưu trữ workspace trong Paseo để xóa worktree của nó.",
   "Forgotten work": "Việc bị bỏ quên",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Xanh lá là đang làm, vàng là chờ bạn, đỏ là dừng vì lỗi, xám là đang nghỉ. Khoảng trống là lúc văn phòng đóng. Các dấu là lệnh gọi công cụ.",
