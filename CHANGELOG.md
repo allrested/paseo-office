@@ -4,6 +4,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **The plan, broken down.** The Timeline card has a **Plan** tab for the last seven days: **By
+  agent**, **By provider** (with each provider's closest limit), **By team** and **By day**, by
+  cost where it is reported and by time at work otherwise, and **By kind of call**, which counts
+  reads, edits, commands, web, sub-agents and each MCP server and skill by name. The timeline now
+  keeps the name of the MCP server or skill a call used (never its arguments, 50 characters at
+  most, hidden under Streamer mode). Nothing reports a cost per server, skill or model, so none is
+  shown. The agents list left This week.
+
 - **A model for the agents the office starts.** The Host card's **Model for agents the office
   starts** sets one model per provider (the provider's default until set) for the stand-up writer,
   a branch whose source reports no model, an agent given forgotten work and the new-agent form's

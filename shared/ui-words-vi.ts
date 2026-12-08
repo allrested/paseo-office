@@ -1066,4 +1066,22 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "A lobby agent has no workspace to branch in.": "Agent ở sảnh không có workspace để tạo nhánh.",
   "That agent is not known to Paseo.": "Paseo không biết agent đó.",
   "The branch could not be started": "Không thể bắt đầu nhánh",
+  "By agent": "Theo agent",
+  "By provider": "Theo provider",
+  "By team": "Theo nhóm",
+  "By day": "Theo ngày",
+  "By kind of call": "Theo loại lệnh gọi",
+  "Break the plan down": "Chi tiết gói",
+  Reads: "Lượt đọc",
+  "Sub-agents": "Subagent",
+  "MCP server": "Máy chủ MCP",
+  "a server": "một máy chủ",
+  "a skill": "một skill",
+  "1 call": "1 lệnh gọi",
+  "under a minute at work": "dưới một phút làm việc",
+  "Counted from what the office saw while it was open. Cost is as each provider reports it, and where it reports none the rows go by time at work.":
+    "Tính từ những gì văn phòng thấy khi đang mở. Chi phí theo báo cáo của từng provider; nơi không báo cáo, các hàng xếp theo thời gian làm việc.",
+  "Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and a share of the weekly limit in money is not shown either.":
+    "Lệnh gọi chỉ được đếm, không tính chi phí: không có gì báo cáo chi phí cho từng máy chủ MCP, skill hay model, và phần trăm giới hạn tuần quy ra tiền cũng không được hiển thị.",
+  "Plan breakdown": "Chi tiết gói",
 };

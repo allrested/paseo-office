@@ -114,6 +114,8 @@ export function durationText(ms: number): string {
   return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 export interface WeekRecap {
   /** Time at work, of every agent together. */
   workMs: number;

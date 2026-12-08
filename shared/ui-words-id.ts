@@ -1074,4 +1074,22 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Agen lobi tidak punya workspace untuk dicabangkan.",
   "That agent is not known to Paseo.": "Agen itu tidak dikenal Paseo.",
   "The branch could not be started": "Cabang tidak dapat dimulai",
+  "By agent": "Per agen",
+  "By provider": "Per penyedia",
+  "By team": "Per tim",
+  "By day": "Per hari",
+  "By kind of call": "Per jenis panggilan",
+  "Break the plan down": "Rincian paket",
+  Reads: "Pembacaan",
+  "Sub-agents": "Sub-agen",
+  "MCP server": "Server MCP",
+  "a server": "sebuah server",
+  "a skill": "sebuah skill",
+  "1 call": "1 panggilan",
+  "under a minute at work": "kurang dari semenit bekerja",
+  "Counted from what the office saw while it was open. Cost is as each provider reports it, and where it reports none the rows go by time at work.":
+    "Dihitung dari yang dilihat kantor selama terbuka. Biaya sesuai laporan tiap penyedia; bila tidak ada, baris diurutkan menurut waktu bekerja.",
+  "Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and a share of the weekly limit in money is not shown either.":
+    "Panggilan dihitung, tidak dibiayai: tidak ada yang melaporkan biaya per server MCP, skill atau model, dan porsi batas mingguan dalam uang juga tidak ditampilkan.",
+  "Plan breakdown": "Rincian paket",
 };

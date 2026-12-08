@@ -1034,4 +1034,22 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "A lobby agent has no workspace to branch in.": "agent ในล็อบบี้ไม่มี workspace สำหรับแตกแขนง",
   "That agent is not known to Paseo.": "Paseo ไม่รู้จัก agent นั้น",
   "The branch could not be started": "ไม่สามารถเริ่มแขนงได้",
+  "By agent": "ตาม agent",
+  "By provider": "ตาม provider",
+  "By team": "ตามทีม",
+  "By day": "ตามวัน",
+  "By kind of call": "ตามชนิดการเรียก",
+  "Break the plan down": "แยกรายละเอียดแพลน",
+  Reads: "การอ่าน",
+  "Sub-agents": "subagent",
+  "MCP server": "เซิร์ฟเวอร์ MCP",
+  "a server": "เซิร์ฟเวอร์หนึ่งตัว",
+  "a skill": "skill หนึ่งตัว",
+  "1 call": "1 การเรียก",
+  "under a minute at work": "ทำงานไม่ถึงหนึ่งนาที",
+  "Counted from what the office saw while it was open. Cost is as each provider reports it, and where it reports none the rows go by time at work.":
+    "นับจากที่สำนักงานเห็นขณะเปิดอยู่ ค่าใช้จ่ายเป็นไปตามที่แต่ละ provider รายงาน หากไม่รายงาน แถวจะเรียงตามเวลาทำงาน",
+  "Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and a share of the weekly limit in money is not shown either.":
+    "การเรียกถูกนับ ไม่ได้คิดค่าใช้จ่าย: ไม่มีใครรายงานค่าใช้จ่ายต่อเซิร์ฟเวอร์ MCP, skill หรือโมเดล และสัดส่วนของขีดจำกัดรายสัปดาห์เป็นเงินก็ไม่แสดงเช่นกัน",
+  "Plan breakdown": "แยกรายละเอียดแพลน",
 };

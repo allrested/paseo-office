@@ -136,6 +136,7 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) process(?:es)? · resident memory$/, (n) => `${n} proses · memori resident`],
   [/^([\d.]+ ?[KMGT]?B) free$/, (size) => `${size} kosong`],
   [/^(\d[\d hdmin]*) at work$/, (time) => `${translatePattern(time)} bekerja`],
+  [/^(\d+) calls$/, (n) => `${n} panggilan`],
   [/^(.+) does not report its context$/, (name) => `${name} tidak melaporkan konteksnya`],
   [
     /^(.+) has no mode "(.+)": the writer starts in (.+)\.$/,
