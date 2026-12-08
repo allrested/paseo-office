@@ -35,8 +35,10 @@ export function useRecap(post: (photo: string) => Promise<void>) {
         toast.show(t("The office could not take a photo. Try again when the 3D floor is ready."));
         return;
       }
-      post(photo).catch((error: unknown) =>
-        toast.show(t(error instanceof Error ? error.message : String(error))),
+      // The scene only says it is sending: this one toast says how it went.
+      post(photo).then(
+        () => toast.show(t("Posted to team chat")),
+        (error: unknown) => toast.show(t(error instanceof Error ? error.message : String(error))),
       );
     },
     [post, toast, t],

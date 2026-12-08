@@ -18,12 +18,15 @@ export function useGroupPhoto() {
   const call = useRpc(chatRpc);
   const [capture, setCapture] = useState<GroupPhotoCapture | null>(null);
   const pending = useRef<Promise<void> | null>(null);
+  // Whose action is in flight: a second press of the same one shares its answer, another does not.
+  const busyWith = useRef<"group" | "recap">("group");
+  const busy = () => Promise.reject(new Error("Another photo is still being sent."));
   const shot = useRef<Shot | null>(null);
   const onPhotoReady = useCallback((next: GroupPhotoCapture | null) => {
     setCapture(() => next);
   }, []);
   const send = useCallback(() => {
-    if (pending.current) return pending.current;
+    if (pending.current) return busyWith.current === "group" ? pending.current : busy();
     const run = async () => {
       if (!shot.current) {
         const data = GroupPhotoSchema.safeParse(await capture?.());
@@ -40,6 +43,7 @@ export function useGroupPhoto() {
       }
       shot.current = null;
     };
+    busyWith.current = "group";
     pending.current = run().finally(() => {
       pending.current = null;
     });
@@ -49,11 +53,12 @@ export function useGroupPhoto() {
   // sent once: the person presses Post again if it is refused, so there is no shot to keep.
   const postPhoto = useCallback(
     (data: string) => {
-      if (pending.current) return Promise.reject(new Error("Another photo is still being sent."));
+      if (pending.current) return busy();
       const run = async () => {
         const result = await call({ op: "photo", requestId: newRequestId(), data });
         if (!result.ok) throw new Error(result.error);
       };
+      busyWith.current = "recap";
       pending.current = run().finally(() => {
         pending.current = null;
       });

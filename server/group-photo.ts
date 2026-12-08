@@ -45,3 +45,24 @@ export function isOfficePhoto(data: string): boolean {
   }
   return false;
 }
+
+export const PHOTOS_PER_MINUTE = 6;
+export const PHOTO_LIMIT_TEXT = "Too many photos in a minute. Try again shortly.";
+const MINUTE_MS = 60_000;
+
+/** Counts the photos kept, in memory, over the host: a restart starts the minute again. */
+export function createPhotoLimit(now: () => number) {
+  let kept: { at: number; id: string }[] = [];
+  const recent = () => {
+    kept = kept.filter((photo) => photo.at > now() - MINUTE_MS);
+    return kept;
+  };
+  return {
+    /** A retry of a photo kept in this minute is not another photo. */
+    has: (id: string): boolean => recent().some((photo) => photo.id === id),
+    full: (): boolean => recent().length >= PHOTOS_PER_MINUTE,
+    record(id: string): void {
+      kept.push({ at: now(), id });
+    },
+  };
+}

@@ -100,7 +100,8 @@ const WEEK: Timeline = {
       ...lane("a", "shop", "claude", []),
       spans: [
         { from: 2 * DAY_MS, to: 2 * DAY_MS + 3 * HOUR_MS, state: "work" },
-        { from: 5 * DAY_MS, to: 5 * DAY_MS + HOUR_MS, state: "work" },
+        { from: 5 * DAY_MS, to: 5 * DAY_MS + 3 * HOUR_MS, state: "work" },
+        { from: 6 * DAY_MS, to: 6 * DAY_MS + HOUR_MS, state: "work" },
       ],
       edits: 4,
       commands: 2,
@@ -109,7 +110,7 @@ const WEEK: Timeline = {
   ],
 };
 
-test("recapOf carries the week's figures in milliseconds, the brand and the busiest day", () => {
+test("recapOf carries the week's figures in milliseconds, the brand and the busiest day (a tie goes to the earliest)", () => {
   const week = weekRecap(WEEK);
   const recap = recapOf(WEEK, BRAND, false);
   expect(recap).toEqual({
@@ -117,8 +118,8 @@ test("recapOf carries the week's figures in milliseconds, the brand and the busi
     logo: "data:image/png;base64,AAAA",
     from: 0,
     to: 7 * DAY_MS,
-    workMs: 4 * HOUR_MS,
-    turns: 2,
+    workMs: 7 * HOUR_MS,
+    turns: 3,
     edits: 4,
     commands: 2,
     costUsd: 1.5,
@@ -148,8 +149,8 @@ test("recapOf of a week with nobody at work has no busiest day or team", () => {
 test("recapLines gives the figures one to a line and leaves the team out in Streamer mode", () => {
   const say = (text: string) => text;
   expect(recapLines(weekRecap(WEEK), false, say)).toEqual([
-    "At work: 4 h",
-    "Turns: 2",
+    "At work: 7 h",
+    "Turns: 3",
     "Edits: 4",
     "Commands: 2",
     "Cost: $1.50",

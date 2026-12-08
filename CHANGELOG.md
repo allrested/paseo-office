@@ -12,7 +12,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   week** in the Timeline card has the button, **Recap picture**, on a live 3D floor in a browser
   or the desktop app, and **Copy as text** (the figures as lines, without the busiest team under
   Streamer mode) elsewhere. A posted picture is stored in the team chat like a group photo, with
-  the same limit and checks; the chat service now also accepts its 288 × 360 JPEG.
+  the same limit and checks plus six photos a minute for the whole host; the chat service now also
+  accepts its 288 × 360 JPEG. Under Streamer mode **This week** no longer shows the busiest team.
 
 - **The plan, broken down.** The Timeline card has a **Plan** tab for the last seven days: **By
   agent**, **By provider** (with each provider's closest limit), **By team** and **By day**, by

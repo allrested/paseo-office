@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { WorldRecap } from "../client/world/world-api.js";
 import { ACTIVITY_KINDS, type ActivityKind } from "./names.js";
 
 /** What an agent is at, as the timeline draws it: at work, waiting for the user, resting, stopped on an error. */
@@ -190,6 +189,29 @@ export function weekRecap(timeline: Timeline): WeekRecap {
 }
 
 /**
+ * The week as the Timeline card has it, for the scene's picture card (`openRecap`). Times are
+ * milliseconds; `busiestDay` and each day's `from` are the start of a 24-hour window, and the
+ * last window ends at `to`. `costUsd` is null when no provider reported a cost: the card says so
+ * and never estimates. With `streamer` the card leaves the team's name off.
+ */
+export interface WorldRecap {
+  name: string;
+  /** A `data:` image URL, or null. */
+  logo: string | null;
+  from: number;
+  to: number;
+  workMs: number;
+  turns: number;
+  edits: number;
+  commands: number;
+  costUsd: number | null;
+  busiestDay: number | null;
+  busiestTeam: string | null;
+  days: { from: number; workMs: number }[];
+  streamer: boolean;
+}
+
+/**
  * The week as the scene's picture card takes it. Under Streamer mode the team is null as well as
  * flagged, so its name never crosses into the frame. The busiest day is the start of the 24 hours
  * (as `days` has it) with the most work; null when nobody worked.
@@ -202,6 +224,7 @@ export function recapOf(
   const week = weekRecap(timeline);
   let busiestDay: number | null = null;
   let most = 0;
+  // A tie goes to the earliest day.
   for (const day of week.days) {
     if (day.workMs > most) {
       most = day.workMs;

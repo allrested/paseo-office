@@ -67,7 +67,8 @@ test("a posted picture goes to the team chat as a group photo does", async () =>
   recap.onRecapPost(JPEG);
   await act(async () => undefined);
   expect(post).toHaveBeenCalledWith(JPEG);
-  expect(toast).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledTimes(1);
+  expect(toast).toHaveBeenCalledWith("Posted to team chat");
 });
 
 test("a string that is not a group photo's form is never sent", async () => {
@@ -92,5 +93,6 @@ test("a post the host refuses shows the host's own words", async () => {
   await mount();
   recap.onRecapPost(JPEG);
   await act(async () => undefined);
+  expect(toast).toHaveBeenCalledTimes(1);
   expect(toast).toHaveBeenCalledWith("The office photo is not a valid JPEG.");
 });

@@ -3,6 +3,9 @@ import type { OfficeScene } from "../../shared/settings.js";
 import type { WordsLanguage } from "../../shared/scene-language.js";
 import type { DutyChore, LifeEvent } from "../../shared/contracts.js";
 import type { Milestone, Trophies } from "../../shared/trophies.js";
+import type { WorldRecap } from "../../shared/timeline.js";
+
+export type { WorldRecap };
 import type { PluginTheme } from "@getpaseo/plugin";
 
 /**
@@ -253,29 +256,6 @@ export interface WorldStartOptions {
   onRecapPost?(photo: string): void;
   /** False hides Photo mode: a WebView cannot keep a download. Absent: Photo mode is offered. */
   photo?: boolean;
-}
-
-/**
- * The week as the Timeline card has it, for the scene's picture card (`openRecap`). Times are
- * milliseconds; `busiestDay` and each day's `from` are the start of a 24-hour window, and the
- * last window ends at `to`. `costUsd` is null when no provider reported a cost: the card says so
- * and never estimates. With `streamer` the card leaves the team's name off.
- */
-export interface WorldRecap {
-  name: string;
-  /** A `data:` image URL, or null. */
-  logo: string | null;
-  from: number;
-  to: number;
-  workMs: number;
-  turns: number;
-  edits: number;
-  commands: number;
-  costUsd: number | null;
-  busiestDay: number | null;
-  busiestTeam: string | null;
-  days: { from: number; workMs: number }[];
-  streamer: boolean;
 }
 
 /** A change of floor: the floors are numbered from 1, the office's own host's first. */

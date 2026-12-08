@@ -48,3 +48,22 @@ test("while one post is unanswered another picture is refused, not mixed in", as
   answer({ ok: true });
   await first;
 });
+
+test("a new post is accepted after a refusal and after a success", async () => {
+  call.mockResolvedValueOnce({ ok: false, error: "No." });
+  await expect(photo.postPhoto(JPEG)).rejects.toThrow("No.");
+  await expect(photo.postPhoto(JPEG)).resolves.toBeUndefined();
+  await expect(photo.postPhoto(JPEG)).resolves.toBeUndefined();
+  expect(call).toHaveBeenCalledTimes(3);
+});
+
+test("a group photo pressed while a recap post is pending is refused, not reported as sent", async () => {
+  await act(async () => photo.onPhotoReady(() => JPEG));
+  let answer: (value: { ok: true }) => void = () => undefined;
+  call.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const recap = photo.postPhoto(JPEG);
+  await expect(photo.onGroupPhoto?.()).rejects.toThrow("Another photo is still being sent.");
+  expect(call).toHaveBeenCalledTimes(1);
+  answer({ ok: true });
+  await recap;
+});

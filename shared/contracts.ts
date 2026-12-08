@@ -467,7 +467,8 @@ export type WeatherState = z.output<typeof WeatherStateSchema>;
 export const CHAT_TEXT_MAX = 600;
 export const CHAT_IMAGE_LIMIT = 4;
 export const CHAT_IMAGE_CHARS = 1_000_000;
-// The group picture is the renderer's 480 × 360 JPEG, or the recap's 288 × 360. Six fit in a single office snapshot.
+// The group picture is the renderer's 480 × 360 JPEG, or the recap's 288 × 360.
+// Six fit in a single office snapshot.
 export const GROUP_PHOTO_MAX = 96_000;
 export const GROUP_PHOTO_COUNT = 6;
 export const GroupPhotoSchema = z

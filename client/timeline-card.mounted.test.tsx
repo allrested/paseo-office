@@ -246,3 +246,13 @@ test("a copy the clipboard refuses says so on the button", async () => {
   await press("Copy as text");
   expect(container.textContent).toContain("Unable to copy as text: denied");
 });
+
+test("This week leaves the busiest team off the screen in Streamer mode", async () => {
+  await show();
+  await press("This week");
+  expect(container.querySelector('[aria-label="Busiest team: shop-api"]')).not.toBeNull();
+  await act(async () => root.render(<Card streamer />));
+  expect(container.textContent).toContain("Cost");
+  expect(container.textContent).not.toContain("Busiest team");
+  expect(container.textContent).not.toContain("shop-api");
+});

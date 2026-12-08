@@ -302,6 +302,10 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Write a message": "เขียนข้อความ",
   "Your Jira site, such as https://your-site.atlassian.net.":
     "ไซต์ Jira ของคุณ เช่น https://your-site.atlassian.net",
+  "Too many photos in a minute. Try again shortly.": "ส่งรูปมากเกินไปในหนึ่งนาที ลองอีกครั้งในอีกสักครู่",
+  "The photo is not a valid 480 × 360 or 288 × 360 JPEG.":
+    "รูปไม่ใช่ JPEG ขนาด 480 × 360 หรือ 288 × 360 ที่ถูกต้อง",
+  "Posted to team chat": "โพสต์ไปที่แชตทีมแล้ว",
   "Recap picture": "รูปสรุปสัปดาห์",
   "Another photo is still being sent.": "ยังส่งรูปอื่นอยู่",
   "Replay on the floor": "ย้อนหลังบนพื้นออฟฟิศ",

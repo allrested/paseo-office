@@ -1224,7 +1224,7 @@ one archived since cannot be drawn. The lists, the boards and the cards stay tod
 the staff scenes, the weather and the sound, which follow the device's clock.
 
 **This week** adds the last seven days up: time at work, turns started, edits, commands, cost where
-the provider reports one, the busiest team, and a bar for each 24 hours. **Plan** breaks the same
+the provider reports one, the busiest team (not shown under Streamer mode), and a bar for each 24 hours. **Plan** breaks the same
 seven days down by agent, provider, team, day and kind of call (see Plan and machine tools).
 
 The scene can draw the week as a picture: a 1080 × 1350 card (`openRecap` in the scene's API) with the
@@ -1246,8 +1246,11 @@ Streamer mode the team's name is not sent to the scene at all. **Post to team ch
 group photo's way: the same `photo` request of the chat service, the same 96,000-character limit
 and the same checks, so the picture is one of the six photos the chat keeps and no agent is
 prompted with it. The service accepts a 288 × 360 JPEG there as well as the office photo's
-480 × 360. The chat shows it as it shows an office photo, with the label "Office photo". If the
-host refuses the post, a note gives the host's words; the card has already said "Posted" by then.
+480 × 360. The host keeps at most six photos a minute, across every device, and refuses the seventh
+with a fixed note. The chat shows it as it shows an office photo, with the label "Office photo". The
+card says only that it is sending; the office then shows one note, "Posted to team chat" or the
+host's reason for refusing. With Streamer mode on, **This week** also leaves its **Busiest team**
+figure out.
 
 The office's server keeps this log itself (`server/timeline.ts`, `office/timeline.jsonl`, mode 600):
 each change of an agent's state, the kind of each tool call (never its file, command or text) and

@@ -204,7 +204,9 @@ function Week({ timeline, streamer, onRecapPicture, styles }: WeekProps) {
           value={recap.costUsd === null ? "Not reported" : `$${recap.costUsd.toFixed(2)}`}
           styles={styles}
         />
-        <Figure label="Busiest team" value={recap.busiestTeam ?? "None"} styles={styles} />
+        {!streamer && (
+          <Figure label="Busiest team" value={recap.busiestTeam ?? "None"} styles={styles} />
+        )}
       </View>
       <View style={layout.bars}>
         {bars.map((bar) => (
