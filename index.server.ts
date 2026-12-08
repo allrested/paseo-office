@@ -1128,6 +1128,10 @@ export function createOfficePlugin(
     hermesTarget = "";
     agentModels = {};
     keepWatching = false;
+    if (macCleanupOn) {
+      macCleanupOn = false;
+      machine.refresh();
+    }
     closeIdleHours = null;
     idleCloser.settingsChanged();
     handOverOn = false;

@@ -886,6 +886,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ปิดไว้เป็นค่าเริ่มต้น เมื่อเปิด เซสชันที่ถูกปล่อยว่างนานเท่านั้นจะถูกปิด runtime และพรอมต์ถัดไปจะทำให้กลับมาทำงานต่อ ทำงานเฉพาะตอนที่ออฟฟิศเปิดอยู่หรือเปิด เฝ้าดูต่อ และปิดครั้งละไม่เกินสามเซสชัน ดังนั้นหลังจากหายไปนาน ที่เหลือจะตามมาอีกสิบนาทีต่อมา จะไม่ปิดเซสชันที่มีคำขอรออยู่ งานที่ถูกรับไว้ งานที่กำลังทำ หรือไม่มีเซสชันที่บันทึกไว้ และไม่ปิดผู้ช่วยของออฟฟิศเอง และไม่ส่งสัญญาณไปยังโพรเซสใด การปิดแต่ละครั้งจะถูกบันทึกในล็อกของโฮสต์ บน Mac ต้องเปิด ล้างข้อมูลบน Mac ไว้ด้วย",
   "Clean-up on a Mac is off. Switch it on in the office settings.":
     "การล้างข้อมูลบน Mac ปิดอยู่ เปิดได้ในการตั้งค่าออฟฟิศ",
+  "The runtime was closed. This host cannot see the agent's provider process, so whether it ended is not verified.":
+    "ปิดรันไทม์แล้ว โฮสต์นี้มองไม่เห็นโปรเซสของผู้ให้บริการเอเจนต์ จึงยังยืนยันไม่ได้ว่าโปรเซสนั้นหยุดแล้ว",
   "Model for agents the office starts": "โมเดลสำหรับเอเจนต์ที่ออฟฟิศเริ่ม",
   "Provider's default": "ค่าเริ่มต้นของผู้ให้บริการ",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":

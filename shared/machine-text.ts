@@ -147,6 +147,12 @@ export interface CleanupOutcome {
   agentId: string;
   ok: boolean;
   error: string | null;
+  note?: string | null | undefined;
+}
+
+/** The first note an ok result carries (what the clean-up could not verify); null when none. */
+export function cleanupNote(results: readonly CleanupOutcome[]): string | null {
+  return results.find((result) => result.ok && result.note)?.note ?? null;
 }
 
 /**

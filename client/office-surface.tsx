@@ -2075,7 +2075,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const actions = useAgentActions(homeState.canStop === true);
   const boardActions = useBoardActions();
   const startLine = useAutoStartLine(office.state.autoStart);
-  const { machine: reading, cleanUp } = useMachine();
+  const { machine: reading, cleanUp, note: cleanupNote } = useMachine();
   const tidy = useJanitor();
   const dismissIncidents = useIncidents();
   const [janitorOpen, setJanitorOpen] = useState(false);
@@ -2529,6 +2529,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         machine={machine}
         open={machineOpen}
         cleanUp={cleanUp}
+        note={cleanupNote}
         onOpenWorkspace={showWorkspace}
         styles={styles}
         onClose={closeMachine}

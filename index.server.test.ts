@@ -1187,6 +1187,31 @@ test("a clean-up on a Mac that is switched on reads ps, and with no readable lis
   await stop();
 });
 
+test("settings that cannot be read switch a Mac's clean-up off, as every other switch", async () => {
+  let state: SettingsState = MAC_ON;
+  const asked: string[][] = [];
+  const { recorded, statuses, context, stop } = setup(async () => state, {
+    machine: {
+      platform: "darwin",
+      run: async (file, args) => {
+        asked.push([file, ...args]);
+        return null;
+      },
+    },
+  });
+  statuses.set("gone", "closed");
+  await settle();
+  state = { status: "invalid", revision: "bad", error: "macCleanup: Required" };
+  for (const listener of recorded.listeners) listener(state);
+  await settle();
+  const cleanup = recorded.handlers.get("office.machine.cleanup.request");
+  expect(await cleanup?.({ agentIds: ["gone"] }, context)).toEqual({
+    results: [{ agentId: "gone", ok: false, error: MAC_CLEANUP_OFF }],
+  });
+  expect(asked).toEqual([]);
+  await stop();
+});
+
 test("a clean-up on a Mac is refused while its setting is off, and asks the host nothing", async () => {
   const asked: string[][] = [];
   const { recorded, statuses, stopped, context, stop } = setup(async () => ON, {

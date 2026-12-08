@@ -26,6 +26,8 @@ export type Run = (
   args: readonly string[],
   timeoutMs?: number,
   maxBuffer?: number,
+  /** Set in the program's environment on top of the process's own. */
+  extraEnv?: Readonly<Record<string, string>>,
 ) => Promise<string | null>;
 
 export const runCommand: Run = async (
@@ -33,12 +35,13 @@ export const runCommand: Run = async (
   args,
   timeoutMs = COMMAND_TIMEOUT_MS,
   maxBuffer = 8 * 1024 * 1024,
+  extraEnv = {},
 ) => {
   try {
     const { stdout } = await exec(file, [...args], {
       timeout: timeoutMs,
       maxBuffer,
-      env: { ...process.env, LC_ALL: "C" },
+      env: { ...process.env, LC_ALL: "C", ...extraEnv },
     });
     return stdout;
   } catch {
@@ -348,6 +351,7 @@ export const MAC_CHAIN_UNPROVED =
 export const MAC_CLEANUP_OFF =
   "Clean-up on a Mac is off: it has not been run on a Mac, and is switched on in the office settings";
 
+const UTC = { TZ: "UTC0" };
 const identityArgs = (pid: number) => ["-Eww", "-o", "lstart=,command=", "-p", String(pid)];
 const argumentsArgs = (pid: number) => ["-ww", "-o", "command=", "-p", String(pid)];
 // `ps -o lstart=` prints "Fri Nov 27 09:00:00 2026" in the C locale, which runCommand sets; a
@@ -380,21 +384,25 @@ function environmentOf(line: string, args: string): string | null {
     : null;
 }
 
-/** The start time `ps -o lstart=` printed, in milliseconds since 1970 (local time); null if it is no date. */
+/**
+ * The start time `ps -o lstart=` printed, in milliseconds since 1970; null if it is no date. It is
+ * read in UTC (the call sets TZ=UTC0), since the local zone Node keeps from its start can differ
+ * from the one `ps` would use after a change of zone, or in the repeated hour of a DST change.
+ */
 function startedAt(parts: readonly (string | undefined)[]): number | null {
   const [, , month, day, hour, minute, second, year] = parts;
   const monthIndex = MONTHS.indexOf(month ?? "");
   if (monthIndex < 0) return null;
   const numbers = [year, day, hour, minute, second].map((part) => Number((part ?? "").trim()));
   const [y, d, h, m, sec] = numbers as [number, number, number, number, number];
-  const date = new Date(y, monthIndex, d, h, m, sec);
+  const date = new Date(Date.UTC(y, monthIndex, d, h, m, sec));
   const valid =
-    date.getFullYear() === y &&
-    date.getMonth() === monthIndex &&
-    date.getDate() === d &&
-    date.getHours() === h &&
-    date.getMinutes() === m &&
-    date.getSeconds() === sec;
+    date.getUTCFullYear() === y &&
+    date.getUTCMonth() === monthIndex &&
+    date.getUTCDate() === d &&
+    date.getUTCHours() === h &&
+    date.getUTCMinutes() === m &&
+    date.getUTCSeconds() === sec;
   return valid ? date.getTime() : null;
 }
 
@@ -443,7 +451,7 @@ export function macProcReader(run: Run, daemonPid: number): ProcReader {
 
   async function identity(pid: number): Promise<Identity | null> {
     if (!Number.isSafeInteger(pid) || pid <= 1) return null;
-    const text = await run("ps", identityArgs(pid));
+    const text = await run("ps", identityArgs(pid), undefined, undefined, UTC);
     const lines = (text ?? "").split("\n").filter((line) => line.trim() !== "");
     const match = lines.length === 1 ? IDENTITY_LINE.exec(lines[0] ?? "") : null;
     if (match === null) return null;

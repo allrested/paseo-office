@@ -5,6 +5,7 @@ import {
   AGENT_MOVED,
   NOT_PERMITTED,
   PENDING_REQUEST,
+  SIGNAL_FAILED,
   RUNTIME_EXIT_CHECKS,
   UNVERIFIED_CLOSE,
   cleanUpAgent,
@@ -347,37 +348,101 @@ test("a process that started after the press is not signalled, one that started 
       { pid: 61, agentId: "gone", startTime: 100_005 * 100 },
       // Within the same second as the press counts as after it.
       { pid: 62, agentId: "gone", startTime: 100_000 * 100 + 50 },
+      // Both clocks are truncated, so a start up to a second before the press second may really
+      // be after the press: refused too. Two seconds before is safe.
+      { pid: 63, agentId: "gone", startTime: 99_999 * 100 + 50 },
+      { pid: 64, agentId: "gone", startTime: 99_998 * 100 },
     ],
     { gone: { status: "closed", resumable: true, pending: false } },
   );
   expect((await cleanUpAgent(ports, "gone")).ok).toBe(true);
-  expect(stopped).toEqual([60]);
+  expect(stopped).toEqual([60, 64]);
 });
+
+function noBootTime(state: CleanupAgent, stopped: number[], procRoot: string): CleanupPorts {
+  return {
+    proc: linuxProcReader(procRoot),
+    selfPid: 40,
+    now: () => PRESS,
+    agent: async () => state,
+    closeRuntime: async () => {},
+    stop: (pid) => void stopped.push(pid),
+    sleep: async () => {},
+  };
+}
 
 test("without a readable boot time Linux relies on the status re-check alone", async () => {
   const { procRoot } = await fakeHost({
     processes: [...DAEMON, { pid: 61, agentId: "gone", startTime: 100_005 * 100 }],
   });
   const stopped: number[] = [];
-  const ports: CleanupPorts = {
-    proc: linuxProcReader(procRoot),
-    selfPid: 40,
-    now: () => PRESS,
-    agent: async () => ({ status: "closed", resumable: true, pending: false }),
-    closeRuntime: async () => {},
-    stop: (pid) => void stopped.push(pid),
-    sleep: async () => {},
-  };
-  expect((await cleanUpAgent(ports, "gone")).ok).toBe(true);
+  const closed: CleanupAgent = { status: "closed", resumable: true, pending: false };
+  expect((await cleanUpAgent(noBootTime(closed, stopped, procRoot), "gone")).ok).toBe(true);
   expect(stopped).toEqual([61]);
 });
 
-test("a host whose processes cannot all be seen says so when an idle agent's close showed nothing", async () => {
+test("without a readable boot time an idle agent is not enough: the re-read must say closed", async () => {
+  const { procRoot } = await fakeHost({
+    processes: [...DAEMON, { pid: 61, agentId: "a", startTime: 100_005 * 100 }],
+  });
+  const stopped: number[] = [];
+  const idle: CleanupAgent = { status: "idle", resumable: true, pending: false };
+  const result = await cleanUpAgent(noBootTime(idle, stopped, procRoot), "a");
+  expect(result).toEqual({ agentId: "a", ok: false, error: AGENT_MOVED });
+  expect(stopped).toEqual([]);
+});
+
+test("a host whose processes cannot all be seen is ok once the close succeeded, with a note that the exit was not seen", async () => {
   const { ports, closed, stopped } = await harness(DAEMON, {
     a: { status: "idle", resumable: true, pending: false },
   });
   const result = await cleanUpAgent({ ...ports, proc: { ...listing([]), treeKnown: false } }, "a");
-  expect(result).toEqual({ agentId: "a", ok: false, error: UNVERIFIED_CLOSE });
+  expect(result).toEqual({ agentId: "a", ok: true, error: null, note: UNVERIFIED_CLOSE });
   expect(closed).toEqual(["a"]);
   expect(stopped).toEqual([]);
+});
+
+test("only ESRCH means gone: any other signal error is a failure with a fixed text", async () => {
+  const stopped: number[] = [];
+  const { ports } = await harness(DAEMON, {
+    gone: { status: "closed", resumable: true, pending: false },
+  });
+  const proc = listing([leftover(77), leftover(78)]);
+  const stop = (pid: number) => {
+    stopped.push(pid);
+    if (pid === 77) throw new Error("something unexpected: /secret/path");
+  };
+  expect(await cleanUpAgent({ ...ports, proc, stop }, "gone")).toEqual({
+    agentId: "gone",
+    ok: false,
+    error: SIGNAL_FAILED,
+  });
+  expect(stopped).toEqual([77, 78]);
+});
+
+test("the identity is read first, then the agent, and the signal follows with nothing awaited between", async () => {
+  const events: string[] = [];
+  const { ports } = await harness(DAEMON, {
+    gone: { status: "closed", resumable: true, pending: false },
+  });
+  const base = listing([leftover(77)]);
+  const proc: ProcReader = {
+    ...base,
+    startOf: async (pid) => {
+      events.push(`identity ${pid}`);
+      return "1";
+    },
+  };
+  const agent = ports.agent;
+  const seen: string[] = [];
+  const reader = async (id: string) => {
+    events.push("agent");
+    seen.push(id);
+    return agent(id);
+  };
+  await cleanUpAgent(
+    { ...ports, proc, agent: reader, stop: (pid) => void events.push(`stop ${pid}`) },
+    "gone",
+  );
+  expect(events).toEqual(["agent", "identity 77", "agent", "stop 77"]);
 });

@@ -2063,11 +2063,15 @@ gets SIGTERM (never SIGKILL), an idle agent's runtime is closed only where the S
 `closeRuntime()` (`canCloseRuntime`, as on Linux), and an agent at work, one with a request waiting
 on the owner, an unknown id and the daemon's own agent ids are refused. On both platforms the agent
 is read again before each signal and must still be closed (or just closed by the clean-up and not
-at work), and a process that started in or after the second of the press is never signalled, so an
-agent a prompt or a schedule resumed in between keeps its new process. Linux knows a process's start
-from its ticks and `btime` in `/proc/stat` (100 ticks a second); with no `btime` it relies on the
-re-read of the status alone. A Mac knows it from `lstart` (C locale, a single-digit day padded with
-a space), and a start that does not parse is not signalled.
+at work), and a process that started at or after one second before the press second is never signalled (both
+clocks are truncated to the second), so an agent a prompt or a schedule resumed in between keeps its
+new process. The pid's identity is read first, then the agent, and the signal follows with nothing
+awaited between. Linux knows a process's start from its ticks and `btime` in `/proc/stat` (100
+ticks a second); with no `btime` the agent must read closed (not idle) before each signal. A Mac
+knows it from `lstart`, read by a `ps` run with `TZ=UTC0` and parsed as UTC (a single-digit day is
+padded with a space), and a start that does not parse is not signalled. Only ESRCH means a process
+is gone; EPERM or any other signal error is a failure with a fixed text. When the settings cannot be
+read, a Mac's clean-up is off, as every other switch.
 
 The Mac's processes come from one `ps -axEww -o pid=,ppid=,rss=,command=` listing, but `ps -E`
 prints the arguments and the environment on one line, so the clean-up does not take the listing's
@@ -2083,8 +2087,8 @@ call (`ps -Eww -o lstart=,command= -p <pid>`) when listed and again right before
 kept as a SHA-256: the environment is never held. A pid whose identity differs, or whose read fails,
 is not signalled. The providers of agents are children of the daemon's worker, not of the plugin,
 so on a Mac they are not seen as the plugin's: closing an idle agent's runtime is done through
-Paseo alone, and when nothing of the agent was visible the result says that whether it ended is not
-verified. A signal refused with EPERM is reported as a failure ("not permitted"); one for a process
+Paseo alone, and the result is ok with a note, shown on the Host card, that whether the provider
+ended was not verified (an orphan in sight changes nothing about that). A signal refused with EPERM is reported as a failure ("not permitted"); one for a process
 that is gone (ESRCH) is not. No `ps` output is logged, returned or put in an error. **Not run on a
 Mac**: written against the commands' documented output and tested with recorded `ps` output and a
 fake runner (see `docs/verified.md`). The readings above were built the same way.

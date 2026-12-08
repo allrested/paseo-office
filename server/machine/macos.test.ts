@@ -531,7 +531,7 @@ const MAC_ENV = `${ENV} ${SECRET}`;
 const D_ID = "d1b2c3d4-0000-4000-8000-000000000004";
 const PLUGIN = 100;
 // The press: after every fixture process started.
-const PRESS_AT = new Date(2026, 10, 27, 12, 0, 0).getTime();
+const PRESS_AT = Date.UTC(2026, 10, 27, 12, 0, 0);
 
 function macWorld(): FakeMacProcess[] {
   return [
@@ -628,7 +628,7 @@ test("a closed agent's leftovers are asked to end on a Mac: orphans under launch
   expect(mac.asked.every((command) => command[0] === "ps")).toBe(true);
 });
 
-test("a Mac's identity is read again right before each signal", async () => {
+test("a Mac's identity is read first, then the agent, then the signal follows at once", async () => {
   const { ports, mac } = macHarness({ [ID_GONE]: clone(CLOSED) });
   const events: string[] = [];
   const run = fakeMacPs(mac);
@@ -636,9 +636,41 @@ test("a Mac's identity is read again right before each signal", async () => {
     if (args[0] === "-Eww") events.push(`read ${args[4]}`);
     return run(file, args, ...more);
   }, PLUGIN);
+  const agent = ports.agent;
+  ports.agent = async (id) => {
+    events.push("agent");
+    return agent(id);
+  };
   ports.stop = (pid) => void events.push(`stop ${pid}`);
   await cleanUpAgent(ports, ID_GONE);
-  expect(events).toEqual(["read 400", "read 401", "read 400", "stop 400", "read 401", "stop 401"]);
+  expect(events).toEqual([
+    "agent",
+    "read 400",
+    "read 401",
+    "read 400",
+    "agent",
+    "stop 400",
+    "read 401",
+    "agent",
+    "stop 401",
+  ]);
+});
+
+test("the ps calls that read a start time run in UTC, and no other call changes the environment", async () => {
+  const seen: { args: string[]; env: unknown }[] = [];
+  const mac: FakeMac = { processes: macWorld(), asked: [] };
+  const run = fakeMacPs(mac);
+  const spy: Run = async (file, args, timeout, buffer, env) => {
+    seen.push({ args: [...args], env });
+    return run(file, args, timeout, buffer);
+  };
+  await macProcReader(spy, PLUGIN).agentProcesses(ID_GONE);
+  const reads = seen.filter((call) => call.args[0] === "-Eww");
+  expect(reads.length).toBeGreaterThan(0);
+  for (const call of reads) expect(call.env).toEqual({ TZ: "UTC0" });
+  for (const call of seen.filter((other) => other.args[0] !== "-Eww")) {
+    expect(call.env).toBeUndefined();
+  }
 });
 
 test("an idle agent on a Mac whose Paseo cannot close a runtime is refused and nothing is signalled", async () => {
@@ -658,12 +690,13 @@ test("an idle agent on a Mac whose Paseo cannot close a runtime is refused and n
   expect(stopped).toEqual([]);
 });
 
-test("an idle agent's provider is a child of the worker, so the close is all that happens and the result says it is not verified", async () => {
+test("an idle agent's provider is a child of the worker, so the close is all that happens, and the result is ok with a note that the exit was not seen", async () => {
   const { ports, stopped, closed } = macHarness({ [ID_A]: clone(IDLE) });
   expect(await cleanUpAgent(ports, ID_A)).toEqual({
     agentId: ID_A,
-    ok: false,
-    error: UNVERIFIED_CLOSE,
+    ok: true,
+    error: null,
+    note: UNVERIFIED_CLOSE,
   });
   expect(closed).toEqual([ID_A]);
   // Nothing of the provider (200) is signalled: it is not counted as the plugin's to see.
@@ -674,7 +707,13 @@ test("an idle agent's runtime close that leaves an orphan has the orphan asked t
   const world = macWorld();
   world.push({ pid: 210, ppid: 1, args: "node dev.js", env: `${MAC_ENV} PASEO_AGENT_ID=${ID_A}` });
   const { ports, stopped, closed } = macHarness({ [ID_A]: clone(IDLE) }, {}, world);
-  expect((await cleanUpAgent(ports, ID_A)).ok).toBe(true);
+  // The same honest outcome with an orphan in sight: the provider's exit is no better seen.
+  expect(await cleanUpAgent(ports, ID_A)).toEqual({
+    agentId: ID_A,
+    ok: true,
+    error: null,
+    note: UNVERIFIED_CLOSE,
+  });
   expect(closed).toEqual([ID_A]);
   expect(stopped).toEqual([210]);
 });
@@ -881,7 +920,7 @@ test("a Mac agent resumed between the press and the signal has nothing signalled
 test("a Mac process that started in or after the press second is not signalled; the single-digit day is read", async () => {
   const world = macWorld();
   // "Mon Dec  7 10:15:02 2026": the day is padded with a space.
-  const press = new Date(2026, 11, 7, 10, 15, 0).getTime();
+  const press = Date.UTC(2026, 11, 7, 10, 15, 0);
   world[6] = { ...world[6]!, lstart: "Mon Dec  7 10:15:02 2026" };
   world[7] = { ...world[7]!, lstart: "Mon Dec  7 09:59:59 2026" };
   world.push({
@@ -891,9 +930,24 @@ test("a Mac process that started in or after the press second is not signalled; 
     env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
     lstart: "Mon Dec  7 10:15:00 2026",
   });
+  // Both clocks are truncated: a second before the press second is refused, two before is safe.
+  world.push({
+    pid: 491,
+    ppid: 1,
+    args: "node near.js",
+    env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
+    lstart: "Mon Dec  7 10:14:59 2026",
+  });
+  world.push({
+    pid: 492,
+    ppid: 1,
+    args: "node old.js",
+    env: `${MAC_ENV} PASEO_AGENT_ID=${ID_GONE}`,
+    lstart: "Mon Dec  7 10:14:58 2026",
+  });
   const { ports, stopped } = macHarness({ [ID_GONE]: clone(CLOSED) }, { now: () => press }, world);
   expect((await cleanUpAgent(ports, ID_GONE)).ok).toBe(true);
-  expect(stopped).toEqual([401]);
+  expect(stopped).toEqual([401, 492]);
 });
 
 test("a start time that does not parse, or is not a date, is never signalled", async () => {

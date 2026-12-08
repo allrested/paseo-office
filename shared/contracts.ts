@@ -842,6 +842,8 @@ export const CleanupResultSchema = z.object({
   agentId: z.string(),
   ok: z.boolean(),
   error: z.string().nullable(),
+  /** Said with an ok result: something the clean-up could not verify. Absent from an older server. */
+  note: z.string().nullable().optional(),
 });
 export type CleanupResult = z.output<typeof CleanupResultSchema>;
 

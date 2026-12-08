@@ -914,6 +914,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Mặc định tắt. Khi bật, phiên bị bỏ nhàn rỗi lâu như vậy sẽ bị đóng runtime, và lời nhắc tiếp theo sẽ tiếp tục nó. Chỉ chạy khi văn phòng đang mở hoặc Tiếp tục theo dõi đang bật, và mỗi lần đóng tối đa ba phiên, nên sau một thời gian dài vắng mặt, phần còn lại sẽ đóng sau mười phút. Không bao giờ đóng phiên đang có yêu cầu chờ, nhiệm vụ đã nhận, công việc đang chạy hoặc không có phiên đã lưu, cũng không đóng trợ lý riêng của văn phòng, và không gửi tín hiệu tới tiến trình nào. Mỗi lần đóng được ghi vào nhật ký của máy chủ. Trên Mac cần bật Dọn dẹp trên Mac.",
   "Clean-up on a Mac is off. Switch it on in the office settings.":
     "Dọn dẹp trên Mac đang tắt. Bật trong phần cài đặt văn phòng.",
+  "The runtime was closed. This host cannot see the agent's provider process, so whether it ended is not verified.":
+    "Runtime đã được đóng. Máy chủ này không thấy tiến trình nhà cung cấp của agent, nên chưa xác minh được nó đã thoát hay chưa.",
   "Model for agents the office starts": "Model cho agent do văn phòng khởi động",
   "Provider's default": "Mặc định của nhà cung cấp",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":

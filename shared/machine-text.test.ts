@@ -4,6 +4,7 @@ import {
   agentLine,
   agentRowLabel,
   cleanupFailure,
+  cleanupNote,
   cleanupOffered,
   formatBytes,
   formatDuration,
@@ -153,4 +154,15 @@ test("a Mac whose clean-up is off offers none, closed agents' leftovers included
   expect(cleanupOffered({ ...base, macCleanup: false }, idle)).toBe(false);
   expect(cleanupOffered({ ...base, macCleanup: true }, closed)).toBe(true);
   expect(cleanupOffered(base, closed)).toBe(true);
+});
+
+test("a clean-up note is the first one a result carries, and a failure alone is not a note", () => {
+  expect(cleanupNote([{ agentId: "a", ok: true, error: null }])).toBeNull();
+  expect(
+    cleanupNote([
+      { agentId: "a", ok: true, error: null },
+      { agentId: "b", ok: true, error: null, note: "The exit was not seen" },
+    ]),
+  ).toBe("The exit was not seen");
+  expect(cleanupNote([{ agentId: "a", ok: false, error: "x", note: "y" }])).toBeNull();
 });

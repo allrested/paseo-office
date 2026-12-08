@@ -26,7 +26,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   now reported, not counted as done. A pid is signalled only if its start time and command line, read
   again just before the signal, are what they were when it was listed. **Not run on a Mac**: written
   against the commands' documented output and tested with recorded `ps` output and a fake runner
-  only, which is why it is off.
+  only, which is why it is off. A Mac's idle close reads as done with a note that the provider's exit was not seen; any signal error but "already gone" is now a failure.
 
 - **Say why the host is slow.** The top of the **Host** card, on Linux and macOS, has one line when
   the host is under strain, with one suggestion: the first cause that applies wins, memory pressure

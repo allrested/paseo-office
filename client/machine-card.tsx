@@ -512,6 +512,12 @@ function MachineBody({
   );
 }
 
+/** What the last clean-up could not verify, though it went through. */
+function CleanupNote({ note, styles }: { note?: string | null; styles: OfficeStyles }) {
+  if (!note) return null;
+  return <Text style={styles.host.note}>{note}</Text>;
+}
+
 export interface MachineCardProps {
   workspaces?: readonly OfficeWorkspace[];
   agents?: readonly OfficeAgent[];
@@ -520,6 +526,8 @@ export interface MachineCardProps {
   ssh?: SshDiscovery;
   open: boolean;
   cleanUp(agentIds: readonly string[]): Promise<void>;
+  /** What the last clean-up went through without being able to verify; shown above the card. */
+  note?: string | null;
   /** Opens a workspace of this host; absent where the surface cannot. */
   onOpenWorkspace?: (workspaceId: string) => void;
   styles: OfficeStyles;
@@ -534,6 +542,7 @@ export function MachineCard({
   agents,
   open,
   cleanUp,
+  note,
   onOpenWorkspace,
   styles,
   onClose,
@@ -555,14 +564,17 @@ export function MachineCard({
         {visible && (
           <HostViews discovery={ssh} hasLocal={machine !== null} styles={styles}>
             {machine ? (
-              <MachineBody
-                workspaces={workspaces}
-                agents={agents}
-                machine={machine}
-                cleanUp={cleanUp}
-                onOpenWorkspace={onOpenWorkspace}
-                styles={styles}
-              />
+              <>
+                <CleanupNote note={note} styles={styles} />
+                <MachineBody
+                  workspaces={workspaces}
+                  agents={agents}
+                  machine={machine}
+                  cleanUp={cleanUp}
+                  onOpenWorkspace={onOpenWorkspace}
+                  styles={styles}
+                />
+              </>
             ) : (
               <Text style={styles.host.note}>
                 Local resource readings are unavailable on this host.

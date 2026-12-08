@@ -94,9 +94,18 @@ afterEach(() => {
 const cleanUp = vi.fn(async (_agentIds: readonly string[]): Promise<void> => undefined);
 const onClose = () => undefined;
 
-function Card({ machine }: { machine: Machine }) {
+function Card({ machine, note }: { machine: Machine; note?: string | null }) {
   const styles = useOfficeStyles(THEME, false, false);
-  return <MachineCard machine={machine} open cleanUp={cleanUp} styles={styles} onClose={onClose} />;
+  return (
+    <MachineCard
+      machine={machine}
+      open
+      cleanUp={cleanUp}
+      note={note}
+      styles={styles}
+      onClose={onClose}
+    />
+  );
 }
 
 const SECTIONS = new Set(["Overview", "Plan", "Agents", "System"]);
@@ -567,4 +576,12 @@ test("a Mac whose clean-up is off offers no button and says it is off; on, it of
   expect(await labels(mac(false))).toEqual([]);
   expect(container.textContent).toContain("Clean-up on a Mac is off");
   expect(await labels(mac(true))).toEqual(await labels(reading([CLOSED, IDLE], true)));
+});
+
+test("a note from a clean-up that went through is shown above the card", async () => {
+  const note = "The runtime was closed. This host cannot see the agent's provider process.";
+  await act(async () => root.render(<Card machine={reading([IDLE], true)} note={note} />));
+  expect(container.textContent).toContain(note);
+  await act(async () => root.render(<Card machine={reading([IDLE], true)} note={null} />));
+  expect(container.textContent).not.toContain("provider process");
 });

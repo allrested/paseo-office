@@ -920,6 +920,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Mati secara bawaan. Jika aktif, sesi yang dibiarkan menganggur selama itu akan ditutup runtime-nya, dan prompt berikutnya melanjutkannya. Ini hanya berjalan selama kantor terbuka atau Tetap memantau aktif, dan menutup paling banyak tiga sekaligus, jadi setelah lama pergi sisanya menyusul sepuluh menit kemudian. Tidak pernah menutup sesi yang punya permintaan menunggu, tugas yang diklaim, pekerjaan yang sedang berjalan atau tanpa sesi tersimpan, juga bukan pembantu milik kantor sendiri, dan tidak mengirim sinyal ke proses mana pun. Setiap penutupan dicatat di log host. Mac memerlukan Bersihkan di Mac dalam keadaan aktif.",
   "Clean-up on a Mac is off. Switch it on in the office settings.":
     "Pembersihan di Mac nonaktif. Aktifkan di pengaturan kantor.",
+  "The runtime was closed. This host cannot see the agent's provider process, so whether it ended is not verified.":
+    "Runtime ditutup. Host ini tidak dapat melihat proses penyedia agent, jadi belum terverifikasi apakah proses itu sudah berhenti.",
   "Model for agents the office starts": "Model untuk agen yang dimulai kantor",
   "Provider's default": "Bawaan penyedia",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
