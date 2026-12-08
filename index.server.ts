@@ -383,6 +383,8 @@ export function createOfficePlugin(
   let notifyLevel: NotifyLevel = "danger";
   // Where the host's own Hermes sends the same messages; empty for none.
   let hermesTarget = "";
+  // The model per provider for the agents the office starts; empty while the settings are unread.
+  let agentModels: Readonly<Record<string, string>> = {};
   // The webhook's signing secret, empty for none. A message raised before its file is read
   // waits for it: unsigned, a receiver that checks would refuse it.
   let signingSecret = "";
@@ -835,7 +837,7 @@ export function createOfficePlugin(
   }
   // One writer of the day's stand-up entry at a time, started at 8:00 and by the bell.
   const writer = createNotesWriter({
-    ...liveNotesPorts(holder, hub),
+    ...liveNotesPorts(holder, hub, () => agentModels, log),
     settings: readHostSettings,
     hostTimeZone: deps.hostTimeZone,
     now: () => deps.clock.now(),
@@ -1033,7 +1035,7 @@ export function createOfficePlugin(
     : null;
   const chatPorts = liveChatPorts(holder, uploadsDir);
   const branchLedger = createBranchLedger(() => deps.clock.now());
-  const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger, log);
+  const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger, log, () => agentModels);
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,
@@ -1078,6 +1080,7 @@ export function createOfficePlugin(
     pinnedNotes = "";
     notifyUrl = "";
     hermesTarget = "";
+    agentModels = {};
     keepWatching = false;
     handOverOn = false;
     loopGuard = false;
@@ -1118,6 +1121,7 @@ export function createOfficePlugin(
     notifyUrl = state.values.notifyUrl.trim();
     notifyLevel = state.values.notifyLevel;
     hermesTarget = state.values.hermesTarget.trim();
+    agentModels = state.values.agentModels;
     roster = rosterOf(state.values);
     hub.setRoster(roster);
     agentToolsOn = state.values.agentTools;
@@ -1456,7 +1460,7 @@ export function createOfficePlugin(
   server.handle(forgottenActRpc, (input, context) => {
     holder.remember(context.paseo);
     return actOnForgotten(input, {
-      ...liveForgottenPorts(holder),
+      ...liveForgottenPorts(holder, () => agentModels, log),
       named: stepsNamed,
       exec: execCommand,
     }).then((answer) => {

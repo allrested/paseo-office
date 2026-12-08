@@ -453,6 +453,73 @@ test("the writer starts in the folder's workspace, on the first ready provider w
   ]);
 });
 
+const CLAUDE_MODELS: ProviderEntry[] = [
+  {
+    provider: "claude",
+    label: "Claude",
+    status: "ready",
+    enabled: true,
+    models: [
+      { id: "opus" },
+      { id: "sonnet", isDefault: true },
+      { id: "haiku", isSelectable: false },
+    ],
+  } as ProviderEntry,
+];
+
+async function writerConfig(models: Record<string, string>, log: string[] = []) {
+  const created: Created[] = [];
+  await liveNotesPorts(
+    notesHolder(CLAUDE_MODELS, created, []),
+    NO_HUB,
+    () => models,
+    (line) => log.push(line),
+  ).startAgent({ cwd: "/n", title: "Stand-up notes", prompt: "Write" });
+  return (created[0]!.options as { config: { provider: string } }).config.provider;
+}
+
+test("the writer uses the provider's configured model while it is selectable, else its default", async () => {
+  const log: string[] = [];
+  expect(await writerConfig({ claude: "opus" }, log)).toBe("claude/opus");
+  expect(await writerConfig({}, log)).toBe("claude/sonnet");
+  expect(await writerConfig({ claude: "" }, log)).toBe("claude/sonnet");
+  expect(await writerConfig({ codex: "gpt" }, log)).toBe("claude/sonnet");
+  expect(log).toEqual([]);
+});
+
+test("a provider id that names an Object.prototype member takes no model from the setting", async () => {
+  const created: Created[] = [];
+  const entries = [
+    {
+      provider: "constructor",
+      status: "ready",
+      enabled: true,
+      models: [{ id: "a", isDefault: true }],
+    },
+  ];
+  const log: string[] = [];
+  await liveNotesPorts(
+    notesHolder(entries, created, []),
+    NO_HUB,
+    () => ({}),
+    (line) => log.push(line),
+  ).startAgent({ cwd: "/n", title: "Stand-up notes", prompt: "Write" });
+  expect((created[0]!.options as { config: { provider: string } }).config.provider).toBe(
+    "constructor/a",
+  );
+  expect(log).toEqual([]);
+});
+
+test("a model the provider no longer lists starts the writer on the default and says so in the log", async () => {
+  for (const gone of ["retired", "haiku"]) {
+    const log: string[] = [];
+    expect(await writerConfig({ claude: gone }, log)).toBe("claude/sonnet");
+    expect(log).toEqual([
+      `[office] model ${gone} is no longer offered by Claude: starting on its default`,
+    ]);
+  }
+});
+
 test("a provider with no mode that accepts edits starts the writer in its default mode", async () => {
   const created: Created[] = [];
   const entries: ProviderEntry[] = [
@@ -875,4 +942,51 @@ test("a branch only reads the source: a refresh and the timeline, nothing else",
   });
   expect(reads).toEqual(["refresh", "timeline"]);
   expect(created).toHaveLength(1);
+});
+
+test("a branch uses the setting only where the source reports no model, and the default after that", async () => {
+  const create = vi.fn(async () => ({ id: "new" }));
+  const log: string[] = [];
+  const holderFor = (model: string | undefined) =>
+    ({
+      require: () => ({
+        providers: { waitForReady: async () => ({ entries: CLAUDE_MODELS }) },
+        agents: {
+          ref: () => ({
+            refresh: async () => ({
+              agent: {
+                id: "a",
+                title: "Ada",
+                provider: "claude",
+                ...(model ? { model } : {}),
+                workspaceId: "w1",
+                cwd: "/w",
+              },
+            }),
+            timeline: { refetch: async () => ({ entries: NEWER, hasOlder: false }) },
+          }),
+        },
+        workspaces: { ref: () => ({ agents: { create } }) },
+      }),
+    }) as unknown as PaseoHolder;
+  const branchFrom = async (model: string | undefined, models: Record<string, string>) => {
+    create.mockClear();
+    const ports = liveBranchPorts(
+      holderFor(model),
+      null,
+      createBranchLedger(() => 0),
+      (line) => log.push(line),
+      () => models,
+    );
+    await createBranch(ports, { agentId: "a", task: "Go" });
+    return (create.mock.calls[0] as unknown as [{ config: { provider: string } }])[0].config
+      .provider;
+  };
+  expect(await branchFrom("haiku-4", { claude: "opus" })).toBe("claude/haiku-4");
+  expect(await branchFrom(undefined, { claude: "opus" })).toBe("claude/opus");
+  expect(await branchFrom(undefined, {})).toBe("claude/sonnet");
+  expect(await branchFrom(undefined, { claude: "retired" })).toBe("claude/sonnet");
+  expect(log).toEqual([
+    "[office] model retired is no longer offered by Claude: starting on its default",
+  ]);
 });

@@ -74,3 +74,21 @@ test("an option is its control with the agent's value, or the control's default"
   expect(sessionOptions(controls, null)[0]).toMatchObject({ value: "fast" });
   expect(sessionOptions(undefined, {})).toEqual([]);
 });
+
+test("a model select is listed first, the other controls keeping their order", () => {
+  const controls = [
+    { type: "toggle", key: "web", label: "Web search" },
+    { type: "select", key: "mode", label: "Mode", choices: [{ value: "a", label: "A" }] },
+    { type: "select", key: "model", label: "Model", choices: [{ value: "m", label: "M" }] },
+    { type: "toggle", key: "plan", label: "Plan first" },
+  ];
+  expect(sessionOptions(controls, {}).map((option) => option.key)).toEqual([
+    "model",
+    "web",
+    "mode",
+    "plan",
+  ]);
+  // A toggle that happens to be called model is not the model control.
+  const toggled = [...controls.slice(0, 2), { type: "toggle", key: "model", label: "Model" }];
+  expect(sessionOptions(toggled, {}).map((option) => option.key)).toEqual(["web", "mode", "model"]);
+});

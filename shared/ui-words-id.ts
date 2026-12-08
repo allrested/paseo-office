@@ -817,6 +817,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Read the office settings": "Baca pengaturan kantor",
   "Read the skills": "Baca skill",
   "Read the stand-up notes": "Baca catatan stand-up",
+  "Read the providers": "Baca penyedia",
   "Read workspaces and providers": "Baca workspace dan penyedia",
   "Save the 3D office language": "Simpan bahasa kantor 3D",
   "Schedule the incidents check": "Jadwalkan pemeriksaan insiden",
@@ -887,6 +888,10 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Hand over when a plan runs out": "Serahkan saat paket habis",
   "When a provider's limit is used up, the lobby tasks its agents hold go to an agent of another provider. Needs Keep watching.":
     "Saat batas sebuah penyedia habis, tugas lobi yang dipegang agennya diserahkan ke agen dari penyedia lain. Perlu Tetap memantau.",
+  "Model for agents the office starts": "Model untuk agen yang dimulai kantor",
+  "Provider's default": "Bawaan penyedia",
+  "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
+    "Untuk penulis stand-up, cabang dari sesi yang tidak melaporkan model, agen yang diberi pekerjaan terlupakan, dan pilihan pertama formulir agen baru. Model yang tidak lagi tercantum di penyedianya dimulai dengan bawaan penyedia. Model sub-agen milik penyedia sendiri tidak dapat diatur.",
   "Start under (%)": "Mulai di bawah (%)",
   "At once": "Sekaligus",
   "Per day": "Per hari",

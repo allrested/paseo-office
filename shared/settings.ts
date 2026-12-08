@@ -146,6 +146,10 @@ const HostValuesSchema = z.object({
   keepWatching: z.boolean().default(false),
   loopGuard: z.boolean().default(false),
   warnBeforeClash: z.boolean().default(false),
+  agentModels: z
+    .record(z.string().max(100), z.string().max(200))
+    .refine((models) => Object.keys(models).length <= 50, "agentModels: at most 50 providers")
+    .default({}),
   undoTurn: z.boolean().default(false),
   notifyUrl: z.string().default(""),
   notifyLevel: z.enum(NOTIFY_LEVELS).default("danger"),
@@ -330,7 +334,9 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * timeline, the vault and what the office notices have no gaps. `loopGuard` on has the office
  * refuse a request for the call an agent just failed three times running. `warnBeforeClash` on has
  * it refuse once a request to edit a file another agent changed in the last 20 minutes, or to run a
- * command naming a port another session holds. `undoTurn` on has the
+ * command naming a port another session holds. `agentModels` is the model id per provider id
+ * the office starts its own agents on (the notes writer, a branch, a hand-over to an agent); a
+ * provider with none, or whose model is no longer offered, starts on its default. `undoTurn` on has the
  * office snapshot the work tree when a turn starts, so the turn's edits can be undone. `notifyUrl` is the webhook the
  * office posts to when it raises an alert or opens an incident; empty posts nothing.
  * `notifyLevel` is what is posted: `danger` a loop, an incident, a plan limit used up and memory nearly full only, `warning` the rest too.
@@ -361,7 +367,7 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
 export const officeHostSettings = defineSettings({
   id: "office",
   scope: "host",
-  version: 21,
+  version: 22,
   schema: HostValuesSchema.superRefine(refuseBadTrackerValues)
     .superRefine(refuseBadAwsValues)
     .superRefine(refuseBadGithubValues)
@@ -407,6 +413,7 @@ export const officeHostSettings = defineSettings({
   // `telegramIncidents` and `telegramPlan`, on, `telegramStalled`, off, and `telegramLands`, backlog.
   // Version 18 adds `handOverWhenOut`, off. Version 19 adds `telegramCold`, off.
   // Version 20 adds `hermesTarget`, empty. Version 21 adds `warnBeforeClash`, off.
+  // Version 22 adds `agentModels`, none.
   migrate: (values, fromVersion) =>
     fromVersion < 4 && typeof values === "object" && values !== null
       ? { notesDays: SUNDAY_TO_THURSDAY, ...values }

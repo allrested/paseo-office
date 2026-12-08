@@ -315,6 +315,8 @@ export function liveBranchPorts(
   uploads: string | null,
   ledger: BranchLedger,
   log: (message: string) => void = () => undefined,
+  /** The model per provider the settings name; used only where the source reports none. */
+  models: () => Readonly<Record<string, string>> = () => ({}),
 ): BranchPorts {
   return {
     log,
@@ -359,10 +361,7 @@ export function liveBranchPorts(
       const paseo = holder.require();
       const { entries } = await paseo.providers.waitForReady({ cwd: folder });
       const entry = entries.find((candidate) => candidate.provider === provider);
-      const models = (entry?.models ?? []).filter((model) => model.isSelectable !== false);
-      const model = models.find((candidate) => candidate.isDefault) ?? models[0];
-      if (model === undefined) throw new Error(`The provider ${provider} offers no model`);
-      return model.id;
+      return startingModel({ provider, label: entry?.label, models: entry?.models }, models(), log);
     },
     sentWith: (images) => sentWith(images, uploads),
     async start({ workspaceId, provider, ...rest }) {
@@ -469,16 +468,46 @@ export async function readWriterModes(
   };
 }
 
-async function defaultAgentConfig(paseo: Paseo, cwd: string, wanted: string): Promise<AgentConfig> {
-  const entry = await writerProvider(paseo, cwd);
-  const models = (entry.models ?? []).filter((model) => model.isSelectable !== false);
-  const model = models.find((candidate) => candidate.isDefault) ?? models[0];
+type ProviderModels = readonly { id: string; isDefault?: boolean; isSelectable?: boolean }[];
+
+/**
+ * The model an agent the office starts runs on: the one the settings name for the provider while
+ * the provider still offers it, else the provider's default (else its first selectable one). A
+ * name the provider no longer lists does not stop the agent: it starts on the default and the log
+ * says so.
+ */
+export function startingModel(
+  entry: { provider: string; label?: string | null; models?: ProviderModels },
+  models: Readonly<Record<string, string>>,
+  log: (message: string) => void = () => undefined,
+): string {
+  const offered = (entry.models ?? []).filter((model) => model.isSelectable !== false);
+  const wanted = Object.hasOwn(models, entry.provider) ? models[entry.provider]?.trim() : undefined;
+  if (wanted) {
+    if (offered.some((model) => model.id === wanted)) return wanted;
+    log(
+      `[office] model ${wanted} is no longer offered by ${entry.label ?? entry.provider}: starting on its default`,
+    );
+  }
+  const model = offered.find((candidate) => candidate.isDefault) ?? offered[0];
   if (model === undefined) {
     throw new Error(`The provider ${entry.label ?? entry.provider} offers no model`);
   }
+  return model.id;
+}
+
+async function defaultAgentConfig(
+  paseo: Paseo,
+  cwd: string,
+  wanted: string,
+  models: Readonly<Record<string, string>> = {},
+  log: (message: string) => void = () => undefined,
+): Promise<AgentConfig> {
+  const entry = await writerProvider(paseo, cwd);
+  const model = startingModel(entry, models, log);
   const { modeId } = writerMode(entry, wanted);
   return {
-    provider: `${entry.provider}/${model.id}`,
+    provider: `${entry.provider}/${model}`,
     ...(modeId ? { modeId } : {}),
   };
 }
@@ -519,6 +548,8 @@ async function listAgents(
 /** What an action on a forgotten-work row asks of the daemon; the holder is set by the handler. */
 export function liveForgottenPorts(
   holder: PaseoHolder,
+  models: () => Readonly<Record<string, string>> = () => ({}),
+  log: (message: string) => void = () => undefined,
 ): Omit<ForgottenActPorts, "exec" | "real" | "named"> {
   return {
     agentFolders: async () =>
@@ -540,7 +571,7 @@ export function liveForgottenPorts(
     send: (agentId, prompt) => holder.require().agents.ref(agentId).send(prompt),
     async startAgent({ workspaceId, folder, prompt }) {
       const paseo = holder.require();
-      const config = await defaultAgentConfig(paseo, folder, "");
+      const config = await defaultAgentConfig(paseo, folder, "", models(), log);
       await paseo.workspaces
         .ref(workspaceId)
         .agents.create({ config, title: "Forgotten work", prompt });
@@ -552,6 +583,8 @@ export function liveForgottenPorts(
 export function liveNotesPorts(
   holder: PaseoHolder,
   hub: Pick<Hub, "read">,
+  models: () => Readonly<Record<string, string>> = () => ({}),
+  log: (message: string) => void = () => undefined,
 ): Pick<
   NotesPorts,
   "snapshot" | "isDirectory" | "startAgent" | "archive" | "alive" | "hasEntry" | "earlierMonth"
@@ -565,7 +598,7 @@ export function liveNotesPorts(
       ),
     async startAgent({ cwd, title, prompt, mode }) {
       const paseo = holder.require();
-      const config = await defaultAgentConfig(paseo, cwd, mode ?? "");
+      const config = await defaultAgentConfig(paseo, cwd, mode ?? "", models(), log);
       const workspace = await paseo.workspaces.open(cwd);
       const agent = await workspace.agents.create({ config, title, prompt });
       return agent.id;

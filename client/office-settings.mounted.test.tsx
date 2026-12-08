@@ -33,6 +33,11 @@ const deviceValues = vi.hoisted(() => ({
 }));
 
 // The app's language comes from the surface Paseo mounts a plugin in; these tests mount none.
+// The host card's providers are the host's: none here.
+vi.mock("./use-new-agent.js", () => {
+  const none = { providers: [], problem: null };
+  return { useProviderOptions: () => none };
+});
 vi.mock("./app-locale.js", () => ({ useAppLocale: () => "en" }));
 vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@getpaseo/plugin/client")>()),

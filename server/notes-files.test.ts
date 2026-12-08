@@ -59,6 +59,7 @@ function ready(notesFolder: string, notesTimeZone: string): SettingsState {
       keepWatching: false,
       loopGuard: false,
       warnBeforeClash: false,
+      agentModels: {},
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,

@@ -80,6 +80,45 @@ test("a last choice that is no longer offered falls back to the first provider's
   expect(startingAgent(PROVIDERS, { provider: "claude", model: "retired" })).toEqual(fallback);
 });
 
+test("the host's model starts the first provider only without a valid last choice, and only while it is offered", () => {
+  const preferred = { claude: "sonnet" };
+  expect(startingAgent(PROVIDERS, null, [], preferred)).toEqual({
+    provider: "claude",
+    model: "sonnet",
+  });
+  expect(startingAgent(PROVIDERS, { provider: "claude", model: "retired" }, [], preferred)).toEqual(
+    { provider: "claude", model: "sonnet" },
+  );
+  expect(startingAgent(PROVIDERS, { provider: "codex", model: "gpt" }, [], preferred)).toEqual({
+    provider: "codex",
+    model: "gpt",
+  });
+  expect(startingAgent(PROVIDERS, { provider: "claude", model: "opus" }, [], preferred)).toEqual({
+    provider: "claude",
+    model: "opus",
+  });
+});
+
+test("a model of the host's setting that is no longer offered falls back to the default", () => {
+  expect(startingAgent(PROVIDERS, null, [], { claude: "retired" })).toEqual({
+    provider: "claude",
+    model: "opus",
+  });
+  expect(startingAgent(PROVIDERS, null, [], { codex: "gpt" })).toEqual({
+    provider: "claude",
+    model: "opus",
+  });
+});
+
+test("a provider id that names an Object.prototype member takes no model from the setting", () => {
+  const odd: ProviderOption = {
+    id: "constructor",
+    label: "C",
+    models: [{ id: "a", label: "A", isDefault: true }],
+  };
+  expect(startingAgent([odd], null, [], {})).toEqual({ provider: "constructor", model: "a" });
+});
+
 test("without a default the first model starts; without a provider nothing does", () => {
   expect(startingAgent([PROVIDERS[1]!], null)).toEqual({ provider: "codex", model: "gpt" });
   expect(startingAgent([], { provider: "claude", model: "opus" })).toEqual({

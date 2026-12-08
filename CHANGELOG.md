@@ -4,6 +4,13 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **A model for the agents the office starts.** The Host card's **Model for agents the office
+  starts** sets one model per provider (the provider's default until set) for the stand-up writer,
+  a branch whose source reports no model, an agent given forgotten work and the new-agent form's
+  first choice; a model its provider no longer lists falls back to the default and is logged. A
+  session's **Model** option is listed first. The model of a provider's own sub-agents cannot be
+  set.
+
 - **A session can be branched.** **Branch** in a session's menu takes a task and, on the web, up to
   four images, and starts a new agent in the same workspace, on the same provider and model, whose
   prompt is the task after the session's last turns as text (prompts and replies, not tool calls,

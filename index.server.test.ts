@@ -119,6 +119,7 @@ const ON: SettingsState = {
     keepWatching: false,
     loopGuard: false,
     warnBeforeClash: false,
+    agentModels: {},
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -168,6 +169,7 @@ const OFF: SettingsState = {
     keepWatching: false,
     loopGuard: false,
     warnBeforeClash: false,
+    agentModels: {},
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -810,6 +812,7 @@ function notesSettings(
       keepWatching: false,
       loopGuard: false,
       warnBeforeClash: false,
+      agentModels: {},
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,
@@ -855,7 +858,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 21 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 22 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1518,6 +1521,7 @@ const NOTES: SettingsState = {
     keepWatching: false,
     loopGuard: false,
     warnBeforeClash: false,
+    agentModels: {},
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -1665,6 +1669,7 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       keepWatching: false,
       loopGuard: false,
       warnBeforeClash: false,
+      agentModels: {},
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,
@@ -2168,6 +2173,7 @@ const JIRA_ON: SettingsState = {
     keepWatching: false,
     loopGuard: false,
     warnBeforeClash: false,
+    agentModels: {},
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,

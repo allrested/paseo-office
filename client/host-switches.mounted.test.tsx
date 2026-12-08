@@ -96,6 +96,24 @@ vi.mock("@getpaseo/plugin/client", () => ({
   }),
 }));
 
+let providersProblem: string | null = null;
+vi.mock("./use-new-agent.js", () => ({
+  useProviderOptions: () => ({
+    problem: providersProblem,
+    providers: [
+      {
+        id: "claude",
+        label: "Claude",
+        models: [
+          { id: "opus", label: "Opus", isDefault: true },
+          { id: "sonnet", label: "Sonnet", isDefault: false },
+        ],
+      },
+      { id: "codex", label: "Codex", models: [{ id: "gpt", label: "GPT", isDefault: true }] },
+    ],
+  }),
+}));
+
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput } = await import("react-native");
   return { TextInput, Icon: () => null };
@@ -140,6 +158,7 @@ beforeEach(() => {
   rpcAnswer = { ok: true };
   modesAnswer = CLAUDE_MODES;
   saveError = null;
+  providersProblem = null;
   answer = null;
   stored = {
     archiveOnDeparture: false,
@@ -162,6 +181,7 @@ beforeEach(() => {
     keepWatching: false,
     loopGuard: false,
     warnBeforeClash: false,
+    agentModels: {},
     undoTurn: false,
     autoStart: false,
     autoStartUnderPct: 70,
@@ -257,6 +277,7 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         keepWatching: false,
         loopGuard: false,
         warnBeforeClash: false,
+        agentModels: {},
         undoTurn: false,
         autoStart: false,
         autoStartUnderPct: 70,
@@ -351,6 +372,7 @@ test("the switch keeps the notes settings when it saves", async () => {
       keepWatching: false,
       loopGuard: false,
       warnBeforeClash: false,
+      agentModels: {},
       undoTurn: false,
       autoStart: false,
       autoStartUnderPct: 70,
@@ -934,4 +956,45 @@ test("a submitted number saves once, though the submit also takes the focus away
   expect(saved.map((save) => save.values.autoStartPerDay)).toEqual([12]);
   expect(field("Per day").value).toBe("12");
   await act(async () => reply(true));
+});
+
+function modelPill(provider: string, name: string): HTMLElement {
+  const group = container.querySelector(`[role="group"][aria-label="${provider}"]`)!;
+  return group.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+}
+
+test("Model for agents the office starts lists each ready provider, the provider's default first, and saves the record", async () => {
+  await mount();
+  expect(container.textContent).toContain("Model for agents the office starts");
+  expect(container.textContent).toContain("cannot be set");
+  const group = container.querySelector('[role="group"][aria-label="Claude"]')!;
+  expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Provider's default",
+    "Opus",
+    "Sonnet",
+  ]);
+  expect(modelPill("Claude", "Provider's default").getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => modelPill("Claude", "Sonnet").click());
+  expect(saved.map((save) => save.values.agentModels)).toEqual([{ claude: "sonnet" }]);
+});
+
+test("a stored model shows as pressed, another provider's entry stays, and the default removes the entry", async () => {
+  stored = { ...stored, agentModels: { claude: "opus", codex: "gpt" } };
+  await mount();
+  expect(modelPill("Claude", "Opus").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => modelPill("Claude", "Provider's default").click());
+  expect(saved.map((save) => save.values.agentModels)).toEqual([{ codex: "gpt" }]);
+});
+
+test("a stored model its provider no longer lists is still shown", async () => {
+  stored = { ...stored, agentModels: { claude: "retired" } };
+  await mount();
+  expect(modelPill("Claude", "retired").getAttribute("aria-pressed")).toBe("true");
+});
+
+test("when the providers cannot be read the section says so", async () => {
+  providersProblem = "Unable to read the providers: the daemon is away";
+  await mount();
+  expect(container.textContent).toContain("Unable to read the providers: the daemon is away");
 });

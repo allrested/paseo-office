@@ -34,6 +34,8 @@ import { FLOOR_PLAN_LABEL, FloorPlanRow } from "./floor-plan-row.js";
 import { SegmentPill } from "./segment-pill.js";
 import { LabeledSwitch } from "./labeled-switch.js";
 import { NOTES_DAYS_LABEL, NotesDays } from "./notes-days.js";
+import { AGENT_MODELS_LABEL, AgentModelsRow } from "./agent-models-row.js";
+import { useProviderOptions } from "./use-new-agent.js";
 import { NOTES_MODE_LABEL, NotesModeRow } from "./notes-mode-row.js";
 import { TeamsSettings } from "./teams-settings.js";
 import { NO_HOLDERS, TEAMS_LABEL, type RosterHolders } from "./teams-text.js";
@@ -71,6 +73,7 @@ type HostSetting =
   | typeof TEAMS_LABEL
   | typeof NOTES_DAYS_LABEL
   | typeof NOTES_MODE_LABEL
+  | typeof AGENT_MODELS_LABEL
   | typeof FLOOR_PLAN_LABEL
   | "Jira projects"
   | "Jira issue types"
@@ -327,6 +330,7 @@ export function HostSwitches({
           </View>
           <BacklogGate values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <HandOverGate values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <ArchiveSetting
             values={stored}
             change={change}
@@ -699,6 +703,30 @@ function BacklogGate({
         />
       </View>
     </View>
+  );
+}
+
+/** The model the office starts each provider's agents on, over the providers the host has ready. */
+function AgentModels({
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents">) {
+  const { providers, problem: providersProblem } = useProviderOptions();
+  const save = useCallback(
+    (next: Record<string, string>) => change(AGENT_MODELS_LABEL, { agentModels: next }),
+    [change],
+  );
+  return (
+    <AgentModelsRow
+      value={stored?.agentModels ?? null}
+      providers={providers}
+      providersProblem={providersProblem}
+      onSave={save}
+      problem={saveProblem(AGENT_MODELS_LABEL)}
+      styles={styles}
+    />
   );
 }
 
