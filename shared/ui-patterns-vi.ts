@@ -304,7 +304,7 @@ export const RULES: readonly Rule[] = [
   [/^This message has (\d+) tasks\.$/, (n) => `Tin nhắn này có ${n} việc.`],
   [
     /^Unable to clean up (\d+) of (\d+)\. The first reason: (.+)$/,
-    (failed, all, why) => `Không dọn được ${failed} trên ${all}. Lý do đầu tiên: ${why}`,
+    (failed, all, why) => `Không dọn được ${failed} trên ${all}. Lý do đầu tiên: ${reasonOf(why)}`,
   ],
   [/^What a skill of (.+) should teach$/, (team) => `Skill của ${team} nên dạy điều gì`],
   [/^Workspace (.+) · Rename team$/, (name) => `Không gian làm việc ${name} · Đổi tên nhóm`],
@@ -327,18 +327,6 @@ export const RULES: readonly Rule[] = [
   ],
   [/^The host sent no (.+) text$/, (language) => `Host không gửi văn bản ${language}`],
   [/^Started (.+)$/, (title) => `Đã bắt đầu ${title}`],
-  [/^Delete task: (.+)$/, (text) => `Xoá việc: ${text}`],
-  [/^Delete note: (.+)$/, (text) => `Xoá ghi chú: ${text}`],
-  // The forgotten-work rows' buttons by the place they act on.
-  [/^Open: (.+)$/, (name) => `Mở: ${name}`],
-  [/^Give to an agent: (.+)$/, (name) => `Giao cho agent: ${name}`],
-  [/^Remove worktree: (.+)$/, (name) => `Xóa worktree: ${name}`],
-  // The Notes tab's buttons by the note they act on.
-  [/^Say now: (.+)$/, (text) => `Nói ngay: ${text}`],
-  [/^Edit: (.+)$/, (text) => `Sửa: ${text}`],
-  [/^Delete: (.+)$/, (text) => `Xoá: ${text}`],
-  [/^Start task: (.+)$/, (text) => `Bắt đầu việc: ${text}`],
-  [/^Follow-up: (.+)$/, (text) => `Theo tiếp: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Đang chờ ${ids}`],
   [/^After (p\d+(?:, p\d+)*)$/, (ids) => `Sau ${ids}`],
   [/^Save the (.+) setting$/, (name) => `Lưu cài đặt ${translatePattern(name)}`],
@@ -395,6 +383,42 @@ export const RULES: readonly Rule[] = [
     (bot) => `Đã kết nối với tư cách @${bot}. Một tin nhắn đã được gửi vào cuộc trò chuyện.`,
   ],
   [/^Messages from others ignored: (\d+)$/, (n) => `Tin nhắn từ người khác bị bỏ qua: ${n}`],
+  // The refusals of the forgotten-work rows: the counts and paths are the host's, the words ours.
+  [
+    /^(\d+) files? (?:is|are) not committed\. Commit or discard them first\.$/,
+    (n) => `${n} tệp chưa được commit. Hãy commit hoặc bỏ chúng trước.`,
+  ],
+  [
+    /^(\d+) commits? (?:is|are) on no remote\. Push them first\.$/,
+    (n) => `${n} commit chưa có trên remote nào. Hãy push trước.`,
+  ],
+  [
+    /^The repository has (\d+) (?:stash|stashes)\. Apply or drop them first\.$/,
+    (n) => `Kho mã có ${n} stash. Hãy áp dụng hoặc bỏ chúng trước.`,
+  ],
+  [
+    /^(\d+) agents? (?:has|have) this folder as its working folder \(running, resting, closed or archived agents all count\)\.$/,
+    (n) =>
+      `${n} agent đang dùng thư mục này làm thư mục làm việc (agent đang chạy, đang nghỉ, đã đóng hay đã lưu trữ đều được tính).`,
+  ],
+  [
+    /^(.+) could not be read, so what is inside it is not known\.$/,
+    (p) => `Không đọc được ${p} nên không biết bên trong có gì.`,
+  ],
+  [
+    /^There is a repository inside this folder, at (.+)\.$/,
+    (p) => `Có một kho mã bên trong thư mục này, tại ${p}.`,
+  ],
+  [/^(.+) The worktree is left alone\.$/, (f) => `${translatePattern(f)} Worktree được để nguyên.`],
+  [
+    /^The removal was interrupted and may be partial\. (.+) Check again\.$/,
+    (s) =>
+      `Việc xóa bị gián đoạn và có thể mới xong một phần. ${translatePattern(s)} Hãy kiểm tra lại.`,
+  ],
+  [
+    /^Unable to branch(?:: ([\s\S]*))?$/,
+    (why) => `Không thể rẽ nhánh${why === undefined ? "" : `: ${reasonOf(why)}`}`,
+  ],
   // A failure reads "Unable to <the button>: <why>". The why is the host's own, as it said it,
   // unless it is a line the office wrote itself.
   [

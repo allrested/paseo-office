@@ -93,6 +93,8 @@ export default {
   // (rekaman putar ulang, paseo-replay-record.js)
   'paseo.record.label': 'Rekaman putar ulang',
   'paseo.record.ready': 'Putar ulang direkam ({size}).',
+  'paseo.record.kb': '{n} KB',
+  'paseo.record.mb': '{n} MB',
   'paseo.record.close': 'Tutup',
   'paseo.record.notSaved': 'Rekaman tidak disimpan.',
   'paseo.record.failed': 'Rekaman gagal dan tidak disimpan.',

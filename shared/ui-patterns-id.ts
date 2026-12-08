@@ -314,7 +314,8 @@ export const RULES: readonly Rule[] = [
   [/^This message has (\d+) tasks\.$/, (n) => `Pesan ini berisi ${n} tugas.`],
   [
     /^Unable to clean up (\d+) of (\d+)\. The first reason: (.+)$/,
-    (failed, all, why) => `Tidak dapat membersihkan ${failed} dari ${all}. Alasan pertama: ${why}`,
+    (failed, all, why) =>
+      `Tidak dapat membersihkan ${failed} dari ${all}. Alasan pertama: ${reasonOf(why)}`,
   ],
   [/^What a skill of (.+) should teach$/, (team) => `Apa yang perlu diajarkan skill untuk ${team}`],
   [/^Workspace (.+) · Rename team$/, (name) => `Workspace ${name} · Ganti nama tim`],
@@ -337,18 +338,6 @@ export const RULES: readonly Rule[] = [
   ],
   [/^The host sent no (.+) text$/, (language) => `Host tidak mengirim teks ${language}`],
   [/^Started (.+)$/, (title) => `Memulai ${title}`],
-  [/^Delete task: (.+)$/, (text) => `Hapus tugas: ${text}`],
-  [/^Delete note: (.+)$/, (text) => `Hapus catatan: ${text}`],
-  // The forgotten-work rows' buttons by the place they act on.
-  [/^Open: (.+)$/, (name) => `Buka: ${name}`],
-  [/^Give to an agent: (.+)$/, (name) => `Berikan ke agen: ${name}`],
-  [/^Remove worktree: (.+)$/, (name) => `Hapus worktree: ${name}`],
-  // The Notes tab's buttons by the note they act on.
-  [/^Say now: (.+)$/, (text) => `Ucapkan sekarang: ${text}`],
-  [/^Edit: (.+)$/, (text) => `Ubah: ${text}`],
-  [/^Delete: (.+)$/, (text) => `Hapus: ${text}`],
-  [/^Start task: (.+)$/, (text) => `Mulai tugas: ${text}`],
-  [/^Follow-up: (.+)$/, (text) => `Tindak lanjut: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Menunggu ${ids}`],
   [/^After (p\d+(?:, p\d+)*)$/, (ids) => `Setelah ${ids}`],
   [/^Save the (.+) setting$/, (name) => `Simpan pengaturan ${translatePattern(name)}`],
@@ -411,6 +400,41 @@ export const RULES: readonly Rule[] = [
     (bot) => `Terhubung sebagai @${bot}. Pesan telah dikirim ke chat.`,
   ],
   [/^Messages from others ignored: (\d+)$/, (n) => `Pesan dari orang lain diabaikan: ${n}`],
+  // The refusals of the forgotten-work rows: the counts and paths are the host's, the words ours.
+  [
+    /^(\d+) files? (?:is|are) not committed\. Commit or discard them first\.$/,
+    (n) => `${n} berkas belum di-commit. Commit atau buang dulu.`,
+  ],
+  [
+    /^(\d+) commits? (?:is|are) on no remote\. Push them first\.$/,
+    (n) => `${n} commit belum ada di remote mana pun. Push dulu.`,
+  ],
+  [
+    /^The repository has (\d+) (?:stash|stashes)\. Apply or drop them first\.$/,
+    (n) => `Repositori memiliki ${n} stash. Terapkan atau buang dulu.`,
+  ],
+  [
+    /^(\d+) agents? (?:has|have) this folder as its working folder \(running, resting, closed or archived agents all count\)\.$/,
+    (n) =>
+      `${n} agen memakai folder ini sebagai folder kerjanya (agen yang berjalan, beristirahat, tertutup, atau diarsipkan semuanya dihitung).`,
+  ],
+  [
+    /^(.+) could not be read, so what is inside it is not known\.$/,
+    (p) => `${p} tidak dapat dibaca, jadi isinya tidak diketahui.`,
+  ],
+  [
+    /^There is a repository inside this folder, at (.+)\.$/,
+    (p) => `Ada repositori di dalam folder ini, di ${p}.`,
+  ],
+  [/^(.+) The worktree is left alone\.$/, (f) => `${translatePattern(f)} Worktree dibiarkan.`],
+  [
+    /^The removal was interrupted and may be partial\. (.+) Check again\.$/,
+    (s) => `Penghapusan terhenti dan mungkin sebagian. ${translatePattern(s)} Periksa lagi.`,
+  ],
+  [
+    /^Unable to branch(?:: ([\s\S]*))?$/,
+    (why) => `Tidak dapat bercabang${why === undefined ? "" : `: ${reasonOf(why)}`}`,
+  ],
   // A failure reads "Unable to <the button>: <why>". The why is the host's own, as it said it,
   // unless it is a line the office wrote itself.
   [

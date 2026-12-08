@@ -48,12 +48,7 @@ test("lines built from data keep their data and take Thai words", () => {
     ["Waiting, 4", "กำลังรอ 4"],
     ["Backlog, 3", "งานค้าง 3"],
     ["Show all 12", "แสดงทั้งหมด 12"],
-    ["Delete note: The demo is on Thursday", "ลบบันทึก: The demo is on Thursday"],
-    ["Say now: Use pnpm", "พูดเดี๋ยวนี้: Use pnpm"],
-    ["Edit: Use pnpm", "แก้ไข: Use pnpm"],
-    ["Delete: Use pnpm", "ลบ: Use pnpm"],
     ["3 of 12", "3 จาก 12"],
-    ["Start task: Build the API", "เริ่มงาน: Build the API"],
     ["1 needs you", "ต้องการคุณ 1"],
     ["1 needs you · 2 stalled", "ต้องการคุณ 1 · 2 ค้าง"],
     ["Builder is idle", "Builder ว่างอยู่"],
@@ -283,4 +278,23 @@ test("the Host card's verdict keeps its figures and takes Thai words", () => {
   expect(translatePattern("1 idle session holds 2.0 GB: clean up")).toBe(
     "session ที่ว่างอยู่ 1 รายการใช้ 2.0 GB: ล้างข้อมูล",
   );
+});
+
+// A session's title or a chat line is drawn through the same text: what starts like a button's
+// label is the user's own words, and stays as written.
+test("a title that starts like a button's label is not rewritten", () => {
+  for (const text of [
+    "Delete: stale branches",
+    "Open: the release notes",
+    "Say now: ship it",
+    "Edit: the readme",
+    "Give to an agent: the cleanup",
+    "Remove worktree: old",
+    "Delete task: x",
+    "Delete note: x",
+    "Start task: x",
+    "Follow-up: x",
+  ]) {
+    expect(translatePattern(text)).toBe(text);
+  }
 });

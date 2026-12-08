@@ -162,8 +162,11 @@ test("an old conversation has Open agent only, a new one has Copy resume command
   expect(has("Open agent")).toBe(true);
   expect(has("Copy resume command")).toBe(false);
   expect(container.textContent).not.toContain("Streamer mode");
+  closed.mockClear();
   await press("Open agent");
   expect(opened).toHaveBeenCalledWith("a");
+  // The card goes first, or the agent opens behind it.
+  expect(closed.mock.invocationCallOrder[0]).toBeLessThan(opened.mock.invocationCallOrder[0] ?? 0);
   await press("Back");
   await openTalk({ agentOpen: true, resume: RESUME });
   expect(has("Open agent")).toBe(true);

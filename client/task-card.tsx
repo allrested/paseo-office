@@ -292,6 +292,8 @@ export interface TaskThreadProps {
    */
   onDelete?: () => void;
   deleteName?: string;
+  /** What the delete button acts on: the post's own text, never translated. */
+  deleteTarget?: string;
   deleteAsking?: boolean;
   styles: OfficeStyles;
 }
@@ -314,6 +316,7 @@ export function TaskThread({
   actions,
   onDelete,
   deleteName,
+  deleteTarget,
   deleteAsking = false,
   styles,
 }: TaskThreadProps) {
@@ -324,6 +327,10 @@ export function TaskThread({
   const start = useCallback(() => actions.start(task.id), [actions, task.id]);
   const after = afterLine(task, all);
   const t = useT();
+  const deleteLabel =
+    deleteName === undefined
+      ? undefined
+      : `${t(deleteName)}${deleteTarget === undefined ? "" : `: ${deleteTarget}`}`;
   const needs = task.state === "claimed" && task.blocked !== undefined;
   return (
     <>
@@ -351,7 +358,8 @@ export function TaskThread({
             <ActionButton
               label="Start"
               pendingLabel="Starting..."
-              name={`Start task: ${task.text}`}
+              name="Start task"
+              target={task.text}
               onPress={start}
               styles={styles}
             />
@@ -361,7 +369,7 @@ export function TaskThread({
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t(`Follow-up: ${task.text}`)}
+            accessibilityLabel={`${t("Follow-up")}: ${task.text}`}
             onPress={followUp}
             style={styles.taskThreadButton}
           >
@@ -380,7 +388,7 @@ export function TaskThread({
           // At the row's end, so the text has the card's whole width.
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={deleteName === undefined ? undefined : t(deleteName)}
+            accessibilityLabel={deleteLabel}
             aria-expanded={deleteAsking}
             onPress={onDelete}
             style={styles.taskDelete}
@@ -508,7 +516,8 @@ export function TaskCard({
           actions={actions}
           styles={styles}
           onDelete={ask}
-          deleteName={`Delete task: ${post.text}`}
+          deleteName="Delete task"
+          deleteTarget={post.text}
           deleteAsking={asking}
         />
       </View>

@@ -27,9 +27,9 @@ const endOf = (from) => from + DAY_MS - 1;
 // hours as shown (one decimal): the number that picks the plural is the one on the card
 const hours = (ms) => { const n = Math.round((ms / 3600000) * 10) / 10; return { n, h: num(n, 1) }; };
 
-/** The PNG's name, for the day the week ends: office-week-2026-10-27.png. */
+/** The PNG's name, for the last day the week holds: office-week-2026-10-27.png. */
 export function recapFileName(to) {
-  const d = new Date(to);
+  const d = new Date(to - 1);   // (`to` is the end left out: a week that ends at midnight ends the day before)
   return `office-week-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.png`;
 }
 
@@ -46,6 +46,29 @@ function fit(g, text, width) {
   if (cut.length === [...String(text)].length && g.measureText(text).width <= width) return text;
   while (cut.length > 1 && g.measureText(`${cut.join('')}…`).width > width) cut.pop();
   return `${cut.join('')}…`;
+}
+
+// Sets the font and gives the text that fits `width`: the size steps down from `size` to 60% of it first, and only
+// then is the text cut with an ellipsis (at that smallest size, which stays set).
+function fitText(g, text, width, size, weight) {
+  const floor = size * 0.6, step = size * 0.04;
+  let s = size;
+  g.font = `${weight} ${s}px ${FONT}`;
+  while (s > floor && g.measureText(String(text)).width > width) { s = Math.max(floor, s - step); g.font = `${weight} ${s}px ${FONT}`; }
+  return fit(g, text, width);
+}
+
+// A tile label as one line, or as two when it does not fit one at the smallest size: broken at a space where there is
+// one (Thai has none: at the width), the second line cut with an ellipsis only if it too is too long.
+function labelLines(g, text, width, size) {
+  const one = fitText(g, text, width, size, 600);
+  if (!one.endsWith('…') || one === text) return [one];
+  const chars = [...String(text)];
+  let n = chars.length;
+  while (n > 1 && g.measureText(chars.slice(0, n).join('')).width > width) n--;
+  const space = chars[n] === ' ' ? n : chars.slice(0, n).lastIndexOf(' ');
+  const cut = space > 0 ? space : n;
+  return [chars.slice(0, cut).join('').trimEnd(), fit(g, chars.slice(cut).join('').trim(), width)];
 }
 
 /**
@@ -66,11 +89,12 @@ export function paintRecap(canvas, recap, shot, logo) {
     const k = Math.min(64 / logo.width, 64 / logo.height), lw = logo.width * k, lh = logo.height * k;
     g.drawImage(logo, 60 + (64 - lw) / 2, 52 + (64 - lh) / 2, lw, lh); x = 144;
   }
-  g.fillStyle = '#F6EFE4'; g.font = `800 34px ${FONT}`;
-  g.fillText(fit(g, recap.name, 470), x, 84);
+  g.fillStyle = '#F6EFE4';
+  g.fillText(fitText(g, recap.name, 470, 34, 800), x, 84);
+  // `to` is the end left out: the last day shown is the one holding its last moment
   g.fillStyle = '#A9B1C4'; g.font = `600 28px ${FONT}`; g.textAlign = 'right';
-  g.fillText(`${dateText(recap.from)} – ${dateText(recap.to)}`, W - 60, 84); g.textAlign = 'left';
-  g.fillStyle = '#FFFFFF'; g.font = `800 64px ${FONT}`; g.fillText(fit(g, tr('paseo.recap.title'), W - 120), 60, 178);
+  g.fillText(`${dateText(recap.from)} – ${dateText(recap.to - 1)}`, W - 60, 84); g.textAlign = 'left';
+  g.fillStyle = '#FFFFFF'; g.fillText(fitText(g, tr('paseo.recap.title'), W - 120, 64, 800), 60, 178);
   // the office as it stands, cropped to fill its frame
   const fx = 60, fy = 236, fw = W - 120, fh = 470;
   g.save(); roundRect(g, fx, fy, fw, fh, 28); g.clip();
@@ -80,9 +104,9 @@ export function paintRecap(canvas, recap, shot, logo) {
   }
   g.restore(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; roundRect(g, fx, fy, fw, fh, 28); g.stroke();
   // the headline number
-  g.fillStyle = '#FFB86B'; g.font = `800 96px ${FONT}`; g.fillText(fit(g, tr('paseo.recap.hours', hours(recap.workMs)), W - 120), 60, 790);
+  g.fillStyle = '#FFB86B'; g.fillText(fitText(g, tr('paseo.recap.hours', hours(recap.workMs)), W - 120, 96, 800), 60, 790);
   // four tiles
-  const cost = recap.costUsd === null ? tr('paseo.recap.notReported') : `$${num(recap.costUsd, 2)}`;
+  const cost = recap.costUsd === null ? tr('paseo.recap.notReported') : `$${recap.costUsd.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const tiles = [
     [num(recap.turns), tr('paseo.recap.turns')], [num(recap.edits), tr('paseo.recap.edits')],
     [num(recap.commands), tr('paseo.recap.commands')], [cost, tr('paseo.recap.cost')],
@@ -90,8 +114,10 @@ export function paintRecap(canvas, recap, shot, logo) {
   tiles.forEach(([value, label], i) => {
     const tx = 60 + i * 245, ty = 850;
     roundRect(g, tx, ty, 225, 150, 22); g.fillStyle = 'rgba(255,255,255,.06)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.10)'; g.stroke();
-    g.fillStyle = '#FFFFFF'; g.font = `800 ${value.length > 10 ? 28 : value.length > 6 ? 36 : 50}px ${FONT}`; g.fillText(fit(g, value, 190), tx + 22, ty + 60);
-    g.fillStyle = '#A9B1C4'; g.font = `600 24px ${FONT}`; g.fillText(fit(g, label, 190), tx + 22, ty + 112);
+    g.fillStyle = '#FFFFFF'; g.fillText(fitText(g, value, 190, value.length > 10 ? 28 : value.length > 6 ? 36 : 50, 800), tx + 22, ty + 60);
+    const rows = labelLines(g, label, 190, 24);   // (the font stays at the size the label settled on)
+    g.fillStyle = '#A9B1C4';
+    rows.forEach((row, r) => g.fillText(row, tx + 22, rows.length === 1 ? ty + 112 : ty + 100 + r * 26));
   });
   // the busiest day and team (no team line in streamer mode: not even its label)
   const lines = [

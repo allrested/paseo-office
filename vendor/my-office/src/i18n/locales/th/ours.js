@@ -20,6 +20,8 @@ export default {
   // (การบันทึกการเล่นย้อนหลัง, paseo-replay-record.js)
   'paseo.record.label': 'การบันทึกการเล่นย้อนหลัง',
   'paseo.record.ready': 'บันทึกการเล่นย้อนหลังแล้ว ({size})',
+  'paseo.record.kb': '{n} KB',
+  'paseo.record.mb': '{n} MB',
   'paseo.record.close': 'ปิด',
   'paseo.record.notSaved': 'ไม่ได้บันทึกวิดีโอ',
   'paseo.record.failed': 'การบันทึกล้มเหลวและไม่ได้บันทึกวิดีโอ',

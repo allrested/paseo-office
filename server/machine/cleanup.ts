@@ -12,6 +12,11 @@ export const AGENT_MOVED =
   "The agent is no longer closed, so nothing more was stopped; clean up again once it is closed";
 export const PENDING_REQUEST =
   "This agent has a request waiting for you; answer it before cleaning up";
+export const DAEMON_OWN =
+  "This agent's id is the daemon's own: its processes cannot be told from the daemon's";
+export const UNKNOWN_AGENT = "This host does not know the agent";
+export const NOT_RESUMABLE = "This agent has no saved session to resume, so it stays open";
+export const NOT_IDLE = "The agent is not idle; clean up once its turn has ended";
 export const SIGNAL_FAILED = "A process this agent left running could not be stopped";
 /** Said with an ok result: the runtime was closed, but this host cannot see its provider exit. */
 export const UNVERIFIED_CLOSE =
@@ -139,18 +144,16 @@ export async function cleanUpAgent(ports: CleanupPorts, agentId: string): Promis
   const pressedAt = ports.now();
   try {
     if ((await daemonAgentIds(ports)).has(agentId)) {
-      return fail(
-        "This agent's id is the daemon's own: its processes cannot be told from the daemon's",
-      );
+      return fail(DAEMON_OWN);
     }
     const agent = await ports.agent(agentId);
-    if (agent === null) return fail("This host does not know the agent");
+    if (agent === null) return fail(UNKNOWN_AGENT);
     let closedByUs = false;
     let unverified = false;
     if (agent.status === "idle") {
       if (agent.pending) return fail(PENDING_REQUEST);
       if (!agent.resumable) {
-        return fail("This agent has no saved session to resume, so it stays open");
+        return fail(NOT_RESUMABLE);
       }
       await ports.closeRuntime(agentId);
       closedByUs = true;
@@ -158,7 +161,7 @@ export async function cleanUpAgent(ports: CleanupPorts, agentId: string): Promis
       // Where the provider's process is not seen, its exit is not verified, orphan or none.
       unverified = !ports.proc.treeKnown;
     } else if (agent.status !== "closed") {
-      return fail("The agent is not idle; clean up once its turn has ended");
+      return fail(NOT_IDLE);
     }
     const outcome = await stopLeftovers(ports, agentId, pressedAt, closedByUs);
     if (outcome === "moved") return fail(AGENT_MOVED);

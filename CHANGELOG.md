@@ -13,8 +13,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   chain are refused. A Mac's processes come from `ps`, and an id counts only from a process's
   environment, never its arguments. On Linux too, the agent is read again before each signal, and a
   process that started after the press is not signalled; a signal refused with "not permitted" is
-  now reported, not counted as done. A pid is signalled only if its start time and command line, read
-  again just before the signal, are what they were when it was listed. **Not run on a Mac**: written
+  now reported, not counted as done. A pid is signalled only if its identity, read again just before the
+  signal, is what it was when it was listed: on Linux the start time from `/proc`, in clock ticks;
+  on a Mac the start time and the command line. **Not run on a Mac**: written
   against the commands' documented output and tested with recorded `ps` output and a fake runner
   only, which is why it is off. A Mac's idle close reads as done with a note that the provider's exit was not seen; any signal error but "already gone" is now a failure.
 
@@ -75,7 +76,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   agent of the workspace, or a new one, to commit, push or report) and, for a linked worktree no
   Paseo workspace has, **Remove worktree**: after a second press it reads the folder again and
   runs `git worktree remove` without force, refusing anything uncommitted, unpushed, stashed,
-  locked, holding another repository, or with an agent in it. Files git ignores are deleted with
+  locked, holding another repository, holding a file git is told not to watch (skip-worktree or
+  assume-unchanged), or with an agent in it. Files git ignores are deleted with
   the folder.
 
 - **A conversation in the History vault can be picked up again.** Its page has **Open agent**
@@ -90,17 +92,17 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   second press. After a compaction during a turn the office says the host's notes and the
   session's, once.
 
-- **A clash is noticed within twenty minutes, and a warned person's name tag turns red.** Two
-  agents changing one file are caught if the second change comes within 20 minutes, not 10. On the
-  3D floor a person's tag is red while the office has an open loop, clash or port alert for their
-  agent, as it already was for an error. The board line still says what they are doing, a person at
-  rest is never marked, and the 2D floor and the Sessions row are as they were.
-
 - **Warn before a clash**, a host setting, off by default: with it on, a permission request to
   edit a file another agent changed in the last 20 minutes, or to run a command naming a port
   another session holds, is refused once with a line naming the other agent, and the same request
   asked again goes through to you. Where the provider asks nothing, the warning stays the card
   after the fact.
+
+- **A clash is noticed within twenty minutes, and a warned person's name tag turns red.** Two
+  agents changing one file are caught if the second change comes within 20 minutes, not 10. On the
+  3D floor a person's tag is red while the office has an open loop, clash or port alert for their
+  agent, as it already was for an error. The board line still says what they are doing, a person at
+  rest is never marked, and the 2D floor and the Sessions row are as they were.
 
 ## 0.6.3 (2026-12-08)
 

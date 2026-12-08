@@ -33,14 +33,24 @@ function recap(patch: Partial<WorldRecap> = {}): WorldRecap {
 }
 
 /** A canvas that records the text it is asked to draw, and does nothing else. */
-function canvas() {
+function canvas(onText?: (text: string, font: string) => void) {
   const texts: string[] = [];
   const context = new Proxy(
     {},
     {
       get: (target: Record<string, unknown>, key: string) => {
-        if (key === "fillText" || key === "strokeText") return (text: string) => texts.push(text);
-        if (key === "measureText") return (text: string) => ({ width: text.length * 10 });
+        if (key === "fillText" || key === "strokeText")
+          return (text: string) => {
+            texts.push(text);
+            onText?.(text, String(target.font));
+          };
+        if (key === "measureText")
+          return (text: string) => ({
+            width:
+              [...text].length *
+              0.6 *
+              Number(/(\d+(?:\.\d+)?)px/.exec(String(target.font))?.[1] ?? 20),
+          });
         if (key === "createLinearGradient" || key === "createRadialGradient")
           return () => ({ addColorStop: () => undefined });
         return key in target ? target[key] : () => undefined;
@@ -52,6 +62,15 @@ function canvas() {
     },
   );
   return { width: 0, height: 0, texts, getContext: () => context };
+}
+
+/** The sizes a text was drawn at, in the order drawn. */
+function sized() {
+  const draws: { text: string; size: number }[] = [];
+  const card = canvas((text, font) =>
+    draws.push({ text, size: Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) }),
+  );
+  return { ...card, draws };
 }
 
 const shot = { width: 1600, height: 900 };
@@ -87,7 +106,10 @@ test("cost is Not reported when none was reported, and never an estimate", () =>
   const withCost = canvas();
   paintRecap(withCost, recap({ costUsd: 12.5 }), shot, null);
   expect(withCost.texts).not.toContain("Not reported");
-  expect(withCost.texts.join("\n")).toContain("$12.5");
+  expect(withCost.texts).toContain("$12.50");
+  const whole = canvas();
+  paintRecap(whole, recap({ costUsd: 42.5 }), shot, null);
+  expect(whole.texts).toContain("$42.50");
 });
 
 test("the busiest day's weekday and date come from the same moment, the window's end", () => {
@@ -110,6 +132,84 @@ test("a logo that cannot be drawn leaves the card without it, and a long name is
 
 test("the file is named for the day the week ends", () => {
   expect(recapFileName(new Date(2026, 9, 27, 23, 30).getTime())).toBe("office-week-2026-10-27.png");
+});
+
+test("a range that ends at local midnight ends the day before, in the header and the file name", () => {
+  const from = new Date(2026, 11, 1).getTime();
+  const to = new Date(2026, 11, 8).getTime();
+  const card = canvas();
+  paintRecap(card, recap({ from, to }), shot, null);
+  expect(card.texts).toContain("Dec 1 – Dec 7");
+  expect(recapFileName(to)).toBe("office-week-2026-12-07.png");
+});
+
+test("a range that ends mid-day (a rolling window ending now) ends today", () => {
+  const from = new Date(2026, 11, 2, 14).getTime();
+  const to = new Date(2026, 11, 9, 14).getTime();
+  const card = canvas();
+  paintRecap(card, recap({ from, to }), shot, null);
+  expect(card.texts).toContain("Dec 2 – Dec 9");
+  expect(recapFileName(to)).toBe("office-week-2026-12-09.png");
+});
+
+test("a line steps its font size down to fit before it is cut", () => {
+  const card = sized();
+  paintRecap(card, recap({ workMs: 31.3 * 3_600_000, costUsd: null }), shot, null);
+  const headline = card.draws.find((d) => d.text === "31.3 hours at work");
+  expect(headline).toBeDefined();
+  expect(headline!.size).toBeLessThan(96);
+  expect(headline!.size).toBeGreaterThanOrEqual(96 * 0.6);
+  const cost = card.draws.find((d) => d.text === "Not reported");
+  expect(cost).toBeDefined();
+  expect(card.draws.some((d) => d.text.endsWith("…") && /hours|Not|commands/.test(d.text))).toBe(
+    false,
+  );
+});
+
+test("a line that cannot fit even at the floor is cut with an ellipsis, not drawn smaller", () => {
+  const card = sized();
+  paintRecap(card, recap({ name: "x".repeat(300) }), shot, null);
+  const name = card.draws.find((d) => d.text.startsWith("xx"));
+  expect(name!.text.endsWith("…")).toBe(true);
+  expect(name!.size).toBeCloseTo(34 * 0.6, 5);
+});
+
+test("a tile label too long for the floor wraps to two lines instead of being cut", async () => {
+  const card = sized();
+  const label = "labels that are far longer than a tile";
+  const { OURS } = await import("../../vendor/my-office/src/i18n/index.js" as string);
+  const old = OURS["paseo.recap.commands"];
+  OURS["paseo.recap.commands"] = label;
+  try {
+    paintRecap(card, recap(), shot, null);
+  } finally {
+    OURS["paseo.recap.commands"] = old;
+  }
+  const parts = card.draws.filter((d) => label.includes(d.text) && d.text.length > 3);
+  expect(parts.length).toBe(2);
+  expect(parts.map((d) => d.text).join(" ")).toBe(label);
+});
+
+test("the Indonesian, Vietnamese and Thai tile labels and cost are drawn whole", async () => {
+  const { setLanguage } = await import("../../vendor/my-office/src/i18n/index.js" as string);
+  const locales = {
+    id: (await import("../../vendor/my-office/src/i18n/locales/id/ours.js" as string)).default,
+    vi: (await import("../../vendor/my-office/src/i18n/locales/vi/ours.js" as string)).default,
+    th: (await import("../../vendor/my-office/src/i18n/locales/th/ours.js" as string)).default,
+  };
+  try {
+    for (const [lang, ours] of Object.entries(locales)) {
+      setLanguage(lang, JSON.stringify({ dict: {}, ours }));
+      const card = canvas();
+      paintRecap(card, recap({ costUsd: null }), shot, null);
+      for (const key of ["commands", "edits", "turns", "cost", "notReported"]) {
+        expect(card.texts).toContain(ours[`paseo.recap.${key}`]);
+      }
+      expect(card.texts.some((text) => text.endsWith("…"))).toBe(false);
+    }
+  } finally {
+    setLanguage("en");
+  }
 });
 
 /** A 288 × 360 canvas whose JPEG gets smaller as the quality falls. */

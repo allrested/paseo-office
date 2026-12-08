@@ -557,6 +557,18 @@ export function MachineCard({
     () => <Icon name="Server" size={18} color={styles.host.label.color} />,
     [styles],
   );
+  // The workspace opens in the page behind this card: close the card first, or the button seems
+  // to do nothing on a desktop web page.
+  const openWorkspace = useMemo(
+    () =>
+      onOpenWorkspace === undefined
+        ? undefined
+        : (workspaceId: string) => {
+            onClose();
+            onOpenWorkspace(workspaceId);
+          },
+    [onClose, onOpenWorkspace],
+  );
   const visible = open && (machine !== null || ssh.servers.length > 0);
   return (
     <Modal icon={icon} title="Host" size="wide" open={visible} onOpenChange={change}>
@@ -571,7 +583,7 @@ export function MachineCard({
                   agents={agents}
                   machine={machine}
                   cleanUp={cleanUp}
-                  onOpenWorkspace={onOpenWorkspace}
+                  onOpenWorkspace={openWorkspace}
                   styles={styles}
                 />
               </>

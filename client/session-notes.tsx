@@ -105,21 +105,24 @@ function NoteRow({ note, resting, apply, styles }: RowProps) {
         <ActionButton
           label={resting ? "Say now (starts a turn)" : "Say now"}
           pendingLabel="Sending..."
-          name={`Say now: ${note.text}`}
+          name="Say now"
+          target={note.text}
           onPress={say}
           styles={styles}
         />
         <ActionButton
           label="Edit"
           pendingLabel="Edit"
-          name={`Edit: ${note.text}`}
+          name="Edit"
+          target={note.text}
           onPress={startEdit}
           styles={styles}
         />
         <ActionButton
           label="Delete"
           pendingLabel="Deleting..."
-          name={`Delete: ${note.text}`}
+          name="Delete"
+          target={note.text}
           onPress={remove}
           styles={styles}
         />

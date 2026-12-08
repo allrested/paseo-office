@@ -20,6 +20,8 @@ export default {
   // (bản ghi xem lại, paseo-replay-record.js)
   'paseo.record.label': 'Bản ghi xem lại',
   'paseo.record.ready': 'Đã ghi xong phần xem lại ({size}).',
+  'paseo.record.kb': '{n} KB',
+  'paseo.record.mb': '{n} MB',
   'paseo.record.close': 'Đóng',
   'paseo.record.notSaved': 'Bản ghi chưa được lưu.',
   'paseo.record.failed': 'Ghi hình thất bại và chưa được lưu.',

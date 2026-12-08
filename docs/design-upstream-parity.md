@@ -1,5 +1,11 @@
 # Design: what my-office has and the office lacks
 
+> **Status (0.7.0):** Changes 1 to 11 shipped in 0.7.0. "Close idle sessions after" (Task 11.3) was
+> built and then removed, because the Paseo host already collects idle sessions after an hour by
+> default. Change 12 (Rewrite it clearly) is held on branch `feat/rewrite` (draft PR #160) until it
+> passes a security review and a live run. Clean-up on a Mac ships off by default and has not been
+> run on a Mac. The text below is the plan as it was written.
+
 Twelve changes, for the owner's eleven asks, that close the gaps found when my-office's own feature list (its README at
 `b682288`, v0.6.0) was read against the office at 0.6.2. The scene is whole; what is missing is in
 the tools around it. Each change is its own branch and pull request against `main`, in the order

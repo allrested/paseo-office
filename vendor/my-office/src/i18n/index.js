@@ -115,6 +115,8 @@ export const OURS = {
   // (a replay recorded as a video, paseo-replay-record.js; Save is ui.wrapped.save and the saved line ui.clip.saved)
   'paseo.record.label': 'Replay recording',
   'paseo.record.ready': 'Replay recorded ({size}).',
+  'paseo.record.kb': '{n} KB',
+  'paseo.record.mb': '{n} MB',
   'paseo.record.close': 'Close',
   'paseo.record.notSaved': 'The recording was not saved.',
   'paseo.record.failed': 'The recording failed and was not saved.',
