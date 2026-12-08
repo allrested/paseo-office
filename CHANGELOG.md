@@ -4,6 +4,14 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Rewrite a draft clearly, on a model you choose, with no tool.** A new host setting, **Rewrite with**
+  (`rewriteProvider` and `rewriteModel`, empty by default; nothing is offered or sent while empty),
+  and a call, `office.rewrite.request`, that has a hidden Paseo agent write a draft again as a goal,
+  its context and when it is done. The draft (2,000 characters at most; photos are counted, never
+  sent) goes to that provider and counts against its plan. The agent is refused every tool by the
+  permission hook, runs in the office's own empty folder in the provider's most restricted mode, and
+  is archived after every outcome; an answer from a turn that touched any tool is thrown away. One at
+  a time, twenty an hour, 45 seconds. The button and the picker follow in the client.
 - **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
   **Clean up** can work on a Mac by the rules Linux has, behind a new setting, **Clean up on a Mac**
   (host setting `macCleanup`, off, shown on a Mac host only): off, a Mac refuses clean-up and the

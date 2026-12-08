@@ -143,6 +143,8 @@ const ON: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    rewriteProvider: "",
+    rewriteModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -194,6 +196,8 @@ const OFF: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    rewriteProvider: "",
+    rewriteModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -841,6 +845,8 @@ function notesSettings(
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
+      rewriteProvider: "",
+      rewriteModel: "",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -865,7 +871,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 23 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 24 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1325,6 +1331,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.hermes.test.request",
     "office.agent.stop.request",
     "office.branch.request",
+    "office.rewrite.request",
     "office.incidents.dismiss.request",
     "office.timeline.request",
     "office.forgotten.request",
@@ -1628,6 +1635,8 @@ const NOTES: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    rewriteProvider: "",
+    rewriteModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -1777,6 +1786,8 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
+      rewriteProvider: "",
+      rewriteModel: "",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -2282,6 +2293,8 @@ const JIRA_ON: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    rewriteProvider: "",
+    rewriteModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -4104,4 +4117,166 @@ test("a step's server never reaches the floor, and streamer mode hides it from t
     await office.leave();
     await stop();
   }
+});
+
+const REWRITE_ON: SettingsState = {
+  ...ON,
+  values: { ...ON.values, rewriteProvider: "claude", rewriteModel: "opus" },
+};
+
+/** A rewrite's agent as the daemon would make it: it asks for a command before create returns. */
+async function rewriteSetup(read: () => Promise<SettingsState>) {
+  const home = await mkdtemp(join(tmpdir(), "office-rewrite-"));
+  const made = setup(read, { env: { PASEO_HOME: home } });
+  const created: { agentId?: string; cwd?: string; config?: unknown; background?: boolean }[] = [];
+  const paseo = made.context.paseo as unknown as {
+    agents: {
+      create: (options: (typeof created)[number]) => Promise<{ id: string }>;
+      ref: (id: string) => object;
+    };
+  };
+  const ref = paseo.agents.ref;
+  paseo.agents.create = async (options) => {
+    created.push(options);
+    await made.recorded.hooks.get("agent.permission.before")?.(
+      {
+        agent: { ...hookAgent(options.agentId ?? ""), background: true },
+        request: { id: "r1", provider: "claude", kind: "tool", name: "Bash" },
+      },
+      made.context,
+    );
+    return { id: options.agentId ?? "" };
+  };
+  paseo.agents.ref = (id: string) => ({
+    ...ref(id),
+    waitForFinish: async () => ({ status: "idle", final: null, error: null, lastMessage: null }),
+    timeline: {
+      refetch: async () => ({
+        entries: [{ turnId: "t", seqEnd: 1, item: { type: "assistant_message", text: "Goal: x" } }],
+        hasOlder: false,
+      }),
+    },
+  });
+  const rewrite = (text: string) =>
+    made.recorded.handlers.get("office.rewrite.request")?.(
+      { text, language: "en", photos: 0 },
+      made.context,
+    );
+  return {
+    ...made,
+    created,
+    rewrite,
+    home,
+    clean: () => rm(home, { recursive: true, force: true }),
+  };
+}
+
+test("the hook refuses every request of the rewrite agent by the 0 ms deny, and not another agent's", async () => {
+  const { recorded, context, directory, writers, created, rewrite, clock, stop, clean, open } =
+    await rewriteSetup(async () => REWRITE_ON);
+  await settle();
+  // The fake clock holds the deny until it is moved on: the answer comes after the hook returns.
+  expect(await rewrite("fix login")).toEqual({ ok: true, text: "Goal: x" });
+  clock.advance(0);
+  await settle();
+  const agentId = created[0]?.agentId ?? "";
+  expect(agentId).not.toBe("");
+  expect(created[0]?.background).toBe(true);
+  expect(directory.answers).toEqual([
+    {
+      agentId,
+      answer: {
+        requestId: "r1",
+        response: { behavior: "deny", message: "The office lets a rewrite use no tool." },
+      },
+    },
+  ]);
+  // Not shown to anyone as a request waiting for an answer, and not timed.
+  expect(directory.agentMetadata).toBeUndefined();
+  expect(writers.archived).toEqual([agentId]);
+  // Another agent's request goes to its user: no deny.
+  await recorded.hooks.get("agent.permission.before")?.(
+    {
+      agent: hookAgent("someone-else"),
+      request: { id: "r2", provider: "claude", kind: "tool", name: "Bash" },
+    },
+    context,
+  );
+  clock.advance(0);
+  await settle();
+  expect(directory.answers).toHaveLength(1);
+  // The rewrite agent gets none of the office's tools; another interactive agent does.
+  expect(await open({ agentId, background: true })).toBeUndefined();
+  expect((await open({ agentId: "someone-else" }))?.tools.length).toBeGreaterThan(1);
+  await stop();
+  await clean();
+});
+
+test("with Rewrite with empty the call says off and no agent is made", async () => {
+  const { created, rewrite, stop, clean } = await rewriteSetup(async () => ON);
+  await settle();
+  expect(await rewrite("fix login")).toMatchObject({ ok: false, code: "off" });
+  expect(created).toEqual([]);
+  await stop();
+  await clean();
+});
+
+test("with the settings unreadable the call says off too", async () => {
+  const { created, rewrite, stop, clean } = await rewriteSetup(async () => ({
+    status: "invalid",
+    revision: "bad",
+    error: "nope",
+  }));
+  await settle();
+  expect(await rewrite("fix login")).toMatchObject({ ok: false, code: "off" });
+  expect(created).toEqual([]);
+  await stop();
+  await clean();
+});
+
+test("the rewrite agent's own hooks do nothing else in the office", async () => {
+  const { recorded, context, created, rewrite, writers, clock, stop, clean } = await rewriteSetup(
+    async () => REWRITE_ON,
+  );
+  await settle();
+  await rewrite("fix login");
+  clock.advance(0);
+  await settle();
+  const agent = { ...hookAgent(created[0]?.agentId ?? ""), background: true };
+  const before = JSON.stringify(writers);
+  await recorded.hooks.get("agent.turn.before")?.({ agent }, context);
+  await recorded.hooks.get("agent.turn.after")?.(
+    { agent, outcome: { kind: "completed" }, turnId: "t1" },
+    context,
+  );
+  await recorded.hooks.get("agent.archive.after")?.({ agent, archivedAt: "x" }, context);
+  await recorded.hooks.get("agent.close.after")?.({ agent }, context);
+  expect(JSON.stringify(writers)).toBe(before);
+  await stop();
+  await clean();
+});
+
+test("stopping the plugin during a rewrite archives its agent", async () => {
+  const { context, rewrite, writers, stop, clean } = await rewriteSetup(async () => REWRITE_ON);
+  await settle();
+  const paseo = context.paseo as unknown as {
+    agents: { ref: (id: string) => { waitForFinish: () => Promise<unknown> } };
+  };
+  const ref = paseo.agents.ref;
+  let release: () => void = () => undefined;
+  paseo.agents.ref = (id: string) => ({
+    ...ref(id),
+    waitForFinish: () =>
+      new Promise((resolve) => {
+        release = () => resolve({ status: "idle", final: null, error: null, lastMessage: null });
+      }),
+  });
+  const pending = rewrite("fix login");
+  for (let round = 0; round < 20; round += 1) await settle();
+  await stop();
+  expect(writers.archived).toHaveLength(1);
+  release();
+  expect(await pending).toMatchObject({ ok: false, code: "failed" });
+  expect(writers.archived).toHaveLength(1);
+  await clean();
 });

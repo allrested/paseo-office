@@ -1086,4 +1086,15 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "การเรียกครอบคลุมทั้งเจ็ดวันเท่าที่บันทึกของสำนักงานย้อนไปถึง: เก็บได้มากที่สุด 40,000 รายการ และทิ้งรายการเก่าสุดก่อน",
   Web: "เว็บ",
   Skill: "Skill",
+  "Rewrite is off: no model is chosen for it.": "ปิดการเขียนใหม่อยู่: ยังไม่ได้เลือกโมเดล",
+  "There is nothing to rewrite.": "ไม่มีข้อความให้เขียนใหม่",
+  "A rewrite is already at work. Try again in a moment.": "กำลังเขียนใหม่อยู่ ลองอีกครั้งในอีกสักครู่",
+  "20 rewrites were made in the last hour. Try again later.":
+    "เขียนใหม่ไปแล้ว 20 ครั้งในชั่วโมงที่ผ่านมา ลองอีกครั้งภายหลัง",
+  "The rewrite took too long and was stopped.": "การเขียนใหม่ใช้เวลานานเกินไปจึงถูกหยุด",
+  "The rewrite could not be made.": "ไม่สามารถเขียนใหม่ได้",
+  "The model chosen for Rewrite is not available on this host.":
+    "โมเดลที่เลือกไว้สำหรับการเขียนใหม่ไม่พร้อมใช้งานบนโฮสต์นี้",
+  "The rewrite tried to use a tool, so its answer was thrown away.":
+    "การเขียนใหม่พยายามใช้เครื่องมือ จึงทิ้งคำตอบนั้น",
 };

@@ -1127,4 +1127,17 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Panggilan mencakup seluruh tujuh hari sejauh log kantor menjangkau: log menyimpan paling banyak 40.000 tanda dan membuang yang terlama lebih dulu.",
   Web: "Web",
   Skill: "Skill",
+  "Rewrite is off: no model is chosen for it.":
+    "Tulis ulang nonaktif: belum ada model yang dipilih.",
+  "There is nothing to rewrite.": "Tidak ada yang perlu ditulis ulang.",
+  "A rewrite is already at work. Try again in a moment.":
+    "Penulisan ulang sedang berjalan. Coba lagi sebentar lagi.",
+  "20 rewrites were made in the last hour. Try again later.":
+    "20 penulisan ulang telah dibuat dalam satu jam terakhir. Coba lagi nanti.",
+  "The rewrite took too long and was stopped.": "Penulisan ulang terlalu lama dan dihentikan.",
+  "The rewrite could not be made.": "Penulisan ulang tidak dapat dibuat.",
+  "The model chosen for Rewrite is not available on this host.":
+    "Model yang dipilih untuk Tulis ulang tidak tersedia di host ini.",
+  "The rewrite tried to use a tool, so its answer was thrown away.":
+    "Penulisan ulang mencoba memakai alat, sehingga jawabannya dibuang.",
 };

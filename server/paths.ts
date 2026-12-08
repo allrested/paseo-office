@@ -21,6 +21,11 @@ export function officeDir(env: NodeJS.ProcessEnv, home: string): string {
   return join(paseoHome(env, home), "office");
 }
 
+/** The empty folder a rewrite agent runs in: nothing of the owner's is in it. */
+export function rewriteDir(env: NodeJS.ProcessEnv, home: string): string {
+  return join(officeDir(env, home), "rewrite");
+}
+
 export function boardsFile(env: NodeJS.ProcessEnv, home: string): string {
   return join(officeDir(env, home), "boards.json");
 }

@@ -160,6 +160,7 @@ import { tidyAgent } from "./server/janitor.js";
 import {
   liveAgentPorts,
   liveBranchPorts,
+  liveRewritePorts,
   liveChatPorts,
   liveForgottenPorts,
   liveHubPorts,
@@ -217,11 +218,13 @@ import {
   telegramStateFile,
   trackersFile,
   notesWriterFile,
+  rewriteDir,
   type SkillFolder,
 } from "./server/paths.js";
 import { readScriptLog } from "./server/script-log.js";
 import { readSkills } from "./server/skills.js";
 import { createBranch, createBranchLedger } from "./server/branch.js";
+import { REWRITE_REFUSED, createRewriter } from "./server/rewrite.js";
 import { nodeClock, type Clock } from "./server/timers.js";
 import {
   chatRpc,
@@ -237,6 +240,7 @@ import {
   hermesTestRpc,
   agentStopRpc,
   branchRpc,
+  rewriteRpc,
   notesModesRpc,
   settingsKeptDismissRpc,
   settingsKeptRestoreRpc,
@@ -394,6 +398,8 @@ export function createOfficePlugin(
   let hermesTarget = "";
   // The model per provider for the agents the office starts; empty while the settings are unread.
   let agentModels: Readonly<Record<string, string>> = {};
+  // The provider and model Rewrite sends a draft to; empty (off) while the settings are unread.
+  let rewriteTarget = { provider: "", model: "" };
   // The webhook's signing secret, empty for none. A message raised before its file is read
   // waits for it: unsigned, a receiver that checks would refuse it.
   let signingSecret = "";
@@ -1054,6 +1060,16 @@ export function createOfficePlugin(
   const chatPorts = liveChatPorts(holder, uploadsDir);
   const branchLedger = createBranchLedger(() => deps.clock.now());
   const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger, log, () => agentModels);
+  // The hidden agent behind Rewrite. Its id is known to every hook below from before it exists.
+  const rewriter = createRewriter(
+    liveRewritePorts(
+      holder,
+      rewriteDir(deps.env, homedir()),
+      () => rewriteTarget,
+      () => deps.clock.now(),
+      log,
+    ),
+  );
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,
@@ -1099,6 +1115,7 @@ export function createOfficePlugin(
     notifyUrl = "";
     hermesTarget = "";
     agentModels = {};
+    rewriteTarget = { provider: "", model: "" };
     keepWatching = false;
     if (macCleanupOn) {
       macCleanupOn = false;
@@ -1144,6 +1161,10 @@ export function createOfficePlugin(
     notifyLevel = state.values.notifyLevel;
     hermesTarget = state.values.hermesTarget.trim();
     agentModels = state.values.agentModels;
+    rewriteTarget = {
+      provider: state.values.rewriteProvider.trim(),
+      model: state.values.rewriteModel.trim(),
+    };
     roster = rosterOf(state.values);
     hub.setRoster(roster);
     agentToolsOn = state.values.agentTools;
@@ -1425,6 +1446,10 @@ export function createOfficePlugin(
   server.handle(branchRpc, async (input, context) => {
     holder.remember(context.paseo);
     return createBranch(branchPorts, input);
+  });
+  server.handle(rewriteRpc, async (input, context) => {
+    holder.remember(context.paseo);
+    return rewriter.rewrite(input);
   });
   server.handle(incidentsDismissRpc, ({ ids }) =>
     guarded("incidents dismiss", async () => ({ dismissed: await incidents.dismiss(ids) })),
@@ -1751,6 +1776,8 @@ export function createOfficePlugin(
     server.addHook("agent.open.before", async ({ request }, context) => {
       try {
         holder.remember(context.paseo);
+        // A rewrite agent is no one in the office and gets none of its tools.
+        if (rewriter.isRewriteAgent(request.agentId)) return undefined;
         office.noteAgent({
           id: request.agentId,
           workspaceId: request.workspaceId,
@@ -1768,6 +1795,7 @@ export function createOfficePlugin(
       }
     }),
     server.addHook("agent.turn.before", async ({ agent }, context) => {
+      if (rewriter.isRewriteAgent(agent.id)) return;
       try {
         holder.remember(context.paseo);
         // The agent works now: what was held for it goes onto it.
@@ -1778,6 +1806,7 @@ export function createOfficePlugin(
       }
     }),
     server.addHook("agent.turn.after", async ({ agent, outcome, turnId }, context) => {
+      if (rewriter.isRewriteAgent(agent.id)) return;
       // Not waited for: a second snapshot takes as long as the first, and nothing here needs it.
       // Called whatever the setting, so the agent's undo is no longer held as "working".
       branchLedger.ended(agent.id);
@@ -1833,9 +1862,11 @@ export function createOfficePlugin(
     server.addHook("agent.permission.before", async ({ agent, request }, context) => {
       try {
         holder.remember(context.paseo);
-        const reason =
-          (loopGuard ? watchers.repeats(agent.id, request) : null) ??
-          (warnFirst ? watchers.warns(agent.id, request) : null);
+        // Every request of a rewrite agent is refused, whatever it asks and whatever the settings.
+        const reason = rewriter.isRewriteAgent(agent.id)
+          ? REWRITE_REFUSED
+          : ((loopGuard ? watchers.repeats(agent.id, request) : null) ??
+            (warnFirst ? watchers.warns(agent.id, request) : null));
         if (reason === null) {
           // The request goes to its user: the wait is timed from here.
           hub.permissionAsked(agent.id, request.id, deps.clock.now());
@@ -1859,6 +1890,7 @@ export function createOfficePlugin(
       }
     }),
     server.addHook("agent.close.after", async ({ agent }) => {
+      if (rewriter.isRewriteAgent(agent.id)) return;
       try {
         branchLedger.ended(agent.id);
         office.agentGone(agent.id, "closed");
@@ -1874,6 +1906,7 @@ export function createOfficePlugin(
       }
     }),
     server.addHook("agent.archive.after", async ({ agent }) => {
+      if (rewriter.isRewriteAgent(agent.id)) return;
       try {
         branchLedger.ended(agent.id);
         office.agentGone(agent.id, "archived");
@@ -1898,6 +1931,8 @@ export function createOfficePlugin(
   ];
 
   return async () => {
+    // First: a rewrite at work is cancelled and archived while the API is still there.
+    await rewriter.dispose();
     stopFollowingSettings();
     stopWatchingWeather();
     weather.stop();

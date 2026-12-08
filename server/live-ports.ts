@@ -1,4 +1,5 @@
-import { stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { chmod, mkdir, stat } from "node:fs/promises";
 import type { AgentSnapshotPayload } from "@getpaseo/protocol/messages";
 import {
   ACTIVITY_BACKGROUND_MS,
@@ -15,6 +16,8 @@ import { BRANCH_TEXT_MAX } from "../shared/branch-text.js";
 import { branchTurnsOf, type BranchLedger, type BranchPorts } from "./branch.js";
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
+import { extra } from "../shared/host-extras.js";
+import { rewriteMode, type RewritePorts } from "./rewrite.js";
 import type { ForgottenActPorts } from "./forgotten-work.js";
 import type { ChatImage, SentUpload, WriterModes } from "../shared/contracts.js";
 import { storeSentImages } from "./sent-upload.js";
@@ -634,5 +637,82 @@ export function liveVaultSession(holder: PaseoHolder): VaultPorts["session"] {
       cwd: result.agent.cwd,
     });
     return parsed.success ? parsed.data : null;
+  };
+}
+
+/** The most pages of a rewrite agent's timeline that are read; more than this is not trusted. */
+const REWRITE_PAGE = 100;
+const REWRITE_PAGES = 10;
+
+/**
+ * A rewrite agent's ports on the daemon's own API. `folder` is the office's own folder for it,
+ * made owner-only and left empty. It is created with `cwd` and `background: true`, which makes the
+ * workspace under it a background one too, so no room for it shows in Paseo or the office.
+ */
+export function liveRewritePorts(
+  holder: PaseoHolder,
+  folder: string,
+  target: RewritePorts["target"],
+  now: () => number,
+  log: (message: string) => void,
+): RewritePorts {
+  const ref = (agentId: string) => holder.require().agents.ref(agentId);
+  return {
+    target,
+    async prepare({ provider, model }) {
+      await mkdir(folder, { recursive: true, mode: 0o700 });
+      // mkdir leaves a folder that exists as it was, and a umask can narrow its mode.
+      await chmod(folder, 0o700);
+      const { entries } = await holder.require().providers.waitForReady({ cwd: folder });
+      const entry = entries.find((candidate) => candidate.provider === provider.trim());
+      if (entry === undefined || !entry.enabled || entry.status !== "ready") return null;
+      const chosen = startingModel(entry, { [entry.provider]: model }, log);
+      const modeId = rewriteMode(entry);
+      return {
+        folder,
+        provider: `${entry.provider}/${chosen}`,
+        ...(modeId ? { modeId } : {}),
+      };
+    },
+    newId: () => randomUUID(),
+    async create({ agentId, folder: cwd, provider, modeId, systemPrompt, prompt }) {
+      await holder.require().agents.create({
+        agentId,
+        cwd,
+        config: { provider, ...(modeId ? { modeId } : {}), systemPrompt },
+        background: true,
+        title: "Rewrite",
+        prompt,
+      });
+    },
+    wait: async (agentId, ms) => ({ status: (await ref(agentId).waitForFinish(ms)).status }),
+    cancel: async (agentId) => {
+      const cancel = extra(ref(agentId), "cancel");
+      if (cancel === null) return;
+      await cancel();
+    },
+    async timeline(agentId) {
+      const timeline = ref(agentId).timeline;
+      const newestLast: { type: string; text?: unknown }[][] = [];
+      let page = await timeline.refetch({ direction: "tail", limit: REWRITE_PAGE });
+      for (let pages = 1; ; pages += 1) {
+        if (page.error) throw new Error(page.error);
+        newestLast.unshift(page.entries.map((entry) => entry.item));
+        if (!page.hasOlder || !page.startCursor) break;
+        // A turn this long is not a rewrite: the rest could hide a tool call, so it is not read.
+        if (pages >= REWRITE_PAGES) throw new Error("The timeline is too long to read whole");
+        page = await timeline.refetch({
+          direction: "before",
+          cursor: page.startCursor,
+          limit: REWRITE_PAGE,
+        });
+      }
+      return newestLast.flat();
+    },
+    archive: async (agentId) => {
+      await ref(agentId).archive();
+    },
+    now,
+    log,
   };
 }

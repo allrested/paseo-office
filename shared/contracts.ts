@@ -1,5 +1,6 @@
 import { TrophiesSchema } from "./trophies.js";
 import { BrandingSchema } from "./branding.js";
+import { REWRITE_LANGUAGES, REWRITE_PHOTOS_MAX, REWRITE_TEXT_MAX } from "./rewrite-text.js";
 import { AppearanceSchema } from "./appearance.js";
 import { WORDS_LANGUAGES } from "./scene-language.js";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
@@ -1333,6 +1334,36 @@ export const branchRpc = defineRpc({
     images: z.array(ChatImageSchema).min(1).max(CHAT_IMAGE_LIMIT).optional(),
   }),
   output: BranchResultSchema,
+});
+
+export const REWRITE_CODES = [
+  "off",
+  "empty",
+  "busy",
+  "tooMany",
+  "timeout",
+  "failed",
+  "usedTool",
+] as const;
+const RewriteResultSchema = z.union([
+  z.object({ ok: z.literal(true), text: z.string() }),
+  z.object({ ok: z.literal(false), code: z.enum(REWRITE_CODES), problem: z.string() }),
+]);
+export type RewriteResult = z.output<typeof RewriteResultSchema>;
+/**
+ * Has the model the owner chose for **Rewrite with** write the draft again as a goal, its context
+ * and when it is done. `text` is the draft, at most 2,000 characters; `photos` only how many are
+ * attached, never the photos. The answer is text for the draft box. `off` is an empty setting;
+ * `usedTool` an answer thrown away because the model tried a tool. `problem` is a fixed text.
+ */
+export const rewriteRpc = defineRpc({
+  name: "office.rewrite.request",
+  input: z.object({
+    text: z.string().max(REWRITE_TEXT_MAX),
+    language: z.enum(REWRITE_LANGUAGES),
+    photos: z.number().int().min(0).max(REWRITE_PHOTOS_MAX),
+  }),
+  output: RewriteResultSchema,
 });
 
 export const notifyTestRpc = defineRpc({

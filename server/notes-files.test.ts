@@ -82,6 +82,8 @@ function ready(notesFolder: string, notesTimeZone: string): SettingsState {
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
+      rewriteProvider: "",
+      rewriteModel: "",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",

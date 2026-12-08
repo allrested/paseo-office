@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
@@ -9,6 +9,7 @@ import {
   liveBranchPorts,
   liveChatPorts,
   liveNotesPorts,
+  liveRewritePorts,
   liveVaultSession,
   sentWith,
 } from "./live-ports.js";
@@ -989,4 +990,139 @@ test("a branch uses the setting only where the source reports no model, and the 
   expect(log).toEqual([
     "[office] model retired is no longer offered by Claude: starting on its default",
   ]);
+});
+
+function rewriteHolder(
+  entries: unknown[],
+  calls: { created: unknown[]; archived: string[]; cancelled: string[] },
+  pages: { entries: { item: { type: string } }[]; hasOlder: boolean; startCursor?: string }[] = [],
+): PaseoHolder {
+  const paseo = {
+    providers: { waitForReady: async () => ({ entries }) },
+    agents: {
+      create: async (options: unknown) => {
+        calls.created.push(options);
+        return { id: "rw" };
+      },
+      ref: (id: string) => ({
+        archive: async () => {
+          calls.archived.push(id);
+        },
+        cancel: async () => {
+          calls.cancelled.push(id);
+        },
+        waitForFinish: async () => ({
+          status: "idle",
+          final: null,
+          error: null,
+          lastMessage: null,
+        }),
+        timeline: { refetch: async () => pages.shift() },
+      }),
+    },
+  } as unknown as Paseo;
+  return {
+    remember: () => undefined,
+    require: () => paseo,
+    held: () => true,
+    wait: async () => paseo,
+  };
+}
+
+test("a rewrite agent starts in the office's own owner-only folder, hidden, in the most restricted mode, on the chosen model", async () => {
+  const root = await mkdtemp(join(tmpdir(), "rewrite-"));
+  try {
+    const folder = join(root, "office", "rewrite");
+    const calls = { created: [] as unknown[], archived: [] as string[], cancelled: [] as string[] };
+    const entries = [
+      {
+        provider: "claude",
+        label: "Claude",
+        status: "ready",
+        enabled: true,
+        modes: [{ id: "default" }, { id: "acceptEdits" }, { id: "plan" }],
+        defaultModeId: "default",
+        models: [{ id: "opus" }, { id: "haiku", isDefault: true }],
+      },
+    ];
+    const ports = liveRewritePorts(
+      rewriteHolder(entries, calls),
+      folder,
+      () => ({ provider: "claude", model: "opus" }),
+      () => 0,
+      () => undefined,
+    );
+    const prepared = await ports.prepare({ provider: "claude", model: "opus" });
+    expect(prepared).toEqual({ folder, provider: "claude/opus", modeId: "plan" });
+    expect((await stat(folder)).mode & 0o777).toBe(0o700);
+    expect(await readdir(folder)).toEqual([]);
+    await ports.create({
+      agentId: "rw-1",
+      folder,
+      provider: "claude/opus",
+      modeId: "plan",
+      systemPrompt: "Rewrite",
+      prompt: "Draft",
+    });
+    expect(calls.created).toEqual([
+      {
+        agentId: "rw-1",
+        cwd: folder,
+        config: { provider: "claude/opus", modeId: "plan", systemPrompt: "Rewrite" },
+        background: true,
+        title: "Rewrite",
+        prompt: "Draft",
+      },
+    ]);
+    await ports.archive("rw-1");
+    expect(calls.archived).toEqual(["rw-1"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a rewrite provider that is missing, off or not ready has no agent made for it", async () => {
+  const root = await mkdtemp(join(tmpdir(), "rewrite-"));
+  try {
+    const calls = { created: [] as unknown[], archived: [] as string[], cancelled: [] as string[] };
+    for (const entries of [
+      [],
+      [{ provider: "claude", status: "unavailable", enabled: true, models: [{ id: "a" }] }],
+      [{ provider: "claude", status: "ready", enabled: false, models: [{ id: "a" }] }],
+    ]) {
+      const ports = liveRewritePorts(
+        rewriteHolder(entries, calls),
+        join(root, "r"),
+        () => ({ provider: "claude", model: "" }),
+        () => 0,
+        () => undefined,
+      );
+      expect(await ports.prepare({ provider: "claude", model: "" })).toBeNull();
+    }
+    expect(calls.created).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a rewrite agent's timeline is read whole, and one too long to read whole is refused", async () => {
+  const calls = { created: [] as unknown[], archived: [] as string[], cancelled: [] as string[] };
+  const page = (type: string, older: boolean) => ({
+    entries: [{ item: { type } }],
+    hasOlder: older,
+    ...(older ? { startCursor: "c" } : {}),
+  });
+  const make = (pages: ReturnType<typeof page>[]) =>
+    liveRewritePorts(
+      rewriteHolder([], calls, pages),
+      "/r",
+      () => ({ provider: "", model: "" }),
+      () => 0,
+      () => undefined,
+    );
+  expect(
+    await make([page("assistant_message", true), page("user_message", false)]).timeline("a"),
+  ).toEqual([{ type: "user_message" }, { type: "assistant_message" }]);
+  const endless = Array.from({ length: 30 }, () => page("tool_call", true));
+  await expect(make(endless).timeline("a")).rejects.toThrow(/too long/);
 });

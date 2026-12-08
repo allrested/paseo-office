@@ -1119,4 +1119,17 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Lệnh gọi bao gồm cả bảy ngày trong phạm vi nhật ký của văn phòng: nhật ký giữ tối đa 40.000 dấu và bỏ dấu cũ nhất trước.",
   Web: "Web",
   Skill: "Skill",
+  "Rewrite is off: no model is chosen for it.": "Viết lại đang tắt: chưa chọn model cho nó.",
+  "There is nothing to rewrite.": "Không có gì để viết lại.",
+  "A rewrite is already at work. Try again in a moment.":
+    "Một bản viết lại đang chạy. Hãy thử lại sau giây lát.",
+  "20 rewrites were made in the last hour. Try again later.":
+    "Đã viết lại 20 lần trong giờ qua. Hãy thử lại sau.",
+  "The rewrite took too long and was stopped.":
+    "Việc viết lại mất quá nhiều thời gian nên đã bị dừng.",
+  "The rewrite could not be made.": "Không thể viết lại.",
+  "The model chosen for Rewrite is not available on this host.":
+    "Model được chọn cho Viết lại không có trên máy chủ này.",
+  "The rewrite tried to use a tool, so its answer was thrown away.":
+    "Bản viết lại đã cố dùng một công cụ nên câu trả lời bị bỏ.",
 };

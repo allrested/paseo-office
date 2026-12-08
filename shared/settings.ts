@@ -150,6 +150,8 @@ const HostValuesSchema = z.object({
     .record(z.string().max(100), z.string().max(200))
     .refine((models) => Object.keys(models).length <= 50, "agentModels: at most 50 providers")
     .default({}),
+  rewriteProvider: z.string().max(100).default(""),
+  rewriteModel: z.string().max(200).default(""),
   undoTurn: z.boolean().default(false),
   notifyUrl: z.string().default(""),
   notifyLevel: z.enum(NOTIFY_LEVELS).default("danger"),
@@ -366,11 +368,14 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * agent of another provider; it needs `keepWatching`, which reads the limits. `macCleanup` on
  * lets the Host card's clean-up stop what a closed agent left running on a Mac; it has not been
  * run on a Mac, so it is off until the owner switches it on, and it does nothing on Linux.
+ * `rewriteProvider` and `rewriteModel` are the provider id and model id **Rewrite with** sends a
+ * draft to, through a hidden agent that is refused every tool; empty is off, and nothing is sent.
+ * A model the provider no longer offers starts on its default.
  */
 export const officeHostSettings = defineSettings({
   id: "office",
   scope: "host",
-  version: 23,
+  version: 24,
   schema: HostValuesSchema.superRefine(refuseBadTrackerValues)
     .superRefine(refuseBadAwsValues)
     .superRefine(refuseBadGithubValues)
@@ -417,6 +422,7 @@ export const officeHostSettings = defineSettings({
   // Version 18 adds `handOverWhenOut`, off. Version 19 adds `telegramCold`, off.
   // Version 20 adds `hermesTarget`, empty. Version 21 adds `warnBeforeClash`, off.
   // Version 22 adds `agentModels`, none. Version 23 adds `macCleanup`, off.
+  // Version 24 adds `rewriteProvider` and `rewriteModel`, empty.
   migrate: (values, fromVersion) =>
     fromVersion < 4 && typeof values === "object" && values !== null
       ? { notesDays: SUNDAY_TO_THURSDAY, ...values }

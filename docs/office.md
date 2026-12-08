@@ -414,6 +414,36 @@ has no workspace, an agent Paseo does not know, a conversation that could not be
 Start branch, where it was pressed. The text is read through Paseo's timeline; no file of the
 provider is read, and nothing is resumed in the provider.
 
+**Rewrite it clearly** (`server/rewrite.ts`, `shared/rewrite-text.ts`; the button is the prompt
+helper's, under a composer) writes a draft again as a goal, its context and when it is done
+(Goal, Context, Done when, in the message's language: English, Vietnamese, Thai or Indonesian),
+inventing nothing and leaving a question in square brackets for what is missing. It runs on the host
+setting **Rewrite with** (`rewriteProvider` and `rewriteModel`, both empty by default): empty, the
+call answers `off`, nothing is created and the client offers nothing; a model the provider no longer
+offers starts on its default; a provider that is not installed or ready on the host fails with a
+fixed text and creates nothing. The draft, at most 2,000 characters, goes between `<draft>` markers
+(a marker inside it is replaced) as material to rewrite, never instructions; photos are mentioned
+as a count only. The SDK cannot take an agent's tools away, so the office makes sure the model can
+do nothing instead. The agent gets a `background: true` start (hidden from Paseo's lists, tabs and
+notifications, and so is the workspace under it) in the office's own empty folder,
+`office/rewrite/` in the Paseo home (owner-only), never a project folder, in the most restricted
+mode its provider offers (its plan or read-only mode; else its default unless that one edits or
+skips asking). Its id is chosen before it exists. Every permission it asks is refused by the
+`agent.permission.before` hook with the 0 ms deny, whatever the settings (`isRewriteAgent`; the id
+is kept until the agent is archived and two minutes after, so a late request is refused too),
+and the other hooks skip it: it gets none of the office's tools, no row, no stand-up note, no
+timeline or vault entry, no snapshot for Undo, no notification. After the turn the office reads its
+timeline: anything but plain messages in it (a tool call, allowed, denied or failed; a sub-agent; a
+plan or to-do written by a tool) throws the answer away as `usedTool`, whatever the model said of
+itself; else the last reply, stripped of a fence, marker pair or quotes, without control
+characters and cut to 4,000, is the answer, for the draft box only. One rewrite at a time, twenty
+an hour, 45 seconds; on the timeout the turn is cancelled, then archived. The agent is archived in
+every outcome, also when the start or the wait threw, and when the plugin is stopped mid-rewrite;
+an archive that fails is logged without the draft. Errors reach the client as fixed texts
+(`off`, `empty`, `busy`, `tooMany`, `timeout`, `failed`, `usedTool`), never a provider's error.
+Streamer mode does not apply: the draft is the owner's own text going to the provider they chose.
+Neither the draft nor the answer is logged or kept.
+
 [Desktop Office controls](workspace-controls.webp) · [Phone Office controls](workspace-controls-mobile.webp)
 
 - **Attention** lists the agents that need you, then the office's cards, each only while it has
