@@ -1056,4 +1056,17 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Needs a second press": "Perlu tekan kedua kali",
   "The session is gone": "Sesi sudah hilang",
   "This host keeps no notes on a session": "Host ini tidak menyimpan catatan untuk sesi",
+  "Start branch": "Mulai cabang",
+  "Starting…": "Memulai…",
+  "Task for the new agent": "Tugas untuk agen baru",
+  "What should the new agent do?": "Apa yang harus dikerjakan agen baru?",
+  "This copies what was said, as text: prompts and replies, not tool calls, the newest part. It is not the provider's own context.":
+    "Ini menyalin apa yang dikatakan, sebagai teks: prompt dan balasan, bukan panggilan alat, bagian terbaru. Ini bukan konteks milik provider.",
+  "The task, the copied text and any images go to the new agent's provider.":
+    "Tugas, teks yang disalin, dan gambar apa pun dikirim ke provider agen baru.",
+  "The conversation could not be read": "Percakapan tidak dapat dibaca",
+  "A lobby agent has no workspace to branch in.":
+    "Agen lobi tidak punya workspace untuk dicabangkan.",
+  "That agent is not known to Paseo.": "Agen itu tidak dikenal Paseo.",
+  "The branch could not be started": "Cabang tidak dapat dimulai",
 };

@@ -370,7 +370,16 @@ export const RULES: readonly Rule[] = [
   // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${UI_TH[why] ?? why}`}`,
+    (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${reasonOf(why)}`}`,
+  ],
+  // A branch's refusals, with the limit as the server counts it.
+  [
+    /^(\d+) branches are already at work\. Wait for one to finish its first turn\.$/,
+    (n) => `มี ${n} แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน`,
+  ],
+  [
+    /^(\d+) branches have started in the last hour\. Try again in (\d+) minutes?\.$/,
+    (n, m) => `${n} แขนงเริ่มไปแล้วในช่วงหนึ่งชั่วโมงที่ผ่านมา ลองใหม่ใน ${m} นาที`,
   ],
   // A floor of the lift, as the picker reads it out and the page of every host heads it: the
   // host's name is its own.
@@ -389,6 +398,15 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Offline: (.+)$/, (names) => `ออฟไลน์: ${names}`],
 ];
+
+/**
+ * A failure's reason: the office's own line through the rules, but not another failure or a long
+ * text, which would run the rules again over the rest at every level.
+ */
+function reasonOf(why: string): string {
+  if (why.startsWith("Unable to ") || why.length > 300) return UI_TH[why] ?? why;
+  return translateWhole(why);
+}
 
 /** The line in Thai when a rule fits it, else the line as it is. */
 export function translatePattern(text: string): string {

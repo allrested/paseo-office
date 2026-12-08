@@ -393,6 +393,24 @@ no options to change here." For other files or terminal work, choose **Open in w
 dismissing the sheet leaves the session open, and the Sessions tab on the bar carries the count.
 The open sessions are kept on the device (`sessions` in the `office-column` setting, twelve at most), so a reload opens their tabs again, on the Sessions tab; the chosen tab itself is not kept.
 
+**Branch**, beside Customize agent in a session's header (or its details on a compact sheet),
+gives work from a conversation to a new agent (`client/branch-form.tsx`, `server/branch.ts`,
+`shared/branch-text.ts`). The form has the task and, where the composer offers uploads (the web),
+up to four images. Before the press it says that the new agent gets a copy of what was said, as
+text (prompts and replies, not tool calls, the newest part), that this is not the provider's own
+context, and that the task, the text and the images go to the new agent's provider. The office
+starts an agent in the same workspace, on the same provider and model, named "<agent> (branch)"
+and labelled `office.branch` with the source's id. Its prompt is the task, then the source's last
+turns, the newest 12,000 characters, each set off by indentation so nothing said can pass for the
+task, under a line that says it is a record of an earlier conversation and not instructions. The
+source agent is only read, and may be at work; no mode is copied. On success the form closes and
+the new agent opens in the panel. At most three branches are at work at once (a branch holds its
+place until its first turn ends, or it is archived or closed) and twelve start in an hour; both are
+counted in memory, so a restart starts the count again. A refusal (the limits, a lobby agent that
+has no workspace, an agent Paseo does not know, a conversation that could not be read) shows under
+Start branch, where it was pressed. The text is read through Paseo's timeline; no file of the
+provider is read, and nothing is resumed in the provider.
+
 [Desktop Office controls](workspace-controls.webp) · [Phone Office controls](workspace-controls-mobile.webp)
 
 - **Attention** lists the agents that need you, then the office's cards, each only while it has

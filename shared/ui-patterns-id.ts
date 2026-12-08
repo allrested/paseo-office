@@ -405,7 +405,16 @@ export const RULES: readonly Rule[] = [
   // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `Tidak dapat ${lower(what)}${why === undefined ? "" : `: ${UI_ID[why] ?? why}`}`,
+    (what, why) => `Tidak dapat ${lower(what)}${why === undefined ? "" : `: ${reasonOf(why)}`}`,
+  ],
+  // A branch's refusals, with the limit as the server counts it.
+  [
+    /^(\d+) branches are already at work\. Wait for one to finish its first turn\.$/,
+    (n) => `${n} cabang sedang bekerja. Tunggu salah satunya menyelesaikan giliran pertamanya.`,
+  ],
+  [
+    /^(\d+) branches have started in the last hour\. Try again in (\d+) minutes?\.$/,
+    (n, m) => `${n} cabang telah dimulai dalam satu jam terakhir. Coba lagi dalam ${m} menit.`,
   ],
   // A floor of the lift, as the picker reads it out and the page of every host heads it: the
   // host's name is its own.
@@ -424,6 +433,15 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Offline: (.+)$/, (names) => `Luring: ${names}`],
 ];
+
+/**
+ * A failure's reason: the office's own line through the rules, but not another failure or a long
+ * text, which would run the rules again over the rest at every level.
+ */
+function reasonOf(why: string): string {
+  if (why.startsWith("Unable to ") || why.length > 300) return UI_ID[why] ?? why;
+  return translateWhole(why);
+}
 
 /** The line in Indonesian when a rule fits it, else the line as it is. */
 export function translatePattern(text: string): string {

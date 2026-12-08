@@ -245,3 +245,29 @@ test("a line with · that is not a meta line is left to the other rules", () => 
     expect(translatePattern(said)).toBe(said);
   }
 });
+
+test("a branch's refusal keeps its numbers, alone and after the failed button", () => {
+  expect(
+    translatePattern("12 branches have started in the last hour. Try again in 7 minutes."),
+  ).toBe("12 แขนงเริ่มไปแล้วในช่วงหนึ่งชั่วโมงที่ผ่านมา ลองใหม่ใน 7 นาที");
+  expect(
+    translatePattern("12 branches have started in the last hour. Try again in 1 minute."),
+  ).toBe("12 แขนงเริ่มไปแล้วในช่วงหนึ่งชั่วโมงที่ผ่านมา ลองใหม่ใน 1 นาที");
+  expect(
+    translatePattern("5 branches are already at work. Wait for one to finish its first turn."),
+  ).toBe("มี 5 แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน");
+  expect(
+    translatePattern(
+      "Unable to start branch: 3 branches are already at work. Wait for one to finish its first turn.",
+    ),
+  ).toContain("มี 3 แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน");
+});
+
+test("a reason that is itself a failure is not translated again, however deep it nests", () => {
+  const tail = `${"Unable to a: ".repeat(999)}x`;
+  const out = translatePattern(`Unable to a: ${tail}`);
+  expect(out.endsWith(`: ${tail}`)).toBe(true);
+  expect(out.length).toBeLessThan(`Unable to a: ${tail}`.length + 40);
+  const long = "y".repeat(301);
+  expect(translatePattern(`Unable to start branch: ${long}`).endsWith(`: ${long}`)).toBe(true);
+});

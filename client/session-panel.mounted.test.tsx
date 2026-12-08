@@ -7,7 +7,7 @@ import { act, createElement, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { ScrollViewProps } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
-import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 import type { OfficeAgent } from "../shared/contracts.js";
 import type { ConversationRow } from "./conversation-model.js";
 import { SessionPanel, type ReplyDraft, type SessionPanelProps } from "./session-panel.js";
@@ -1140,4 +1140,58 @@ test("returning from a tall Notes tab to Chat goes to the end and follows it aga
   scrolled.toEnd.mockClear();
   scrolled.props.onContentSizeChange?.(0, 0);
   expect(scrolled.toEnd).toHaveBeenCalledTimes(1);
+});
+
+describe("Branch", () => {
+  const branch = () => vi.fn(async () => ({ ok: true as const, agentId: "b1" }));
+  const withBranch = (fn = branch()) => ({
+    actions: { send, respond, cancel, branch: fn },
+    onOpenAgent: vi.fn(),
+  });
+
+  test("is in the desk header, and pressing it opens the form", async () => {
+    await draw(withBranch());
+    expect(maybe("Start branch")).toBeNull();
+    await press("Branch");
+    expect(maybe("Start branch")).not.toBeNull();
+  });
+
+  test("is in the compact sheet's details", async () => {
+    await draw({ ...withBranch(), inSheet: true });
+    expect(maybe("Branch")).toBeNull();
+    await press("Session details");
+    await press("Branch");
+    expect(maybe("Start branch")).not.toBeNull();
+  });
+
+  test("is not offered without actions.branch or without onOpenAgent", async () => {
+    await draw({ onOpenAgent: vi.fn() });
+    expect(maybe("Branch")).toBeNull();
+    await draw({ actions: withBranch().actions, onOpenAgent: undefined });
+    expect(maybe("Branch")).toBeNull();
+    await draw({ ...withBranch(), inSheet: true });
+    await press("Session details");
+    expect(maybe("Branch")).not.toBeNull();
+    await draw({ actions: withBranch().actions, onOpenAgent: undefined, inSheet: true });
+    expect(maybe("Branch")).toBeNull();
+  });
+
+  test("a started branch reaches onOpenAgent with the new id and closes the form", async () => {
+    const fn = branch();
+    const props = withBranch(fn);
+    await draw(props);
+    await press("Branch");
+    const field = labelled("Task for the new agent") as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        field,
+        "Write the docs",
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Start branch");
+    expect(fn).toHaveBeenCalledWith("a1", "Write the docs", []);
+    expect(props.onOpenAgent).toHaveBeenCalledWith("b1");
+    expect(maybe("Start branch")).toBeNull();
+  });
 });

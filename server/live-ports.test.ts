@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { GroupSessionUnavailable } from "./chat-service.js";
-import { liveAgentPorts, liveChatPorts, liveNotesPorts, liveVaultSession } from "./live-ports.js";
+import { createBranch, createBranchLedger } from "./branch.js";
+import {
+  liveAgentPorts,
+  liveBranchPorts,
+  liveChatPorts,
+  liveNotesPorts,
+  liveVaultSession,
+  sentWith,
+} from "./live-ports.js";
 import type { Paseo, PaseoHolder } from "./paseo-holder.js";
 import { ROSTER_MEMBER_KEY, type Roster } from "../shared/roster.js";
 
@@ -705,4 +713,166 @@ test("the vault's session is read from the agent's persistence and folder; none 
   expect(await liveVaultSession(holderOf(null))("a")).toBeNull();
   const huge = { persistence: { ...persistence, sessionId: "x".repeat(1001) }, cwd: "/work" };
   expect(await liveVaultSession(holderOf(huge))("a")).toBeNull();
+});
+
+function branchHolder(pages: unknown[]) {
+  const refetch = vi.fn(async () => pages.shift());
+  const create = vi.fn(async () => ({ id: "new-agent" }));
+  const ref = vi.fn((agentId: string) => ({
+    refresh: async () => ({
+      agent: {
+        id: agentId,
+        title: " Ada ",
+        provider: "claude",
+        runtimeInfo: { model: "opus-5" },
+        workspaceId: "w1",
+        cwd: "/work/app",
+      },
+    }),
+    timeline: { refetch },
+  }));
+  const holder = {
+    require: () => ({ agents: { ref }, workspaces: { ref: () => ({ agents: { create } }) } }),
+  } as unknown as PaseoHolder;
+  return {
+    ports: liveBranchPorts(
+      holder,
+      null,
+      createBranchLedger(() => 0),
+    ),
+    refetch,
+    create,
+  };
+}
+
+const NEWER = [
+  { item: { type: "user_message", text: "newer ask" } },
+  { item: { type: "tool_call" } },
+  { item: { type: "assistant_message", text: "reply" } },
+];
+
+test("a branch reads the source's text back through older pages, oldest first, without tool calls", async () => {
+  const { ports, refetch } = branchHolder([
+    { entries: NEWER, hasOlder: true, startCursor: "c1" },
+    { entries: [{ item: { type: "user_message", text: "older" } }], hasOlder: false },
+  ]);
+  expect(await ports.source("a")).toEqual({
+    name: "Ada",
+    provider: "claude",
+    model: "opus-5",
+    workspaceId: "w1",
+    folder: "/work/app",
+  });
+  expect(await ports.turns("a")).toEqual([
+    { role: "user", text: "older" },
+    { role: "user", text: "newer ask" },
+    { role: "assistant", text: "reply" },
+  ]);
+  expect(refetch).toHaveBeenNthCalledWith(1, { direction: "tail", limit: 200, wholeTurns: true });
+  expect(refetch).toHaveBeenNthCalledWith(2, {
+    direction: "before",
+    cursor: "c1",
+    limit: 200,
+    wholeTurns: true,
+  });
+});
+
+test("a branch stops reading once the newest page holds enough text", async () => {
+  const big = { item: { type: "assistant_message", text: "x".repeat(12_000) } };
+  const { ports, refetch } = branchHolder([{ entries: [big], hasOlder: true, startCursor: "c1" }]);
+  expect(await ports.turns("a")).toHaveLength(1);
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+test("a branch that cannot read the timeline fails with the daemon's words", async () => {
+  const { ports } = branchHolder([{ entries: [], hasOlder: false, error: "No such agent" }]);
+  await expect(ports.turns("a")).rejects.toThrow("No such agent");
+});
+
+test("a branch starts in its workspace with the provider and model it is given", async () => {
+  const { ports, create } = branchHolder([]);
+  const labels = { k: "v" };
+  expect(
+    await ports.start({
+      workspaceId: "w1",
+      provider: "claude/opus-5",
+      title: "T",
+      prompt: "P",
+      labels,
+    }),
+  ).toBe("new-agent");
+  expect(create).toHaveBeenCalledWith({
+    config: { provider: "claude/opus-5" },
+    title: "T",
+    prompt: "P",
+    labels,
+  });
+});
+
+test("sentWith keeps no image on a host without uploads, and sends bytes when keeping fails", async () => {
+  const image = { mimeType: "image/jpeg" as const, data: "AAAA" };
+  expect(await sentWith(undefined, "/uploads")).toEqual({});
+  expect(await sentWith([image], null)).toEqual({ images: [image] });
+  // Four zero bytes are not an image, so nothing is kept and the bytes go as they are.
+  expect(await sentWith([image], "/nonexistent-uploads")).toEqual({ images: [image] });
+});
+
+test("a branch only reads the source: a refresh and the timeline, nothing else", async () => {
+  const reads: string[] = [];
+  const strict = (name: string, target: object) =>
+    new Proxy(target, {
+      get(found, key) {
+        if (key in found) return Reflect.get(found, key);
+        throw new Error(`${name}.${String(key)} was called`);
+      },
+    });
+  const timeline = strict("timeline", {
+    refetch: async () => {
+      reads.push("timeline");
+      return { entries: NEWER, hasOlder: false };
+    },
+  });
+  const source = strict("source", {
+    refresh: async () => {
+      reads.push("refresh");
+      return {
+        agent: {
+          id: "a",
+          title: "Ada",
+          provider: "claude",
+          model: "opus",
+          workspaceId: "w1",
+          cwd: "/w",
+        },
+      };
+    },
+    timeline,
+  });
+  const created: unknown[] = [];
+  const holder = {
+    require: () => ({
+      agents: { ref: () => source },
+      workspaces: {
+        ref: () => ({
+          agents: {
+            create: async (options: unknown) => {
+              created.push(options);
+              return { id: "new" };
+            },
+          },
+        }),
+      },
+    }),
+  } as unknown as PaseoHolder;
+  const ports = liveBranchPorts(
+    holder,
+    null,
+    createBranchLedger(() => 0),
+  );
+  expect(await createBranch(ports, { agentId: "a", task: "Go" })).toEqual({
+    ok: true,
+    agentId: "new",
+  });
+  expect(reads).toEqual(["refresh", "timeline"]);
+  expect(created).toHaveLength(1);
 });
