@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.7.0 (2026-12-09)
 
 - **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
   **Clean up** can work on a Mac by the rules Linux has, behind a new setting, **Clean up on a Mac**
