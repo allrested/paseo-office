@@ -262,3 +262,12 @@ test("a branch's refusal keeps its numbers, alone and after the failed button", 
     ),
   ).toContain("มี 3 แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน");
 });
+
+test("a reason that is itself a failure is not translated again, however deep it nests", () => {
+  const tail = `${"Unable to a: ".repeat(999)}x`;
+  const out = translatePattern(`Unable to a: ${tail}`);
+  expect(out.endsWith(`: ${tail}`)).toBe(true);
+  expect(out.length).toBeLessThan(`Unable to a: ${tail}`.length + 40);
+  const long = "y".repeat(301);
+  expect(translatePattern(`Unable to start branch: ${long}`).endsWith(`: ${long}`)).toBe(true);
+});
