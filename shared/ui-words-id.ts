@@ -912,6 +912,12 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Clean up on a Mac": "Bersihkan di Mac",
   "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can.":
     "Mati secara bawaan. Ini belum pernah dijalankan di Mac. Jika aktif, Bersihkan di kartu Host mengirim SIGTERM ke proses yang ditinggalkan agent yang sudah ditutup, dan menutup runtime agent yang menganggur jika host bisa.",
+  "Close idle sessions after": "Tutup sesi yang menganggur setelah",
+  "2 hours": "2 jam",
+  "4 hours": "4 jam",
+  "8 hours": "8 jam",
+  "Off by default. On, a session left idle that long has its runtime closed, and its next prompt resumes it. It runs only while an office is open or Keep watching is on, and closes three at a time at most, so after a long absence the rest follow ten minutes later. It never closes a session with a request waiting, a claimed task, work going on or no saved session, nor one of the office's own helpers, and it signals no process. Each close is written to the host's log. A Mac needs Clean up on a Mac switched on.":
+    "Mati secara bawaan. Jika aktif, sesi yang dibiarkan menganggur selama itu akan ditutup runtime-nya, dan prompt berikutnya melanjutkannya. Ini hanya berjalan selama kantor terbuka atau Tetap memantau aktif, dan menutup paling banyak tiga sekaligus, jadi setelah lama pergi sisanya menyusul sepuluh menit kemudian. Tidak pernah menutup sesi yang punya permintaan menunggu, tugas yang diklaim, pekerjaan yang sedang berjalan atau tanpa sesi tersimpan, juga bukan pembantu milik kantor sendiri, dan tidak mengirim sinyal ke proses mana pun. Setiap penutupan dicatat di log host. Mac memerlukan Bersihkan di Mac dalam keadaan aktif.",
   "Clean-up on a Mac is off. Switch it on in the office settings.":
     "Pembersihan di Mac nonaktif. Aktifkan di pengaturan kantor.",
   "Model for agents the office starts": "Model untuk agen yang dimulai kantor",

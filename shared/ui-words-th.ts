@@ -878,6 +878,12 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Clean up on a Mac": "ล้างข้อมูลบน Mac",
   "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can.":
     "ปิดไว้เป็นค่าเริ่มต้น ฟีเจอร์นี้ยังไม่เคยรันบน Mac เมื่อเปิด ล้างข้อมูลในการ์ดโฮสต์จะส่ง SIGTERM ไปยังโปรเซสที่เอเจนต์ซึ่งปิดแล้วทิ้งไว้ และปิดรันไทม์ของเอเจนต์ที่ว่างอยู่หากโฮสต์ทำได้",
+  "Close idle sessions after": "ปิดเซสชันที่ว่างหลังจาก",
+  "2 hours": "2 ชั่วโมง",
+  "4 hours": "4 ชั่วโมง",
+  "8 hours": "8 ชั่วโมง",
+  "Off by default. On, a session left idle that long has its runtime closed, and its next prompt resumes it. It runs only while an office is open or Keep watching is on, and closes three at a time at most, so after a long absence the rest follow ten minutes later. It never closes a session with a request waiting, a claimed task, work going on or no saved session, nor one of the office's own helpers, and it signals no process. Each close is written to the host's log. A Mac needs Clean up on a Mac switched on.":
+    "ปิดไว้เป็นค่าเริ่มต้น เมื่อเปิด เซสชันที่ถูกปล่อยว่างนานเท่านั้นจะถูกปิด runtime และพรอมต์ถัดไปจะทำให้กลับมาทำงานต่อ ทำงานเฉพาะตอนที่ออฟฟิศเปิดอยู่หรือเปิด เฝ้าดูต่อ และปิดครั้งละไม่เกินสามเซสชัน ดังนั้นหลังจากหายไปนาน ที่เหลือจะตามมาอีกสิบนาทีต่อมา จะไม่ปิดเซสชันที่มีคำขอรออยู่ งานที่ถูกรับไว้ งานที่กำลังทำ หรือไม่มีเซสชันที่บันทึกไว้ และไม่ปิดผู้ช่วยของออฟฟิศเอง และไม่ส่งสัญญาณไปยังโพรเซสใด การปิดแต่ละครั้งจะถูกบันทึกในล็อกของโฮสต์ บน Mac ต้องเปิด ล้างข้อมูลบน Mac ไว้ด้วย",
   "Clean-up on a Mac is off. Switch it on in the office settings.":
     "การล้างข้อมูลบน Mac ปิดอยู่ เปิดได้ในการตั้งค่าออฟฟิศ",
   "Model for agents the office starts": "โมเดลสำหรับเอเจนต์ที่ออฟฟิศเริ่ม",

@@ -2053,6 +2053,11 @@ function isMacReading(reading: Machine | null): boolean {
   return reading !== null && reading.macCleanup !== undefined;
 }
 
+/** Whether the host's reading does not say it cannot close an agent's runtime. */
+function canCloseReading(reading: Machine | null): boolean {
+  return reading !== null && reading.canCloseRuntime !== false;
+}
+
 function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice }) {
   const { layout, navigation, onOpenSettings, floors } = props;
   const focusRoomId = "workspaceId" in props ? props.workspaceId : null;
@@ -2679,6 +2684,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         sound={sound}
         boards={boardChoices}
         macHost={isMacReading(reading)}
+        closeHost={canCloseReading(reading)}
       />
     </View>
   );

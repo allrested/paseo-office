@@ -20,10 +20,12 @@ import type {
 } from "../shared/contracts.js";
 import {
   CACHE_CLOCKS,
+  CLOSE_IDLE_AFTER,
   CHAT_CULTURES,
   officeHostSettings,
   STICKY_NOTES_MAX,
   type CacheClock,
+  type CloseIdleAfter,
   type ChatCulture,
   STICKY_NOTE_MAX,
   type FloorPlanChoice,
@@ -58,6 +60,7 @@ type HostSetting =
   | "Start backlog tasks"
   | "Hand over when a plan runs out"
   | "Clean up on a Mac"
+  | "Close idle sessions after"
   | "Start under (%)"
   | "At once"
   | "Per day"
@@ -147,6 +150,8 @@ export interface HostSwitchesProps {
   bounded?: boolean;
   /** Whether the host is a Mac, whose clean-up has a switch of its own; false until a reading says. */
   macHost?: boolean;
+  /** Whether the host can close an agent's runtime, which closing idle sessions needs; false until a reading says. */
+  closeHost?: boolean;
   /** Shown under the sections' tabs, whatever the section. */
   notice?: ReactNode;
   children?: ReactNode;
@@ -173,6 +178,7 @@ export function HostSwitches({
   language,
   bounded,
   macHost,
+  closeHost,
   notice,
   children,
 }: HostSwitchesProps) {
@@ -336,6 +342,13 @@ export function HostSwitches({
           <HandOverGate values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <MacCleanupGate
             host={macHost}
+            values={stored}
+            change={change}
+            saveProblem={saveProblem}
+            styles={styles}
+          />
+          <CloseIdleGate
+            host={closeHost}
             values={stored}
             change={change}
             saveProblem={saveProblem}
@@ -802,6 +815,63 @@ function MacCleanupGate({
           "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can."
         }
       </Text>
+      {problem && (
+        <Text accessibilityRole="alert" style={styles.actionError}>
+          {problem}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const CLOSE_IDLE_NAMES: Readonly<Record<CloseIdleAfter, string>> = {
+  off: "Off",
+  "2": "2 hours",
+  "4": "4 hours",
+  "8": "8 hours",
+};
+
+const CLOSE_IDLE_HINT =
+  "Off by default. On, a session left idle that long has its runtime closed, and its next prompt resumes it. It runs only while an office is open or Keep watching is on, and closes three at a time at most, so after a long absence the rest follow ten minutes later. It never closes a session with a request waiting, a claimed task, work going on or no saved session, nor one of the office's own helpers, and it signals no process. Each close is written to the host's log. A Mac needs Clean up on a Mac switched on.";
+
+/**
+ * How long a session may sit idle before the office closes its runtime, shown only where the host
+ * can close one. The next prompt resumes it.
+ */
+function CloseIdleGate({
+  host,
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents"> & { host: boolean | undefined }) {
+  const save = useCallback(
+    (next: CloseIdleAfter) => void change("Close idle sessions after", { closeIdleAfter: next }),
+    [change],
+  );
+  const problem = saveProblem("Close idle sessions after");
+  if (host !== true) return null;
+  return (
+    <View style={styles.headerField}>
+      <Text style={styles.sheetLabel}>Close idle sessions after</Text>
+      <View
+        role="group"
+        aria-label="Close idle sessions after"
+        style={stored ? styles.notesDays : styles.notesDaysDisabled}
+      >
+        {CLOSE_IDLE_AFTER.map((value) => (
+          <SegmentPill
+            key={value}
+            value={value}
+            name={CLOSE_IDLE_NAMES[value]}
+            on={stored?.closeIdleAfter === value}
+            disabled={stored === null}
+            onPress={save}
+            styles={styles}
+          />
+        ))}
+      </View>
+      <Text style={styles.fieldHint}>{CLOSE_IDLE_HINT}</Text>
       {problem && (
         <Text accessibilityRole="alert" style={styles.actionError}>
           {problem}

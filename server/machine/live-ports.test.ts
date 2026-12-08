@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Paseo, PaseoHolder } from "../paseo-holder.js";
-import { liveCleanupPorts, liveMachinePorts } from "./live-ports.js";
+import { liveCleanupPorts, liveIdleReader, liveMachinePorts } from "./live-ports.js";
 
 /** A holder whose agent handles are `handle`; a handle with `closeRuntime` is a host's whose SDK has it. */
 function holderOf(handle: object, refs: string[] = []): PaseoHolder {
@@ -91,4 +91,43 @@ test("the agent a clean-up reads carries whether a request waits on the owner", 
     ).agent("a1");
   expect(await read([])).toEqual({ status: "idle", resumable: true, pending: false });
   expect(await read([{ id: "p" }])).toEqual({ status: "idle", resumable: true, pending: true });
+});
+
+test("the agent an idle close reads is fresh, and only an agent the office has no claim on is available", async () => {
+  const base = {
+    id: "a1",
+    title: "Billing",
+    status: "idle",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    persistence: {},
+    pendingPermissions: [] as unknown[],
+  };
+  const read = async (patch: object) =>
+    liveIdleReader(holderOf({ refresh: async () => ({ agent: { ...base, ...patch } }) }))("a1");
+  expect(await read({})).toEqual({
+    status: "idle",
+    idleSince: "2026-01-01T00:00:00.000Z",
+    available: true,
+    closable: true,
+  });
+  const quiet = { available: false, closable: true };
+  expect(await read({ pendingPermissions: [{ id: "p" }] })).toMatchObject({
+    available: false,
+    closable: false,
+  });
+  expect(await read({ background: true })).toMatchObject(quiet);
+  expect(await read({ internal: true })).toMatchObject(quiet);
+  expect(await read({ title: "Stand-up notes" })).toMatchObject(quiet);
+  expect(await read({ activeTurn: { id: "t" } })).toMatchObject(quiet);
+  expect(await read({ backgroundWork: { count: 1 } })).toMatchObject(quiet);
+  expect(await read({ labels: { "paseo.parent-agent-id": "p1" } })).toMatchObject(quiet);
+  expect(await read({ persistence: null })).toMatchObject({ available: true, closable: false });
+  expect(await read({ archivedAt: "2026-01-02T00:00:00.000Z" })).toMatchObject({
+    status: "closed",
+    available: false,
+  });
+});
+
+test("an agent the host does not know reads as null", async () => {
+  expect(await liveIdleReader(holderOf({ refresh: async () => null }))("gone")).toBeNull();
 });
