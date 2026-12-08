@@ -60,9 +60,6 @@ test("lines built from data keep their data and take Indonesian words", () => {
     ["Backlog, 3", "Antrean, 3"],
     ["Show all 12", "Tampilkan semua 12"],
     ["Delete note: The demo is on Thursday", "Hapus catatan: The demo is on Thursday"],
-    ["Say now: Use pnpm", "Ucapkan sekarang: Use pnpm"],
-    ["Edit: Use pnpm", "Ubah: Use pnpm"],
-    ["Delete: Use pnpm", "Hapus: Use pnpm"],
     ["3 of 12", "3 dari 12"],
     ["Start task: Build the API", "Mulai tugas: Build the API"],
     ["1 needs you", "1 butuh Anda"],
@@ -314,4 +311,19 @@ test("the Host card's verdict keeps its figures and takes Indonesian words", () 
   expect(translatePattern("1 idle session holds 2.0 GB: clean up")).toBe(
     "1 sesi menganggur memakai 2.0 GB: bersihkan",
   );
+});
+
+// A session's title or a chat line is drawn through the same text: what starts like a button's
+// label is the user's own words, and stays as written.
+test("a title that starts like a button's label is not rewritten", () => {
+  for (const text of [
+    "Delete: stale branches",
+    "Open: the release notes",
+    "Say now: ship it",
+    "Edit: the readme",
+    "Give to an agent: the cleanup",
+    "Remove worktree: old",
+  ]) {
+    expect(translatePattern(text)).toBe(text);
+  }
 });

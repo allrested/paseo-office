@@ -340,14 +340,6 @@ export const RULES: readonly Rule[] = [
   [/^Started (.+)$/, (title) => `Memulai ${title}`],
   [/^Delete task: (.+)$/, (text) => `Hapus tugas: ${text}`],
   [/^Delete note: (.+)$/, (text) => `Hapus catatan: ${text}`],
-  // The forgotten-work rows' buttons by the place they act on.
-  [/^Open: (.+)$/, (name) => `Buka: ${name}`],
-  [/^Give to an agent: (.+)$/, (name) => `Berikan ke agen: ${name}`],
-  [/^Remove worktree: (.+)$/, (name) => `Hapus worktree: ${name}`],
-  // The Notes tab's buttons by the note they act on.
-  [/^Say now: (.+)$/, (text) => `Ucapkan sekarang: ${text}`],
-  [/^Edit: (.+)$/, (text) => `Ubah: ${text}`],
-  [/^Delete: (.+)$/, (text) => `Hapus: ${text}`],
   [/^Start task: (.+)$/, (text) => `Mulai tugas: ${text}`],
   [/^Follow-up: (.+)$/, (text) => `Tindak lanjut: ${text}`],
   [/^Waiting on (p\d+(?:, p\d+)*)$/, (ids) => `Menunggu ${ids}`],

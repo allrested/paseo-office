@@ -105,7 +105,8 @@ function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps)
           <ActionButton
             label="Open"
             pendingLabel="Opening..."
-            name={`Open: ${name}`}
+            name="Open"
+            target={name}
             onPress={open}
             styles={styles}
           />
@@ -114,7 +115,8 @@ function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps)
           <ActionButton
             label="Give to an agent"
             pendingLabel="Sending..."
-            name={`Give to an agent: ${name}`}
+            name="Give to an agent"
+            target={name}
             onPress={give}
             styles={styles}
           />
@@ -123,7 +125,8 @@ function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps)
           <ActionButton
             label="Remove worktree"
             pendingLabel="Removing..."
-            name={`Remove worktree: ${name}`}
+            name="Remove worktree"
+            target={name}
             onPress={remove}
             styles={styles}
           />

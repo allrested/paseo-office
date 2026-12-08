@@ -55,9 +55,6 @@ test("lines built from data keep their data and take Vietnamese words", () => {
     ["Backlog, 3", "Tồn đọng, 3"],
     ["Show all 12", "Hiện tất cả 12"],
     ["Delete note: The demo is on Thursday", "Xoá ghi chú: The demo is on Thursday"],
-    ["Say now: Use pnpm", "Nói ngay: Use pnpm"],
-    ["Edit: Use pnpm", "Sửa: Use pnpm"],
-    ["Delete: Use pnpm", "Xoá: Use pnpm"],
     ["3 of 12", "3 trên 12"],
     ["Start task: Build the API", "Bắt đầu việc: Build the API"],
     ["Waiting on p12, p13", "Đang chờ p12, p13"],
@@ -312,4 +309,19 @@ test("the Host card's verdict keeps its figures and takes Vietnamese words", () 
   expect(translatePattern("1 idle session holds 2.0 GB: clean up")).toBe(
     "1 phiên nhàn rỗi đang giữ 2.0 GB: dọn dẹp",
   );
+});
+
+// A session's title or a chat line is drawn through the same text: what starts like a button's
+// label is the user's own words, and stays as written.
+test("a title that starts like a button's label is not rewritten", () => {
+  for (const text of [
+    "Delete: stale branches",
+    "Open: the release notes",
+    "Say now: ship it",
+    "Edit: the readme",
+    "Give to an agent: the cleanup",
+    "Remove worktree: old",
+  ]) {
+    expect(translatePattern(text)).toBe(text);
+  }
 });

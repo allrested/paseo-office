@@ -14,6 +14,12 @@ export interface ActionButtonProps {
   disabled?: boolean;
   /** Its name for a screen reader, where the label alone does not say what it acts on. */
   name?: string;
+  /**
+   * What the button acts on, a session's title or a note's text: the user's own words. It follows
+   * the translated `name` and goes through no translation, so a title that reads "Delete: x" stays
+   * what it says.
+   */
+  target?: string;
   /** The element's id, where something finds the button by it (the answer keys). */
   id?: string;
   /** The key that presses it, shown after its label: "Approve (Y)". */
@@ -60,6 +66,7 @@ export function ActionButton({
   primary = false,
   disabled = false,
   name,
+  target,
   id,
   hint,
 }: ActionButtonProps) {
@@ -103,12 +110,14 @@ export function ActionButton({
   const t = useT();
   const shown = t(pending ? pendingLabel : label);
   const key = hint === undefined ? "" : ` (${hint})`;
+  const described =
+    name === undefined ? "" : target === undefined ? t(name) : `${t(name)}: ${target}`;
   return (
     <View style={styles.actionButton}>
       <Pressable
         nativeID={id}
         accessibilityRole="button"
-        accessibilityLabel={pending || name === undefined ? `${shown}${key}` : t(name)}
+        accessibilityLabel={pending || name === undefined ? `${shown}${key}` : described}
         disabled={dim}
         onPress={press}
         style={style}
