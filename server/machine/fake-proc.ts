@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Run } from "./macos.js";
 
 export interface FakeProcess {
   pid: number;
@@ -84,4 +85,47 @@ export async function fakeHost(host: FakeHost): Promise<FakeRoots> {
   if (host.cpu)
     await writeFile(join(procRoot, "stat"), `cpu  ${host.cpu.join(" ")} 0 0\ncpu0 1 2 3\n`);
   return { procRoot, cgroupRoot };
+}
+
+export interface FakeMacProcess {
+  pid: number;
+  ppid: number;
+  rssKb?: number;
+  /** The arguments and then the environment, as `ps -E` prints them. */
+  command: string;
+  /** What `ps -o lstart=` prints; a fixed time when omitted. */
+  lstart?: string;
+}
+
+export interface FakeMac {
+  /** Changed by a test while a clean-up runs, to stand for the machine moving on. */
+  processes: FakeMacProcess[];
+  /** Every command asked, file first. */
+  asked: string[][];
+  /** Makes a command fail the way a failed `ps` does: no output. */
+  failWhen?(args: readonly string[]): boolean;
+}
+
+export const FAKE_LSTART = "Fri Nov 27 09:00:00 2026";
+
+/**
+ * A Mac's `ps`: the whole listing for `-axEww`, one process's start and command for
+ * `-Eww -o lstart=,command= -p <pid>`, and nothing for any other command line.
+ */
+export function fakeMacPs(mac: FakeMac): Run {
+  return async (file, args) => {
+    mac.asked.push([file, ...args]);
+    if (file !== "ps" || mac.failWhen?.(args)) return null;
+    if (args[0] === "-axEww") {
+      const rows = mac.processes.map(
+        (row) => `${row.pid} ${row.ppid} ${row.rssKb ?? 1000} ${row.command}`,
+      );
+      return `  PID  PPID   RSS COMMAND\n${rows.join("\n")}\n`;
+    }
+    if (args.join(" ").startsWith("-Eww -o lstart=,command= -p ") && args.length === 5) {
+      const row = mac.processes.find((candidate) => String(candidate.pid) === args[4]);
+      return row === undefined ? "" : `${row.lstart ?? FAKE_LSTART} ${row.command}\n`;
+    }
+    return null;
+  };
 }

@@ -7,7 +7,7 @@ const NOW = Date.parse("2026-11-16T12:00:00.000Z");
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 
 function process(pid: number, agentId: string, rssBytes: number): AgentProcess {
-  return { pid, ppid: 1, startTime: pid, agentId, name: "node", rssBytes };
+  return { pid, ppid: 1, startTime: String(pid), agentId, name: "node", rssBytes };
 }
 
 function known(id: string, status: KnownAgent["status"], updatedAt = ago(0)): KnownAgent {

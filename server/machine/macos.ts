@@ -6,7 +6,7 @@ import { availableParallelism, hostname, loadavg } from "node:os";
 import { promisify } from "node:util";
 import type { Machine } from "../../shared/contracts.js";
 import type { HostDetails, HostSample } from "../../shared/host-details.js";
-import type { AgentProcess, MemoryReading } from "./proc.js";
+import type { AgentProcess, MemoryReading, ProcReader } from "./proc.js";
 import { buildMachine, type KnownAgent } from "./reading.js";
 
 const exec = promisify(execFile);
@@ -201,10 +201,6 @@ async function cacheSize(run: Run, name: string, folder: string) {
   return kilobytes ? { name, bytes: Number(kilobytes) * KIBIBYTE } : null;
 }
 
-/** Why a Mac offers no clean-up: its readings have not yet been seen on a Mac. */
-export const MAC_CLEANUP_REFUSAL =
-  "The office does not stop processes on a Mac until its readings have been seen there";
-
 const sysctlArgs = ["-n", "hw.memsize", "hw.ncpu", "vm.loadavg", "vm.swapusage"];
 const pressureArgs = ["-n", "kern.memorystatus_vm_pressure_level"];
 const environmentArgs = ["-axEww", "-o", "pid=,ppid=,rss=,command="];
@@ -304,10 +300,10 @@ export function macAgentProcesses(
   for (const row of rows) {
     const agentId = claimed.get(row.pid);
     if (agentId === undefined || !genuine(row.pid)) continue;
-    // No start time or name is read: nothing signals a process on a Mac.
+    // No start time or name is listed here: macProcReader reads the identity of what it signals.
     processes.push({
       pid: row.pid,
-      startTime: 0,
+      startTime: "",
       ppid: row.ppid,
       agentId,
       name: "",
@@ -339,6 +335,111 @@ export function parseLsofListeners(text: string): Map<number, number[]> {
   return listeners;
 }
 
+/** Why no clean-up runs on a Mac: the listing cannot be trusted, so nothing is stopped. */
+export const MAC_LISTING_FAILED = "The process list could not be read, so nothing was stopped";
+export const MAC_NO_ENVIRONMENT =
+  "ps showed no process environments, so an agent's processes cannot be told apart and nothing was stopped";
+export const MAC_CHAIN_UNPROVED =
+  "The daemon's place in the process list could not be proved, so nothing was stopped";
+
+const identityArgs = (pid: number) => ["-Eww", "-o", "lstart=,command=", "-p", String(pid)];
+// `ps -o lstart=` prints "Fri Nov 27 09:00:00 2026" in the C locale, which runCommand sets.
+const IDENTITY_LINE =
+  /^\s*([A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d \d{4})\s+(\S.*?)\s*$/;
+
+interface Identity {
+  lstart: string;
+  command: string;
+}
+
+/**
+ * A Mac's processes for a clean-up, read with fixed `ps` command lines. The listing is
+ * `ps -axEww` as the Host card reads it; the chain above the daemon comes from the same kind of
+ * listing and is refused when it cannot be proved. A process's identity is its start time (one
+ * second resolution) together with its command line, read by pid in one `ps` call, so a pid that
+ * went to another process or was reused within the second does not match.
+ */
+export function macProcReader(run: Run, daemonPid: number): ProcReader {
+  async function listing(): Promise<Map<number, EnvironmentRow>> {
+    const text = await run("ps", environmentArgs, CPU_TIMEOUT_MS, ENVIRONMENT_MAX_BUFFER);
+    const rows = text === null ? [] : parsePsEnvironment(text);
+    if (rows.length === 0) throw new Error(MAC_LISTING_FAILED);
+    return new Map(rows.map((row) => [row.pid, row]));
+  }
+
+  /** The pid and its ancestors up to launchd; an error where a link is missing. */
+  function chainOf(rows: ReadonlyMap<number, EnvironmentRow>, pid: number): EnvironmentRow[] {
+    const chain: EnvironmentRow[] = [];
+    const seen = new Set<number>();
+    for (let next = pid; next > 0; ) {
+      const row = rows.get(next);
+      if (row === undefined || seen.has(next)) throw new Error(MAC_CHAIN_UNPROVED);
+      seen.add(next);
+      chain.push(row);
+      next = row.ppid;
+    }
+    return chain;
+  }
+
+  async function identity(pid: number): Promise<Identity | null> {
+    if (!Number.isSafeInteger(pid) || pid <= 1) return null;
+    const text = await run("ps", identityArgs(pid));
+    const lines = (text ?? "").split("\n").filter((line) => line.trim() !== "");
+    const match = lines.length === 1 ? IDENTITY_LINE.exec(lines[0] ?? "") : null;
+    return match ? { lstart: match[1] ?? "", command: match[2] ?? "" } : null;
+  }
+
+  const join = (found: Identity) => `${found.lstart}\n${found.command}`;
+
+  return {
+    async agentProcesses(agentId) {
+      const rows = await listing();
+      const ids = new Set<string>();
+      for (const row of rows.values()) {
+        const id = lastAgentId(row.command);
+        if (id !== null) ids.add(id);
+      }
+      const found = macAgentProcesses([...rows.values()], ids, daemonPid);
+      if (!found.environmentSeen) throw new Error(MAC_NO_ENVIRONMENT);
+      const processes: AgentProcess[] = [];
+      for (const process of found.processes) {
+        if (agentId !== undefined && process.agentId !== agentId) continue;
+        // The process must still be what the listing showed when its identity is first read.
+        const now = await identity(process.pid);
+        const listed = rows.get(process.pid)?.command.trim();
+        if (
+          now === null ||
+          now.command !== listed ||
+          lastAgentId(now.command) !== process.agentId
+        ) {
+          continue;
+        }
+        processes.push({ ...process, startTime: join(now) });
+      }
+      return processes;
+    },
+    async ancestors(pid) {
+      const rows = await listing();
+      if (!rows.has(daemonPid)) throw new Error(MAC_CHAIN_UNPROVED);
+      return new Set(chainOf(rows, pid).map((row) => row.pid));
+    },
+    async chainAgentIds(pid) {
+      const rows = await listing();
+      if (!rows.has(daemonPid)) throw new Error(MAC_CHAIN_UNPROVED);
+      const ids = new Set<string>();
+      for (const row of chainOf(rows, pid)) {
+        const id = lastAgentId(row.command);
+        if (id !== null) ids.add(id);
+      }
+      return ids;
+    },
+    async startOf(pid) {
+      const found = await identity(pid);
+      return found === null ? null : join(found);
+    },
+  };
+}
+
 export interface MacReaderPorts {
   now(): number;
   run: Run;
@@ -346,13 +447,38 @@ export interface MacReaderPorts {
   liveAgents(): Promise<KnownAgent[]>;
   /** This daemon's pid. */
   daemonPid: number;
+  /** An agent in whatever state; null when this daemon does not know the id. Without it only live agents are counted. */
+  agent?(id: string): Promise<KnownAgent | null>;
+  /** Whether this host can close an agent's runtime; false when not given. */
+  canCloseRuntime?(): boolean;
 }
 
 /**
  * The host's readings on a Mac. Without an environment in the `ps -E` output the card keeps no
- * breakdown by agent (`perAgent: false`). It never offers clean-up: see MAC_CLEANUP_REFUSAL.
+ * breakdown by agent (`perAgent: false`).
  */
 export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise<Machine> } {
+  // An id no agent of this daemon has: asked once, since an agent id is never given out twice.
+  const strangers = new Set<string>();
+
+  /** The live agents and the closed ones this daemon knows that still have a process. */
+  async function owners(rows: readonly EnvironmentRow[], live: KnownAgent[]) {
+    if (ports.agent === undefined) return live;
+    const known = new Set(live.map((agent) => agent.id));
+    const others: KnownAgent[] = [];
+    for (const row of rows) {
+      const id = lastAgentId(row.command);
+      if (id === null || known.has(id) || strangers.has(id)) continue;
+      const agent = await ports.agent(id);
+      if (agent === null) strangers.add(id);
+      else if (agent.status === "closed") {
+        others.push(agent);
+        known.add(id);
+      }
+    }
+    return [...live, ...others];
+  }
+
   return {
     async read() {
       const [sysctlText, pressureText, vmText, topText, psText, lsofText, live] = await Promise.all(
@@ -374,21 +500,19 @@ export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise
       // A failed or unreadable level leaves the key out: an older card reads a payload without it.
       const pressure = pressureText === null ? undefined : parsePressure(pressureText);
       const pressureKey = pressure === undefined ? {} : { pressure };
+      const rows = psText === null ? [] : parsePsEnvironment(psText);
+      const agents = await owners(rows, live);
       const found =
         psText === null
           ? null
-          : macAgentProcesses(
-              parsePsEnvironment(psText),
-              new Set(live.map((agent) => agent.id)),
-              ports.daemonPid,
-            );
+          : macAgentProcesses(rows, new Set(agents.map((agent) => agent.id)), ports.daemonPid);
       if (found === null || !found.environmentSeen) {
         return {
           readAt: new Date(ports.now()).toISOString(),
           memory,
           cpuPercent,
           agents: [],
-          canCloseRuntime: false,
+          canCloseRuntime: ports.canCloseRuntime?.() ?? false,
           perAgent: false,
           ...pressureKey,
         };
@@ -401,9 +525,9 @@ export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise
           processes: found.processes,
           // Without lsof no port is known: an idle agent is then not marked as left running.
           listeners: lsofText === null ? new Map() : parseLsofListeners(lsofText),
-          agents: live,
+          agents,
         }),
-        canCloseRuntime: false,
+        canCloseRuntime: ports.canCloseRuntime?.() ?? false,
         perAgent: true,
         ...pressureKey,
       };

@@ -53,6 +53,8 @@ export function createMachineReader(ports: MachinePorts): MachineReader {
       run: ports.run ?? runCommand,
       liveAgents: ports.liveAgents,
       daemonPid: ports.daemonPid ?? process.pid,
+      agent: ports.agent,
+      ...(ports.canCloseRuntime ? { canCloseRuntime: ports.canCloseRuntime } : {}),
     });
   }
   let cpuBefore: CpuTimes | null = null;

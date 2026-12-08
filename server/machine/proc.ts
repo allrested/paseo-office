@@ -6,8 +6,11 @@ import { join } from "node:path";
 /** A process that carries an agent's id in its environment, as every child of an agent does. */
 export interface AgentProcess {
   pid: number;
-  /** Clock ticks after boot; with the pid it names one process, since a pid is used again. */
-  startTime: number;
+  /**
+   * What names one process together with its pid, since a pid is used again: /proc's clock ticks
+   * after boot as text on Linux, the start time with the command line on a Mac.
+   */
+  startTime: string;
   ppid: number;
   agentId: string;
   /** The kernel's short name of the program ("node", "python3"), never its arguments. */
@@ -77,7 +80,14 @@ async function readProcess(procRoot: string, pid: number): Promise<AgentProcess 
   const parsed = stat === null ? null : parseStat(stat);
   if (parsed === null) return null;
   const status = await read(join(dir, "status"));
-  return { pid, agentId, ...parsed, rssBytes: status === null ? 0 : parseRssBytes(status) };
+  return {
+    pid,
+    agentId,
+    ppid: parsed.ppid,
+    startTime: String(parsed.startTime),
+    name: parsed.name,
+    rssBytes: status === null ? 0 : parseRssBytes(status),
+  };
 }
 
 /** Every readable process an agent started, lowest pid first. Empty without a /proc. */
@@ -231,8 +241,43 @@ export async function readAncestors(procRoot: string, pid: number): Promise<Set<
   return line;
 }
 
-/** The start time of a pid now; null when it is gone. */
-export async function readStartTime(procRoot: string, pid: number): Promise<number | null> {
+/** The start time of a pid now, as text; null when it is gone. */
+export async function readStartTime(procRoot: string, pid: number): Promise<string | null> {
   const stat = await read(join(procRoot, String(pid), "stat"));
-  return (stat === null ? null : parseStat(stat))?.startTime ?? null;
+  const startTime = (stat === null ? null : parseStat(stat))?.startTime;
+  return startTime === undefined ? null : String(startTime);
+}
+
+/**
+ * What a clean-up needs to know of the host's processes, whatever it reads them from. Every
+ * answer that cannot be proved is an error or a null, never a guess: a clean-up signals only on
+ * what it was told.
+ */
+export interface ProcReader {
+  /** The processes an agent started; those of one agent when an id is given. */
+  agentProcesses(agentId?: string): Promise<AgentProcess[]>;
+  /** The pid and every ancestor of it. */
+  ancestors(pid: number): Promise<Set<number>>;
+  /** The agent ids in the environments of the pid and its ancestors. */
+  chainAgentIds(pid: number): Promise<Set<string>>;
+  /** The identity of the process a pid names now, as `AgentProcess.startTime` is; null when unreadable. */
+  startOf(pid: number): Promise<string | null>;
+}
+
+export function linuxProcReader(procRoot: string): ProcReader {
+  return {
+    async agentProcesses(agentId) {
+      const all = await readAgentProcesses(procRoot);
+      return agentId === undefined ? all : all.filter((process) => process.agentId === agentId);
+    },
+    ancestors: (pid) => readAncestors(procRoot, pid),
+    async chainAgentIds(pid) {
+      const chain = await readAncestors(procRoot, pid);
+      const processes = await readAgentProcesses(procRoot);
+      return new Set(
+        processes.filter((process) => chain.has(process.pid)).map((process) => process.agentId),
+      );
+    },
+    startOf: (pid) => readStartTime(procRoot, pid),
+  };
 }

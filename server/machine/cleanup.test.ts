@@ -8,9 +8,11 @@ import {
   type CleanupPorts,
 } from "./cleanup.js";
 import { fakeHost, type FakeProcess } from "./fake-proc.js";
+import { linuxProcReader, type AgentProcess, type ProcReader } from "./proc.js";
 
 interface Harness {
   ports: CleanupPorts;
+  procRoot: string;
   closed: string[];
   stopped: number[];
   sleeps: number[];
@@ -26,7 +28,7 @@ async function harness(
   const stopped: number[] = [];
   const sleeps: number[] = [];
   const ports: CleanupPorts = {
-    procRoot,
+    proc: linuxProcReader(procRoot),
     selfPid: 40,
     agent: async (agentId) => agents[agentId] ?? null,
     closeRuntime: async (agentId) => void closed.push(agentId),
@@ -34,7 +36,7 @@ async function harness(
     sleep: async (ms) => void sleeps.push(ms),
     ...patch,
   };
-  return { ports, closed, stopped, sleeps };
+  return { ports, procRoot, closed, stopped, sleeps };
 }
 
 const DAEMON: FakeProcess[] = [
@@ -172,7 +174,7 @@ test("a process that already ended does not fail the cleanup", async () => {
 
 test("a pid that names another process by the time it is its turn is not signalled", async () => {
   const stopped: number[] = [];
-  const { ports } = await harness(
+  const { ports, procRoot } = await harness(
     [...DAEMON, { pid: 60, agentId: "gone" }, { pid: 61, agentId: "gone", startTime: 7 }],
     { gone: { status: "closed", resumable: true } },
   );
@@ -181,10 +183,7 @@ test("a pid that names another process by the time it is its turn is not signall
     // While 60 ends, 61 ends too and its pid goes to a process that started later.
     const fields = Array.from({ length: 50 }, () => "0");
     fields[19] = "9999";
-    writeFileSync(
-      join(ports.procRoot, "61", "stat"),
-      `61 (postgres) S ${fields.slice(1).join(" ")}\n`,
-    );
+    writeFileSync(join(procRoot, "61", "stat"), `61 (postgres) S ${fields.slice(1).join(" ")}\n`);
   };
   expect((await cleanUpAgent(ports, "gone")).ok).toBe(true);
   expect(stopped).toEqual([60]);
@@ -200,4 +199,52 @@ test("a plugin that inherited the agent's id is not stopped: the walk starts fro
   );
   expect(await cleanUpAgent(ports, "a")).toEqual({ agentId: "a", ok: false, error: DAEMON_OWN_ID });
   expect(stopped).toEqual([]);
+});
+
+/** A reader that lists what it is given, for pids no /proc would show. */
+function listing(processes: AgentProcess[], chain: number[] = [40]): ProcReader {
+  return {
+    agentProcesses: async () => processes,
+    ancestors: async () => new Set(chain),
+    chainAgentIds: async () => new Set(),
+    startOf: async () => "1",
+  };
+}
+
+function leftover(pid: number): AgentProcess {
+  return { pid, ppid: 1, startTime: "1", agentId: "gone", name: "", rssBytes: 0 };
+}
+
+test("a pid that is not a plain process id above 1 is never signalled", async () => {
+  const stopped: number[] = [];
+  const bad = [0, 1, -5, 2.5, Number.NaN, Number.MAX_SAFE_INTEGER + 2, 40].map(leftover);
+  const { ports } = await harness(DAEMON, { gone: { status: "closed", resumable: true } });
+  const result = await cleanUpAgent(
+    { ...ports, proc: listing([...bad, leftover(77)]), stop: (pid) => void stopped.push(pid) },
+    "gone",
+  );
+  expect(result.ok).toBe(true);
+  expect(stopped).toEqual([77]);
+});
+
+test("a process that has no start identity is not signalled", async () => {
+  const stopped: number[] = [];
+  const { ports } = await harness(DAEMON, { gone: { status: "closed", resumable: true } });
+  const proc: ProcReader = { ...listing([leftover(77), leftover(78)]), startOf: async () => null };
+  await cleanUpAgent({ ...ports, proc, stop: (pid) => void stopped.push(pid) }, "gone");
+  const empty: ProcReader = { ...proc, startOf: async () => "" };
+  await cleanUpAgent({ ...ports, proc: empty, stop: (pid) => void stopped.push(pid) }, "gone");
+  expect(stopped).toEqual([]);
+});
+
+test("a permission error on one process does not stop the others from being asked", async () => {
+  const stopped: number[] = [];
+  const { ports } = await harness(DAEMON, { gone: { status: "closed", resumable: true } });
+  const proc = listing([leftover(77), leftover(78)]);
+  const stop = (pid: number) => {
+    stopped.push(pid);
+    if (pid === 77) throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+  };
+  expect((await cleanUpAgent({ ...ports, proc, stop }, "gone")).ok).toBe(true);
+  expect(stopped).toEqual([77, 78]);
 });

@@ -4,6 +4,16 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Clean up what a closed agent left running on a Mac.** The Host card's **Clean up** now works on
+  a Mac by the rules Linux has: what a closed agent left behind is asked to end (SIGTERM, never
+  SIGKILL), an idle agent's runtime is closed only where the host's SDK can close one, and an agent
+  at work, an unknown id, the daemon's own agent ids and the daemon's chain are refused. A Mac's
+  processes come from `ps`; a pid is signalled only if its start time and command line, read again
+  just before the signal, are what they were when it was listed, and a listing that fails or shows
+  no environment refuses the whole clean-up. A closed agent's leftovers are now listed on a Mac
+  too. **Not run on a Mac**: written against the commands' documented output and tested with
+  recorded `ps` output and a fake runner only.
+
 - **Say why the host is slow.** The top of the **Host** card, on Linux and macOS, has one line when
   the host is under strain, with one suggestion: the first cause that applies wins, memory pressure
   (a Mac's own level, read with `sysctl -n kern.memorystatus_vm_pressure_level`; elsewhere memory at

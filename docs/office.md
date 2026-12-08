@@ -2051,9 +2051,22 @@ port is shown and no idle agent is marked as left running for lack of one. Envir
 arguments are never shown or stored; the name stays the program's `comm`. If `ps -E` shows no
 environment at all (the flag unsupported or everything hidden, judged by `PATH=`, `HOME=` or
 `USER=` on any row), the reading says so (`perAgent: false`) and lists no agent, and the Agents
-section explains why instead of "Memory by agent". Only live agents are counted, so what a closed
-agent left behind is not listed on a Mac. Clean-up is still refused on a Mac, so no process is
-ever signalled there (`canCloseRuntime: false`): it waits until the readings have been seen on a
+section explains why instead of "Memory by agent". Live agents are counted, and so are the closed ones this
+daemon knows that still have a process, as on Linux. Clean-up works on a Mac by the Linux rules and
+no others (`macProcReader` in `server/machine/macos.ts`, behind the `ProcReader` port of
+`server/machine/proc.ts`): what a closed agent left behind gets SIGTERM, an idle agent's runtime is
+closed only where the SDK has `closeRuntime()` (`canCloseRuntime` is that answer, as on Linux), an
+agent at work, an unknown id and the daemon's own agent ids are refused. The daemon's chain comes
+from one `ps -axEww -o pid=,ppid=,rss=,command=` listing; when it fails, is empty, lacks the
+daemon's pid or a link of the chain, or shows no process environment (`perAgent: false`), the whole
+clean-up is refused with its own reason and nothing is signalled. A process's identity is its
+`lstart` (one second resolution) together with its command line, read in one call
+(`ps -Eww -o lstart=,command= -p <pid>`) when the process is listed and again right before the
+signal; a pid whose start time or command line differs, or whose read fails or does not parse, is
+not signalled. Its processes are those `macAgentProcesses` finds for the Host card, never a looser
+match. No `ps` output is logged, returned or put in an error. **Not run on a Mac**: it was written
+against the commands' documented output and tested with recorded `ps` output and a fake runner
+(see `docs/verified.md`).
 Mac. The readings were built from the commands' documented output (see `docs/verified.md`).
 
 At the top of the Host card, on Linux and macOS, one line says why the host is slow, with one suggestion, and nothing is shown while it is healthy. The first cause that applies wins: memory pressure (on a Mac the level `sysctl -n kern.memorystatus_vm_pressure_level` prints, 1, 2 or 4 for normal, warning or critical; where that is not read, memory at 80% of the host's or more), then swap in use (over 1 GiB and over a quarter of its size), then a disk with under 10% or 5 GiB free, then a CPU over 90%. Against memory or swap the suggestion is "3 idle sessions hold 4.1 GB: clean up" (the memory of the idle agents summed) when idle agents hold memory and this host can close an idle agent's runtime, else "Close apps you do not need". Swap and disk come from the details, which the card reads when it opens. A failed or unreadable pressure read leaves `pressure` out of the reading and the rest of it intact. Not seen on a Mac: see `docs/verified.md`.
@@ -2149,8 +2162,7 @@ An agent at work is refused, since the command would cut its turn, and a provide
 command says so under the buttons. A provider reports a context's size when a turn ends, so after a
 reset the old number would stay until the next turn; the office reads a reset agent's context as
 empty until the provider reports another number (`settleResets` in `server/directory.ts`). The janitor
-reads no process, so it is the same on a Mac; it is the host's clean-up of what an agent left
-running, in the Host card, that a Mac does not offer yet.
+reads no process, so it is the same on a Mac.
 
 ## The stand-up
 

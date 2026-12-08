@@ -13,6 +13,7 @@ import {
   readCpuTimes,
   readListeners,
   readMemory,
+  linuxProcReader,
   readStartTime,
 } from "./proc.js";
 
@@ -50,8 +51,8 @@ test("only the processes an agent started are listed, lowest pid first", async (
     ],
   });
   expect(await readAgentProcesses(procRoot)).toEqual([
-    { pid: 200, ppid: 100, agentId: "a", name: "claude", rssBytes: 400 * 1024, startTime: 4 },
-    { pid: 300, ppid: 200, agentId: "b", name: "vite", rssBytes: 100 * 1024, startTime: 5 },
+    { pid: 200, ppid: 100, agentId: "a", name: "claude", rssBytes: 400 * 1024, startTime: "4" },
+    { pid: 300, ppid: 200, agentId: "b", name: "vite", rssBytes: 100 * 1024, startTime: "5" },
   ]);
   expect(await readAgentProcesses("/nonexistent-proc")).toEqual([]);
 });
@@ -132,6 +133,24 @@ test("the ancestors of a process are found by the ppid links, and a start time b
     ],
   });
   expect(await readAncestors(procRoot, 41)).toEqual(new Set([41, 40, 1]));
-  expect(await readStartTime(procRoot, 41)).toBe(123);
+  expect(await readStartTime(procRoot, 41)).toBe("123");
   expect(await readStartTime(procRoot, 4242)).toBe(null);
+});
+
+test("the Linux reader gives an agent's processes, a chain, the ids in it and a start identity", async () => {
+  const { procRoot } = await fakeHost({
+    processes: [
+      { pid: 1, ppid: 0, name: "init" },
+      { pid: 30, ppid: 1, agentId: "a", name: "claude" },
+      { pid: 40, ppid: 30, name: "paseo", startTime: 77 },
+      { pid: 50, ppid: 1, agentId: "b" },
+    ],
+  });
+  const reader = linuxProcReader(procRoot);
+  expect((await reader.agentProcesses()).map((process) => process.pid)).toEqual([30, 50]);
+  expect((await reader.agentProcesses("b")).map((process) => process.pid)).toEqual([50]);
+  expect(await reader.ancestors(40)).toEqual(new Set([40, 30, 1]));
+  expect(await reader.chainAgentIds(40)).toEqual(new Set(["a"]));
+  expect(await reader.startOf(40)).toBe("77");
+  expect(await reader.startOf(4242)).toBe(null);
 });
