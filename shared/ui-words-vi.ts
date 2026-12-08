@@ -1173,4 +1173,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Agent này không có phiên đã lưu để tiếp tục nên vẫn mở",
   "The agent is not idle; clean up once its turn has ended":
     "Agent không rảnh; hãy dọn khi lượt của nó đã kết thúc",
+  "Delete task": "Xoá việc",
+  "Delete note": "Xoá ghi chú",
+  "Start task": "Bắt đầu việc",
 };

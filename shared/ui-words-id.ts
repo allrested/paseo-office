@@ -1181,4 +1181,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Agen ini tidak punya sesi tersimpan untuk dilanjutkan, jadi tetap terbuka",
   "The agent is not idle; clean up once its turn has ended":
     "Agen tidak sedang diam; bersihkan setelah gilirannya selesai",
+  "Delete task": "Hapus tugas",
+  "Delete note": "Hapus catatan",
+  "Start task": "Mulai tugas",
 };

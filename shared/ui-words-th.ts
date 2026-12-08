@@ -1138,4 +1138,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "agent นี้ไม่มีเซสชันที่บันทึกไว้ให้ทำต่อ จึงยังเปิดอยู่",
   "The agent is not idle; clean up once its turn has ended":
     "agent ไม่ได้ว่างอยู่ เคลียร์เมื่อรอบของมันจบแล้ว",
+  "Delete task": "ลบงาน",
+  "Delete note": "ลบบันทึก",
+  "Start task": "เริ่มงาน",
 };

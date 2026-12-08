@@ -54,12 +54,9 @@ test("lines built from data keep their data and take Vietnamese words", () => {
     ["Waiting, 4", "Đang chờ, 4"],
     ["Backlog, 3", "Tồn đọng, 3"],
     ["Show all 12", "Hiện tất cả 12"],
-    ["Delete note: The demo is on Thursday", "Xoá ghi chú: The demo is on Thursday"],
     ["3 of 12", "3 trên 12"],
-    ["Start task: Build the API", "Bắt đầu việc: Build the API"],
     ["Waiting on p12, p13", "Đang chờ p12, p13"],
     ["After p12, p13", "Sau p12, p13"],
-    ["Follow-up: Build the API", "Theo tiếp: Build the API"],
     ["1 needs you", "1 cần bạn"],
     ["2 need you · 1 stalled", "2 cần bạn · 1 bị kẹt"],
     ["Builder is idle", "Builder đang rảnh"],
@@ -321,6 +318,10 @@ test("a title that starts like a button's label is not rewritten", () => {
     "Edit: the readme",
     "Give to an agent: the cleanup",
     "Remove worktree: old",
+    "Delete task: x",
+    "Delete note: x",
+    "Start task: x",
+    "Follow-up: x",
   ]) {
     expect(translatePattern(text)).toBe(text);
   }

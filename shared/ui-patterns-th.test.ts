@@ -48,9 +48,7 @@ test("lines built from data keep their data and take Thai words", () => {
     ["Waiting, 4", "กำลังรอ 4"],
     ["Backlog, 3", "งานค้าง 3"],
     ["Show all 12", "แสดงทั้งหมด 12"],
-    ["Delete note: The demo is on Thursday", "ลบบันทึก: The demo is on Thursday"],
     ["3 of 12", "3 จาก 12"],
-    ["Start task: Build the API", "เริ่มงาน: Build the API"],
     ["1 needs you", "ต้องการคุณ 1"],
     ["1 needs you · 2 stalled", "ต้องการคุณ 1 · 2 ค้าง"],
     ["Builder is idle", "Builder ว่างอยู่"],
@@ -292,6 +290,10 @@ test("a title that starts like a button's label is not rewritten", () => {
     "Edit: the readme",
     "Give to an agent: the cleanup",
     "Remove worktree: old",
+    "Delete task: x",
+    "Delete note: x",
+    "Start task: x",
+    "Follow-up: x",
   ]) {
     expect(translatePattern(text)).toBe(text);
   }

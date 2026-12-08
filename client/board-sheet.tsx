@@ -199,7 +199,7 @@ export function NoteCard({ post, name, actions, styles }: NoteCardProps) {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t(`Delete note: ${post.text}`)}
+            accessibilityLabel={`${t("Delete note")}: ${post.text}`}
             aria-expanded={asking}
             onPress={ask}
             style={styles.noteDelete}

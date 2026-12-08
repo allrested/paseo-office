@@ -59,9 +59,7 @@ test("lines built from data keep their data and take Indonesian words", () => {
     ["Waiting, 4", "Menunggu, 4"],
     ["Backlog, 3", "Antrean, 3"],
     ["Show all 12", "Tampilkan semua 12"],
-    ["Delete note: The demo is on Thursday", "Hapus catatan: The demo is on Thursday"],
     ["3 of 12", "3 dari 12"],
-    ["Start task: Build the API", "Mulai tugas: Build the API"],
     ["1 needs you", "1 butuh Anda"],
     ["2 need you · 1 stalled", "2 butuh Anda · 1 macet"],
     ["Builder is idle", "Builder menganggur"],
@@ -323,6 +321,10 @@ test("a title that starts like a button's label is not rewritten", () => {
     "Edit: the readme",
     "Give to an agent: the cleanup",
     "Remove worktree: old",
+    "Delete task: x",
+    "Delete note: x",
+    "Start task: x",
+    "Follow-up: x",
   ]) {
     expect(translatePattern(text)).toBe(text);
   }
