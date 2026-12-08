@@ -370,7 +370,16 @@ export const RULES: readonly Rule[] = [
   // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${UI_TH[why] ?? why}`}`,
+    (what, why) => `ไม่สามารถ${label(what)}${why === undefined ? "" : `: ${translateWhole(why)}`}`,
+  ],
+  // A branch's refusals, with the limit as the server counts it.
+  [
+    /^(\d+) branches are already at work\. Wait for one to finish its first turn\.$/,
+    (n) => `มี ${n} แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน`,
+  ],
+  [
+    /^(\d+) branches have started in the last hour\. Try again in (\d+) minutes?\.$/,
+    (n, m) => `${n} แขนงเริ่มไปแล้วในช่วงหนึ่งชั่วโมงที่ผ่านมา ลองใหม่ใน ${m} นาที`,
   ],
   // A floor of the lift, as the picker reads it out and the page of every host heads it: the
   // host's name is its own.

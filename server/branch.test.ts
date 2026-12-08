@@ -167,9 +167,35 @@ test("twelve an hour on the clock, and the refusal says when", async () => {
 test("a failed start frees its slot and its place in the hour", async () => {
   const { ports, ledger } = setup({ fail: true });
   for (let i = 0; i < BRANCH_PER_HOUR + BRANCH_AT_ONCE; i += 1) {
-    expect(await createBranch(ports, ask)).toEqual({ ok: false, problem: "The daemon refused" });
+    expect(await createBranch(ports, ask)).toEqual({
+      ok: false,
+      problem: "The branch could not be started",
+    });
   }
   expect(ledger.reserve().ok).toBe(true);
+});
+
+test("a failed start gets a fixed message, and the error's text stays in the log", async () => {
+  const { ports } = setup();
+  const logged: string[] = [];
+  ports.log = (message) => logged.push(message);
+  ports.start = async () => {
+    throw new Error("cwd /home/ana/secret-project is not a git folder");
+  };
+  expect(await createBranch(ports, ask)).toEqual({
+    ok: false,
+    problem: "The branch could not be started",
+  });
+  expect(logged).toEqual([expect.stringContaining("/home/ana/secret-project")]);
+  logged.length = 0;
+  ports.turns = async () => {
+    throw new Error("timeline of /home/ana/secret-project failed");
+  };
+  expect(await createBranch(ports, ask)).toEqual({
+    ok: false,
+    problem: "The branch could not be started",
+  });
+  expect(logged).toEqual([expect.stringContaining("/home/ana/secret-project")]);
 });
 
 test("two requests at once cannot both take the last slot", async () => {

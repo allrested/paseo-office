@@ -1028,6 +1028,5 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The conversation could not be read": "ไม่สามารถอ่านการสนทนาได้",
   "A lobby agent has no workspace to branch in.": "agent ในล็อบบี้ไม่มี workspace สำหรับแตกแขนง",
   "That agent is not known to Paseo.": "Paseo ไม่รู้จัก agent นั้น",
-  "3 branches are already at work. Wait for one to finish its first turn.":
-    "มี 3 แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน",
+  "The branch could not be started": "ไม่สามารถเริ่มแขนงได้",
 };

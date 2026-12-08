@@ -1068,6 +1068,5 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A lobby agent has no workspace to branch in.":
     "Agen lobi tidak punya workspace untuk dicabangkan.",
   "That agent is not known to Paseo.": "Agen itu tidak dikenal Paseo.",
-  "3 branches are already at work. Wait for one to finish its first turn.":
-    "3 cabang sedang bekerja. Tunggu salah satunya menyelesaikan giliran pertamanya.",
+  "The branch could not be started": "Cabang tidak dapat dimulai",
 };

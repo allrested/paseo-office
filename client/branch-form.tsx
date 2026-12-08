@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Text, TextInput } from "./text.js";
 import { POST_TEXT_MAX, type BranchResult, type ChatImage } from "../shared/contracts.js";
@@ -31,18 +31,26 @@ export function BranchForm({ agentId, branch, web, onStarted, close, styles }: B
   const [task, setTask] = useState("");
   const [images, setImages] = useState<ChatDraft["images"]>([]);
   const [reading, setReading] = useState(false);
+  // A dismissed form forgets its press: reopened, it would start a second branch.
+  const starting = useRef(false);
   const modalChange = useCallback(
     (open: boolean) => {
-      if (!open) close();
+      if (!open && !starting.current) close();
     },
     [close],
   );
   const start = useCallback(async () => {
-    const result = await branch(
-      agentId,
-      task.trim(),
-      images.map(({ mimeType, data }) => ({ mimeType, data })),
-    );
+    starting.current = true;
+    let result: BranchResult;
+    try {
+      result = await branch(
+        agentId,
+        task.trim(),
+        images.map(({ mimeType, data }) => ({ mimeType, data })),
+      );
+    } finally {
+      starting.current = false;
+    }
     // A refusal is thrown so the button shows it where it was pressed.
     if (!result.ok) throw new Error(result.problem);
     close();

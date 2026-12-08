@@ -11,10 +11,22 @@ import type { BranchResult } from "../shared/contracts.js";
 import { BranchForm, type BranchFormProps } from "./branch-form.js";
 import { useOfficeStyles } from "./styles.js";
 
+/** What the host's dialog does when it is dismissed: Escape, its close button. */
+let dismiss: () => void = () => undefined;
+
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { ScrollView, TextInput } = await import("react-native");
-  const Modal = (props: { title: string; open: boolean; children: ReactNode }) =>
-    props.open ? createElement("section", { "aria-label": props.title }, props.children) : null;
+  const Modal = (props: {
+    title: string;
+    open: boolean;
+    onOpenChange(open: boolean): void;
+    children: ReactNode;
+  }) => {
+    dismiss = () => props.onOpenChange(false);
+    return props.open
+      ? createElement("section", { "aria-label": props.title }, props.children)
+      : null;
+  };
   Modal.Content = (props: { children: ReactNode }) => createElement("div", null, props.children);
   return { Icon: () => null, Modal, ScrollView, TextInput };
 });
@@ -80,6 +92,9 @@ beforeEach(() => {
   close.mockReset();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   await act(async () => root.unmount());
   host.remove();
 });
@@ -146,7 +161,6 @@ test("sends the chosen images with the task", async () => {
   expect(branch).toHaveBeenCalledWith("a1", "Look at this", [
     { mimeType: "image/jpeg", data: "/9j/AAAA" },
   ]);
-  vi.restoreAllMocks();
 });
 
 test.each<[string, BranchResult & { ok: false }]>([
@@ -167,4 +181,30 @@ test.each<[string, BranchResult & { ok: false }]>([
   expect(alert?.textContent).toContain(refusal.problem);
   expect(close).not.toHaveBeenCalled();
   expect(onStarted).not.toHaveBeenCalled();
+});
+
+test("a double press sends one branch, and the dialog cannot be dismissed while it starts", async () => {
+  let finish: (result: BranchResult) => void = () => undefined;
+  branch.mockReturnValue(new Promise<BranchResult>((resolve) => (finish = resolve)));
+  await show(false);
+  await typeTask("Do it");
+  const target = button("Start branch");
+  if (!target) throw new Error("no button");
+  await act(async () => {
+    target.click();
+    target.click();
+  });
+  expect(branch).toHaveBeenCalledTimes(1);
+  await act(async () => dismiss());
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => finish({ ok: true, agentId: "b1" }));
+  await flush();
+  expect(onStarted).toHaveBeenCalledWith("b1");
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+test("the dialog can be dismissed when nothing is starting", async () => {
+  await show(false);
+  await act(async () => dismiss());
+  expect(close).toHaveBeenCalledTimes(1);
 });

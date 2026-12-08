@@ -1060,6 +1060,5 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The conversation could not be read": "Không thể đọc cuộc trò chuyện",
   "A lobby agent has no workspace to branch in.": "Agent ở sảnh không có workspace để tạo nhánh.",
   "That agent is not known to Paseo.": "Paseo không biết agent đó.",
-  "3 branches are already at work. Wait for one to finish its first turn.":
-    "3 nhánh đang làm việc. Hãy đợi một nhánh xong lượt đầu tiên.",
+  "The branch could not be started": "Không thể bắt đầu nhánh",
 };

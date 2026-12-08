@@ -389,7 +389,16 @@ export const RULES: readonly Rule[] = [
   // unless it is a line the office wrote itself.
   [
     /^Unable to ([^:]+?)(?:: ([\s\S]*))?$/,
-    (what, why) => `Không thể ${lower(what)}${why === undefined ? "" : `: ${UI_VI[why] ?? why}`}`,
+    (what, why) => `Không thể ${lower(what)}${why === undefined ? "" : `: ${translateWhole(why)}`}`,
+  ],
+  // A branch's refusals, with the limit as the server counts it.
+  [
+    /^(\d+) branches are already at work\. Wait for one to finish its first turn\.$/,
+    (n) => `${n} nhánh đang làm việc. Hãy đợi một nhánh xong lượt đầu tiên.`,
+  ],
+  [
+    /^(\d+) branches have started in the last hour\. Try again in (\d+) minutes?\.$/,
+    (n, m) => `${n} nhánh đã bắt đầu trong một giờ qua. Thử lại sau ${m} phút.`,
   ],
   // A floor of the lift, as the picker reads it out and the page of every host heads it: the
   // host's name is its own.

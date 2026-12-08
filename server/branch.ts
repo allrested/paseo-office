@@ -201,6 +201,7 @@ export async function createBranch(
     return { ok: true, agentId };
   } catch (error) {
     reserved.slot.fail();
-    return { ok: false, problem: errorMessage(error) };
+    ports.log?.(`[office] branch of ${input.agentId} could not be started: ${errorMessage(error)}`);
+    return { ok: false, problem: "The branch could not be started" };
   }
 }
