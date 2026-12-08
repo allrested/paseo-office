@@ -994,7 +994,7 @@ test("a stored model its provider no longer lists is still shown", async () => {
 });
 
 test("when the providers cannot be read the section says so", async () => {
-  providersProblem = "Read the providers: the daemon is away";
+  providersProblem = "Unable to read the providers: the daemon is away";
   await mount();
-  expect(container.textContent).toContain("Read the providers: the daemon is away");
+  expect(container.textContent).toContain("Unable to read the providers: the daemon is away");
 });

@@ -50,12 +50,15 @@ const sdk = vi.hoisted(() => ({
   },
 }));
 
-// Another host's floor: its providers are not the ones whose settings the host card edits.
-const OTHER = vi.hoisted(() => ({
+// This plugin's own host, apart from the floor shown: the host card lists its providers.
+const LOCAL_ENTRIES = [
+  { provider: "local", status: "ready", enabled: true, label: "Local", models: [] },
+];
+const LOCAL = vi.hoisted(() => ({
   workspaces: { list: async () => ({ entries: [], pageInfo: { hasMore: false } }) },
   providers: {
-    waitForReady: async () => ({ entries: [] }),
-    snapshot: async () => ({ entries: [] }),
+    waitForReady: async () => ({ entries: LOCAL_ENTRIES }),
+    snapshot: async () => ({ entries: LOCAL_ENTRIES }),
   },
 }));
 const failing = vi.hoisted(() => ({ on: false }));
@@ -65,11 +68,11 @@ const BROKEN = vi.hoisted(() => ({
     snapshot: async () => Promise.reject(new Error("away")),
   },
 }));
-vi.mock("./use-floor.js", () => ({ useFloorPaseo: () => OTHER }));
+vi.mock("./use-floor.js", () => ({ useFloorPaseo: () => sdk }));
 vi.mock("@getpaseo/plugin/client", async () => {
   const settings = await import("../shared/settings.js");
   return {
-    usePaseo: () => (failing.on ? BROKEN : sdk),
+    usePaseo: () => (failing.on ? BROKEN : LOCAL),
     useSettings: (which: unknown) => ({
       ...(which === settings.officeDeviceSettings ? state.device : state.host),
       saving: false,
@@ -129,7 +132,7 @@ afterEach(() => {
 test("the host card's providers are the local host's, not the floor shown", async () => {
   await act(async () => root.render(<Listing />));
   await flush();
-  expect(listed.providers.map((entry) => entry.id)).toEqual(["claude", "codex"]);
+  expect(listed.providers.map((entry) => entry.id)).toEqual(["local"]);
 });
 
 test("providers that cannot be read are said, not shown as none", async () => {
@@ -138,7 +141,7 @@ test("providers that cannot be read are said, not shown as none", async () => {
   await flush();
   failing.on = false;
   expect(listed.providers).toEqual([]);
-  expect(listed.problem).toContain("Read the providers");
+  expect(listed.problem).toContain("read the providers");
 });
 
 test("the first choice waits for the host setting, then uses its model", async () => {
