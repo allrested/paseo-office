@@ -1240,6 +1240,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.incidents.dismiss.request",
     "office.timeline.request",
     "office.forgotten.request",
+    "office.forgotten.act",
     "office.alerts.request",
     "office.alerts.dismiss.request",
     "office.vault.search.request",

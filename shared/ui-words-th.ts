@@ -341,6 +341,11 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "linked worktree": "worktree ที่เชื่อมโยง",
   locked: "ล็อกอยู่",
   "could not be read": "อ่านไม่ได้",
+  Open: "เปิด",
+  "Give to an agent": "มอบให้ agent",
+  "Remove worktree": "ลบ worktree",
+  "Press again within 5 s. This removes the worktree folder with git worktree remove, without force.":
+    "กดอีกครั้งภายใน 5 วินาที การทำเช่นนี้ลบโฟลเดอร์ worktree ด้วย git worktree remove โดยไม่บังคับ",
   "Forgotten work": "งานที่ถูกลืม",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "สีเขียวคือกำลังทำงาน สีเหลืองอำพันคือรอคุณ สีแดงคือหยุดเพราะข้อผิดพลาด สีเทาคือพัก ช่องว่างคือช่วงที่ออฟฟิศปิด เครื่องหมายคือการเรียกเครื่องมือ",

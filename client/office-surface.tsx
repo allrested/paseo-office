@@ -2501,6 +2501,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         machine={machine}
         open={machineOpen}
         cleanUp={cleanUp}
+        onOpenWorkspace={showWorkspace}
         styles={styles}
         onClose={closeMachine}
       />

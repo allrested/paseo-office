@@ -345,6 +345,11 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "linked worktree": "worktree liên kết",
   locked: "đã khóa",
   "could not be read": "không đọc được",
+  Open: "Mở",
+  "Give to an agent": "Giao cho agent",
+  "Remove worktree": "Xóa worktree",
+  "Press again within 5 s. This removes the worktree folder with git worktree remove, without force.":
+    "Nhấn lại trong 5 giây. Thao tác này xóa thư mục worktree bằng git worktree remove, không ép buộc.",
   "Forgotten work": "Việc bị bỏ quên",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Xanh lá là đang làm, vàng là chờ bạn, đỏ là dừng vì lỗi, xám là đang nghỉ. Khoảng trống là lúc văn phòng đóng. Các dấu là lệnh gọi công cụ.",

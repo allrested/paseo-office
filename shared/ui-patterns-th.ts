@@ -303,6 +303,10 @@ export const RULES: readonly Rule[] = [
   [/^Started (.+)$/, (title) => `เริ่ม ${title}`],
   [/^Delete task: (.+)$/, (text) => `ลบงาน: ${text}`],
   [/^Delete note: (.+)$/, (text) => `ลบบันทึก: ${text}`],
+  // The forgotten-work rows' buttons by the place they act on.
+  [/^Open: (.+)$/, (name) => `เปิด: ${name}`],
+  [/^Give to an agent: (.+)$/, (name) => `มอบให้ agent: ${name}`],
+  [/^Remove worktree: (.+)$/, (name) => `ลบ worktree: ${name}`],
   // The Notes tab's buttons by the note they act on.
   [/^Say now: (.+)$/, (text) => `พูดเดี๋ยวนี้: ${text}`],
   [/^Edit: (.+)$/, (text) => `แก้ไข: ${text}`],

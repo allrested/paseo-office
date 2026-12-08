@@ -345,6 +345,11 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "linked worktree": "worktree tertaut",
   locked: "terkunci",
   "could not be read": "tidak dapat dibaca",
+  Open: "Buka",
+  "Give to an agent": "Berikan ke agen",
+  "Remove worktree": "Hapus worktree",
+  "Press again within 5 s. This removes the worktree folder with git worktree remove, without force.":
+    "Tekan lagi dalam 5 dtk. Ini menghapus folder worktree dengan git worktree remove, tanpa paksa.",
   "Forgotten work": "Pekerjaan terlupa",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Hijau sedang bekerja, kuning menunggu Anda, merah berhenti karena galat, abu-abu istirahat. Celah berarti kantor sedang ditutup. Tanda-tandanya adalah pemanggilan alat.",

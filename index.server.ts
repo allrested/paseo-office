@@ -126,7 +126,12 @@ import {
   type Notice,
 } from "./shared/notify.js";
 import type { CacheClock, NotifyLevel } from "./shared/settings.js";
-import { forgottenSent, readForgotten, type Checkout } from "./server/forgotten-work.js";
+import {
+  actOnForgotten,
+  forgottenSent,
+  readForgotten,
+  type Checkout,
+} from "./server/forgotten-work.js";
 import { createUndo } from "./server/undo-turn.js";
 import { VAULT_TAIL_LIMIT, createVault, talkSent, type Vault } from "./server/vault.js";
 import { TIMELINE_KEEP_MS, createTimelineLog, type TimelineLog } from "./server/timeline.js";
@@ -149,6 +154,7 @@ import { tidyAgent } from "./server/janitor.js";
 import {
   liveAgentPorts,
   liveChatPorts,
+  liveForgottenPorts,
   liveHubPorts,
   liveJanitorPorts,
   liveNotesPorts,
@@ -228,6 +234,7 @@ import {
   timelineRpc,
   alertDismissRpc,
   alertsRpc,
+  forgottenActRpc,
   forgottenRpc,
   vaultReportRpc,
   vaultSearchRpc,
@@ -1436,6 +1443,19 @@ export function createOfficePlugin(
   server.handle(forgottenRpc, async () => ({
     items: forgottenSent(await readForgotten(checkouts, execCommand), stepsNamed),
   }));
+  server.handle(forgottenActRpc, async (input, context) => {
+    holder.remember(context.paseo);
+    try {
+      return await actOnForgotten(input, {
+        ...liveForgottenPorts(holder),
+        named: stepsNamed,
+        exec: execCommand,
+      });
+    } catch (error) {
+      log(`[office] forgotten work action failed: ${errorMessage(error)}`);
+      return { ok: false as const, problem: errorMessage(error) };
+    }
+  });
   server.handle(alertsRpc, async () => ({ alerts: watchers.alerts() }));
   server.handle(alertDismissRpc, async ({ id }) => {
     watchers.dismiss(id);

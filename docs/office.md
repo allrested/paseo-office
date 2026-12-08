@@ -1768,8 +1768,35 @@ moments of a turn may already be in its before tree, and is then not undone.
   otherwise. It is as detailed as what Paseo reports per agent, and counts what the office saw.
 - **Forgotten work.** In the Host card, **Check** looks in each workspace's folder, and in the
   other worktrees of its repository, for files not committed, commits no remote has, and stashes
-  (`office.forgotten.request`, `server/forgotten-work.ts`). It answers with counts only. It runs
-  git, so it reads when asked, not on a timer.
+  (`office.forgotten.request`, `server/forgotten-work.ts`). Each row gives the workspace's name,
+  the folder, the branch, whether it is a linked worktree or the repository's own checkout, whether
+  it is locked, and the counts; no file name or commit message is read. A place git could not be
+  read in says "could not be read" and is never listed as clean. It runs git, so it reads when
+  asked, not on a timer. With Streamer mode on a row has its workspace's name and no folder or
+  branch; the server holds them back.
+
+  A row offers three things, all through `office.forgotten.act`. The client names a row by its id
+  alone, which the server issued at the last Check; the server keeps the folder, so the buttons
+  work with Streamer mode on. An id that a newer Check replaced is refused with "Check again".
+  - **Open** opens the row's workspace. A worktree no workspace has has no Open.
+  - **Give to an agent** sends a prompt to an agent of that workspace that is at rest, or else
+    starts a new one there: "Office notice: this checkout (branch x) has unfinished work: 2
+    changed files, 1 unpushed commit. Commit it, push it, or report why not. Change nothing else."
+    The branch is left out while Streamer mode is on. The folder is read again first, so the
+    prompt says what is true now; a clean one sends nothing. A worktree no workspace has has no
+    agent to give it to, and none is started, because that would open a workspace you did not.
+    The prompt is processed by the agent's provider, like any other.
+  - **Remove worktree** takes a second press within five seconds (the server also needs
+    `confirm`). At the press the server reads that folder again, whatever the row said at Check,
+    and refuses, each with its own words, when it could not be read, is the repository's own
+    checkout, is locked, has files not committed, has commits on no remote, the repository has a
+    stash, or an agent of any state (running, resting, closed or archived) has the folder or a
+    folder inside it as its working folder. Only then does it run `git worktree remove -- <folder>`
+    in the main checkout, as an argument list with no shell and never with `--force`; if git
+    refuses, git's words are shown. A worktree Paseo made is archived through Paseo, without force,
+    after the same checks. The office never runs `rm` or `git worktree prune`. A listed row has something unfinished, so Remove refuses it until that is dealt with; press it
+    again after, with no new Check needed.
+
 - **Models.** The Host card lists each agent that has sub-agents with its model and the models
   they run on. A provider's own sub-agents (Claude's Agent tool) are not Paseo agents and have no
   model the office can read.

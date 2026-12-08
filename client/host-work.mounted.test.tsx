@@ -3,7 +3,7 @@
  */
 // The forgotten-work list, mounted. The server holds the folder and branch back while Streamer
 // mode is on (forgottenSent); the list shows what it is sent, so a held row has only its name.
-import { act } from "react";
+import { act, useCallback } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -42,22 +42,44 @@ const LINKED: Forgotten = {
   unpushed: 1,
 };
 
+const acted: { op: string; id: string; confirm?: boolean }[] = [];
+let answer: { ok: true } | { ok: false; problem: string } = { ok: true };
+let checks = 0;
+const actRpc = async (input: { op: string; id: string; confirm?: boolean }) => {
+  acted.push(input);
+  return answer;
+};
+const list = async () => {
+  checks += 1;
+  return { items: forgottenSent(items, named) };
+};
 vi.mock("@getpaseo/plugin/client", () => ({
-  useRpc: () => async () => ({ items: forgottenSent(items, named) }),
+  useRpc: (rpc: { name: string }) => (rpc.name === "office.forgotten.act" ? actRpc : list),
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 const THEME = { colors: new Proxy({}, { get: () => "#808080" }) } as unknown as PluginTheme;
 
 function Harness() {
-  return <ForgottenWork styles={useOfficeStyles(THEME, false, false)} />;
+  const onOpenWorkspace = useCallback((workspaceId: string) => opened.push(workspaceId), []);
+  return (
+    <ForgottenWork
+      styles={useOfficeStyles(THEME, false, false)}
+      onOpenWorkspace={onOpenWorkspace}
+    />
+  );
 }
 
 let container: HTMLElement;
 let root: Root;
+let opened: string[];
 
 beforeEach(() => {
   items = [MAIN, LINKED];
+  acted.length = 0;
+  opened = [];
+  answer = { ok: true };
+  checks = 0;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -102,4 +124,60 @@ test("with Streamer mode on a row names its workspace and shows no folder or bra
   expect(text).not.toContain("acme");
   expect(text).not.toContain("Branch");
   expect(text).not.toContain("no branch checked out");
+});
+
+function buttonOf(label: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+}
+
+async function press(label: string) {
+  await act(async () => buttonOf(label)?.click());
+}
+
+test("Open is offered for a workspace only, and opens it", async () => {
+  named = true;
+  await check();
+  expect(buttonOf("Open: shop-api")).not.toBeNull();
+  expect(buttonOf("Open: api-old")).toBeNull();
+  await press("Open: shop-api");
+  expect(opened).toEqual(["w1"]);
+});
+
+test("Give to an agent is sent by the row's id alone, with no folder", async () => {
+  named = false;
+  await check();
+  expect(buttonOf("Give to an agent: api-old")).toBeNull();
+  await press("Give to an agent: shop-api");
+  expect(acted).toEqual([{ op: "give", id: "r1" }]);
+});
+
+test("Remove worktree takes a second press, sends the id with confirm, and checks again", async () => {
+  named = true;
+  await check();
+  expect(buttonOf("Remove worktree: shop-api")).toBeNull();
+  await press("Remove worktree: api-old");
+  expect(acted).toEqual([]);
+  expect(container.textContent).toContain("Press again within 5 s");
+  const before = checks;
+  await press("Remove worktree: api-old");
+  expect(acted).toEqual([{ op: "remove", id: "r2", confirm: true }]);
+  expect(checks).toBe(before + 1);
+});
+
+test("a refusal from the server is shown in place and the list is not read again", async () => {
+  named = true;
+  await check();
+  answer = { ok: false, problem: "1 file is not committed. Commit or discard them first." };
+  await press("Remove worktree: api-old");
+  await press("Remove worktree: api-old");
+  expect(container.textContent).toContain("Unable to remove worktree: 1 file is not committed");
+  expect(checks).toBe(1);
+});
+
+test("a place that could not be read offers no Remove and no Give", async () => {
+  named = true;
+  items = [{ ...LINKED, unread: true, workspaceId: "w9" }];
+  await check();
+  expect(buttonOf("Remove worktree: api-old")).toBeNull();
+  expect(buttonOf("Give to an agent: api-old")).toBeNull();
 });

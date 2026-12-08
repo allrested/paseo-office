@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { realpath as fsRealpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import type { Forgotten } from "../shared/forgotten.js";
+import { forgottenPrompt, removalRefusal, type Forgotten } from "../shared/forgotten.js";
 import type { Exec } from "./repo-age.js";
 
 /** The most checkouts looked at in one read. */
@@ -118,13 +118,24 @@ async function whereIs(
   }
 }
 
+/** The repository's own checkout (listed first) and the folder's worktree root, where git said. */
+function rootsOf(worktrees: readonly Worktree[] | null, entry: Worktree | undefined) {
+  return { main: worktrees?.[0]?.path ?? null, root: entry?.path ?? null };
+}
+
 /** A checkout's work; `repo` is the repository's real common dir, so a stash is counted once. */
 async function readCheckout(
   exec: Exec,
   real: Realpath,
   checkout: Checkout,
   worktreesFor: (folder: string) => Promise<Worktree[] | null>,
-): Promise<{ item: Omit<Forgotten, "id">; repo: string }> {
+): Promise<{
+  item: Omit<Forgotten, "id">;
+  repo: string;
+  /** The repository's own checkout and this folder's worktree root, as git lists them. */
+  main: string | null;
+  root: string | null;
+}> {
   const { folder } = checkout;
   const changed = await git(exec, folder, ["status", "--porcelain"]);
   // Commits no remote has: also the ones of a branch that was never pushed.
@@ -151,14 +162,26 @@ async function readCheckout(
     unpushed: unpushed?.length ?? 0,
     stashes: stashes?.length ?? 0,
   };
-  return { item, repo };
+  return {
+    item,
+    repo,
+    ...rootsOf(worktrees, place?.entry),
+  };
 }
 
 /** The last check's rows by id: what Remove looks a row up in. Replaced by the next check. */
-let places = new Map<string, { folder: string; workspaceId: string | null }>();
+let places = new Map<string, Place>();
 
-/** The folder and workspace of a row of the last check; null for an id that check did not issue. */
-export function forgottenPlace(id: string): { folder: string; workspaceId: string | null } | null {
+/** What the server keeps of a row, which a client is never sent. */
+export interface Place {
+  folder: string;
+  workspaceId: string | null;
+  name: string;
+  workspaceKind: "worktree" | "other" | null;
+}
+
+/** The place of a row of the last check; null for an id that check did not issue. */
+export function forgottenPlace(id: string): Place | null {
   return places.get(id) ?? null;
 }
 
@@ -195,7 +218,7 @@ export async function readForgotten(
   }
   const stashed = new Set<string>();
   const found: Forgotten[] = [];
-  const issued = new Map<string, { folder: string; workspaceId: string | null }>();
+  const issued = new Map<string, Place>();
   for (const checkout of checkouts.slice(0, FORGOTTEN_MAX)) {
     const { item, repo } = await readCheckout(exec, real, checkout, worktreesFor);
     if (stashed.has(repo)) item.stashes = 0;
@@ -203,7 +226,12 @@ export async function readForgotten(
     if (!item.unread && item.changed + item.unpushed + item.stashes === 0) continue;
     // Random, so it names the row and nothing about the folder or the branch.
     const id = randomUUID();
-    issued.set(id, { folder: checkout.folder, workspaceId: checkout.workspaceId });
+    issued.set(id, {
+      folder: checkout.folder,
+      workspaceId: checkout.workspaceId,
+      name: checkout.name,
+      workspaceKind: checkout.workspaceKind,
+    });
     found.push({ ...item, id });
   }
   places = issued;
@@ -222,4 +250,191 @@ export function forgottenSent(items: readonly Forgotten[], named: boolean): Forg
     folder: null,
     branch: null,
   }));
+}
+
+/** What an action on a row needs of the daemon and the disk. */
+export interface ForgottenActPorts {
+  exec: Exec;
+  real?: Realpath;
+  /** Whether Streamer mode is off: the folder and branch may then be named. */
+  named: boolean;
+  /** The working folder of every agent of any state, archived and background ones included. Rejects when it cannot say. */
+  agentFolders(): Promise<string[]>;
+  /** Archives a workspace through Paseo, without force; Paseo's own refusal, or null. */
+  archiveWorkspace(workspaceId: string): Promise<string | null>;
+  /** An agent of the workspace that is at rest and takes a prompt, or null. */
+  restingAgent(workspaceId: string): Promise<string | null>;
+  send(agentId: string, prompt: string): Promise<void>;
+  /** Starts an agent in the workspace with this prompt. */
+  startAgent(input: { workspaceId: string; folder: string; prompt: string }): Promise<void>;
+}
+
+export type ForgottenActResult = { ok: true } | { ok: false; problem: string };
+
+const refuse = (problem: string): ForgottenActResult => ({ ok: false, problem });
+
+const STALE = "That list is out of date. Check again.";
+
+/** One folder, read again: the same reads as a check, with no stash left out as a repeat. */
+async function readAgain(place: Place, exec: Exec, real: Realpath) {
+  const cache = new Map<string, Promise<Worktree[] | null>>();
+  const read = await readCheckout(
+    exec,
+    real,
+    {
+      workspaceId: place.workspaceId,
+      name: place.name,
+      folder: place.folder,
+      workspaceKind: place.workspaceKind,
+    },
+    (folder) => {
+      let found = cache.get(folder);
+      if (found === undefined) {
+        found = worktreesOf(exec, folder);
+        cache.set(folder, found);
+      }
+      return found;
+    },
+  );
+  return { ...read, item: { ...read.item, id: "" } satisfies Forgotten };
+}
+
+function within(child: string, parent: string): boolean {
+  return child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
+}
+
+/** The forms a path may be known by: as written, and as the disk has it when it still exists. */
+async function forms(path: string, real: Realpath): Promise<string[]> {
+  const written = resolve(path);
+  try {
+    return [written, await real(path)];
+  } catch {
+    return [written];
+  }
+}
+
+/** How many of these agents' working folders are `folder` or inside it. */
+async function agentsIn(folder: string, agentFolders: readonly string[], real: Realpath) {
+  const targets = await forms(folder, real);
+  let found = 0;
+  for (const agentFolder of agentFolders) {
+    const theirs = await forms(agentFolder, real);
+    if (theirs.some((mine) => targets.some((target) => within(mine, target)))) found += 1;
+  }
+  return found;
+}
+
+/** A path in a line of text turned into a word, while Streamer mode is on. */
+function withheld(text: string, paths: readonly (string | null)[], named: boolean): string {
+  if (named) return text;
+  let out = text;
+  for (const path of paths)
+    if (path !== null && path !== "") out = out.split(path).join("the worktree");
+  return out;
+}
+
+/** What git said when it refused, cut short; its own words are the reason shown. */
+function refusalText(error: unknown): string {
+  const said = (error as { stderr?: unknown } | null)?.stderr;
+  const own = error instanceof Error ? error.message : "";
+  const text = (typeof said === "string" ? said : own).trim().replace(/\s+/g, " ");
+  return (text === "" ? "git refused to remove it" : text).slice(0, 400);
+}
+
+/**
+ * Takes a linked worktree away. The folder is read again here, whatever the row said at Check, and
+ * each thing that makes it unsafe refuses with its own words. Then git is asked, never with
+ * `--force`, so what the office misjudged git refuses; its own refusal is the answer. A worktree
+ * Paseo owns is archived through Paseo, without force, instead. Nothing here deletes a file.
+ */
+export async function removeWorktree(
+  place: Place,
+  ports: ForgottenActPorts,
+): Promise<ForgottenActResult> {
+  const real = ports.real ?? fsRealpath;
+  const { folder } = place;
+  const { item, main, root } = await readAgain(place, ports.exec, real);
+  let folders: string[];
+  try {
+    folders = await ports.agentFolders();
+  } catch {
+    return refuse("The agents could not be listed, so the worktree is left alone. Try again.");
+  }
+  const refusal = removalRefusal(item, await agentsIn(folder, folders, real));
+  if (refusal !== null) return refuse(refusal);
+  const paths = [folder, root, main];
+  if (place.workspaceKind === "worktree" && place.workspaceId !== null) {
+    try {
+      const error = await ports.archiveWorkspace(place.workspaceId);
+      return error === null ? { ok: true } : refuse(withheld(error, paths, ports.named));
+    } catch (error) {
+      return refuse(withheld(refusalText(error), paths, ports.named));
+    }
+  }
+  if (main === null || root === null)
+    return refuse("The repository's own checkout could not be found.");
+  // `git worktree remove` takes a worktree's root; a folder inside one is not that.
+  try {
+    if ((await real(folder)) !== (await real(root))) {
+      return refuse("This folder is inside a worktree, not its root, so git would not remove it.");
+    }
+  } catch {
+    return refuse("This place could not be read, so it is left alone. Check again.");
+  }
+  try {
+    await ports.exec("git", ["worktree", "remove", "--", folder], {
+      cwd: main,
+      timeout: 30_000,
+      maxBuffer: 1 << 20,
+      env: process.env,
+    });
+  } catch (error) {
+    return refuse(withheld(refusalText(error), paths, ports.named));
+  }
+  // Pressed again, the row reads as unread (its folder is gone), so it is refused.
+  return { ok: true };
+}
+
+/**
+ * Hands a place's work to an agent of its workspace that is at rest, or to a new one there. What
+ * is found is read again, so the prompt says what is true now. A worktree no workspace has has no
+ * agent to give it to, and none is started: that would open a workspace the owner did not.
+ */
+export async function giveForgotten(
+  place: Place,
+  ports: ForgottenActPorts,
+): Promise<ForgottenActResult> {
+  if (place.workspaceId === null) {
+    return refuse("No workspace has this folder, so there is no agent to give it to.");
+  }
+  const { item } = await readAgain(place, ports.exec, ports.real ?? fsRealpath);
+  if (item.unread) return refuse("This place could not be read, so nothing is sent. Check again.");
+  if (item.changed + item.unpushed + item.stashes === 0) {
+    return refuse("Nothing is unfinished here now.");
+  }
+  const prompt = forgottenPrompt(ports.named ? item : { ...item, branch: null });
+  const agentId = await ports.restingAgent(place.workspaceId);
+  if (agentId !== null) await ports.send(agentId, prompt);
+  else await ports.startAgent({ workspaceId: place.workspaceId, folder: place.folder, prompt });
+  return { ok: true };
+}
+
+// One action at a time: a second press on a row waits for the first to end and then reads again.
+let turn: Promise<unknown> = Promise.resolve();
+
+/** An action on a row of the last check, found by its id; the second press is `confirm`. */
+export function actOnForgotten(
+  input: { op: "give" | "remove"; id: string; confirm?: boolean },
+  ports: ForgottenActPorts,
+): Promise<ForgottenActResult> {
+  const run = async (): Promise<ForgottenActResult> => {
+    const place = forgottenPlace(input.id);
+    if (place === null) return refuse(STALE);
+    if (input.op === "give") return giveForgotten(place, ports);
+    if (input.confirm !== true) return refuse("Needs a second press.");
+    return removeWorktree(place, ports);
+  };
+  const next = turn.then(run, run);
+  turn = next.catch(() => undefined);
+  return next;
 }

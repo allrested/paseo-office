@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { OfficeAgent } from "../shared/contracts.js";
 import {
   coordinatorModels,
@@ -6,7 +6,14 @@ import {
   subModelsText,
   type Forgotten,
 } from "../shared/forgotten.js";
-import { forgottenPlace, forgottenSent, readForgotten } from "./forgotten-work.js";
+import {
+  actOnForgotten,
+  forgottenPlace,
+  forgottenSent,
+  readForgotten,
+  type Checkout,
+  type ForgottenActPorts,
+} from "./forgotten-work.js";
 import type { Exec } from "./repo-age.js";
 
 /** What a fake repository answers by the whole command line; `null` is a git that fails. */
@@ -263,12 +270,12 @@ test("each row has a random id the last check can look up, and the next check re
   const first = await readForgotten([MAIN], exec, real);
   const id = first[0]?.id ?? "";
   expect(id).not.toContain("api");
-  expect(forgottenPlace(id)).toEqual({ folder: "/w/api", workspaceId: "w1" });
+  expect(forgottenPlace(id)).toEqual({ ...MAIN });
   expect(forgottenPlace("nope")).toBeNull();
   const second = await readForgotten([MAIN], exec, real);
   expect(second[0]?.id).not.toBe(id);
   expect(forgottenPlace(id)).toBeNull();
-  expect(forgottenPlace(second[0]?.id ?? "")).toEqual({ folder: "/w/api", workspaceId: "w1" });
+  expect(forgottenPlace(second[0]?.id ?? "")).toEqual({ ...MAIN });
 });
 
 test("a client is sent no folder and no branch while Streamer mode is on, and no folder-made name", () => {
@@ -330,4 +337,329 @@ test("a coordinator is listed with its model and the models its sub-agents run o
     },
   ]);
   expect(subModelsText(found[0]!.subs)).toBe("2 on sonnet, 1 on haiku");
+});
+
+// Acting on a row: Give to an agent, and Remove worktree.
+
+/** The linked worktree's state, as git would answer in it; the test changes it between calls. */
+interface Linked {
+  status: string | null;
+  log: string;
+  stash: string;
+  locked: boolean;
+}
+const DIRTY: Linked = { status: " M a.ts\n", log: "", stash: "", locked: false };
+const CLEAN: Linked = { status: "", log: "", stash: "", locked: false };
+
+function linkedRepos(linked: Linked): Record<string, Repo> {
+  const both = listing(
+    ["worktree /w/api", "HEAD abc", "branch refs/heads/main"],
+    [
+      "worktree /w/api-old",
+      "HEAD def",
+      "branch refs/heads/old",
+      ...(linked.locked ? ["locked"] : []),
+    ],
+  );
+  return {
+    "/w/api": { ...API, [API_STATUS]: "", [LIST]: both },
+    "/w/api-old": {
+      [API_STATUS]: linked.status,
+      [LOG]: linked.log,
+      "stash list": linked.stash,
+      [BRANCH]: "old\n",
+      [COMMON]: "/w/api/.git\n",
+      [LIST]: both,
+    },
+  };
+}
+
+interface Called {
+  command: string;
+  args: string[];
+  options: Parameters<Exec>[2];
+}
+
+/** A fake git for the reads, and a record of each `worktree remove`, which `refusal` may refuse. */
+function rig(initial: Linked) {
+  let linked = initial;
+  const removes: Called[] = [];
+  let refusal: unknown = null;
+  const reads = (state: Linked) => fakeGit(linkedRepos(state));
+  const exec: Exec = async (command, args, options) => {
+    if (args[0] === "worktree" && args[1] === "remove") {
+      removes.push({ command, args, options });
+      if (refusal !== null) throw refusal;
+      return { stdout: "", stderr: "" };
+    }
+    return reads(linked)(command, args, options);
+  };
+  return {
+    exec,
+    removes,
+    now: (next: Linked) => {
+      linked = next;
+    },
+    gitRefuses: (error: unknown) => {
+      refusal = error;
+    },
+  };
+}
+
+function portsOf(exec: Exec, over: Partial<ForgottenActPorts> = {}): ForgottenActPorts {
+  return {
+    exec,
+    real,
+    named: true,
+    agentFolders: async () => [],
+    archiveWorkspace: async () => null,
+    restingAgent: async () => null,
+    send: async () => undefined,
+    startAgent: async () => undefined,
+    ...over,
+  };
+}
+
+/** Checks, and gives back the id of the worktree's row. */
+async function checkedRow(exec: Exec, workspaces: Checkout[] = [MAIN]): Promise<string> {
+  const found = await readForgotten(workspaces, exec, real);
+  const row = found.find((item) => item.folder === "/w/api-old");
+  expect(row).toBeDefined();
+  return row?.id ?? "";
+}
+
+const REASONS: [string, Partial<Linked>, RegExp][] = [
+  ["a locked worktree", { locked: true }, /locked/],
+  ["a file not committed", { status: "?? new.ts\n" }, /not committed/],
+  ["a commit no remote has", { log: "abc one\n" }, /on no remote/],
+  ["a stash", { stash: "stash@{0}: WIP\n" }, /stash/],
+  ["a place git cannot read", { status: null }, /could not be read/],
+];
+
+test.each(REASONS)(
+  "Remove refuses %s by its own reason and runs no git remove",
+  async (_name, patch, words) => {
+    const git = rig(DIRTY);
+    const id = await checkedRow(git.exec);
+    git.now({ ...CLEAN, ...patch });
+    const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(git.exec));
+    expect(answer).toEqual({ ok: false, problem: expect.stringMatching(words) });
+    expect(git.removes).toEqual([]);
+  },
+);
+
+test("Remove refuses an agent of any state in the folder or inside it, and an agent list it cannot read", async () => {
+  const git = rig(DIRTY);
+  const id = await checkedRow(git.exec);
+  git.now(CLEAN);
+  const problems: string[] = [];
+  const press = async (over: Partial<ForgottenActPorts>, at = id) => {
+    const answer = await actOnForgotten(
+      { op: "remove", id: at, confirm: true },
+      portsOf(git.exec, over),
+    );
+    expect(answer.ok).toBe(false);
+    problems.push("problem" in answer ? answer.problem : "");
+  };
+  await press({ agentFolders: async () => ["/w/api-old"] });
+  await press({ agentFolders: async () => ["/w/api-old/packages/web"] });
+  await press({ agentFolders: async () => ["/w/elsewhere", "/w/api-old"] });
+  await press({
+    agentFolders: async () => {
+      throw new Error("daemon gone");
+    },
+  });
+  expect(problems[0]).toMatch(/1 agent has this folder/);
+  expect(problems[1]).toMatch(/1 agent has this folder/);
+  expect(problems[2]).toMatch(/1 agent has this folder/);
+  expect(problems[3]).toMatch(/agents could not be listed/);
+  expect(git.removes).toEqual([]);
+});
+
+test("a clean linked worktree is removed by git with exactly these arguments, in the main checkout, no shell, no force", async () => {
+  const git = rig(DIRTY);
+  const id = await checkedRow(git.exec);
+  git.now(CLEAN);
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(git.exec));
+  expect(answer).toEqual({ ok: true });
+  expect(git.removes).toHaveLength(1);
+  const [call] = git.removes;
+  expect(call?.command).toBe("git");
+  expect(call?.args).toEqual(["worktree", "remove", "--", "/w/api-old"]);
+  expect(call?.options.cwd).toBe("/w/api");
+  expect(call?.options).not.toHaveProperty("shell");
+  expect(JSON.stringify(call)).not.toMatch(/force|-f\b/);
+});
+
+test("git's own refusal is the answer, in its words", async () => {
+  const git = rig(DIRTY);
+  const id = await checkedRow(git.exec);
+  git.now(CLEAN);
+  git.gitRefuses(
+    Object.assign(new Error("Command failed"), {
+      stderr:
+        "fatal: '/w/api-old' contains modified or untracked files, use --force to delete it\n",
+    }),
+  );
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(git.exec));
+  expect(answer).toEqual({
+    ok: false,
+    problem: "fatal: '/w/api-old' contains modified or untracked files, use --force to delete it",
+  });
+});
+
+test("while Streamer mode is on, git's refusal does not carry the folder", async () => {
+  const git = rig(DIRTY);
+  const id = await checkedRow(git.exec);
+  git.now(CLEAN);
+  git.gitRefuses(Object.assign(new Error("x"), { stderr: "fatal: '/w/api-old' is dirty" }));
+  const answer = await actOnForgotten(
+    { op: "remove", id, confirm: true },
+    portsOf(git.exec, { named: false }),
+  );
+  expect(answer).toEqual({ ok: false, problem: "fatal: 'the worktree' is dirty" });
+});
+
+test("a remove without confirm, and an id the last check did not issue, run nothing", async () => {
+  const git = rig(DIRTY);
+  const id = await checkedRow(git.exec);
+  git.now(CLEAN);
+  const archive = vi.fn(async () => null);
+  const ports = portsOf(git.exec, { archiveWorkspace: archive });
+  expect(await actOnForgotten({ op: "remove", id }, ports)).toEqual({
+    ok: false,
+    problem: "Needs a second press.",
+  });
+  expect(await actOnForgotten({ op: "remove", id, confirm: false }, ports)).toMatchObject({
+    ok: false,
+  });
+  const stale = await actOnForgotten({ op: "remove", id: "not-an-id", confirm: true }, ports);
+  expect(stale).toEqual({ ok: false, problem: expect.stringMatching(/Check again/) });
+  expect(await actOnForgotten({ op: "give", id: "not-an-id" }, ports)).toEqual(stale);
+  expect(git.removes).toEqual([]);
+  expect(archive).not.toHaveBeenCalled();
+});
+
+test("a folder inside a worktree, not its root, is not handed to git", async () => {
+  const git = rig(DIRTY);
+  const sub = {
+    workspaceId: "w3",
+    name: "web",
+    folder: "/w/api-old/web",
+    workspaceKind: "other",
+  } as const;
+  const inner: Exec = (command, args, options) =>
+    args[0] === "worktree" && args[1] === "remove"
+      ? git.exec(command, args, options)
+      : fakeGit({
+          ...linkedRepos(DIRTY),
+          "/w/api-old/web": linkedRepos(DIRTY)["/w/api-old"] ?? {},
+        })(command, args, options);
+  const found = await readForgotten([sub], inner, real);
+  const id = found.find((item) => item.folder === "/w/api-old/web")?.id ?? "";
+  git.now(CLEAN);
+  const clean: Exec = (command, args, options) =>
+    args[0] === "worktree" && args[1] === "remove"
+      ? git.exec(command, args, options)
+      : fakeGit({
+          ...linkedRepos(CLEAN),
+          "/w/api-old/web": linkedRepos(CLEAN)["/w/api-old"] ?? {},
+        })(command, args, options);
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(clean));
+  expect(answer).toEqual({ ok: false, problem: expect.stringMatching(/inside a worktree/) });
+  expect(git.removes).toEqual([]);
+});
+
+test("a Paseo-owned worktree is archived, not removed by git", async () => {
+  const git = rig(DIRTY);
+  const owned: Checkout = {
+    workspaceId: "w2",
+    name: "api-old",
+    folder: "/w/api-old",
+    workspaceKind: "worktree",
+  };
+  const id = await checkedRow(git.exec, [MAIN, owned]);
+  git.now(CLEAN);
+  const archive = vi.fn(async () => null);
+  expect(
+    await actOnForgotten(
+      { op: "remove", id, confirm: true },
+      portsOf(git.exec, { archiveWorkspace: archive }),
+    ),
+  ).toEqual({ ok: true });
+  expect(archive).toHaveBeenCalledExactlyOnceWith("w2");
+  expect(git.removes).toEqual([]);
+  // Paseo's refusal is shown, and the same checks ran first.
+  const refused = await actOnForgotten(
+    { op: "remove", id, confirm: true },
+    portsOf(git.exec, { archiveWorkspace: async () => "Paseo cannot archive it" }),
+  );
+  expect(refused).toEqual({ ok: false, problem: "Paseo cannot archive it" });
+  git.now({ ...CLEAN, log: "abc one\n" });
+  const unsafe = await actOnForgotten(
+    { op: "remove", id, confirm: true },
+    portsOf(git.exec, { archiveWorkspace: archive }),
+  );
+  expect(unsafe.ok).toBe(false);
+  expect(archive).toHaveBeenCalledTimes(1);
+});
+
+test("Give sends the prompt to a resting agent of the workspace, and starts one only when none rests", async () => {
+  const git = rig(DIRTY);
+  const owned: Checkout = { ...MAIN, workspaceId: "w2", name: "api-old", folder: "/w/api-old" };
+  const id = await checkedRow(git.exec, [{ ...MAIN, name: "x" }, owned]);
+  const send = vi.fn(async () => undefined);
+  const startAgent = vi.fn(async () => undefined);
+  const prompt =
+    "Office notice: this checkout (branch old) has unfinished work: 1 changed file. Commit it, push it, or report why not. Change nothing else.";
+  const resting = portsOf(git.exec, { restingAgent: async () => "a1", send, startAgent });
+  expect(await actOnForgotten({ op: "give", id }, resting)).toEqual({ ok: true });
+  expect(send).toHaveBeenCalledExactlyOnceWith("a1", prompt);
+  expect(startAgent).not.toHaveBeenCalled();
+  const none = portsOf(git.exec, { send, startAgent });
+  expect(await actOnForgotten({ op: "give", id }, none)).toEqual({ ok: true });
+  expect(startAgent).toHaveBeenCalledExactlyOnceWith({
+    workspaceId: "w2",
+    folder: "/w/api-old",
+    prompt,
+  });
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test("Give names no branch while Streamer mode is on, says what is true now, and starts nothing for a row with no workspace", async () => {
+  const git = rig(DIRTY);
+  const owned: Checkout = { ...MAIN, workspaceId: "w2", name: "api-old", folder: "/w/api-old" };
+  const id = await checkedRow(git.exec, [{ ...MAIN, name: "x" }, owned]);
+  const send = vi.fn(async () => undefined);
+  const startAgent = vi.fn(async () => undefined);
+  git.now({ ...DIRTY, status: " M a\n M b\n", log: "abc one\n" });
+  const held = portsOf(git.exec, {
+    named: false,
+    restingAgent: async () => "a1",
+    send,
+    startAgent,
+  });
+  await actOnForgotten({ op: "give", id }, held);
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    "a1",
+    "Office notice: this checkout has unfinished work: 2 changed files, 1 unpushed commit. Commit it, push it, or report why not. Change nothing else.",
+  );
+  // Clean now, or unread: nothing is sent.
+  git.now(CLEAN);
+  expect(await actOnForgotten({ op: "give", id }, held)).toEqual({
+    ok: false,
+    problem: "Nothing is unfinished here now.",
+  });
+  git.now({ ...CLEAN, status: null });
+  expect(await actOnForgotten({ op: "give", id }, held)).toMatchObject({ ok: false });
+  expect(send).toHaveBeenCalledTimes(1);
+  // A worktree no workspace has.
+  git.now(DIRTY);
+  const orphan = await checkedRow(git.exec);
+  expect(await actOnForgotten({ op: "give", id: orphan }, held)).toEqual({
+    ok: false,
+    problem: expect.stringMatching(/no agent to give it to/),
+  });
+  expect(startAgent).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledTimes(1);
 });

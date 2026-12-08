@@ -44,6 +44,41 @@ export function forgottenText(item: Forgotten): string {
     .join(", ");
 }
 
+/**
+ * What an agent is told about a checkout. The branch is named when the item carries one; the
+ * server drops it from the item while Streamer mode is on.
+ */
+export function forgottenPrompt(item: Forgotten): string {
+  const where = item.branch === null ? "this checkout" : `this checkout (branch ${item.branch})`;
+  return `Office notice: ${where} has unfinished work: ${forgottenText(item)}. Commit it, push it, or report why not. Change nothing else.`;
+}
+
+/**
+ * Why a worktree is not removed, or null when nothing stands in the way. `agentsIn` is how many
+ * agents, of any state, have the folder or a folder inside it as their working folder. Each
+ * reason has its own words, and the unread row comes first: nothing else about it is believed.
+ */
+export function removalRefusal(item: Forgotten, agentsIn: number): string | null {
+  if (item.unread) return "This place could not be read, so it is left alone. Check again.";
+  if (item.kind !== "linked") {
+    return "This is the repository's own checkout, not a linked worktree: it is never removed.";
+  }
+  if (item.locked) return "This worktree is locked (git worktree lock). Unlock it first.";
+  if (item.changed > 0) {
+    return `${count(item.changed, "file is", "files are")} not committed. Commit or discard them first.`;
+  }
+  if (item.unpushed > 0) {
+    return `${count(item.unpushed, "commit is", "commits are")} on no remote. Push them first.`;
+  }
+  if (item.stashes > 0) {
+    return `The repository has ${count(item.stashes, "stash", "stashes")}. Apply or drop them first.`;
+  }
+  if (agentsIn > 0) {
+    return `${count(agentsIn, "agent has", "agents have")} this folder as its working folder (running, resting, closed or archived agents all count).`;
+  }
+  return null;
+}
+
 export interface CoordinatorModels {
   id: string;
   name: string;
