@@ -176,7 +176,8 @@ export async function createBranch(
     source = await ports.source(input.agentId);
   } catch (error) {
     ports.log?.(`[office] branch could not read ${input.agentId}: ${errorMessage(error)}`);
-    return { ok: false, problem: errorMessage(error) };
+    // A daemon error may name a folder, which streamer mode hides: only the log keeps its text.
+    return { ok: false, problem: "The conversation could not be read" };
   }
   if (source === null) return { ok: false, problem: "That agent is not known to Paseo." };
   if (source.workspaceId === null) {

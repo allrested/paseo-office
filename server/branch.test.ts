@@ -238,13 +238,16 @@ test("a slot nothing ever frees is dropped after an hour, bound or not", () => {
   expect(ledger.reserve().ok).toBe(false);
 });
 
-test("a source that cannot be read is told as the error it is, and logged", async () => {
+test("a source that cannot be read gets a fixed message, and the error's text stays in the log", async () => {
   const { ports } = setup();
   const logged: string[] = [];
   ports.source = async () => {
-    throw new Error("The daemon is away");
+    throw new Error("No such folder /home/ana/secret-project");
   };
   ports.log = (message) => logged.push(message);
-  expect(await createBranch(ports, ask)).toEqual({ ok: false, problem: "The daemon is away" });
-  expect(logged).toEqual([expect.stringContaining("The daemon is away")]);
+  expect(await createBranch(ports, ask)).toEqual({
+    ok: false,
+    problem: "The conversation could not be read",
+  });
+  expect(logged).toEqual([expect.stringContaining("/home/ana/secret-project")]);
 });

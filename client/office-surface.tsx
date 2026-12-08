@@ -1297,6 +1297,7 @@ function ColumnViewPanel({ view, session, ...panel }: ColumnViewPanelProps) {
         inSheet={panel.layout.compact}
         subagents={sessionChildren(model, view.agentId)}
         onOpenSubagent={panel.link.openSession}
+        onOpenAgent={panel.link.openSession}
         agent={agent}
         room={room}
         reply={replies.texts.get(view.agentId) ?? ""}

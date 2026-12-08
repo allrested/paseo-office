@@ -3,7 +3,9 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useFloorHost, useFloorPaseo } from "./use-floor.js";
 import {
   agentStopRpc,
+  branchRpc,
   sessionUploadRpc,
+  type BranchResult,
   type ChatImage,
   type SentUpload,
 } from "../shared/contracts.js";
@@ -59,6 +61,11 @@ export interface AgentActions {
   /** Changes one of the session's options; rejects when the provider cannot apply it live. */
   setOption?(agentId: string, key: string, value: string | boolean): Promise<void>;
   /**
+   * Starts a new agent that begins with this session's text and a task. Absent on another host's
+   * floor, which this office's server cannot start agents on.
+   */
+  branch?(agentId: string, task: string, images: ChatImage[]): Promise<BranchResult>;
+  /**
    * Stops the running turn: with the host SDK's cancel(), or through this host's office where
    * it says it can. Null where neither can, so no Stop is offered.
    */
@@ -74,6 +81,7 @@ export function useAgentActions(hostCanStop = false): AgentActions {
   const ownFloor = useFloorHost() === null;
   const keep = useRpc(sessionUploadRpc);
   const stopTurn = useRpc(agentStopRpc);
+  const startBranch = useRpc(branchRpc);
   return useMemo((): AgentActions => {
     const throughOffice =
       ownFloor && hostCanStop
@@ -123,9 +131,13 @@ export function useAgentActions(hostCanStop = false): AgentActions {
         return { controls: result.agent.controls, options: result.agent.options };
       },
       setOption: (agentId, key, value) => paseo.agents.ref(agentId).setOptions({ [key]: value }),
+      ...(ownFloor && {
+        branch: (agentId: string, task: string, images: ChatImage[]) =>
+          startBranch({ agentId, task, ...(images.length > 0 && { images }) }),
+      }),
       cancel: canCancel
         ? (agentId) => extra(paseo.agents.ref(agentId), "cancel")!()
         : throughOffice,
     };
-  }, [paseo, ownFloor, keep, hostCanStop, stopTurn]);
+  }, [paseo, ownFloor, keep, hostCanStop, stopTurn, startBranch]);
 }

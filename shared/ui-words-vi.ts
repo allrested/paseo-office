@@ -1049,4 +1049,17 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Needs a second press": "Cần nhấn lần thứ hai",
   "The session is gone": "Phiên đã mất",
   "This host keeps no notes on a session": "Host này không lưu ghi chú cho phiên",
+  "Start branch": "Bắt đầu nhánh",
+  "Starting…": "Đang bắt đầu…",
+  "Task for the new agent": "Nhiệm vụ cho agent mới",
+  "What should the new agent do?": "Agent mới nên làm gì?",
+  "This copies what was said, as text: prompts and replies, not tool calls, the newest part. It is not the provider's own context.":
+    "Việc này sao chép những gì đã nói dưới dạng văn bản: lời nhắc và phản hồi, không gồm lệnh gọi công cụ, phần mới nhất. Đây không phải ngữ cảnh riêng của nhà cung cấp.",
+  "The task, the copied text and any images go to the new agent's provider.":
+    "Nhiệm vụ, văn bản đã sao chép và mọi ảnh được gửi đến nhà cung cấp của agent mới.",
+  "The conversation could not be read": "Không thể đọc cuộc trò chuyện",
+  "A lobby agent has no workspace to branch in.": "Agent ở sảnh không có workspace để tạo nhánh.",
+  "That agent is not known to Paseo.": "Paseo không biết agent đó.",
+  "3 branches are already at work. Wait for one to finish its first turn.":
+    "3 nhánh đang làm việc. Hãy đợi một nhánh xong lượt đầu tiên.",
 };

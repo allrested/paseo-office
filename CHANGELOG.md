@@ -4,6 +4,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **A session can be branched.** **Branch** in a session's menu takes a task and, on the web, up to
+  four images, and starts a new agent in the same workspace, on the same provider and model, whose
+  prompt is the task after the session's last turns as text (prompts and replies, not tool calls,
+  the newest 12,000 characters). It is a copy of what was said, not the provider's own context, and
+  the form says so. At most three at once and twelve an hour.
+
 - **Forgotten work says where, and has something to do about it.** Each row of the Host card's
   list shows its folder and branch and has **Open**, **Give to an agent** (a prompt to a resting
   agent of the workspace, or a new one, to commit, push or report) and, for a linked worktree no

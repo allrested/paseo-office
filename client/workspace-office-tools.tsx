@@ -44,6 +44,7 @@ function WorkspaceOfficeTools({
           hideClose
           subagents={sessionChildren(session.model, agentId)}
           onOpenSubagent={onSelect}
+          onOpenAgent={onSelect}
           agentId={agentId}
           agent={selected.agent}
           room={selected.room}

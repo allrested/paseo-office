@@ -1,4 +1,5 @@
 import { AppearanceEditor } from "./agent-appearance.js";
+import { BranchForm } from "./branch-form.js";
 import {
   useCallback,
   useContext,
@@ -98,11 +99,57 @@ export interface SessionPanelProps {
   inSheet?: boolean;
   subagents?: readonly OfficeAgent[];
   onOpenSubagent?(id: string): void;
+  /** Opens another session, for the agent a branch starts; Branch is offered only with it. */
+  onOpenAgent?(id: string): void;
 }
 
 type KeyPress = NativeSyntheticEvent<
   TextInputKeyPressEventData & { shiftKey?: boolean; isComposing?: boolean }
 >;
+
+/** **Branch** and its form, where the office can start the agent and the panel can open it. */
+function BranchButton({
+  agentId,
+  actions,
+  web,
+  onOpenAgent,
+  caption,
+  styles,
+}: {
+  agentId: string;
+  actions: AgentActions;
+  web: boolean;
+  onOpenAgent: ((id: string) => void) | undefined;
+  caption?: "plain";
+  styles: OfficeStyles;
+}) {
+  const [open, setOpen] = useState(false);
+  const show = useCallback(() => setOpen(true), []);
+  const hide = useCallback(() => setOpen(false), []);
+  const { branch } = actions;
+  if (!branch || !onOpenAgent) return null;
+  return (
+    <>
+      <SessionButton
+        label="Branch"
+        icon="GitBranch"
+        caption={caption}
+        onPress={show}
+        styles={styles}
+      />
+      {open && (
+        <BranchForm
+          agentId={agentId}
+          branch={branch}
+          web={web}
+          onStarted={onOpenAgent}
+          close={hide}
+          styles={styles}
+        />
+      )}
+    </>
+  );
+}
 
 function Header({
   agent,
@@ -111,11 +158,22 @@ function Header({
   onClose,
   hideClose,
   inSheet,
+  actions,
+  web,
+  onOpenAgent,
   styles,
 }: Pick<
   SessionPanelProps,
-  "agent" | "room" | "onOpenWorkspace" | "onClose" | "hideClose" | "inSheet" | "styles"
->) {
+  | "agent"
+  | "room"
+  | "onOpenWorkspace"
+  | "onClose"
+  | "hideClose"
+  | "inSheet"
+  | "actions"
+  | "onOpenAgent"
+  | "styles"
+> & { web: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const toggle = useCallback(() => setExpanded((value) => !value), []);
   const [editing, setEditing] = useState(false);
@@ -156,6 +214,14 @@ function Header({
               onPress={edit}
               styles={styles}
             />
+            <BranchButton
+              agentId={agent.id}
+              actions={actions}
+              web={web}
+              onOpenAgent={onOpenAgent}
+              caption="plain"
+              styles={styles}
+            />
           </View>
         )}
         {agent && editing && (
@@ -179,6 +245,15 @@ function Header({
         )}
         {agent && (
           <SessionButton label="Customize agent" icon="Pencil" onPress={edit} styles={styles} />
+        )}
+        {agent && (
+          <BranchButton
+            agentId={agent.id}
+            actions={actions}
+            web={web}
+            onOpenAgent={onOpenAgent}
+            styles={styles}
+          />
         )}
         {agent && editing && (
           <AppearanceEditor key={agent.id} agent={agent} styles={styles} close={closeEditor} />
@@ -511,6 +586,7 @@ export function SessionPanel({
   inSheet,
   subagents,
   onOpenSubagent,
+  onOpenAgent,
 }: SessionPanelProps) {
   const conversation = useConversation(agentId);
   const uiCards = useUiCards();
@@ -547,6 +623,9 @@ export function SessionPanel({
           onClose={onClose}
           hideClose={hideClose}
           inSheet={inSheet}
+          actions={actions}
+          web={layout.platform === "web"}
+          onOpenAgent={onOpenAgent}
           styles={styles}
         />
         <SessionDetailTabs

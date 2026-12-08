@@ -59,6 +59,8 @@ export interface SessionPaneProps {
   inSheet?: boolean;
   subagents?: readonly OfficeAgent[];
   onOpenSubagent?(id: string): void;
+  /** Opens a session, for the agent a branch starts. */
+  onOpenAgent?(id: string): void;
   /** The agent as the office lists it; null when it does not. */
   agent: OfficeAgent | null;
   room: string | null;
@@ -97,6 +99,7 @@ function samePane(before: SessionPaneProps, after: SessionPaneProps): boolean {
     before.context.openSettings === after.context.openSettings &&
     before.context.closeSession === after.context.closeSession &&
     before.onOpenSubagent === after.onOpenSubagent &&
+    before.onOpenAgent === after.onOpenAgent &&
     JSON.stringify(before.subagents) === JSON.stringify(after.subagents) &&
     before.styles === after.styles &&
     before.layout === after.layout &&
@@ -111,6 +114,7 @@ export const SessionPane = memo(function SessionPane({
   inSheet,
   subagents,
   onOpenSubagent,
+  onOpenAgent,
   agent,
   room,
   reply,
@@ -154,6 +158,7 @@ export const SessionPane = memo(function SessionPane({
         room={room}
         subagents={subagents}
         onOpenSubagent={onOpenSubagent}
+        onOpenAgent={onOpenAgent}
         draft={draft}
         actions={actions}
         styles={styles}

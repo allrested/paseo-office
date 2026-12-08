@@ -1017,4 +1017,17 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Needs a second press": "ต้องกดครั้งที่สอง",
   "The session is gone": "session หายไปแล้ว",
   "This host keeps no notes on a session": "โฮสต์นี้ไม่เก็บบันทึกของ session",
+  "Start branch": "เริ่มแตกแขนง",
+  "Starting…": "กำลังเริ่ม…",
+  "Task for the new agent": "งานสำหรับ agent ใหม่",
+  "What should the new agent do?": "agent ใหม่ควรทำอะไร",
+  "This copies what was said, as text: prompts and replies, not tool calls, the newest part. It is not the provider's own context.":
+    "นี่คือการคัดลอกสิ่งที่พูดไว้เป็นข้อความ: พรอมต์และคำตอบ ไม่รวมการเรียกเครื่องมือ เฉพาะส่วนล่าสุด ไม่ใช่บริบทของผู้ให้บริการเอง",
+  "The task, the copied text and any images go to the new agent's provider.":
+    "งาน ข้อความที่คัดลอก และรูปภาพใดๆ จะถูกส่งไปยังผู้ให้บริการของ agent ใหม่",
+  "The conversation could not be read": "ไม่สามารถอ่านการสนทนาได้",
+  "A lobby agent has no workspace to branch in.": "agent ในล็อบบี้ไม่มี workspace สำหรับแตกแขนง",
+  "That agent is not known to Paseo.": "Paseo ไม่รู้จัก agent นั้น",
+  "3 branches are already at work. Wait for one to finish its first turn.":
+    "มี 3 แขนงกำลังทำงานอยู่ รอให้แขนงหนึ่งจบรอบแรกก่อน",
 };
