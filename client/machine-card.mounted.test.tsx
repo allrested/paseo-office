@@ -19,10 +19,12 @@ const rpc = vi.hoisted(() => ({
   details: vi.fn(),
   discover: vi.fn<() => Promise<SshDiscovery>>(),
   read: vi.fn<(input: { id: string }) => Promise<SshReading>>(),
+  forgotten: vi.fn(),
 }));
 vi.mock("@getpaseo/plugin/client", () => ({
   useRpc: ({ name }: { name: string }) => {
     if (name === "office.machine.details") return rpc.details;
+    if (name === "office.forgotten.request") return rpc.forgotten;
     return name === "office.ssh.servers" ? rpc.discover : rpc.read;
   },
 }));
@@ -584,4 +586,48 @@ test("a note from a clean-up that went through is shown above the card", async (
   expect(container.textContent).toContain(note);
   await act(async () => root.render(<Card machine={reading([IDLE], true)} note={null} />));
   expect(container.textContent).not.toContain("provider process");
+});
+
+test("Open on a forgotten-work row closes the Host card before it opens the workspace", async () => {
+  const calls: string[] = [];
+  rpc.forgotten.mockResolvedValue({
+    items: [
+      {
+        id: "r1",
+        name: "shop-api",
+        workspaceId: "w1",
+        folder: "/work/api",
+        branch: "main",
+        kind: "main",
+        locked: false,
+        unread: false,
+        workspaceKind: "other",
+        changed: 1,
+        unpushed: 0,
+        stashes: 0,
+      },
+    ],
+  });
+  function Opening() {
+    const styles = useOfficeStyles(THEME, false, false);
+    return (
+      <MachineCard
+        machine={reading([])}
+        open
+        cleanUp={cleanUp}
+        styles={styles}
+        onClose={() => calls.push("close")}
+        onOpenWorkspace={(id) => calls.push(`open ${id}`)}
+      />
+    );
+  }
+  await act(async () => root.render(<Opening />));
+  await section("Agents");
+  await act(async () =>
+    container.querySelector<HTMLElement>('[aria-label="Check for forgotten work"]')?.click(),
+  );
+  await act(async () =>
+    container.querySelector<HTMLElement>('[aria-label="Open: shop-api"]')?.click(),
+  );
+  expect(calls).toEqual(["close", "open w1"]);
 });
