@@ -8,7 +8,12 @@ export type TimelineState = (typeof TIMELINE_STATES)[number];
 const SpanSchema = z.object({ from: z.number(), to: z.number(), state: z.enum(TIMELINE_STATES) });
 export type TimelineSpan = z.output<typeof SpanSchema>;
 
-const StepSchema = z.object({ at: z.number(), kind: z.enum(ACTIVITY_KINDS) });
+/** `n` is `mcp:<server>` or `skill:<name>` on a call that used one. */
+const StepSchema = z.object({
+  at: z.number(),
+  kind: z.enum(ACTIVITY_KINDS),
+  n: z.string().max(60).optional(),
+});
 export type TimelineStep = z.output<typeof StepSchema>;
 
 /** The most steps of one lane that are sent: the newest. The counts cover them all. */
@@ -201,4 +206,47 @@ export function weekRecap(timeline: Timeline): WeekRecap {
     busiestTeam,
     days,
   };
+}
+
+/**
+ * Calls by kind, most first: `read`, `edit`, `command`, `web`, `subagent`, and each MCP server and
+ * skill as `mcp:<server>` and `skill:<name>`. They count what the 5-second reads saw, as the
+ * edits and commands do, and say nothing of cost. A skill with no name kept is `skill`. With
+ * `named` false the names are not shown: every server is `mcp:a server`, every skill
+ * `skill:a skill`.
+ */
+export function callCounts(timeline: Timeline, named: boolean): { kind: string; count: number }[] {
+  const counts = new Map<string, number>();
+  const bump = (kind: string) => counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  for (const lane of timeline.lanes) {
+    for (const step of lane.steps) {
+      if (step.n !== undefined) {
+        const hidden = step.n.startsWith("mcp:") ? "mcp:a server" : "skill:a skill";
+        bump(named ? step.n : hidden);
+      } else if (isEdit(step.kind)) bump("edit");
+      else if (isCommand(step.kind)) bump("command");
+      else bump(step.kind);
+    }
+  }
+  const counted = new Set(["read", "web", "skill", "subagent", "edit", "command"]);
+  return [...counts]
+    .filter(([kind]) => counted.has(kind) || kind.includes(":"))
+    .map(([kind, count]) => ({ kind, count }))
+    .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind));
+}
+
+/**
+ * The lanes gathered under one agent, provider or team, in the lanes' order. An agent is told by
+ * its id: two agents may share a name.
+ */
+export function groupLanes(
+  timeline: Timeline,
+  by: "agent" | "provider" | "team",
+): { key: string; lanes: TimelineLane[] }[] {
+  const groups = new Map<string, TimelineLane[]>();
+  for (const lane of timeline.lanes) {
+    const key = { agent: lane.id, provider: lane.provider, team: lane.team }[by];
+    groups.set(key, [...(groups.get(key) ?? []), lane]);
+  }
+  return [...groups].map(([key, lanes]) => ({ key, lanes }));
 }

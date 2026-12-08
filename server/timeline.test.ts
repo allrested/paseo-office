@@ -4,7 +4,9 @@ import { doingAt, durationText, weekRecap, DAY_MS } from "../shared/timeline.js"
 import {
   TIMELINE_MARKS_MAX,
   TIMELINE_MARKS_SLACK,
+  TimelineFileSchema,
   createTimelineLog,
+  timelineSent,
   type TimelineFile,
 } from "./timeline.js";
 
@@ -266,4 +268,42 @@ test("a kept file is written whole once at the start, without its old marks", ()
   const second = setup(first.saved(), 9 * DAY_MS);
   expect(second.writes).toEqual(["rewrite 0"]);
   expect(second.saved()).toEqual({ version: 1, who: {}, marks: [] });
+});
+
+test("streamer mode names no server or skill, and the log keeps n", () => {
+  const { log, at, clock, saved } = setup();
+  at(0, agent("a"));
+  at(10, agent("a", { status: "running" }));
+  clock(11);
+  log.steps({ a: { kind: "tool", key: "c1", use: { server: "acme-ops" } } });
+  clock(12);
+  log.steps({ a: { kind: "skill", key: "c2", use: { skill: "release" } } });
+  clock(13);
+  log.steps({ a: { kind: "tool", key: "c3" } });
+  expect(
+    saved()
+      ?.marks.filter((mark) => mark.k !== undefined)
+      .map((mark) => mark.n),
+  ).toEqual(["mcp:acme-ops", "skill:release", undefined]);
+  const read = log.read(0, 30 * MIN);
+  expect(read.lanes[0]?.steps.map((step) => step.n)).toEqual([
+    "mcp:acme-ops",
+    "skill:release",
+    undefined,
+  ]);
+  expect(timelineSent(read, true)).toEqual(read);
+  const hidden = timelineSent(read, false);
+  expect(hidden.lanes[0]?.steps.map((step) => step.n)).toEqual([
+    "mcp:a server",
+    "skill:a skill",
+    undefined,
+  ]);
+  expect(JSON.stringify(hidden)).not.toMatch(/acme-ops|release/);
+  // The log itself is not changed by what was sent.
+  expect(log.read(0, 30 * MIN).lanes[0]?.steps[0]?.n).toBe("mcp:acme-ops");
+});
+
+test("a mark without a name still loads", () => {
+  const kept = { version: 1 as const, who: {}, marks: [{ t: 1, a: "a", k: "read" as const }] };
+  expect(TimelineFileSchema.safeParse(kept).success).toBe(true);
 });

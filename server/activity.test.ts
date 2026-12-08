@@ -4,6 +4,7 @@ import {
   ACTIVITY_INTERVAL_MS,
   callsIn,
   describeStep,
+  floorSteps,
   nextStep,
   readChecklist,
   runningSubagents,
@@ -261,9 +262,19 @@ test("a deploy says how it ended, as a test run does", () => {
     describeStep([
       call({ type: "unknown" }, { name: "mcp__ops__deploy_service", callId: "d2", status }),
     ]);
-  expect(tool("running")).toEqual({ kind: "deploy", key: "d2" });
-  expect(tool("completed")).toEqual({ kind: "deploy", key: "d2", result: "passed" });
-  expect(tool("failed")).toEqual({ kind: "deploy", key: "d2", result: "failed" });
+  expect(tool("running")).toEqual({ kind: "deploy", key: "d2", use: { server: "ops" } });
+  expect(tool("completed")).toEqual({
+    kind: "deploy",
+    key: "d2",
+    use: { server: "ops" },
+    result: "passed",
+  });
+  expect(tool("failed")).toEqual({
+    kind: "deploy",
+    key: "d2",
+    use: { server: "ops" },
+    result: "failed",
+  });
 });
 
 test("a deploy that ended while nobody read is reported before what came after it", () => {
@@ -836,4 +847,41 @@ test("the time to the next read is asked after each read", async () => {
   await settle();
   expect(reads).toHaveLength(3);
   poller.stop();
+});
+
+test("a step keeps the name of an MCP server or a skill, never arguments, and a plain tool has none", () => {
+  const use = (detail: unknown, patch: Partial<ActivityItem>) =>
+    describeStep([call(detail, patch)])?.use;
+  expect(use({ type: "unknown" }, { name: "mcp__acme-ops__deploy_service" })).toEqual({
+    server: "acme-ops",
+  });
+  expect(use({ type: "unknown" }, { name: "mcp__a__b__c" })).toEqual({ server: "a" });
+  expect(use({ type: "unknown" }, { name: "mcp__broken" })).toBeUndefined();
+  expect(
+    use({ type: "plain_text", input: { skill: "release", args: "--prod" } }, { name: "Skill" }),
+  ).toEqual({ skill: "release" });
+  expect(use({ type: "plain_text", label: "brainstorming" }, { name: "Skill" })).toEqual({
+    skill: "brainstorming",
+  });
+  expect(
+    use({ type: "read", filePath: "/home/me/.claude/skills/deploy-app/SKILL.md" }, {}),
+  ).toEqual({ skill: "deploy-app" });
+  expect(use({ type: "shell", command: "ls" }, { name: "Bash" })).toBeUndefined();
+  expect(use({ type: "read", filePath: "/repo/a.ts" }, {})).toBeUndefined();
+});
+
+test("a name from outside is cut, and loses its control characters", () => {
+  const step = describeStep([
+    call({ type: "plain_text", label: `a\u001b[31m\nb${"x".repeat(100)}` }, { name: "Skill" }),
+  ]);
+  expect(step?.use?.skill?.length).toBeLessThanOrEqual(50);
+  expect(step?.use?.skill?.includes("\u001b") || step?.use?.skill?.includes("\n")).toBe(false);
+  expect(
+    describeStep([call({ type: "plain_text", label: " \n " }, { name: "Skill" })])?.use,
+  ).toBeUndefined();
+});
+
+test("the floor's steps carry no server or skill", () => {
+  const step = { kind: "tool" as const, key: "c", use: { server: "ops" } };
+  expect(floorSteps({ a: step })).toEqual({ a: { kind: "tool", key: "c" } });
 });

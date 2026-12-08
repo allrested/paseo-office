@@ -179,17 +179,71 @@ function labelOf(item: ActivityItem): string {
   }
 }
 
+/** The longest name of an MCP server or a skill that is kept. */
+export const USE_NAME_MAX = 50;
+
+/** A name from outside: control characters out, one line, cut to a limit; null when nothing is left. */
+function cleanName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  let text = "";
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    const control = code < 32 || (code >= 127 && code < 160) || code === 0x2028 || code === 0x2029;
+    text += control ? " " : char;
+  }
+  text = text.trim();
+  if (text === "") return null;
+  return text.length > USE_NAME_MAX ? text.slice(0, USE_NAME_MAX).trimEnd() : text;
+}
+
+/** The MCP server or skill a call used: its name, never its arguments. */
+function usedBy(item: ActivityItem): ActivityStep["use"] | null {
+  const { name, detail } = item;
+  if (typeof name === "string" && name.startsWith("mcp__")) {
+    // `mcp__<server>__<tool>`: a name with no tool part is no server's call.
+    const parts = name.split("__");
+    const server = parts.length >= 3 ? cleanName(parts[1]) : null;
+    return server === null ? null : { server };
+  }
+  if (name === "Skill") {
+    const input = field(detail, "input");
+    const skill = cleanName(
+      field(input, "skill") ?? field(detail, "skill") ?? field(detail, "label"),
+    );
+    return skill === null ? null : { skill };
+  }
+  const filePath = field(detail, "filePath");
+  if (typeof filePath === "string" && SKILL_FILE.test(filePath)) {
+    const skill = cleanName(filePath.split(/[\\/]/).at(-2));
+    return skill === null || skill === "." ? null : { skill };
+  }
+  return null;
+}
+
 function stepOf(item: ActivityItem, named: boolean): ActivityStep {
   const kind = toolKind(item);
   const key = typeof item.callId === "string" && item.callId !== "" ? item.callId : kind;
   const result = ENDS.has(kind) ? resultOf(item) : null;
   const label = named ? labelOf(item) : "";
+  const use = usedBy(item);
   return {
     kind,
     key,
     ...(result === null ? {} : { result }),
     ...(label === "" ? {} : { label }),
+    ...(use === null ? {} : { use }),
   };
+}
+
+/** A step as the floor gets it: without the server or skill it used. */
+function floorStep(step: ActivityStep): ActivityStep {
+  const { use: _use, ...rest } = step;
+  return rest;
+}
+
+/** Steps as the floor gets them. */
+export function floorSteps(steps: ActivitySteps): ActivitySteps {
+  return Object.fromEntries(Object.entries(steps).map(([id, step]) => [id, floorStep(step)]));
 }
 
 /** The ids of the tool calls in a tail: what a read has seen, for the read after it. */
