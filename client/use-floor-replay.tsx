@@ -6,6 +6,7 @@ import { buildOfficeModel, type OfficeModel } from "../shared/model.js";
 import type { Timeline } from "../shared/timeline.js";
 import { ActionButton } from "./action-button.js";
 import {
+  FLOOR_SPEEDS,
   recordProblem,
   replayedOffice,
   replaySignature,
@@ -17,8 +18,7 @@ import type { OfficeStyles } from "./styles.js";
 
 /** A replay's head moves this often; each move is this long times the speed. */
 const TICK_MS = 250;
-/** How fast the floor replays, in times the clock: slow enough to watch one turn, fast enough for a day. */
-export const FLOOR_SPEEDS = [10, 30, 60, 120, 600] as const;
+export { FLOOR_SPEEDS };
 /** How far Back and Forward move the head. */
 export const SKIP_MS = 10 * 60_000;
 
@@ -62,6 +62,8 @@ export interface FloorReplay {
    * Absent unless the scene said it can record, and while nothing is replayed.
    */
   record: (() => void) | undefined;
+  /** Ends a recording and keeps nothing, as a pause does, but the replay goes on. */
+  cancelRecording(): void;
   /** What the 3D floor tells the replay about recording. */
   sceneLink: RecorderLink;
 }
@@ -118,6 +120,7 @@ export function useFloorReplay(
     if (say) told.current(NOT_SAVED);
   }, []);
   const discard = useCallback(() => endRecording(false, true), [endRecording]);
+  const cancelRecording = discard;
 
   const running = playing !== null && !playing.paused;
   useEffect(() => {
@@ -216,10 +219,12 @@ export function useFloorReplay(
         setRecorder(next);
       },
       state(next) {
-        // The scene ended it itself (and said so), or the file was saved from its Save.
-        if (next === "recording" || !recordingNow.current) return;
+        // The scene ended it itself, or refused it (through the bridge a start is only sent), or the
+        // file was saved from its Save. The scene leaves the telling to us: one message.
+        if (next === "recording" || next === "unsupported" || !recordingNow.current) return;
         recordingNow.current = false;
         setRecording(false);
+        if (next === "failed") told.current(NOT_SAVED);
       },
     }),
     [endRecording],
@@ -230,14 +235,15 @@ export function useFloorReplay(
       const now = current.current;
       if (now === null || recordingNow.current) return;
       if (recordProblem({ from: now.timeline.from, to: now.timeline.to, speed: now.speed })) return;
-      // The recording starts with the replay's first moment, not part way in.
-      set({ ...now, head: now.timeline.from, paused: false });
+      // Started first: a refusal leaves the replay where it was.
       if (!recorder.start()) {
         told.current(NO_START);
         return;
       }
       recordingNow.current = true;
       setRecording(true);
+      // The recording starts with the replay's first moment, not part way in.
+      set({ ...now, head: now.timeline.from, paused: false });
     };
   }, [recorder, playing, set]);
 
@@ -258,6 +264,7 @@ export function useFloorReplay(
     stop,
     recording,
     record,
+    cancelRecording,
     sceneLink,
   };
 }
@@ -346,7 +353,7 @@ function Track({ share, from, to, onSeek, styles }: TrackProps) {
  */
 export function FloorReplayBar({ replay, now, styles }: BarProps) {
   const { head, from, to, speed, paused, toggle, stop, skip, seek, setSpeed, seen } = replay;
-  const { recording, record } = replay;
+  const { recording, record, cancelRecording } = replay;
   // A bar nobody can see cannot stop a replay, so one that goes while recording ends it.
   const latest = useRef(replay);
   useEffect(() => {
@@ -359,6 +366,7 @@ export function FloorReplayBar({ replay, now, styles }: BarProps) {
     [],
   );
   const recordNow = useCallback(async () => record?.(), [record]);
+  const stopRecording = useCallback(async () => cancelRecording(), [cancelRecording]);
   const press = useCallback(async () => toggle(), [toggle]);
   const end = useCallback(async () => stop(), [stop]);
   const back = useCallback(async () => skip(-SKIP_MS), [skip]);
@@ -373,7 +381,9 @@ export function FloorReplayBar({ replay, now, styles }: BarProps) {
   return (
     <View accessibilityRole="toolbar" aria-label="Replay" style={ui.bar}>
       <View style={ui.when}>
-        <Text style={ui.kicker}>{kicker}</Text>
+        <Text accessibilityLiveRegion="polite" style={ui.kicker}>
+          {kicker}
+        </Text>
         <View style={ui.clockRow}>
           <Text style={ui.day}>{replayDay(head, now ?? Date.now())}</Text>
           <Text accessibilityLiveRegion="none" style={ui.clock}>
@@ -432,6 +442,14 @@ export function FloorReplayBar({ replay, now, styles }: BarProps) {
               />
             ))}
           </View>
+          {recording ? (
+            <ActionButton
+              label="Stop recording"
+              pendingLabel="Stop recording"
+              onPress={stopRecording}
+              styles={styles}
+            />
+          ) : null}
           {record === undefined || recording ? null : (
             <ActionButton
               label="Record"

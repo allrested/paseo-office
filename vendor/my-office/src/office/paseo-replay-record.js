@@ -4,12 +4,12 @@
 //
 // The host starts it (recordStart) when the replay starts again from its beginning and ends it (recordStop): `true`
 // when the replay reached its own end, `false` for anything else, and then nothing is kept. A partial video is never
-// downloaded, so every other way a recording ends (a recorder error, the cap, a change of floor, the scene stopping)
+// downloaded, so every other way a recording ends (a recorder error, the cap, a change of floor, a hidden tab, the scene stopping)
 // drops its chunks, stops its stream's tracks and says it was not saved.
 //
 // A finished video is not downloaded by itself: the replay ends minutes after the press that started it, and a
 // download from a timer is one a browser may refuse. The scene shows a small bar with Save, so the download is started
-// by a press inside the frame, as Photo mode's and the recap card's are. The video is made here and goes nowhere but
+// by a press inside the frame, as Photo mode's and the recap card's are. It is dropped if not pressed in ten minutes. The video is made here and goes nowhere but
 // that download: no network call.
 import { fp } from './interact/first-person.js';
 import { camera, fpCam, renderer } from './scene/renderer.js';
@@ -18,11 +18,11 @@ import { recorder as makeRecorder } from './ui/timelapse.js';
 import { host } from './paseo-host.js';
 import { el, fmtBytes } from './core/env.js';
 import { t as tr } from '../i18n/index.js';
-import { RECORD_FPS, RECORD_MAX_MS, RECORD_GRACE_MS, canRecord, recordFileName, stopOutcome } from './paseo-replay-rule.js';
+import { RECORD_FPS, RECORD_MAX_MS, RECORD_GRACE_MS, READY_MS, canRecord, recordFileName, stopOutcome } from './paseo-replay-rule.js';
 
 const LONG_SIDE = 1920;   // (a recording's longest side, as the floor's canvas is scaled to it)
 let rec = null;           // the recording under way: { mr, stream, chunks, out, g, t0, ... }
-let ready = null;         // a finished video waiting for Save: { url, root }
+let ready = null;         // a finished video waiting for Save: { url, root, timer }
 
 /** Whether this page can record the floor: asked once at the scene's start. */
 export function recordingSupported() {
@@ -36,6 +36,7 @@ export function recordingSupported() {
 
 export function closeReady() {
   if (!ready) return;
+  clearTimeout(ready.timer);
   URL.revokeObjectURL(ready.url);
   ready.root.remove();
   ready = null;
@@ -56,59 +57,70 @@ function showReady(blob, mime, onState) {
   const save = button(tr('ui.wrapped.save'), () => {
     const a = el('a'); a.href = url; a.download = name;
     document.body.append(a); a.click(); a.remove();
-    root.remove(); ready = null;
+    clearTimeout(ready?.timer); root.remove(); ready = null;
     setTimeout(() => URL.revokeObjectURL(url), 60e3);
     host.toast(tr('ui.clip.saved', { ext, size: fmtBytes(blob.size) }));
     onState?.('saved');
   });
   root.append(line, save, button(tr('paseo.record.close'), closeReady));
   document.getElementById('stage-wrap').append(root);
-  ready = { url, root };
+  // held in memory, so not for ever
+  ready = { url, root, timer: setTimeout(closeReady, READY_MS) };
 }
 
-// the recording is over: the video is kept only when the outcome says so
-function settle() {
-  const r = rec;
-  if (!r || r.settled) return;
-  r.settled = true; rec = null;
+// the recording is over (`r` is no longer `rec`): the video is kept only when the outcome says so
+function settle(r) {
+  if (r.settled) return;
+  r.settled = true;
   r.stream.getTracks().forEach((x) => x.stop());
   const bytes = r.chunks.reduce((n, c) => n + c.size, 0), mime = r.mr.mimeType || r.type || 'video/webm';
   const outcome = stopOutcome({ save: r.save, failed: r.failed, elapsedMs: r.end - r.t0, bytes });
   const chunks = r.chunks.splice(0);
-  if (r.quiet) return;
+  // (an abort has already said so, and a quiet one has nobody to tell)
+  if (r.quiet || r.say) return;
   if (outcome === 'discard') {
-    // the host asked for no save and knows it: only what the scene decided is told
-    if (r.say || r.save) { host.toast(tr(r.say || 'paseo.record.notSaved')); r.onState?.('failed'); }
+    // the host asked for no save and knows it; a save that could not be made is told
+    if (r.save) tell(r, 'paseo.record.notSaved');
     return;
   }
   showReady(new Blob(chunks, { type: mime }), mime, r.onState);
 }
 
-// ends the recorder; the rest follows in settle() once its last data has come
-function halt() {
-  clearTimeout(rec.cap); cancelAnimationFrame(rec.raf);
-  rec.end = performance.now(); rec.stopping = true;
-  try { if (rec.mr.state !== 'inactive') { rec.mr.stop(); return; } } catch { /* settled below */ }
-  settle();
+// the host's callback is told and says it in its own words; with none the scene says it
+function tell(r, say) {
+  if (r.onState) r.onState('failed'); else host.toast(tr(say));
 }
 
-/** Ends the recording the scene's own way: nothing kept, and `say` (an OURS key) told. Not while none runs. */
+// ends the recorder; the rest follows in settle() once its last data has come. The recording is let go at once, so
+// that another can start and a late stop or abort cannot reach this one.
+function halt() {
+  const r = rec;
+  rec = null;
+  clearTimeout(r.cap); cancelAnimationFrame(r.raf); document.removeEventListener('visibilitychange', r.onHide);
+  r.end = performance.now();
+  try { if (r.mr.state !== 'inactive') { r.mr.stop(); return; } } catch { /* settled below */ }
+  settle(r);
+}
+
+/** Ends the recording the scene's own way: nothing kept, and told (`say` is an OURS key). Not while none runs. */
 export function abortRecording(say, quiet = false) {
-  if (!rec || rec.stopping) return;
-  rec.save = false; rec.say = say; rec.quiet = quiet;
+  if (!rec) return;
+  const r = rec;
+  r.save = false; r.say = say; r.quiet = quiet;
+  if (!quiet) tell(r, say);
   halt();
 }
 
 /** The host's end of it: `save` is the replay reaching its own end, anything else keeps nothing. */
 export function stopRecording(save) {
-  if (!rec || rec.stopping) return;
+  if (!rec) return;
   rec.save = save === true;
   halt();
 }
 
 // the floor drawn again now and copied into the canvas the recorder watches, in the same task as it was drawn
 function frame(now) {
-  if (!rec || rec.stopping) return;
+  if (!rec) return;
   rec.raf = requestAnimationFrame(frame);
   if (now - rec.last < 1000 / RECORD_FPS - 3) return;
   if (!renderer || renderer.getContext().isContextLost()) { abortRecording('paseo.record.failed'); return; }
@@ -130,7 +142,6 @@ export function startRecording(onState) {
   if (rec || !recordingSupported() || !renderer || renderer.getContext().isContextLost()) return false;
   const source = renderer.domElement;
   if (!source.width || !source.height) return false;
-  closeReady();
   const k = Math.min(1, LONG_SIDE / Math.max(source.width, source.height));
   const out = document.createElement('canvas');
   out.width = Math.max(2, Math.round(source.width * k)); out.height = Math.max(2, Math.round(source.height * k));
@@ -145,11 +156,16 @@ export function startRecording(onState) {
     return false;
   }
   const r = { mr: made.mr, type: made.type, stream, chunks: [], out, g, onState, t0: performance.now(), last: 0, raf: 0, cap: 0, save: false, failed: false };
-  rec = r;
+  r.onHide = () => { if (document.hidden) abortRecording('paseo.record.hidden'); };
   r.mr.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
-  r.mr.onstop = settle;
+  r.mr.onstop = () => settle(r);
   r.mr.onerror = () => { r.failed = true; if (rec === r) abortRecording('paseo.record.failed'); };
-  try { r.mr.start(1000); } catch { rec = null; stream.getTracks().forEach((x) => x.stop()); return false; }
+  try { r.mr.start(1000); } catch { stream.getTracks().forEach((x) => x.stop()); return false; }
+  // every check has passed: a finished video still waiting for Save gives way only now
+  closeReady();
+  rec = r;
+  // a hidden tab draws no frames (nor do its animation frames run) while the replay goes on: the video would freeze
+  document.addEventListener('visibilitychange', r.onHide);
   // a hard stop, so that memory cannot grow without bound whatever the host does (a timer runs in a hidden tab too)
   r.cap = setTimeout(() => abortRecording('paseo.record.cap'), RECORD_MAX_MS + RECORD_GRACE_MS);
   r.raf = requestAnimationFrame(frame);

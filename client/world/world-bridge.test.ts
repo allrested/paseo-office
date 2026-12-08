@@ -251,3 +251,12 @@ test("the page's recording states reach onRecord, and the callback is offered on
   b.api.start(options());
   expect(posted[1]?.args[0]?.callbacks).not.toContain("onRecord");
 });
+
+test("a refused start comes back from the page as failed, though recordStart answered true", () => {
+  const b = createWorldBridge(() => undefined);
+  const onRecord = vi.fn();
+  b.api.start(options({ onRecord }));
+  expect(b.api.recordStart?.()).toBe(true);
+  b.receive(JSON.stringify({ callback: "onRecord", args: ["failed"] }));
+  expect(onRecord).toHaveBeenCalledWith("failed");
+});

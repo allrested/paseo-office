@@ -5,6 +5,8 @@ export const RECORD_FPS = 30;
 export const RECORD_MAX_MS = 180_000;
 // the replay ends on the host's tick, a quarter second at a time, so its end can come a little after three minutes
 export const RECORD_GRACE_MS = 2_000;
+// a finished video waits behind its Save this long, then is dropped (it is held in memory)
+export const READY_MS = 10 * 60_000;
 
 /** Where the floor can be recorded: the browser has the recorder and a canvas that streams, and it is not a touch screen or a WebView. */
 export function canRecord({ recorder, capture, finePointer, photo }) {

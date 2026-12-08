@@ -591,7 +591,13 @@ const api = {
     return drawn;
   },
   /** Starts recording the floor's canvas (paseo-replay-record.js); false when it cannot, or one is running. */
-  recordStart() { return started && !stopped && startRecording(onRecord); },
+  recordStart() {
+    if (!started || stopped) return false;
+    const began = startRecording(onRecord);
+    // (through the bridge the host has the answer 'sent', so a refusal is told: nothing is recording)
+    if (!began) onRecord?.('failed');
+    return began;
+  },
   /** Ends it: true is the replay reaching its own end (the scene then offers Save); false keeps nothing. */
   recordStop(save) { if (started && !stopped) stopRecording(save === true); },
   setMachine(snapshot) {

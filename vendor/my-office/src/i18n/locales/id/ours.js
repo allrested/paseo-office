@@ -98,4 +98,5 @@ export default {
   'paseo.record.failed': 'Rekaman gagal dan tidak disimpan.',
   'paseo.record.cap': 'Rekaman melewati tiga menit dan tidak disimpan.',
   'paseo.record.floor': 'Lantai berganti, jadi rekaman tidak disimpan.',
+  'paseo.record.hidden': 'Tab disembunyikan, jadi rekaman tidak disimpan.',
 };

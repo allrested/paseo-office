@@ -63,9 +63,18 @@ export function replaySignature(state: OfficeSnapshot): string {
 /** A recording is at most this long: the replay's range over its speed. */
 export const REPLAY_RECORD_MAX_MS = 180_000;
 
-/** Why a replay cannot be recorded at its speed, or null when it can. */
+/** How fast the floor replays, in times the clock: slow enough to watch one turn, fast enough for a day. */
+export const FLOOR_SPEEDS = [10, 30, 60, 120, 600] as const;
+
+/**
+ * Why a replay cannot be recorded at its speed, or null when it can. At the fastest speed there is
+ * no higher one to pick, so the range itself is what is too long.
+ */
 export function recordProblem(replay: { from: number; to: number; speed: number }): string | null {
   if ((replay.to - replay.from) / replay.speed <= REPLAY_RECORD_MAX_MS) return null;
+  if (replay.speed >= Math.max(...FLOOR_SPEEDS)) {
+    return "This range is too long to record: a recording is at most three minutes.";
+  }
   return "Pick a higher speed to record: a recording is at most three minutes.";
 }
 

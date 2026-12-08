@@ -120,6 +120,7 @@ export const OURS = {
   'paseo.record.failed': 'The recording failed and was not saved.',
   'paseo.record.cap': 'The recording ran past three minutes and was not saved.',
   'paseo.record.floor': 'The floor changed, so the recording was not saved.',
+  'paseo.record.hidden': 'The tab was hidden, so the recording was not saved.',
 };
 
 const get = (dict, key) => { let o = dict; for (const k of key.split('.')) { if (o == null || typeof o !== 'object' || !own(o, k)) return undefined; o = o[k]; } return o; };

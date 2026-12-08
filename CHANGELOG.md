@@ -9,7 +9,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   starts again from its beginning at the same speed, the floor's canvas is recorded at 30 frames a
   second (MP4 where the browser can, WebM otherwise) and, when the replay reaches its end, **Save**
   downloads it. A replay longer than three minutes at its speed is not recorded: pick a higher
-  speed. A pause, seek, skip, speed change, **Back to now**, another floor or view, or an error
+  speed. A pause, seek, skip, speed change, **Stop recording**, **Back to now**, another floor or view, a hidden tab, or an error
   throws the recording away and says so; a partial video is never saved. The video is made in the
   browser and leaves it only through that download. Upstream's whole-tab capture is not taken: it
   needs the browser's screen-share question, which the frame cannot ask.

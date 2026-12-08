@@ -849,6 +849,9 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Pilih kecepatan lebih tinggi untuk merekam: satu rekaman paling lama tiga menit.",
   "The recording was stopped and was not saved.": "Rekaman dihentikan dan tidak disimpan.",
   "The floor could not start recording.": "Lantai tidak bisa mulai merekam.",
+  "This range is too long to record: a recording is at most three minutes.":
+    "Rentang ini terlalu panjang untuk direkam: satu rekaman paling lama tiga menit.",
+  "Stop recording": "Hentikan rekaman",
   "Nobody was seen at this moment": "Tidak ada yang terlihat pada saat ini",
   "1 person on the floor": "1 orang di lantai",
   Yesterday: "Kemarin",

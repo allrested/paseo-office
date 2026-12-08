@@ -35,6 +35,7 @@ function replayOf(patch: Partial<FloorReplay> = {}): FloorReplay {
     stop: vi.fn(),
     recording: false,
     record: undefined,
+    cancelRecording: vi.fn(),
     sceneLink: { ready: vi.fn(), state: vi.fn() },
     ...patch,
   };
@@ -120,10 +121,23 @@ test("a replay too long for three minutes at its speed says so, and Record does 
   expect(record).not.toHaveBeenCalled();
 });
 
-test("while recording the bar says so and offers no second Record", async () => {
-  await draw(replayOf({ record: vi.fn(), recording: true }));
+test("while recording the bar says so, announces it, and offers Stop recording instead of Record", async () => {
+  const replay = replayOf({ record: vi.fn(), recording: true });
+  await draw(replay);
   expect(container.textContent).toContain("Recording");
+  expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe("Recording");
   expect(container.querySelector('[aria-label="Record"]')).toBeNull();
+  await press("Stop recording");
+  expect(replay.cancelRecording).toHaveBeenCalledTimes(1);
+  expect(replay.stop).not.toHaveBeenCalled();
+});
+
+test("a week at the fastest speed says the range is too long, not to pick a higher speed", async () => {
+  await draw(replayOf({ record: vi.fn(), to: FROM + 7 * 86_400_000, speed: 600 }));
+  expect(container.textContent).toContain(
+    "This range is too long to record: a recording is at most three minutes.",
+  );
+  expect(container.textContent).not.toContain("Pick a higher speed");
 });
 
 test("a bar that unmounts while recording ends the replay and so the recording", async () => {
@@ -186,10 +200,13 @@ test("Record restarts the replay from its start at the same speed and starts the
   expect(container.querySelector('[aria-label="Record"]')).toBeNull();
 });
 
-test("a recorder that will not start leaves nothing recording, and says so", async () => {
+test("a recorder that will not start leaves nothing recording, the replay as it was, and says so", async () => {
   const recorder = recorderOf(false);
   await replaying(recorder);
+  await act(async () => replay.seek(0.5));
+  const head = replay.head;
   await press("Record");
+  expect(replay.head).toBe(head);
   expect(replay.recording).toBe(false);
   expect(told).toHaveBeenCalledWith("The floor could not start recording.");
 });
@@ -255,7 +272,45 @@ test("the scene ending a recording itself (an error, the cap) leaves the bar not
   await press("Record");
   await act(async () => replay.sceneLink.state("failed"));
   expect(replay.recording).toBe(false);
+  expect(told).toHaveBeenCalledTimes(1);
+  expect(told).toHaveBeenCalledWith("The recording was stopped and was not saved.");
   // The replay goes on, and a later pause has no recording to end.
   await press("Pause");
   expect(recorder.stop).not.toHaveBeenCalled();
+});
+
+test("Stop recording discards, says so, and lets the replay go on", async () => {
+  const recorder = recorderOf();
+  await replaying(recorder);
+  await press("Record");
+  await press("Stop recording");
+  expect(recorder.stop).toHaveBeenCalledWith(false);
+  expect(replay.recording).toBe(false);
+  expect(replay.head).not.toBeNull();
+  expect(told).toHaveBeenCalledWith("The recording was stopped and was not saved.");
+});
+
+test("a start the scene refused after the bridge sent it clears Recording and says so once", async () => {
+  // Through the bridge `start` answers true; the refusal comes back as `failed`.
+  const recorder = recorderOf();
+  await replaying(recorder);
+  await press("Record");
+  expect(replay.recording).toBe(true);
+  await act(async () => replay.sceneLink.state("failed"));
+  expect(replay.recording).toBe(false);
+  expect(container.textContent).not.toContain("Recording");
+  expect(told).toHaveBeenCalledTimes(1);
+  // A discard that comes after has nothing left to end or say.
+  await press("Pause");
+  expect(told).toHaveBeenCalledTimes(1);
+  expect(recorder.stop).not.toHaveBeenCalled();
+});
+
+test("a floor change the scene already ended says the recording was not saved once", async () => {
+  const recorder = recorderOf();
+  const show = await replaying(recorder, null);
+  await press("Record");
+  await act(async () => replay.sceneLink.state("failed"));
+  await show("host-2");
+  expect(told).toHaveBeenCalledTimes(1);
 });

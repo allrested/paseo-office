@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   toasts: [] as string[],
   lost: false,
   tracks: [] as { stop: ReturnType<typeof vi.fn> }[],
+  draws: 0,
 }));
 
 vi.mock("../../vendor/my-office/src/office/interact/first-person.js", () => ({
@@ -83,7 +84,8 @@ const { abortRecording, closeRecording, startRecording, stopRecording } = (await
   startRecording(onState?: (state: string) => void): boolean;
   stopRecording(save: boolean): void;
 };
-const { RECORD_GRACE_MS, RECORD_MAX_MS } = (await import(/* @vite-ignore */ RULE)) as {
+const { READY_MS, RECORD_GRACE_MS, RECORD_MAX_MS } = (await import(/* @vite-ignore */ RULE)) as {
+  READY_MS: number;
   RECORD_GRACE_MS: number;
   RECORD_MAX_MS: number;
 };
@@ -101,17 +103,18 @@ beforeEach(() => {
   h.lost = false;
   h.toasts = [];
   h.tracks = [];
+  h.draws = 0;
   states = [];
   onState = (state) => states.push(state);
   revoked = [];
   document.body.innerHTML = '<div id="stage-wrap"></div>';
   vi.stubGlobal("MediaRecorder", FakeRecorder);
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
-  vi.stubGlobal("requestAnimationFrame", () => 1);
-  vi.stubGlobal("cancelAnimationFrame", () => undefined);
   HTMLCanvasElement.prototype.getContext = (() => ({
     fillRect() {},
-    drawImage() {},
+    drawImage() {
+      h.draws += 1;
+    },
   })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.captureStream = (() => {
     const track = { stop: vi.fn() };
@@ -204,7 +207,8 @@ test("a recorder error discards, says so and tells the host", async () => {
   recorder.onerror?.();
   await flush();
   expect(bar()).toBeNull();
-  expect(h.toasts).toEqual(["paseo.record.failed"]);
+  // the host callback is told and says it once; the scene does not add a second line
+  expect(h.toasts).toEqual([]);
   expect(states).toEqual(["recording", "failed"]);
   expect(h.tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
 });
@@ -217,7 +221,8 @@ test("a recording that runs past three minutes is cut off and discarded", async 
   await flush();
   expect(FakeRecorder.last.state).toBe("inactive");
   expect(bar()).toBeNull();
-  expect(h.toasts).toEqual(["paseo.record.cap"]);
+  // the host callback is told and says it once; the scene does not add a second line
+  expect(h.toasts).toEqual([]);
   expect(states).toEqual(["recording", "failed"]);
 });
 
@@ -226,7 +231,8 @@ test("a change of floor discards a recording", async () => {
   abortRecording("paseo.record.floor");
   await flush();
   expect(bar()).toBeNull();
-  expect(h.toasts).toEqual(["paseo.record.floor"]);
+  // the host callback is told and says it once; the scene does not add a second line
+  expect(h.toasts).toEqual([]);
   expect(states).toEqual(["recording", "failed"]);
 });
 
@@ -253,11 +259,106 @@ test("a save of nothing is not a video", async () => {
   stopRecording(true);
   await flush();
   expect(bar()).toBeNull();
-  expect(h.toasts).toEqual(["paseo.record.notSaved"]);
+  // the host callback is told and says it once; the scene does not add a second line
+  expect(h.toasts).toEqual([]);
   expect(states).toEqual(["recording", "failed"]);
 });
 
 test("a lost graphics context ends it", async () => {
   h.lost = true;
   expect(startRecording(onState)).toBe(false);
+});
+
+test("with no host callback the scene says it itself", async () => {
+  expect(startRecording()).toBe(true);
+  FakeRecorder.last.give(10);
+  abortRecording("paseo.record.floor");
+  await flush();
+  expect(h.toasts).toEqual(["paseo.record.floor"]);
+});
+
+test("frames are drawn about thirty a second until it ends, and none after", async () => {
+  await recordSome();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(h.draws).toBeGreaterThanOrEqual(25);
+  expect(h.draws).toBeLessThanOrEqual(35);
+  stopRecording(false);
+  await flush();
+  const drawn = h.draws;
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(h.draws).toBe(drawn);
+});
+
+test("a hidden tab discards the recording, and the listener goes with it", async () => {
+  const remove = vi.spyOn(document, "removeEventListener");
+  await recordSome();
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  try {
+    document.dispatchEvent(new Event("visibilitychange"));
+  } finally {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+  }
+  await flush();
+  expect(states).toEqual(["recording", "failed"]);
+  expect(bar()).toBeNull();
+  expect(remove.mock.calls.some(([type]) => type === "visibilitychange")).toBe(true);
+  expect(h.tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+  // A recording that ended some other way leaves no listener to fire later.
+  await recordSome();
+  stopRecording(false);
+  await flush();
+  const before = states.length;
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  try {
+    document.dispatchEvent(new Event("visibilitychange"));
+  } finally {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+  }
+  expect(states).toHaveLength(before);
+});
+
+test("a stop that says save after an abort, before the recorder's last data, saves nothing", async () => {
+  await recordSome();
+  abortRecording("paseo.record.floor");
+  stopRecording(true);
+  await flush();
+  expect(bar()).toBeNull();
+  expect(states).toEqual(["recording", "failed"]);
+});
+
+test("a new recording can start at once after a discard, before the old one's stop has come", async () => {
+  await recordSome();
+  stopRecording(false);
+  expect(startRecording(onState)).toBe(true);
+  await flush();
+  // The old one settling did not touch the new one.
+  expect(FakeRecorder.last.state).toBe("recording");
+  expect(states).toEqual(["recording", "recording"]);
+});
+
+test("a refused start leaves a finished video waiting for Save where it was", async () => {
+  await recordSome();
+  stopRecording(true);
+  await flush();
+  expect(bar()).not.toBeNull();
+  h.photo = false;
+  expect(startRecording(onState)).toBe(false);
+  expect(bar()).not.toBeNull();
+  expect(revoked).toEqual([]);
+  // A start that goes ahead replaces it.
+  h.photo = true;
+  expect(startRecording(onState)).toBe(true);
+  expect(bar()).toBeNull();
+  expect(revoked).toEqual(["blob:replay"]);
+});
+
+test("a finished video not saved in ten minutes is dropped", async () => {
+  await recordSome();
+  stopRecording(true);
+  await flush();
+  await vi.advanceTimersByTimeAsync(READY_MS - 1);
+  expect(bar()).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(bar()).toBeNull();
+  expect(revoked).toEqual(["blob:replay"]);
 });

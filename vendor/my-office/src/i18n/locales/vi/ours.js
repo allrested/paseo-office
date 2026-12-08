@@ -25,4 +25,5 @@ export default {
   'paseo.record.failed': 'Ghi hình thất bại và chưa được lưu.',
   'paseo.record.cap': 'Bản ghi dài quá ba phút nên chưa được lưu.',
   'paseo.record.floor': 'Đã đổi tầng nên bản ghi chưa được lưu.',
+  'paseo.record.hidden': 'Tab đã bị ẩn nên bản ghi chưa được lưu.',
 };

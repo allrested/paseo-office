@@ -108,14 +108,17 @@ test("the bar says the time to the second, the day as it is spoken of, and who i
 });
 
 const TOO_LONG = "Pick a higher speed to record: a recording is at most three minutes.";
+const TOO_LONG_AT_TOP = "This range is too long to record: a recording is at most three minutes.";
+const WEEK = 7 * 86_400_000;
 
 test("a recording is at most three minutes at its speed, and exactly three passes", () => {
   expect(REPLAY_RECORD_MAX_MS).toBe(180_000);
   for (const speed of FLOOR_SPEEDS) {
     const exact = { from: 1_000, to: 1_000 + REPLAY_RECORD_MAX_MS * speed, speed };
     expect(recordProblem(exact), `${speed}x, exactly 180 s`).toBeNull();
+    const top = speed === FLOOR_SPEEDS[FLOOR_SPEEDS.length - 1];
     expect(recordProblem({ ...exact, to: exact.to + 1 }), `${speed}x, a moment over`).toBe(
-      TOO_LONG,
+      top ? TOO_LONG_AT_TOP : TOO_LONG,
     );
     expect(recordProblem({ ...exact, to: exact.from + 60_000 }), `${speed}x, short`).toBeNull();
   }
@@ -123,4 +126,11 @@ test("a recording is at most three minutes at its speed, and exactly three passe
   const day = { from: 0, to: 86_400_000 };
   expect(recordProblem({ ...day, speed: 600 })).toBeNull();
   expect(recordProblem({ ...day, speed: 120 })).toBe(TOO_LONG);
+});
+
+test("a week is too long at every speed, and only below the fastest is a higher speed to pick", () => {
+  for (const speed of FLOOR_SPEEDS) {
+    const problem = recordProblem({ from: 0, to: WEEK, speed });
+    expect(problem, `${speed}x`).toBe(speed === 600 ? TOO_LONG_AT_TOP : TOO_LONG);
+  }
 });

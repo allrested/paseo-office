@@ -841,6 +841,9 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Chọn tốc độ cao hơn để ghi hình: một bản ghi dài tối đa ba phút.",
   "The recording was stopped and was not saved.": "Đã dừng ghi hình và bản ghi chưa được lưu.",
   "The floor could not start recording.": "Không thể bắt đầu ghi hình tầng.",
+  "This range is too long to record: a recording is at most three minutes.":
+    "Khoảng thời gian này quá dài để ghi hình: một bản ghi dài tối đa ba phút.",
+  "Stop recording": "Dừng ghi hình",
   "Nobody was seen at this moment": "Lúc này không thấy ai",
   "1 person on the floor": "1 người trên tầng",
   Yesterday: "Hôm qua",
