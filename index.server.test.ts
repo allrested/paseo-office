@@ -4128,25 +4128,43 @@ const REWRITE_ON: SettingsState = {
 async function rewriteSetup(read: () => Promise<SettingsState>) {
   const home = await mkdtemp(join(tmpdir(), "office-rewrite-"));
   const made = setup(read, { env: { PASEO_HOME: home } });
-  const created: { agentId?: string; cwd?: string; config?: unknown; background?: boolean }[] = [];
+  const created: {
+    workspaceId?: string;
+    agentId?: string;
+    config?: unknown;
+    background?: boolean;
+    title?: string;
+  }[] = [];
+  const workspaces: unknown[] = [];
   const paseo = made.context.paseo as unknown as {
-    agents: {
-      create: (options: (typeof created)[number]) => Promise<{ id: string }>;
+    workspaces: {
+      create: (options: unknown) => Promise<{ id: string }>;
       ref: (id: string) => object;
     };
+    agents: { ref: (id: string) => object };
   };
   const ref = paseo.agents.ref;
-  paseo.agents.create = async (options) => {
-    created.push(options);
-    await made.recorded.hooks.get("agent.permission.before")?.(
-      {
-        agent: { ...hookAgent(options.agentId ?? ""), background: true },
-        request: { id: "r1", provider: "claude", kind: "tool", name: "Bash" },
-      },
-      made.context,
-    );
-    return { id: options.agentId ?? "" };
+  paseo.workspaces.create = async (options) => {
+    workspaces.push(options);
+    return { id: "wks_0123456789abcdef" };
   };
+  const workspaceRef = paseo.workspaces.ref;
+  paseo.workspaces.ref = (workspaceId: string) => ({
+    ...workspaceRef(workspaceId),
+    agents: {
+      create: async (options: (typeof created)[number]) => {
+        created.push({ ...options, workspaceId });
+        await made.recorded.hooks.get("agent.permission.before")?.(
+          {
+            agent: { ...hookAgent(options.agentId ?? ""), background: true },
+            request: { id: "r1", provider: "claude", kind: "tool", name: "Bash" },
+          },
+          made.context,
+        );
+        return { id: options.agentId ?? "" };
+      },
+    },
+  });
   paseo.agents.ref = (id: string) => ({
     ...ref(id),
     waitForFinish: async () => ({ status: "idle", final: null, error: null, lastMessage: null }),
@@ -4165,6 +4183,7 @@ async function rewriteSetup(read: () => Promise<SettingsState>) {
   return {
     ...made,
     created,
+    workspaces,
     rewrite,
     home,
     clean: () => rm(home, { recursive: true, force: true }),
@@ -4182,6 +4201,8 @@ test("the hook refuses every request of the rewrite agent by the 0 ms deny, and 
   const agentId = created[0]?.agentId ?? "";
   expect(agentId).not.toBe("");
   expect(created[0]?.background).toBe(true);
+  expect(created[0]?.workspaceId).toBe("wks_0123456789abcdef");
+  expect(created[0]?.title).toBe("Rewrite");
   expect(directory.answers).toEqual([
     {
       agentId,
@@ -4264,15 +4285,19 @@ test("stopping the plugin during a rewrite archives its agent", async () => {
   };
   const ref = paseo.agents.ref;
   let release: () => void = () => undefined;
+  const turn = { waiting: false };
   paseo.agents.ref = (id: string) => ({
     ...ref(id),
     waitForFinish: () =>
       new Promise((resolve) => {
+        turn.waiting = true;
         release = () => resolve({ status: "idle", final: null, error: null, lastMessage: null });
       }),
   });
   const pending = rewrite("fix login");
-  for (let round = 0; round < 20; round += 1) await settle();
+  // The folder work is real file system work: wait until the turn is under way.
+  for (let round = 0; round < 500 && !turn.waiting; round += 1) await settle();
+  expect(turn.waiting).toBe(true);
   await stop();
   expect(writers.archived).toHaveLength(1);
   release();

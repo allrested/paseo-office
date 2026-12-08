@@ -1143,4 +1143,5 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Bản nháp này quá dài để viết lại: tối đa 2.000 ký tự.",
   "The rewrite is longer than a message can hold, so it was not used.":
     "Bản viết lại dài hơn mức một tin nhắn chứa được nên không được dùng.",
+  "Rewrite cannot run on this provider.": "Viết lại không chạy được trên provider này.",
 };

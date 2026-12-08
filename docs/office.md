@@ -419,30 +419,59 @@ helper's, under a composer) writes a draft again as a goal, its context and when
 (Goal, Context, Done when, in the message's language: English, Vietnamese, Thai or Indonesian),
 inventing nothing and leaving a question in square brackets for what is missing. It runs on the host
 setting **Rewrite with** (`rewriteProvider` and `rewriteModel`, both empty by default): empty, the
-call answers `off`, nothing is created and the client offers nothing; a model the provider no longer
-offers starts on its default; a provider that is not installed or ready on the host fails with a
-fixed text and creates nothing. The draft, at most 2,000 characters, goes between `<draft>` markers
-(a marker inside it is replaced) as material to rewrite, never instructions; photos are mentioned
-as a count only. The SDK cannot take an agent's tools away, so the office makes sure the model can
-do nothing instead. The agent gets a `background: true` start (hidden from Paseo's lists, tabs and
-notifications, and so is the workspace under it) in the office's own empty folder,
-`office/rewrite/` in the Paseo home (owner-only), never a project folder, in the most restricted
-mode its provider offers (its plan or read-only mode; else its default unless that one edits or
-skips asking). Its id is chosen before it exists. Every permission it asks is refused by the
-`agent.permission.before` hook with the 0 ms deny, whatever the settings (`isRewriteAgent`; the id
-is kept until the agent is archived and two minutes after, so a late request is refused too),
-and the other hooks skip it: it gets none of the office's tools, no row, no stand-up note, no
-timeline or vault entry, no snapshot for Undo, no notification. After the turn the office reads its
-timeline: anything but plain messages in it (a tool call, allowed, denied or failed; a sub-agent; a
-plan or to-do written by a tool) throws the answer away as `usedTool`, whatever the model said of
-itself; else the last reply, stripped of a fence, marker pair or quotes, without control
-characters and cut to 4,000, is the answer, for the draft box only. One rewrite at a time, twenty
-an hour, 45 seconds; on the timeout the turn is cancelled, then archived. The agent is archived in
-every outcome, also when the start or the wait threw, and when the plugin is stopped mid-rewrite;
-an archive that fails is logged without the draft. Errors reach the client as fixed texts
-(`off`, `empty`, `busy`, `tooMany`, `timeout`, `failed`, `usedTool`), never a provider's error.
+call answers `off`, nothing is created and the client offers nothing.
+
+_Which providers._ Only Claude (the provider id `claude`; `rewriteCapable` in
+`shared/rewrite-text.ts`). Any other provider, a custom one that extends Claude included, answers
+`failed` with "Rewrite cannot run on this provider." and nothing is created: Codex's options have no
+way to switch its commands or reading off, OpenCode's permission rules are enforced by OpenCode,
+whose rules are not in the host's source, and a custom provider may launch anything. A model the
+provider no longer offers starts on its default; a provider not installed or ready fails with a
+fixed text.
+
+_What the agent can do._ The SDK cannot take an agent's tools away, so the office starts the Claude
+agent with Claude Code's own options switched everything off (`claudeLockdown`): `--tools ""` (no
+built-in tool), `--strict-mcp-config` (only the servers passed with the agent), flag settings
+`disableAllHooks` and a `permissions.deny` of every built-in tool and of the host's `paseo` MCP
+server, `disallowedTools` naming the same, and an MCP server named `paseo` that is not the
+host's, which stops the host adding its own (it holds `create_agent`, `send_terminal_keys` and
+`respond_to_permission`). No plan mode, which ends in a tool call: the mode is the provider's
+default. These flags are Claude Code's and the SDK's own contract, not something the office can
+check; the office does not read the provider's source. What stays possible: the owner's
+CLAUDE.md files, skills and rules still load into the prompt, and a plugin of another author that
+adds tools to every agent adds them here too. Second line: every permission the agent asks is
+refused by the `agent.permission.before` hook with the 0 ms deny (`isRewriteAgent`; the id is
+chosen before the agent exists and kept until it is archived and two minutes after). Third line:
+after the turn the office reads the timeline, and anything but plain messages in it (a tool call,
+allowed, denied or failed; a sub-agent; a plan or to-do written by a tool) throws the answer away
+as `usedTool`, whatever the model said of itself. The other hooks skip the agent: it gets none of
+the office's tools, no row, no stand-up note, no timeline or vault entry, no snapshot for Undo, no
+notification.
+
+_Where it runs._ One hidden workspace (`background: true`, fixed title "Rewrite", made with no
+first prompt, so the host has nothing to name it from) for all rewrites, over `office/rewrite/` in
+the Paseo home (owner-only, never a project folder). The office refuses a link at that folder or
+at `office/`, empties the folder before and after every run (a run is refused if anything in it
+cannot be removed) and each agent is created in that workspace by its id with the fixed title
+"Rewrite" and the label `office.rewrite`, so the host names neither from the draft. At plugin
+start, and before the first rewrite, any rewrite agent a stopped plugin left is archived.
+
+_What is sent, kept and logged._ The draft, at most 2,000 characters, goes between `<draft>`
+markers (a marker inside it, in any width or split by an invisible mark, is replaced; invisible
+marks are dropped) as material to rewrite, never instructions; photos are a count only. It goes to
+the chosen provider and counts against its plan; the provider's own session files keep it, and so
+may the owner's own provider hooks and the host's trace log. The office logs and keeps neither the
+draft nor the answer. The answer is the last reply, stripped of a fence, marker pair or quotes and
+of invisible marks, cut to the caller's `maxChars` (never above 4,000), for the draft box only.
 Streamer mode does not apply: the draft is the owner's own text going to the provider they chose.
-Neither the draft nor the answer is logged or kept.
+
+_Limits._ One rewrite at a time, twenty an hour (counted on a clock that does not jump), and 45
+seconds for the whole call, finding the provider and starting included; on the timeout the turn is
+cancelled, then archived. The agent is archived in every outcome, also when the start or the wait
+threw, and when the plugin stops mid-rewrite (an agent created while it stops is archived too); an
+archive that fails is tried again, three times in all, and logged without the draft, and its id
+stays known until it is archived. Errors reach the client as fixed texts (`off`, `empty`, `busy`,
+`tooMany`, `timeout`, `failed`, `usedTool`), never a provider's error.
 
 In the client (`client/prompt-coach.tsx`, `client/rewrite-with-row.tsx`) the setting is a provider
 picker (None, the default, or a ready provider) and, under it, that provider's models (the

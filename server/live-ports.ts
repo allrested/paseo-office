@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, stat } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, rm, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { AgentSnapshotPayload } from "@getpaseo/protocol/messages";
 import {
   ACTIVITY_BACKGROUND_MS,
@@ -17,7 +18,8 @@ import { branchTurnsOf, type BranchLedger, type BranchPorts } from "./branch.js"
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
 import { extra } from "../shared/host-extras.js";
-import { rewriteMode, type RewritePorts } from "./rewrite.js";
+import { REWRITE_LABEL, REWRITE_TITLE, claudeLockdown, type RewritePorts } from "./rewrite.js";
+import { rewriteCapable } from "../shared/rewrite-text.js";
 import type { ForgottenActPorts } from "./forgotten-work.js";
 import type { ChatImage, SentUpload, WriterModes } from "../shared/contracts.js";
 import { storeSentImages } from "./sent-upload.js";
@@ -43,7 +45,7 @@ import type { Paseo, PaseoHolder } from "./paseo-holder.js";
 import type { SkillFolder } from "./paths.js";
 import type { ScriptLogPorts } from "./script-log.js";
 import { nodeSkillFiles, type SkillsPorts } from "./skills.js";
-import type { Timers } from "./timers.js";
+import type { Clock, Timers } from "./timers.js";
 import type { WatchedEntry } from "./watchers.js";
 
 /** Hub ports on the daemon's own API. The holder is set before the first attach. */
@@ -523,6 +525,7 @@ async function listAgents(
   filter: {
     statuses?: ("idle" | "running" | "closed" | "error" | "initializing")[];
     archived: boolean;
+    labels?: Record<string, string>;
   },
 ): Promise<AgentSnapshotPayload[]> {
   const found: AgentSnapshotPayload[] = [];
@@ -532,6 +535,7 @@ async function listAgents(
       includeBackground: true,
       filter: {
         ...(filter.statuses ? { statuses: filter.statuses } : {}),
+        ...(filter.labels ? { labels: filter.labels } : {}),
         includeArchived: filter.archived,
         includeInternal: true,
         includeBackground: true,
@@ -643,47 +647,120 @@ export function liveVaultSession(holder: PaseoHolder): VaultPorts["session"] {
 /** The most pages of a rewrite agent's timeline that are read; more than this is not trusted. */
 const REWRITE_PAGE = 100;
 const REWRITE_PAGES = 10;
+const REWRITE_WORKSPACE_KEY = "office.rewrite.workspace";
+
+// A folder the office makes or uses for a rewrite is a plain folder, never a link that would
+// send the run (or its clean-up) somewhere else.
+async function plainFolder(path: string): Promise<void> {
+  const info = await lstat(path).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  });
+  if (info === null) {
+    await mkdir(path, { mode: 0o700 });
+    return;
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    throw new Error(`${path} is not a plain folder`);
+  }
+}
+
+/** The rewrite folder and the office folder over it, made owner-only where the office makes them. */
+async function rewriteFolder(folder: string): Promise<void> {
+  const office = dirname(folder);
+  await mkdir(dirname(office), { recursive: true });
+  await plainFolder(office);
+  await plainFolder(folder);
+  // A umask can narrow the mode mkdir was given, and a folder that existed keeps its own.
+  await chmod(folder, 0o700);
+}
 
 /**
  * A rewrite agent's ports on the daemon's own API. `folder` is the office's own folder for it,
- * made owner-only and left empty. It is created with `cwd` and `background: true`, which makes the
- * workspace under it a background one too, so no room for it shows in Paseo or the office.
+ * owner-only and emptied before and after every run. There is one workspace for all rewrites,
+ * hidden (`background`), made with a fixed title and no first prompt, so the host has no draft
+ * to name it from; each agent is created in it by its id with a fixed title. A workspace that is
+ * made by an agent's own create would take the draft's first line for its title and send the
+ * draft to the host's title providers.
  */
 export function liveRewritePorts(
   holder: PaseoHolder,
   folder: string,
   target: RewritePorts["target"],
-  now: () => number,
+  clock: Clock,
   log: (message: string) => void,
 ): RewritePorts {
   const ref = (agentId: string) => holder.require().agents.ref(agentId);
+  let workspace: Promise<string> | null = null;
+  async function makeWorkspace(): Promise<string> {
+    const paseo = holder.require();
+    let last: unknown;
+    // A receipt for a workspace somebody has since archived refuses its key: the next one is tried.
+    for (const attempt of [1, 2, 3]) {
+      try {
+        const created = await paseo.workspaces.create({
+          source: { kind: "directory", path: folder },
+          title: REWRITE_TITLE,
+          background: true,
+          idempotencyKey: `${REWRITE_WORKSPACE_KEY}.${attempt}:${folder}`,
+        });
+        return created.id;
+      } catch (error) {
+        last = error;
+      }
+    }
+    throw last instanceof Error ? last : new Error("The rewrite workspace could not be made");
+  }
   return {
     target,
     async prepare({ provider, model }) {
-      await mkdir(folder, { recursive: true, mode: 0o700 });
-      // mkdir leaves a folder that exists as it was, and a umask can narrow its mode.
-      await chmod(folder, 0o700);
+      // Only a provider whose own options switch every tool off: not asked of the host at all.
+      if (!rewriteCapable(provider)) return null;
+      await rewriteFolder(folder);
       const { entries } = await holder.require().providers.waitForReady({ cwd: folder });
-      const entry = entries.find((candidate) => candidate.provider === provider.trim());
+      const entry = entries.find((candidate) => candidate.provider === provider);
       if (entry === undefined || !entry.enabled || entry.status !== "ready") return null;
-      const chosen = startingModel(entry, { [entry.provider]: model }, log);
-      const modeId = rewriteMode(entry);
       return {
-        folder,
-        provider: `${entry.provider}/${chosen}`,
-        ...(modeId ? { modeId } : {}),
+        provider: `${entry.provider}/${startingModel(entry, { [entry.provider]: model }, log)}`,
       };
     },
+    async workspace() {
+      await rewriteFolder(folder);
+      workspace ??= makeWorkspace();
+      try {
+        return { workspaceId: await workspace };
+      } catch (error) {
+        workspace = null;
+        throw error;
+      }
+    },
+    async empty() {
+      await rewriteFolder(folder);
+      // `rm` removes a link itself and never follows it.
+      for (const name of await readdir(folder)) {
+        await rm(join(folder, name), { recursive: true, force: true });
+      }
+      if ((await readdir(folder)).length > 0) throw new Error("The rewrite folder is not empty");
+    },
     newId: () => randomUUID(),
-    async create({ agentId, folder: cwd, provider, modeId, systemPrompt, prompt }) {
-      await holder.require().agents.create({
-        agentId,
-        cwd,
-        config: { provider, ...(modeId ? { modeId } : {}), systemPrompt },
-        background: true,
-        title: "Rewrite",
-        prompt,
-      });
+    async create({ agentId, workspaceId, provider, systemPrompt, prompt }) {
+      const lock = claudeLockdown();
+      await holder
+        .require()
+        .workspaces.ref(workspaceId)
+        .agents.create({
+          agentId,
+          config: {
+            provider,
+            systemPrompt,
+            options: lock.options,
+            mcpServers: lock.mcpServers,
+          },
+          background: true,
+          title: REWRITE_TITLE,
+          labels: { [REWRITE_LABEL]: "1" },
+          prompt,
+        });
     },
     wait: async (agentId, ms) => ({ status: (await ref(agentId).waitForFinish(ms)).status }),
     cancel: async (agentId) => {
@@ -712,7 +789,23 @@ export function liveRewritePorts(
     archive: async (agentId) => {
       await ref(agentId).archive();
     },
-    now,
+    async sweep(keep) {
+      let archived = 0;
+      for (const agent of await listAgents(holder.require(), {
+        archived: false,
+        labels: { [REWRITE_LABEL]: "1" },
+      })) {
+        // The label is read again here: a host that ignored the filter must not cost another agent.
+        if (agent.labels?.[REWRITE_LABEL] !== "1" || keep.has(agent.id)) continue;
+        await ref(agent.id).archive();
+        archived += 1;
+      }
+      if (archived > 0)
+        log(`[office] ${archived} rewrite agent(s) a stopped plugin left were archived`);
+    },
+    now: () => clock.now(),
+    mono: () => performance.now(),
+    setTimeout: (run, ms) => clock.setTimeout(run, ms),
     log,
   };
 }

@@ -1151,4 +1151,5 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Draf ini terlalu panjang untuk ditulis ulang: paling banyak 2.000 karakter.",
   "The rewrite is longer than a message can hold, so it was not used.":
     "Hasil tulis ulang lebih panjang dari yang dapat dimuat sebuah pesan, jadi tidak dipakai.",
+  "Rewrite cannot run on this provider.": "Tulis ulang tidak dapat berjalan di provider ini.",
 };

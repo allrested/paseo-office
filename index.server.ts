@@ -1062,14 +1062,10 @@ export function createOfficePlugin(
   const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger, log, () => agentModels);
   // The hidden agent behind Rewrite. Its id is known to every hook below from before it exists.
   const rewriter = createRewriter(
-    liveRewritePorts(
-      holder,
-      rewriteDir(deps.env, homedir()),
-      () => rewriteTarget,
-      () => deps.clock.now(),
-      log,
-    ),
+    liveRewritePorts(holder, rewriteDir(deps.env, homedir()), () => rewriteTarget, deps.clock, log),
   );
+  // What a stopped plugin left of rewrites is archived once the API is here.
+  void holder.wait().then(() => rewriter.sweep());
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,

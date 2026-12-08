@@ -1,6 +1,11 @@
 import { TrophiesSchema } from "./trophies.js";
 import { BrandingSchema } from "./branding.js";
-import { REWRITE_LANGUAGES, REWRITE_PHOTOS_MAX, REWRITE_TEXT_MAX } from "./rewrite-text.js";
+import {
+  REWRITE_LANGUAGES,
+  REWRITE_OUT_MAX,
+  REWRITE_PHOTOS_MAX,
+  REWRITE_TEXT_MAX,
+} from "./rewrite-text.js";
 import { AppearanceSchema } from "./appearance.js";
 import { WORDS_LANGUAGES } from "./scene-language.js";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
@@ -1362,6 +1367,8 @@ export const rewriteRpc = defineRpc({
     text: z.string().max(REWRITE_TEXT_MAX),
     language: z.enum(REWRITE_LANGUAGES),
     photos: z.number().int().min(0).max(REWRITE_PHOTOS_MAX),
+    /** The most characters the answer may have, labels counted: the composer's own limit. */
+    maxChars: z.number().int().min(1).max(REWRITE_OUT_MAX).optional(),
   }),
   output: RewriteResultSchema,
 });

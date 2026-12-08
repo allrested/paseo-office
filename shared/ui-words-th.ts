@@ -1108,4 +1108,5 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ฉบับร่างนี้ยาวเกินกว่าจะเขียนใหม่ได้: สูงสุด 2,000 ตัวอักษร",
   "The rewrite is longer than a message can hold, so it was not used.":
     "ข้อความที่เขียนใหม่ยาวเกินกว่าที่ข้อความหนึ่งรับได้ จึงไม่ได้ใช้",
+  "Rewrite cannot run on this provider.": "การเขียนใหม่ไม่สามารถทำงานบนผู้ให้บริการนี้ได้",
 };
