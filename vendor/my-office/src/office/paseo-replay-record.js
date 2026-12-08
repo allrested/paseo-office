@@ -16,10 +16,12 @@ import { camera, fpCam, renderer } from './scene/renderer.js';
 import { drawFrame } from './scene/quality.js';
 import { recorder as makeRecorder } from './ui/timelapse.js';
 import { host } from './paseo-host.js';
-import { el, fmtBytes } from './core/env.js';
-import { t as tr } from '../i18n/index.js';
+import { el } from './core/env.js';
+import { num, t as tr } from '../i18n/index.js';
 import { RECORD_FPS, RECORD_MAX_MS, RECORD_GRACE_MS, READY_MS, canRecord, recordFileName, stopOutcome } from './paseo-replay-rule.js';
 
+// a size as the Save bar says it: KB under a megabyte (at least 1 KB), MB with one decimal above
+const fmtBytes = (b) => (b < 1024 ** 2 ? tr('paseo.record.kb', { n: num(Math.max(1, Math.round(b / 1024))) }) : tr('paseo.record.mb', { n: num(b / 1024 ** 2, 1) }));
 const LONG_SIDE = 1920;   // (a recording's longest side, as the floor's canvas is scaled to it)
 let rec = null;           // the recording under way: { mr, stream, chunks, out, g, t0, ... }
 let ready = null;         // a finished video waiting for Save: { url, root, timer }

@@ -45,8 +45,12 @@ vi.mock("../../vendor/my-office/src/office/core/env.js", () => ({
   fmtBytes: (n: number) => `${n} B`,
 }));
 vi.mock("../../vendor/my-office/src/i18n/index.js", () => ({
-  t: (key: string, vars?: Record<string, string>) =>
-    vars ? `${key} ${JSON.stringify(vars)}` : key,
+  t: (key: string, vars?: Record<string, string>) => {
+    if (key === "paseo.record.kb") return `${vars?.n} KB`;
+    if (key === "paseo.record.mb") return `${vars?.n} MB`;
+    return vars ? `${key} ${JSON.stringify(vars)}` : key;
+  },
+  num: (n: number, digits = 0) => String(Number(n.toFixed(digits))),
 }));
 
 class FakeRecorder {
@@ -176,6 +180,21 @@ test("the replay reaching its end leaves a video behind a Save, downloaded by th
   expect(revoked).toEqual([]);
   vi.advanceTimersByTime(60_000);
   expect(revoked).toEqual(["blob:replay"]);
+});
+
+test("the Save bar says the size in KB under a megabyte, at least 1 KB, and in MB with one decimal above", async () => {
+  const sizeOf = async (bytes: number) => {
+    await recordSome(bytes);
+    stopRecording(true);
+    await flush();
+    const text = bar()?.textContent ?? "";
+    closeRecording();
+    return text;
+  };
+  expect(await sizeOf(29_184)).toContain('"size":"29 KB"');
+  expect(await sizeOf(10)).toContain('"size":"1 KB"');
+  expect(await sizeOf(1_572_864)).toContain('"size":"1.5 MB"');
+  expect(await sizeOf(1_048_576)).toContain('"size":"1 MB"');
 });
 
 test("Close drops the video and revokes its address", async () => {
