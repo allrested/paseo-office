@@ -96,18 +96,22 @@ vi.mock("@getpaseo/plugin/client", () => ({
   }),
 }));
 
+let providersProblem: string | null = null;
 vi.mock("./use-new-agent.js", () => ({
-  useProviderOptions: () => [
-    {
-      id: "claude",
-      label: "Claude",
-      models: [
-        { id: "opus", label: "Opus", isDefault: true },
-        { id: "sonnet", label: "Sonnet", isDefault: false },
-      ],
-    },
-    { id: "codex", label: "Codex", models: [{ id: "gpt", label: "GPT", isDefault: true }] },
-  ],
+  useProviderOptions: () => ({
+    problem: providersProblem,
+    providers: [
+      {
+        id: "claude",
+        label: "Claude",
+        models: [
+          { id: "opus", label: "Opus", isDefault: true },
+          { id: "sonnet", label: "Sonnet", isDefault: false },
+        ],
+      },
+      { id: "codex", label: "Codex", models: [{ id: "gpt", label: "GPT", isDefault: true }] },
+    ],
+  }),
 }));
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
@@ -154,6 +158,7 @@ beforeEach(() => {
   rpcAnswer = { ok: true };
   modesAnswer = CLAUDE_MODES;
   saveError = null;
+  providersProblem = null;
   answer = null;
   stored = {
     archiveOnDeparture: false,
@@ -986,4 +991,10 @@ test("a stored model its provider no longer lists is still shown", async () => {
   stored = { ...stored, agentModels: { claude: "retired" } };
   await mount();
   expect(modelPill("Claude", "retired").getAttribute("aria-pressed")).toBe("true");
+});
+
+test("when the providers cannot be read the section says so", async () => {
+  providersProblem = "Read the providers: the daemon is away";
+  await mount();
+  expect(container.textContent).toContain("Read the providers: the daemon is away");
 });

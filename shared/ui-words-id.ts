@@ -817,6 +817,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Read the office settings": "Baca pengaturan kantor",
   "Read the skills": "Baca skill",
   "Read the stand-up notes": "Baca catatan stand-up",
+  "Read the providers": "Baca penyedia",
   "Read workspaces and providers": "Baca workspace dan penyedia",
   "Save the 3D office language": "Simpan bahasa kantor 3D",
   "Schedule the incidents check": "Jadwalkan pemeriksaan insiden",

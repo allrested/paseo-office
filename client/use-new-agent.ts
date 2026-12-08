@@ -1,6 +1,6 @@
 import { APPEARANCE_KEY, savedAppearance } from "../shared/appearance.js";
 import { useCallback, useEffect, useState } from "react";
-import { useSettings, type PluginPaseoApi } from "@getpaseo/plugin/client";
+import { usePaseo, useSettings, type PluginPaseoApi } from "@getpaseo/plugin/client";
 import { useFloorPaseo } from "./use-floor.js";
 import { officeDeviceSettings, officeHostSettings } from "../shared/settings.js";
 import { failureText } from "./action-button.js";
@@ -56,24 +56,38 @@ async function readProviders(paseo: PluginPaseoApi) {
   }
 }
 
-/** The ready providers and their models as the form offers them; empty until read, or when unreadable. */
-export function useProviderOptions(): ProviderOption[] {
-  const paseo = useFloorPaseo();
-  const [providers, setProviders] = useState<ProviderOption[]>([]);
+/** The providers of the host whose settings are edited, as the host card lists them. */
+export interface HostProviders {
+  providers: ProviderOption[];
+  /** Why they could not be read; null while loading or once read. */
+  problem: string | null;
+}
+
+/**
+ * The ready providers and their models of this plugin's own host: the host card edits that host's
+ * settings, whichever host's floor is shown.
+ */
+export function useProviderOptions(): HostProviders {
+  const paseo = usePaseo();
+  const [found, setFound] = useState<HostProviders>({ providers: [], problem: null });
   useEffect(() => {
     let current = true;
     readProviders(paseo).then(
       (snapshot) => {
-        if (current) setProviders(providerOptions(snapshot.entries));
+        if (current) setFound({ providers: providerOptions(snapshot.entries), problem: null });
         return undefined;
       },
-      () => undefined,
+      (failure: unknown) => {
+        if (current) {
+          setFound({ providers: [], problem: failureText("Read the providers", failure) });
+        }
+      },
     );
     return () => {
       current = false;
     };
   }, [paseo]);
-  return providers;
+  return found;
 }
 
 async function readWorkspaces(paseo: PluginPaseoApi): Promise<WorkspaceOption[]> {
@@ -141,8 +155,10 @@ export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
   // The device's last choice decides the start, so a start waits for the setting to be read.
   const last = device.status === "ready" ? (device.values.lastAgent ?? null) : null;
   // The host's model for each provider decides the first choice when no last choice is offered.
+  // An unreadable host setting is an empty map; a loading one is waited for, or the provider's
+  // default would be chosen first and never replaced.
   const preferred = host.status === "ready" ? host.values.agentModels : NO_MODELS;
-  const settingRead = device.status !== "loading";
+  const settingRead = device.status !== "loading" && host.status !== "loading";
   const { providers, starting } = loaded;
   const chosen = providers.find((entry) => entry.id === choice.provider);
   const chosenModelOffered = chosen?.models.some((model) => model.id === choice.model) === true;

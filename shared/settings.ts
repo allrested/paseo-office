@@ -146,7 +146,10 @@ const HostValuesSchema = z.object({
   keepWatching: z.boolean().default(false),
   loopGuard: z.boolean().default(false),
   warnBeforeClash: z.boolean().default(false),
-  agentModels: z.record(z.string().max(100), z.string().max(200)).default({}),
+  agentModels: z
+    .record(z.string().max(100), z.string().max(200))
+    .refine((models) => Object.keys(models).length <= 50, "agentModels: at most 50 providers")
+    .default({}),
   undoTurn: z.boolean().default(false),
   notifyUrl: z.string().default(""),
   notifyLevel: z.enum(NOTIFY_LEVELS).default("danger"),

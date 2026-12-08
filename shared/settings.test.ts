@@ -658,3 +658,15 @@ test("the model for agents the office starts is empty, and a version 21 document
   expect(officeHostSettings.schema.parse(set).agentModels).toEqual({ claude: "opus" });
   expect(officeHostSettings.schema.safeParse({ agentModels: { claude: 3 } }).success).toBe(false);
 });
+
+test("agentModels bounds a provider id, a model id and the number of entries at 50", () => {
+  const parse = (agentModels: Record<string, string>) =>
+    officeHostSettings.schema.safeParse({ agentModels }).success;
+  expect(parse({ ["k".repeat(100)]: "m".repeat(200) })).toBe(true);
+  expect(parse({ ["k".repeat(101)]: "m" })).toBe(false);
+  expect(parse({ claude: "m".repeat(201) })).toBe(false);
+  const entries = (count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, index) => [`p${index}`, "m"]));
+  expect(parse(entries(50))).toBe(true);
+  expect(parse(entries(51))).toBe(false);
+});

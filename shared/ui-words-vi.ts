@@ -809,6 +809,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Read the office settings": "Đọc cài đặt văn phòng",
   "Read the skills": "Đọc skill",
   "Read the stand-up notes": "Đọc ghi chú stand-up",
+  "Read the providers": "Đọc provider",
   "Read workspaces and providers": "Đọc không gian làm việc và provider",
   "Save the 3D office language": "Lưu ngôn ngữ văn phòng 3D",
   "Schedule the incidents check": "Lên lịch kiểm tra sự cố",

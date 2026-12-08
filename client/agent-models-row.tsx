@@ -11,11 +11,18 @@ const DEFAULT_CHOICE = "Provider's default";
 const HINT =
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.";
 
+/** An entry of the stored record, never an inherited one. */
+function own(record: Readonly<Record<string, string>>, key: string): string | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 export interface AgentModelsRowProps {
   /** The stored model id per provider id; null while the settings are read or cannot be read. */
   value: Readonly<Record<string, string>> | null;
   /** The ready providers with the models they offer. */
   providers: readonly ProviderOption[];
+  /** Why the providers could not be read, said instead of an empty list; null otherwise. */
+  providersProblem?: string | null;
   /** Resolves once the host has answered, and never rejects. */
   onSave(next: Record<string, string>): Promise<unknown>;
   problem: string | null;
@@ -27,7 +34,14 @@ export interface AgentModelsRowProps {
  * whole record, with the provider's entry removed for the default; a press shows, and the row
  * takes no other, until the host has answered.
  */
-export function AgentModelsRow({ value, providers, onSave, problem, styles }: AgentModelsRowProps) {
+export function AgentModelsRow({
+  value,
+  providers,
+  providersProblem = null,
+  onSave,
+  problem,
+  styles,
+}: AgentModelsRowProps) {
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -39,7 +53,7 @@ export function AgentModelsRow({ value, providers, onSave, problem, styles }: Ag
   const shown = wanted ?? value;
   const choose = useCallback(
     (provider: string, model: string) => {
-      if (shown === null || wanted !== null || (shown[provider] ?? "") === model) return;
+      if (shown === null || wanted !== null || (own(shown, provider) ?? "") === model) return;
       const { [provider]: _dropped, ...rest } = shown;
       const next = model === "" ? rest : { ...rest, [provider]: model };
       setWanted(next);
@@ -57,12 +71,17 @@ export function AgentModelsRow({ value, providers, onSave, problem, styles }: Ag
         <ProviderModels
           key={provider.id}
           provider={provider}
-          stored={shown?.[provider.id] ?? ""}
+          stored={(shown && own(shown, provider.id)) ?? ""}
           disabled={disabled}
           choose={choose}
           styles={styles}
         />
       ))}
+      {providersProblem === null ? null : (
+        <Text accessibilityRole="alert" style={styles.actionError}>
+          {providersProblem}
+        </Text>
+      )}
       <Text style={styles.fieldHint}>{HINT}</Text>
       {problem === null ? null : (
         <Text accessibilityRole="alert" style={styles.actionError}>

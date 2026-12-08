@@ -482,7 +482,7 @@ export function startingModel(
   log: (message: string) => void = () => undefined,
 ): string {
   const offered = (entry.models ?? []).filter((model) => model.isSelectable !== false);
-  const wanted = models[entry.provider]?.trim();
+  const wanted = Object.hasOwn(models, entry.provider) ? models[entry.provider]?.trim() : undefined;
   if (wanted) {
     if (offered.some((model) => model.id === wanted)) return wanted;
     log(

@@ -1842,7 +1842,8 @@ moments of a turn may already be in its before tree, and is then not undone.
   starts itself: the stand-up writer, a branch whose source reports no model (a branch otherwise
   keeps its source's), the agent that **Give to an agent** starts where none rests in the
   workspace, and the new-agent form's first choice when the device's last choice is no longer
-  offered. A model the provider no longer lists does not stop an agent: it starts on the
+  offered, and again when a provider is picked by hand there. The row lists the providers of
+  this plugin's own host, and says so when they cannot be read. At most 50 providers are kept. A model the provider no longer lists does not stop an agent: it starts on the
   provider's default and the host's log says so (`[office] model x is no longer offered by
 Claude: starting on its default`); the row still shows the stored name as pressed. A hand-over
   when a plan runs out starts no agent, so the setting does not reach it. Not done: the model of

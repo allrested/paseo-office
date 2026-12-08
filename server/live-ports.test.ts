@@ -487,6 +487,29 @@ test("the writer uses the provider's configured model while it is selectable, el
   expect(log).toEqual([]);
 });
 
+test("a provider id that names an Object.prototype member takes no model from the setting", async () => {
+  const created: Created[] = [];
+  const entries = [
+    {
+      provider: "constructor",
+      status: "ready",
+      enabled: true,
+      models: [{ id: "a", isDefault: true }],
+    },
+  ];
+  const log: string[] = [];
+  await liveNotesPorts(
+    notesHolder(entries, created, []),
+    NO_HUB,
+    () => ({}),
+    (line) => log.push(line),
+  ).startAgent({ cwd: "/n", title: "Stand-up notes", prompt: "Write" });
+  expect((created[0]!.options as { config: { provider: string } }).config.provider).toBe(
+    "constructor/a",
+  );
+  expect(log).toEqual([]);
+});
+
 test("a model the provider no longer lists starts the writer on the default and says so in the log", async () => {
   for (const gone of ["retired", "haiku"]) {
     const log: string[] = [];

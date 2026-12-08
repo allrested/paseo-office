@@ -125,7 +125,7 @@ export function startingAgent(
   }
   const first = providers.find((entry) => entry.models.length > 0);
   if (first === undefined) return { provider: null, model: null };
-  const wanted = preferred[first.id];
+  const wanted = Object.hasOwn(preferred, first.id) ? preferred[first.id] : undefined;
   const model = first.models.some((candidate) => candidate.id === wanted)
     ? (wanted ?? null)
     : defaultModel(first.models);

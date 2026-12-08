@@ -713,7 +713,7 @@ function AgentModels({
   saveProblem,
   styles,
 }: Omit<TrackerFieldsProps, "incidents">) {
-  const providers = useProviderOptions();
+  const { providers, problem: providersProblem } = useProviderOptions();
   const save = useCallback(
     (next: Record<string, string>) => change(AGENT_MODELS_LABEL, { agentModels: next }),
     [change],
@@ -722,6 +722,7 @@ function AgentModels({
     <AgentModelsRow
       value={stored?.agentModels ?? null}
       providers={providers}
+      providersProblem={providersProblem}
       onSave={save}
       problem={saveProblem(AGENT_MODELS_LABEL)}
       styles={styles}

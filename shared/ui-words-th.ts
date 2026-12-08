@@ -783,6 +783,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Read the office settings": "อ่านการตั้งค่าออฟฟิศ",
   "Read the skills": "อ่าน skill",
   "Read the stand-up notes": "อ่านบันทึกสแตนด์อัป",
+  "Read the providers": "อ่าน provider",
   "Read workspaces and providers": "อ่านพื้นที่ทำงานและ provider",
   "Save the 3D office language": "บันทึกภาษาของออฟฟิศ 3D",
   "Schedule the incidents check": "ตั้งเวลาตรวจเหตุขัดข้อง",
