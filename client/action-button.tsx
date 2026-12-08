@@ -110,8 +110,8 @@ export function ActionButton({
   const t = useT();
   const shown = t(pending ? pendingLabel : label);
   const key = hint === undefined ? "" : ` (${hint})`;
-  const described =
-    name === undefined ? "" : target === undefined ? t(name) : `${t(name)}: ${target}`;
+  const named = name === undefined ? "" : t(name);
+  const described = target === undefined ? named : `${named}: ${target}`;
   return (
     <View style={styles.actionButton}>
       <Pressable

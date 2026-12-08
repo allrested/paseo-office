@@ -588,8 +588,12 @@ test("a note from a clean-up that went through is shown above the card", async (
   expect(container.textContent).not.toContain("provider process");
 });
 
+const calls: string[] = [];
+const close = () => calls.push("close");
+const openIt = (id: string) => calls.push(`open ${id}`);
+
 test("Open on a forgotten-work row closes the Host card before it opens the workspace", async () => {
-  const calls: string[] = [];
+  calls.length = 0;
   rpc.forgotten.mockResolvedValue({
     items: [
       {
@@ -616,8 +620,8 @@ test("Open on a forgotten-work row closes the Host card before it opens the work
         open
         cleanUp={cleanUp}
         styles={styles}
-        onClose={() => calls.push("close")}
-        onOpenWorkspace={(id) => calls.push(`open ${id}`)}
+        onClose={close}
+        onOpenWorkspace={openIt}
       />
     );
   }
