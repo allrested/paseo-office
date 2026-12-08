@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { realpath as fsRealpath } from "node:fs/promises";
-import { resolve, sep } from "node:path";
+import { readdir, realpath as fsRealpath } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { forgottenPrompt, removalRefusal, type Forgotten } from "../shared/forgotten.js";
 import type { Exec } from "./repo-age.js";
 
@@ -120,8 +120,14 @@ async function whereIs(
 
 /** The repository's own checkout (listed first) and the folder's worktree root, where git said. */
 function rootsOf(worktrees: readonly Worktree[] | null, entry: Worktree | undefined) {
-  return { main: worktrees?.[0]?.path ?? null, root: entry?.path ?? null };
+  return {
+    main: worktrees?.[0]?.path ?? null,
+    root: entry?.path ?? null,
+    others: (worktrees ?? []).filter((other) => other !== entry).map((other) => other.path),
+  };
 }
+
+const STATUS = ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"];
 
 /** A checkout's work; `repo` is the repository's real common dir, so a stash is counted once. */
 async function readCheckout(
@@ -135,9 +141,12 @@ async function readCheckout(
   /** The repository's own checkout and this folder's worktree root, as git lists them. */
   main: string | null;
   root: string | null;
+  /** The paths of the repository's other worktrees. */
+  others: string[];
 }> {
   const { folder } = checkout;
-  const changed = await git(exec, folder, ["status", "--porcelain"]);
+  // The repository's own `status.showUntrackedFiles` and submodule settings must not hide a file.
+  const changed = await git(exec, folder, STATUS);
   // Commits no remote has: also the ones of a branch that was never pushed.
   const unpushed = await git(exec, folder, ["log", "--oneline", "HEAD", "--not", "--remotes"]);
   const stashes = await git(exec, folder, ["stash", "list"]);
@@ -223,7 +232,9 @@ export async function readForgotten(
     const { item, repo } = await readCheckout(exec, real, checkout, worktreesFor);
     if (stashed.has(repo)) item.stashes = 0;
     if (item.stashes > 0) stashed.add(repo);
-    if (!item.unread && item.changed + item.unpushed + item.stashes === 0) continue;
+    // A clean linked worktree no workspace has is listed too: it is what Remove is for.
+    const removable = item.kind === "linked" && item.workspaceId === null;
+    if (!item.unread && item.changed + item.unpushed + item.stashes === 0 && !removable) continue;
     // Random, so it names the row and nothing about the folder or the branch.
     const id = randomUUID();
     issued.set(id, {
@@ -260,13 +271,15 @@ export interface ForgottenActPorts {
   named: boolean;
   /** The working folder of every agent of any state, archived and background ones included. Rejects when it cannot say. */
   agentFolders(): Promise<string[]>;
-  /** Archives a workspace through Paseo, without force; Paseo's own refusal, or null. */
-  archiveWorkspace(workspaceId: string): Promise<string | null>;
+  /** Whether an agent of the workspace is at work now (running or starting). */
+  busyAgent(workspaceId: string): Promise<boolean>;
   /** An agent of the workspace that is at rest and takes a prompt, or null. */
   restingAgent(workspaceId: string): Promise<string | null>;
   send(agentId: string, prompt: string): Promise<void>;
   /** Starts an agent in the workspace with this prompt. */
   startAgent(input: { workspaceId: string; folder: string; prompt: string }): Promise<void>;
+  /** A sentence for a repository inside a folder, or for why none could be ruled out; null when none. */
+  nested?(root: string): Promise<string | null>;
 }
 
 export type ForgottenActResult = { ok: true } | { ok: false; problem: string };
@@ -274,6 +287,42 @@ export type ForgottenActResult = { ok: true } | { ok: false; problem: string };
 const refuse = (problem: string): ForgottenActResult => ({ ok: false, problem });
 
 const STALE = "That list is out of date. Check again.";
+
+/** The most folders the walk below a worktree looks into before it gives up. */
+const WALK_LIMIT = 100_000;
+
+/**
+ * Looks below `root`, links not followed, for a `.git` file or folder: a worktree or a clone that
+ * `git worktree remove` would delete with the rest, uncommitted work and all, because the outer
+ * worktree's own status does not see inside it. The root's own `.git` is not counted. It answers
+ * with a sentence for what it found or for why it could not look; only null means nothing is there.
+ */
+export async function nestedRepository(
+  root: string,
+  limit: number = WALK_LIMIT,
+): Promise<string | null> {
+  const pending = [root];
+  let looked = 0;
+  for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
+    looked += 1;
+    if (looked > limit)
+      return "The folder is too large to look through for repositories inside it.";
+    let entries;
+    try {
+      entries = await readdir(folder, { withFileTypes: true });
+    } catch {
+      return `${folder} could not be read, so what is inside it is not known.`;
+    }
+    for (const entry of entries) {
+      if (entry.name === ".git" && folder !== root) {
+        return `There is a repository inside this folder, at ${join(folder, entry.name)}.`;
+      }
+      // A link is not entered: git removes the link, not what it points at.
+      if (entry.isDirectory()) pending.push(join(folder, entry.name));
+    }
+  }
+  return null;
+}
 
 /** One folder, read again: the same reads as a check, with no stash left out as a repeat. */
 async function readAgain(place: Place, exec: Exec, real: Realpath) {
@@ -313,13 +362,17 @@ async function forms(path: string, real: Realpath): Promise<string[]> {
   }
 }
 
+/** Whether any form of `path` is `folder` or inside it, in any form of `folder`. */
+async function isWithin(path: string, folder: string, real: Realpath): Promise<boolean> {
+  const targets = await forms(folder, real);
+  return (await forms(path, real)).some((mine) => targets.some((target) => within(mine, target)));
+}
+
 /** How many of these agents' working folders are `folder` or inside it. */
 async function agentsIn(folder: string, agentFolders: readonly string[], real: Realpath) {
-  const targets = await forms(folder, real);
   let found = 0;
   for (const agentFolder of agentFolders) {
-    const theirs = await forms(agentFolder, real);
-    if (theirs.some((mine) => targets.some((target) => within(mine, target)))) found += 1;
+    if (await isWithin(agentFolder, folder, real)) found += 1;
   }
   return found;
 }
@@ -328,8 +381,9 @@ async function agentsIn(folder: string, agentFolders: readonly string[], real: R
 function withheld(text: string, paths: readonly (string | null)[], named: boolean): string {
   if (named) return text;
   let out = text;
-  for (const path of paths)
+  for (const path of paths) {
     if (path !== null && path !== "") out = out.split(path).join("the worktree");
+  }
   return out;
 }
 
@@ -341,11 +395,20 @@ function refusalText(error: unknown): string {
   return (text === "" ? "git refused to remove it" : text).slice(0, 400);
 }
 
+/** A run that was cut off, by the timeout or a signal, rather than one git ended itself. */
+function interrupted(error: unknown): boolean {
+  const cut = error as { killed?: unknown; signal?: unknown; code?: unknown } | null;
+  return cut?.killed === true || typeof cut?.signal === "string" || cut?.code === "ETIMEDOUT";
+}
+
+/** Removing a worktree with a large ignored folder can take a while; killed, it is half gone. */
+const REMOVE_TIMEOUT_MS = 120_000;
+
 /**
- * Takes a linked worktree away. The folder is read again here, whatever the row said at Check, and
- * each thing that makes it unsafe refuses with its own words. Then git is asked, never with
- * `--force`, so what the office misjudged git refuses; its own refusal is the answer. A worktree
- * Paseo owns is archived through Paseo, without force, instead. Nothing here deletes a file.
+ * Takes a linked worktree no Paseo workspace has away. The folder is read again here, whatever
+ * the row said at Check, and each thing that makes it unsafe refuses with its own words. Then git
+ * is asked, never with `--force`. Files git ignores are not seen by any of this: they go with the
+ * folder, and so does a change made after the read. Nothing else here deletes a file.
  */
 export async function removeWorktree(
   place: Place,
@@ -353,7 +416,7 @@ export async function removeWorktree(
 ): Promise<ForgottenActResult> {
   const real = ports.real ?? fsRealpath;
   const { folder } = place;
-  const { item, main, root } = await readAgain(place, ports.exec, real);
+  const { item, main, root, others } = await readAgain(place, ports.exec, real);
   let folders: string[];
   try {
     folders = await ports.agentFolders();
@@ -362,43 +425,45 @@ export async function removeWorktree(
   }
   const refusal = removalRefusal(item, await agentsIn(folder, folders, real));
   if (refusal !== null) return refuse(refusal);
-  const paths = [folder, root, main];
-  if (place.workspaceKind === "worktree" && place.workspaceId !== null) {
-    try {
-      const error = await ports.archiveWorkspace(place.workspaceId);
-      return error === null ? { ok: true } : refuse(withheld(error, paths, ports.named));
-    } catch (error) {
-      return refuse(withheld(refusalText(error), paths, ports.named));
+  if (main === null || root === null) {
+    return refuse("The repository's own checkout could not be found.");
+  }
+  const paths = [...(await forms(folder, real)), root, main];
+  // Another worktree inside this one is deleted with it, whatever this one's status says.
+  for (const other of others) {
+    if (await isWithin(other, root, real)) {
+      return refuse(
+        "Another worktree of this repository is inside this folder, so it is left alone.",
+      );
     }
   }
-  if (main === null || root === null)
-    return refuse("The repository's own checkout could not be found.");
-  // `git worktree remove` takes a worktree's root; a folder inside one is not that.
-  try {
-    if ((await real(folder)) !== (await real(root))) {
-      return refuse("This folder is inside a worktree, not its root, so git would not remove it.");
-    }
-  } catch {
-    return refuse("This place could not be read, so it is left alone. Check again.");
+  const found = await (ports.nested ?? nestedRepository)(root);
+  if (found !== null) {
+    return refuse(withheld(`${found} The worktree is left alone.`, paths, ports.named));
   }
   try {
     await ports.exec("git", ["worktree", "remove", "--", folder], {
       cwd: main,
-      timeout: 30_000,
+      timeout: REMOVE_TIMEOUT_MS,
       maxBuffer: 1 << 20,
       env: process.env,
     });
   } catch (error) {
-    return refuse(withheld(refusalText(error), paths, ports.named));
+    if (!interrupted(error)) return refuse(withheld(refusalText(error), paths, ports.named));
+    const left = await readAgain(place, ports.exec, real);
+    const state = left.item.unread
+      ? "The folder can no longer be read: it may be gone or half removed."
+      : "The folder is still there.";
+    return refuse(`The removal was interrupted and may be partial. ${state} Check again.`);
   }
-  // Pressed again, the row reads as unread (its folder is gone), so it is refused.
   return { ok: true };
 }
 
 /**
  * Hands a place's work to an agent of its workspace that is at rest, or to a new one there. What
  * is found is read again, so the prompt says what is true now. A worktree no workspace has has no
- * agent to give it to, and none is started: that would open a workspace the owner did not.
+ * agent to give it to, and none is started: that would open a workspace the owner did not. While an
+ * agent of the workspace is at work a second press would start a second one, so it is refused.
  */
 export async function giveForgotten(
   place: Place,
@@ -412,6 +477,9 @@ export async function giveForgotten(
   if (item.changed + item.unpushed + item.stashes === 0) {
     return refuse("Nothing is unfinished here now.");
   }
+  if (await ports.busyAgent(place.workspaceId)) {
+    return refuse("An agent of this workspace is at work now. Give it the work when it rests.");
+  }
   const prompt = forgottenPrompt(ports.named ? item : { ...item, branch: null });
   const agentId = await ports.restingAgent(place.workspaceId);
   if (agentId !== null) await ports.send(agentId, prompt);
@@ -422,7 +490,10 @@ export async function giveForgotten(
 // One action at a time: a second press on a row waits for the first to end and then reads again.
 let turn: Promise<unknown> = Promise.resolve();
 
-/** An action on a row of the last check, found by its id; the second press is `confirm`. */
+/**
+ * An action on a row of the last check, found by its id; the second press is `confirm`. Whatever
+ * goes wrong is an answer, and while Streamer mode is on it does not carry the folder.
+ */
 export function actOnForgotten(
   input: { op: "give" | "remove"; id: string; confirm?: boolean },
   ports: ForgottenActPorts,
@@ -430,9 +501,15 @@ export function actOnForgotten(
   const run = async (): Promise<ForgottenActResult> => {
     const place = forgottenPlace(input.id);
     if (place === null) return refuse(STALE);
-    if (input.op === "give") return giveForgotten(place, ports);
-    if (input.confirm !== true) return refuse("Needs a second press.");
-    return removeWorktree(place, ports);
+    try {
+      if (input.op === "give") return await giveForgotten(place, ports);
+      if (input.confirm !== true) return refuse("Needs a second press.");
+      return await removeWorktree(place, ports);
+    } catch (error) {
+      const paths = await forms(place.folder, ports.real ?? fsRealpath);
+      const said = error instanceof Error ? error.message : String(error);
+      return refuse(withheld(said, paths, ports.named));
+    }
   };
   const next = turn.then(run, run);
   turn = next.catch(() => undefined);

@@ -1443,18 +1443,14 @@ export function createOfficePlugin(
   server.handle(forgottenRpc, async () => ({
     items: forgottenSent(await readForgotten(checkouts, execCommand), stepsNamed),
   }));
-  server.handle(forgottenActRpc, async (input, context) => {
+  // Whatever goes wrong inside is an answer; it is held back as a whole while Streamer mode is on.
+  server.handle(forgottenActRpc, (input, context) => {
     holder.remember(context.paseo);
-    try {
-      return await actOnForgotten(input, {
-        ...liveForgottenPorts(holder),
-        named: stepsNamed,
-        exec: execCommand,
-      });
-    } catch (error) {
-      log(`[office] forgotten work action failed: ${errorMessage(error)}`);
-      return { ok: false as const, problem: errorMessage(error) };
-    }
+    return actOnForgotten(input, {
+      ...liveForgottenPorts(holder),
+      named: stepsNamed,
+      exec: execCommand,
+    });
   });
   server.handle(alertsRpc, async () => ({ alerts: watchers.alerts() }));
   server.handle(alertDismissRpc, async ({ id }) => {

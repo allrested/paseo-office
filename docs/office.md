@@ -1783,19 +1783,30 @@ moments of a turn may already be in its before tree, and is then not undone.
     starts a new one there: "Office notice: this checkout (branch x) has unfinished work: 2
     changed files, 1 unpushed commit. Commit it, push it, or report why not. Change nothing else."
     The branch is left out while Streamer mode is on. The folder is read again first, so the
-    prompt says what is true now; a clean one sends nothing. A worktree no workspace has has no
-    agent to give it to, and none is started, because that would open a workspace you did not.
+    prompt says what is true now; a clean one sends nothing. While an agent of the workspace is at
+    work it is refused, so a second press starts no second agent. A worktree no workspace has has
+    no agent to give it to, and none is started, because that would open a workspace you did not.
     The prompt is processed by the agent's provider, like any other.
-  - **Remove worktree** takes a second press within five seconds (the server also needs
-    `confirm`). At the press the server reads that folder again, whatever the row said at Check,
-    and refuses, each with its own words, when it could not be read, is the repository's own
-    checkout, is locked, has files not committed, has commits on no remote, the repository has a
-    stash, or an agent of any state (running, resting, closed or archived) has the folder or a
-    folder inside it as its working folder. Only then does it run `git worktree remove -- <folder>`
-    in the main checkout, as an argument list with no shell and never with `--force`; if git
-    refuses, git's words are shown. A worktree Paseo made is archived through Paseo, without force,
-    after the same checks. The office never runs `rm` or `git worktree prune`. A listed row has something unfinished, so Remove refuses it until that is dealt with; press it
-    again after, with no new Check needed.
+  - **Remove worktree** is offered only for a linked worktree that no Paseo workspace has. A row
+    whose workspace is known says to archive the workspace in Paseo, and the server refuses a
+    remove for it too: archiving a workspace also archives its agents, stops its terminals and runs
+    its teardown commands, which this button does not do. Check lists such a worktree even when it
+    is clean, as a row that says nothing is unfinished and it can be removed. The button takes a
+    second press within five seconds (the server also needs `confirm`). At the second press Office
+    reads that folder again, whatever the row said at Check, and runs
+    `git worktree remove -- <folder>` in the main checkout, as an argument list with no shell and
+    without `--force`, only when:
+    nothing is uncommitted (untracked files included), no commit is on no remote, the repository
+    has no stash, the worktree is not locked, it is not the repository's own checkout, no other
+    worktree and no repository of any kind is inside it (a walk below it, links not followed,
+    looks for a `.git`; one it cannot finish refuses), and no agent of any state (running,
+    resting, closed or archived) has the folder or a folder inside it as its working folder. Each
+    reason has its own words. **Files git ignores, such as `.env`, local databases and build
+    output, are deleted with the folder**, because git does not see them as work. A change made
+    between the read and the removal is not seen, and agents of a provider Paseo cannot load are
+    not counted. The removal may take up to two minutes; one that is cut off is reported as
+    interrupted and possibly partial. If git itself refuses, its words are shown. The office never
+    runs `rm` or `git worktree prune`.
 
 - **Models.** The Host card lists each agent that has sub-agents with its model and the models
   they run on. A provider's own sub-agents (Claude's Agent tool) are not Paseo agents and have no

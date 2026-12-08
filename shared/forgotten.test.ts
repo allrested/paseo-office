@@ -24,6 +24,7 @@ test("each unsafe state has its own reason, and one alone is enough", () => {
   const reasons = [
     removalRefusal({ ...CLEAN, unread: true }, 0),
     removalRefusal({ ...CLEAN, kind: "main" }, 0),
+    removalRefusal({ ...CLEAN, workspaceId: "w1" }, 0),
     removalRefusal({ ...CLEAN, locked: true }, 0),
     removalRefusal({ ...CLEAN, changed: 2 }, 0),
     removalRefusal({ ...CLEAN, unpushed: 1 }, 0),
@@ -34,7 +35,7 @@ test("each unsafe state has its own reason, and one alone is enough", () => {
   expect(new Set(reasons).size).toBe(reasons.length);
 });
 
-test("the reasons come in order: unread, main checkout, locked, files, commits, stash, agent", () => {
+test("the reasons come in order: unread, main checkout, workspace, locked, files, commits, stash, agent", () => {
   const everything = {
     ...CLEAN,
     unread: true,
@@ -46,10 +47,10 @@ test("the reasons come in order: unread, main checkout, locked, files, commits, 
   } as const;
   expect(removalRefusal(everything, 3)).toMatch(/could not be read/);
   expect(removalRefusal({ ...everything, unread: false }, 3)).toMatch(/own checkout/);
-  expect(removalRefusal({ ...everything, unread: false, kind: "linked" }, 3)).toMatch(/locked/);
-  expect(
-    removalRefusal({ ...everything, unread: false, kind: "linked", locked: false }, 3),
-  ).toMatch(/not committed/);
+  const linked = { ...everything, unread: false, kind: "linked" } as const;
+  expect(removalRefusal({ ...linked, workspaceId: "w1" }, 3)).toMatch(/Archive the workspace/);
+  expect(removalRefusal(linked, 3)).toMatch(/locked/);
+  expect(removalRefusal({ ...linked, locked: false }, 3)).toMatch(/not committed/);
   expect(removalRefusal({ ...CLEAN, unpushed: 1, stashes: 1 }, 3)).toMatch(/no remote/);
   expect(removalRefusal({ ...CLEAN, stashes: 1 }, 3)).toMatch(/stash/);
   expect(removalRefusal(CLEAN, 3)).toMatch(/3 agents have/);

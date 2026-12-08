@@ -440,9 +440,12 @@ export function liveForgottenPorts(
   return {
     agentFolders: async () =>
       (await listAgents(holder.require(), { archived: true })).map((agent) => agent.cwd),
-    async archiveWorkspace(workspaceId) {
-      const result = await holder.require().workspaces.ref(workspaceId).archive();
-      return result.error;
+    async busyAgent(workspaceId) {
+      const working = await listAgents(holder.require(), {
+        statuses: ["running", "initializing"],
+        archived: false,
+      });
+      return working.some((agent) => agent.workspaceId === workspaceId);
     },
     async restingAgent(workspaceId) {
       const agents = await listAgents(holder.require(), { statuses: ["idle"], archived: false });

@@ -42,7 +42,7 @@ const LIST = "worktree list --porcelain -z";
 const LOG = "log --oneline HEAD --not --remotes";
 
 /** A repository's main checkout at `/w/api`, with a dirty file. */
-const API_STATUS = "status --porcelain";
+const API_STATUS = "status --porcelain --untracked-files=all --ignore-submodules=none";
 const API: Repo = {
   [API_STATUS]: " M a.ts\n",
   [BRANCH]: "main\n",
@@ -412,8 +412,9 @@ function portsOf(exec: Exec, over: Partial<ForgottenActPorts> = {}): ForgottenAc
     real,
     named: true,
     agentFolders: async () => [],
-    archiveWorkspace: async () => null,
+    busyAgent: async () => false,
     restingAgent: async () => null,
+    nested: async () => null,
     send: async () => undefined,
     startAgent: async () => undefined,
     ...over,
@@ -488,7 +489,7 @@ test("a clean linked worktree is removed by git with exactly these arguments, in
   expect(call?.args).toEqual(["worktree", "remove", "--", "/w/api-old"]);
   expect(call?.options.cwd).toBe("/w/api");
   expect(call?.options).not.toHaveProperty("shell");
-  expect(JSON.stringify(call)).not.toMatch(/force|-f\b/);
+  expect(call?.options.timeout).toBe(120_000);
 });
 
 test("git's own refusal is the answer, in its words", async () => {
@@ -524,8 +525,7 @@ test("a remove without confirm, and an id the last check did not issue, run noth
   const git = rig(DIRTY);
   const id = await checkedRow(git.exec);
   git.now(CLEAN);
-  const archive = vi.fn(async () => null);
-  const ports = portsOf(git.exec, { archiveWorkspace: archive });
+  const ports = portsOf(git.exec);
   expect(await actOnForgotten({ op: "remove", id }, ports)).toEqual({
     ok: false,
     problem: "Needs a second press.",
@@ -537,40 +537,9 @@ test("a remove without confirm, and an id the last check did not issue, run noth
   expect(stale).toEqual({ ok: false, problem: expect.stringMatching(/Check again/) });
   expect(await actOnForgotten({ op: "give", id: "not-an-id" }, ports)).toEqual(stale);
   expect(git.removes).toEqual([]);
-  expect(archive).not.toHaveBeenCalled();
 });
 
-test("a folder inside a worktree, not its root, is not handed to git", async () => {
-  const git = rig(DIRTY);
-  const sub = {
-    workspaceId: "w3",
-    name: "web",
-    folder: "/w/api-old/web",
-    workspaceKind: "other",
-  } as const;
-  const inner: Exec = (command, args, options) =>
-    args[0] === "worktree" && args[1] === "remove"
-      ? git.exec(command, args, options)
-      : fakeGit({
-          ...linkedRepos(DIRTY),
-          "/w/api-old/web": linkedRepos(DIRTY)["/w/api-old"] ?? {},
-        })(command, args, options);
-  const found = await readForgotten([sub], inner, real);
-  const id = found.find((item) => item.folder === "/w/api-old/web")?.id ?? "";
-  git.now(CLEAN);
-  const clean: Exec = (command, args, options) =>
-    args[0] === "worktree" && args[1] === "remove"
-      ? git.exec(command, args, options)
-      : fakeGit({
-          ...linkedRepos(CLEAN),
-          "/w/api-old/web": linkedRepos(CLEAN)["/w/api-old"] ?? {},
-        })(command, args, options);
-  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(clean));
-  expect(answer).toEqual({ ok: false, problem: expect.stringMatching(/inside a worktree/) });
-  expect(git.removes).toEqual([]);
-});
-
-test("a Paseo-owned worktree is archived, not removed by git", async () => {
+test("a worktree a Paseo workspace has is not removed from here, and nothing is archived", async () => {
   const git = rig(DIRTY);
   const owned: Checkout = {
     workspaceId: "w2",
@@ -580,28 +549,141 @@ test("a Paseo-owned worktree is archived, not removed by git", async () => {
   };
   const id = await checkedRow(git.exec, [MAIN, owned]);
   git.now(CLEAN);
-  const archive = vi.fn(async () => null);
-  expect(
-    await actOnForgotten(
-      { op: "remove", id, confirm: true },
-      portsOf(git.exec, { archiveWorkspace: archive }),
-    ),
-  ).toEqual({ ok: true });
-  expect(archive).toHaveBeenCalledExactlyOnceWith("w2");
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(git.exec));
+  expect(answer).toEqual({
+    ok: false,
+    problem: expect.stringMatching(/Archive the workspace in Paseo/),
+  });
   expect(git.removes).toEqual([]);
-  // Paseo's refusal is shown, and the same checks ran first.
-  const refused = await actOnForgotten(
-    { op: "remove", id, confirm: true },
-    portsOf(git.exec, { archiveWorkspace: async () => "Paseo cannot archive it" }),
+});
+
+test("a clean linked worktree no workspace has is listed as removable; a clean checkout is not", async () => {
+  const git = rig(CLEAN);
+  const found = await readForgotten([MAIN], git.exec, real);
+  expect(rowsOf(found)).toEqual([
+    expected({
+      name: "api-old",
+      workspaceId: null,
+      folder: "/w/api-old",
+      branch: "old",
+      kind: "linked",
+      workspaceKind: null,
+      changed: 0,
+    }),
+  ]);
+  const owned: Checkout = { ...MAIN, workspaceId: "w2", name: "api-old", folder: "/w/api-old" };
+  expect(await readForgotten([MAIN, owned], git.exec, real)).toEqual([]);
+});
+
+test("every read of a checkout asks for untracked files and submodules whatever the repository's own settings", async () => {
+  const asked: string[][] = [];
+  const spy: Exec = async (command, args, options) => {
+    if (args[0] === "status") asked.push(args);
+    return fakeGit({ "/w/api": API })(command, args, options);
+  };
+  await readForgotten([MAIN], spy, real);
+  expect(asked).toEqual([
+    ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"],
+  ]);
+  const git = rig(DIRTY);
+  const row = await checkedRow(git.exec);
+  asked.length = 0;
+  const watching: Exec = (command, args, options) => {
+    if (args[0] === "status") asked.push(args);
+    return git.exec(command, args, options);
+  };
+  git.now(CLEAN);
+  await actOnForgotten({ op: "remove", id: row, confirm: true }, portsOf(watching));
+  expect(asked).toEqual([
+    ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"],
+  ]);
+});
+
+test("a worktree inside the target is refused, and so is anything the walk cannot vouch for", async () => {
+  const git = rig(CLEAN);
+  const id = await checkedRow(git.exec);
+  const both = listing(
+    ["worktree /w/api", "HEAD a"],
+    ["worktree /w/api-old", "HEAD b"],
+    ["worktree /w/api-old/.worktrees/inner", "HEAD c"],
   );
-  expect(refused).toEqual({ ok: false, problem: "Paseo cannot archive it" });
-  git.now({ ...CLEAN, log: "abc one\n" });
-  const unsafe = await actOnForgotten(
+  const nestedRepos = linkedRepos(CLEAN);
+  for (const folder of ["/w/api", "/w/api-old"]) {
+    nestedRepos[folder] = { ...nestedRepos[folder], [LIST]: both };
+  }
+  const exec: Exec = (command, args, options) =>
+    args[1] === "remove"
+      ? git.exec(command, args, options)
+      : fakeGit(nestedRepos)(command, args, options);
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(exec));
+  expect(answer).toEqual({ ok: false, problem: expect.stringMatching(/Another worktree.*inside/) });
+  const walked = await actOnForgotten(
     { op: "remove", id, confirm: true },
-    portsOf(git.exec, { archiveWorkspace: archive }),
+    portsOf(git.exec, {
+      nested: async () =>
+        "There is a repository inside this folder, at /w/api-old/vendor/clone/.git.",
+    }),
   );
-  expect(unsafe.ok).toBe(false);
-  expect(archive).toHaveBeenCalledTimes(1);
+  expect(walked).toEqual({ ok: false, problem: expect.stringMatching(/repository inside/) });
+  expect(git.removes).toEqual([]);
+});
+
+test("an agent folder that resolves into the worktree counts, and a sibling with the same prefix does not", async () => {
+  const git = rig(CLEAN);
+  const id = await checkedRow(git.exec);
+  const resolves = async (path: string) => (path === "/w/link" ? "/w/api-old/packages/web" : path);
+  const press = (agentFolder: string) =>
+    actOnForgotten(
+      { op: "remove", id, confirm: true },
+      portsOf(git.exec, { real: resolves, agentFolders: async () => [agentFolder] }),
+    );
+  expect(await press("/w/link")).toEqual({
+    ok: false,
+    problem: expect.stringMatching(/1 agent has this folder/),
+  });
+  expect(git.removes).toEqual([]);
+  expect(await press("/w/api-old2")).toEqual({ ok: true });
+  expect(git.removes).toHaveLength(1);
+});
+
+test("a git killed or timed out says the removal may be partial, reads the folder again and allows 120 s", async () => {
+  const git = rig(CLEAN);
+  const id = await checkedRow(git.exec);
+  git.gitRefuses(
+    Object.assign(new Error("timed out"), { killed: true, signal: "SIGTERM", stderr: "" }),
+  );
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(git.exec));
+  expect(answer).toEqual({
+    ok: false,
+    problem: expect.stringMatching(/interrupted and may be partial/),
+  });
+  expect(git.removes[0]?.options.timeout).toBe(120_000);
+  expect(git.removes[0]?.options.timeout).toBeGreaterThan(30_000);
+});
+
+test("an unexpected failure does not carry the folder while Streamer mode is on", async () => {
+  const git = rig(CLEAN);
+  const id = await checkedRow(git.exec);
+  const boom = portsOf(git.exec, {
+    named: false,
+    real: async (path) => (path === "/w/api-old" ? "/real/api-old" : path),
+    agentFolders: async () => {
+      throw new Error("cannot list /w/api-old nor /real/api-old");
+    },
+  });
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, boom);
+  expect(JSON.stringify(answer)).not.toContain("api-old");
+  const unexpected = await actOnForgotten(
+    { op: "give", id },
+    {
+      ...boom,
+      restingAgent: async () => {
+        throw new Error("daemon failed in /w/api-old (/real/api-old)");
+      },
+    },
+  );
+  expect(unexpected).toMatchObject({ ok: false });
+  expect(JSON.stringify(unexpected)).not.toContain("api-old");
 });
 
 test("Give sends the prompt to a resting agent of the workspace, and starts one only when none rests", async () => {
@@ -662,4 +744,19 @@ test("Give names no branch while Streamer mode is on, says what is true now, and
   });
   expect(startAgent).not.toHaveBeenCalled();
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+test("Give is refused while an agent of the workspace is at work, so a second press starts no second agent", async () => {
+  const git = rig(DIRTY);
+  const owned: Checkout = { ...MAIN, workspaceId: "w2", name: "api-old", folder: "/w/api-old" };
+  const id = await checkedRow(git.exec, [{ ...MAIN, name: "x" }, owned]);
+  const send = vi.fn(async () => undefined);
+  const startAgent = vi.fn(async () => undefined);
+  const busy = portsOf(git.exec, { busyAgent: async () => true, send, startAgent });
+  expect(await actOnForgotten({ op: "give", id }, busy)).toEqual({
+    ok: false,
+    problem: expect.stringMatching(/at work/),
+  });
+  expect(send).not.toHaveBeenCalled();
+  expect(startAgent).not.toHaveBeenCalled();
 });

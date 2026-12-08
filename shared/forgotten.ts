@@ -57,11 +57,15 @@ export function forgottenPrompt(item: Forgotten): string {
  * Why a worktree is not removed, or null when nothing stands in the way. `agentsIn` is how many
  * agents, of any state, have the folder or a folder inside it as their working folder. Each
  * reason has its own words, and the unread row comes first: nothing else about it is believed.
+ * Only a worktree no Paseo workspace has is removed from here: archiving a workspace does more.
  */
 export function removalRefusal(item: Forgotten, agentsIn: number): string | null {
   if (item.unread) return "This place could not be read, so it is left alone. Check again.";
   if (item.kind !== "linked") {
     return "This is the repository's own checkout, not a linked worktree: it is never removed.";
+  }
+  if (item.workspaceId !== null) {
+    return "A Paseo workspace has this worktree. Archive the workspace in Paseo to remove it.";
   }
   if (item.locked) return "This worktree is locked (git worktree lock). Unlock it first.";
   if (item.changed > 0) {

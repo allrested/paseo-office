@@ -6,9 +6,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 - **Forgotten work says where, and has something to do about it.** Each row of the Host card's
   list shows its folder and branch and has **Open**, **Give to an agent** (a prompt to a resting
-  agent of the workspace, or a new one, to commit, push or report) and **Remove worktree**, which
-  needs a second press and runs `git worktree remove` without force on a clean linked worktree no
-  agent works in, after reading the folder again. A worktree Paseo made is archived through Paseo.
+  agent of the workspace, or a new one, to commit, push or report) and, for a linked worktree no
+  Paseo workspace has, **Remove worktree**: after a second press it reads the folder again and
+  runs `git worktree remove` without force, refusing anything uncommitted, unpushed, stashed,
+  locked, holding another repository, or with an agent in it. Files git ignores are deleted with
+  the folder.
 
 - **A conversation in the History vault can be picked up again.** Its page has **Open agent**
   while the agent exists, archived too, and **Copy resume command** (`paseo import <session id>

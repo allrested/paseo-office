@@ -29,6 +29,27 @@ interface RowProps {
   styles: OfficeStyles;
 }
 
+/** What a row says of its place and its counts, in the interface's language. */
+function rowWords(item: Forgotten, t: (text: string) => string) {
+  // Both are null while Streamer mode is on: the row then has only its workspace's name.
+  // A place git could not be read in says so: its other fields are not to be believed.
+  const place = item.unread
+    ? []
+    : [
+        item.branch === null ? null : `${t("Branch")}: ${item.branch}`,
+        item.branch === null && item.folder !== null ? t("no branch checked out") : null,
+        item.kind === "linked" ? t("linked worktree") : null,
+        item.locked ? t("locked") : null,
+      ].filter((part) => part !== null);
+  const unfinished = forgottenText(item);
+  const nothing = t("Nothing is unfinished here. The worktree can be removed.");
+  const orphan = item.workspaceId === null ? " (a worktree no workspace has)" : "";
+  const counts = item.unread
+    ? t("could not be read")
+    : `${unfinished === "" ? nothing : unfinished}${orphan}`;
+  return { place, counts };
+}
+
 function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps) {
   const t = useT();
   const [armed, setArmed] = useState(false);
@@ -51,21 +72,10 @@ function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps)
     await act("remove", id, true);
     await refresh();
   }, [armed, act, id, refresh]);
-  // Both are null while Streamer mode is on: the row then has only its workspace's name.
-  // A place git could not be read in says so: its other fields are not to be believed.
-  const place = item.unread
-    ? []
-    : [
-        item.branch === null ? null : `${t("Branch")}: ${item.branch}`,
-        item.branch === null && item.folder !== null ? t("no branch checked out") : null,
-        item.kind === "linked" ? t("linked worktree") : null,
-        item.locked ? t("locked") : null,
-      ].filter((part) => part !== null);
-  const counts = item.unread
-    ? t("could not be read")
-    : `${forgottenText(item)}${workspaceId === null ? " (a worktree no workspace has)" : ""}`;
-  // The server decides what is safe; a linked place is offered Remove and says why not.
-  const canRemove = item.kind === "linked" && !item.unread;
+  const { place, counts } = rowWords(item, t);
+  // Only a worktree no workspace has is removed from here; the server decides what is safe.
+  const canRemove = item.kind === "linked" && !item.unread && workspaceId === null;
+  const archiveFirst = item.kind === "linked" && !item.unread && workspaceId !== null;
   const canGive = workspaceId !== null && !item.unread;
   return (
     <View>
@@ -80,6 +90,11 @@ function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps)
         {item.folder !== null && <Text style={styles.host.note}>{item.folder}</Text>}
         {place.length > 0 && <Text style={styles.host.note}>{place.join(" · ")}</Text>}
         <Text style={styles.host.note}>{counts}</Text>
+        {archiveFirst ? (
+          <Text style={styles.host.note}>
+            {t("Archive the workspace in Paseo to remove its worktree.")}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.actions}>
         {workspaceId !== null && onOpenWorkspace ? (
@@ -113,7 +128,7 @@ function ForgottenRow({ item, act, onOpenWorkspace, refresh, styles }: RowProps)
       {armed ? (
         <Text accessibilityRole="alert" style={styles.rowMeta}>
           {t(
-            "Press again within 5 s. This removes the worktree folder with git worktree remove, without force.",
+            "Press again within 5 s. This runs git worktree remove without force. Files git ignores, such as .env, local databases and build output, are deleted with the folder.",
           )}
         </Text>
       ) : null}

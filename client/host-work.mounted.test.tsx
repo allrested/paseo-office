@@ -158,6 +158,8 @@ test("Remove worktree takes a second press, sends the id with confirm, and check
   await press("Remove worktree: api-old");
   expect(acted).toEqual([]);
   expect(container.textContent).toContain("Press again within 5 s");
+  expect(container.textContent).toContain("Files git ignores, such as .env");
+  expect(container.textContent).not.toContain("misjudged");
   const before = checks;
   await press("Remove worktree: api-old");
   expect(acted).toEqual([{ op: "remove", id: "r2", confirm: true }]);
@@ -180,4 +182,20 @@ test("a place that could not be read offers no Remove and no Give", async () => 
   await check();
   expect(buttonOf("Remove worktree: api-old")).toBeNull();
   expect(buttonOf("Give to an agent: api-old")).toBeNull();
+});
+
+test("a linked worktree a workspace has offers no Remove and says to archive the workspace", async () => {
+  named = true;
+  items = [{ ...LINKED, workspaceId: "w7", workspaceKind: "worktree" }];
+  const text = await check();
+  expect(buttonOf("Remove worktree: api-old")).toBeNull();
+  expect(text).toContain("Archive the workspace in Paseo to remove its worktree.");
+});
+
+test("a clean worktree no workspace has says nothing is unfinished and offers Remove", async () => {
+  named = true;
+  items = [{ ...LINKED, locked: false, unpushed: 0 }];
+  const text = await check();
+  expect(text).toContain("Nothing is unfinished here. The worktree can be removed.");
+  expect(buttonOf("Remove worktree: api-old")).not.toBeNull();
 });
