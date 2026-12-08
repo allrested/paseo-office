@@ -906,12 +906,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Clean up on a Mac": "Dọn dẹp trên Mac",
   "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can.":
     "Mặc định tắt. Tính năng này chưa từng chạy trên Mac. Khi bật, Dọn dẹp trên thẻ Host gửi SIGTERM tới các tiến trình agent đã đóng để lại, và đóng runtime của agent đang rảnh nếu máy chủ làm được.",
-  "Close idle sessions after": "Đóng phiên nhàn rỗi sau",
-  "2 hours": "2 giờ",
-  "4 hours": "4 giờ",
-  "8 hours": "8 giờ",
-  "Off by default. On, a session left idle that long has its runtime closed, and its next prompt resumes it. It runs only while an office is open or Keep watching is on, and closes three at a time at most, so after a long absence the rest follow ten minutes later. It never closes a session with a request waiting, a claimed task, work going on or no saved session, nor one of the office's own helpers, and it signals no process. Each close is written to the host's log. A Mac needs Clean up on a Mac switched on.":
-    "Mặc định tắt. Khi bật, phiên bị bỏ nhàn rỗi lâu như vậy sẽ bị đóng runtime, và lời nhắc tiếp theo sẽ tiếp tục nó. Chỉ chạy khi văn phòng đang mở hoặc Tiếp tục theo dõi đang bật, và mỗi lần đóng tối đa ba phiên, nên sau một thời gian dài vắng mặt, phần còn lại sẽ đóng sau mười phút. Không bao giờ đóng phiên đang có yêu cầu chờ, nhiệm vụ đã nhận, công việc đang chạy hoặc không có phiên đã lưu, cũng không đóng trợ lý riêng của văn phòng, và không gửi tín hiệu tới tiến trình nào. Mỗi lần đóng được ghi vào nhật ký của máy chủ. Trên Mac cần bật Dọn dẹp trên Mac.",
   "Clean-up on a Mac is off. Switch it on in the office settings.":
     "Dọn dẹp trên Mac đang tắt. Bật trong phần cài đặt văn phòng.",
   "The runtime was closed. This host cannot see the agent's provider process, so whether it ended is not verified.":

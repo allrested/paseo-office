@@ -94,9 +94,6 @@ export function stickyNotesOf(text: string): string[] {
  */
 export const CHAT_CULTURES = ["international", "indonesian", "vietnamese"] as const;
 export type ChatCulture = (typeof CHAT_CULTURES)[number];
-/** Hours a session may sit idle before the office closes its runtime; off closes none. */
-export const CLOSE_IDLE_AFTER = ["off", "2", "4", "8"] as const;
-export type CloseIdleAfter = (typeof CLOSE_IDLE_AFTER)[number];
 export const CACHE_CLOCKS = ["off", "5m", "1h"] as const;
 export type CacheClock = (typeof CACHE_CLOCKS)[number];
 
@@ -190,7 +187,6 @@ const HostValuesSchema = z.object({
   telegramLands: z.enum(INTAKE_LANDS).default("backlog"),
   handOverWhenOut: z.boolean().default(false),
   macCleanup: z.boolean().default(false),
-  closeIdleAfter: z.enum(CLOSE_IDLE_AFTER).default("off"),
 });
 type HostValues = z.output<typeof HostValuesSchema>;
 
@@ -370,14 +366,11 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * agent of another provider; it needs `keepWatching`, which reads the limits. `macCleanup` on
  * lets the Host card's clean-up stop what a closed agent left running on a Mac; it has not been
  * run on a Mac, so it is off until the owner switches it on, and it does nothing on Linux.
- * `closeIdleAfter` (off, "2", "4" or "8" hours) has the office close the runtime of a session left
- * idle that long, where the host can close one and while the directory runs; the next prompt
- * resumes it.
  */
 export const officeHostSettings = defineSettings({
   id: "office",
   scope: "host",
-  version: 24,
+  version: 23,
   schema: HostValuesSchema.superRefine(refuseBadTrackerValues)
     .superRefine(refuseBadAwsValues)
     .superRefine(refuseBadGithubValues)
@@ -424,7 +417,6 @@ export const officeHostSettings = defineSettings({
   // Version 18 adds `handOverWhenOut`, off. Version 19 adds `telegramCold`, off.
   // Version 20 adds `hermesTarget`, empty. Version 21 adds `warnBeforeClash`, off.
   // Version 22 adds `agentModels`, none. Version 23 adds `macCleanup`, off.
-  // Version 24 adds `closeIdleAfter`, off.
   migrate: (values, fromVersion) =>
     fromVersion < 4 && typeof values === "object" && values !== null
       ? { notesDays: SUNDAY_TO_THURSDAY, ...values }

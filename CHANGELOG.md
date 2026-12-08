@@ -4,16 +4,6 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
-- **Close sessions left idle for 2, 4 or 8 hours, where the host can.** A new host setting, **Close
-  idle sessions after** (`closeIdleAfter`, off by default), is offered only where the host's SDK can
-  close an agent's runtime. Set, the office closes the runtime of a session that has been idle that
-  long, through the idle path of the Host card's clean-up; the next prompt resumes it. It runs only
-  while an office is open or Keep watching is on, and never closes a session with a request waiting,
-  a claimed task, work going on, no saved session, or one of the office's own helpers; on a Mac it
-  also needs **Clean up on a Mac**. It signals no process. After a restart the hours are counted from
-  when the office first saw the session idle, a failed close is tried again after an hour at the
-  earliest, and three at most are closed in ten minutes. Each close is written to the host's log.
-
 - **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
   **Clean up** can work on a Mac by the rules Linux has, behind a new setting, **Clean up on a Mac**
   (host setting `macCleanup`, off, shown on a Mac host only): off, a Mac refuses clean-up and the

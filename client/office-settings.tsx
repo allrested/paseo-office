@@ -49,7 +49,6 @@ function SettingsPage({ theme, layout }: PluginSurfaceProps) {
   return (
     <OfficeSettingsFields
       macHost={machine !== null && machine.macCleanup !== undefined}
-      closeHost={machine !== null && machine.canCloseRuntime !== false}
       office={office}
       styles={styles}
       actions={actions}
@@ -73,8 +72,6 @@ interface FieldsProps {
   bounded?: boolean;
   /** Whether the host is a Mac: its reading carries `macCleanup`. */
   macHost?: boolean;
-  /** Whether the host can close an agent's runtime: its reading does not say it cannot. */
-  closeHost?: boolean;
 }
 
 function OfficeSettingsFields({
@@ -87,7 +84,6 @@ function OfficeSettingsFields({
   boards,
   bounded,
   macHost,
-  closeHost,
 }: FieldsProps) {
   const language = useMemo(() => <LanguageSetting styles={styles} />, [styles]);
   // The office's offer to bring back the settings it kept, where the settings read as wiped.
@@ -107,7 +103,6 @@ function OfficeSettingsFields({
       <HostSwitches
         bounded={bounded}
         macHost={macHost}
-        closeHost={closeHost}
         notice={kept}
         rosterHolders={rosterHolders}
         language={language}

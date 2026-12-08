@@ -90,7 +90,7 @@ export function liveHubPorts(
 const LAST_ANSWER_TAIL_LIMIT = 50;
 
 /** A finished-turn notification is normal for an available agent. Other attention needs the user. */
-export function availableForOfficeWork(agent: AgentSnapshotPayload, home = false): boolean {
+function availableForOfficeWork(agent: AgentSnapshotPayload, home = false): boolean {
   const attention = agent.requiresAttention || agent.attentionReason;
   return (
     // Closed and not archived is at home: a task's prompt starts its runtime again. Only a task

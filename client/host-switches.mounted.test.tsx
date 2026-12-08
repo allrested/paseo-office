@@ -134,10 +134,9 @@ interface HarnessProps {
   scheduleError: string | null;
   incidents: Trackers | undefined;
   macHost?: boolean;
-  closeHost?: boolean;
 }
 
-function Harness({ scheduleError, incidents, macHost, closeHost }: HarnessProps) {
+function Harness({ scheduleError, incidents, macHost }: HarnessProps) {
   const styles = useOfficeStyles(THEME, false, false);
   return (
     <HostSwitches
@@ -148,7 +147,6 @@ function Harness({ scheduleError, incidents, macHost, closeHost }: HarnessProps)
       scheduleError={scheduleError}
       incidents={incidents}
       macHost={macHost}
-      closeHost={closeHost}
     />
   );
 }
@@ -208,7 +206,6 @@ beforeEach(() => {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
-    closeIdleAfter: "off",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -306,7 +303,6 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         telegramLands: "backlog",
         handOverWhenOut: false,
         macCleanup: false,
-        closeIdleAfter: "off",
         notifyUrl: "",
         notifyLevel: "danger",
         hermesTarget: "",
@@ -403,7 +399,6 @@ test("the switch keeps the notes settings when it saves", async () => {
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
-      closeIdleAfter: "off",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -1023,25 +1018,4 @@ test("Clean up on a Mac is shown on a Mac host only, off at first, and saves mac
   );
   await act(async () => control.click());
   expect(saved.map((save) => save.values.macCleanup)).toEqual([true]);
-});
-
-test("Close idle sessions after is offered only where the host can close a runtime", async () => {
-  await mount();
-  expect(container.querySelector('[aria-label="Close idle sessions after"]')).toBeNull();
-  expect(container.textContent).not.toContain("Close idle sessions after");
-});
-
-test("Close idle sessions after is off at first, picks 2, 4 or 8 hours, and its hint says when it runs and how many it closes", async () => {
-  await act(async () =>
-    root.render(<Harness scheduleError={null} incidents={undefined} closeHost />),
-  );
-  const group = container.querySelector('[role="group"][aria-label="Close idle sessions after"]')!;
-  const pill = (name: string) => group.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
-  expect(pill("Off").getAttribute("aria-pressed")).toBe("true");
-  expect(container.textContent).toContain("Off by default");
-  expect(container.textContent).toContain("only while an office is open or Keep watching is on");
-  expect(container.textContent).toContain("three at a time");
-  expect(container.textContent).toContain("written to the host's log");
-  await act(async () => pill("4 hours").click());
-  expect(saved.map((save) => save.values.closeIdleAfter)).toEqual(["4"]);
 });

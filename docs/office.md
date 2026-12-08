@@ -2093,30 +2093,6 @@ that is gone (ESRCH) is not. No `ps` output is logged, returned or put in an err
 Mac**: written against the commands' documented output and tested with recorded `ps` output and a
 fake runner (see `docs/verified.md`). The readings above were built the same way.
 
-**Close idle sessions after** (host setting `closeIdleAfter`: off, 2, 4 or 8 hours; off by default,
-and shown only where the host's reading says it can close a runtime) has the office close the
-runtime of a session left idle that long, through the idle path of the same clean-up
-(`server/machine/idle-close.ts`). The next prompt resumes the session, which is the reason it needs
-a saved session: its row then reads "At home", as for any closed session. It runs only while the
-directory does (an office open, or Keep watching), looking again each minute, and changing the
-setting to off stops it at once. A session is closed only when all of these hold, read from the host
-again just before the close: it is idle and its idle time, the same one it had when the count began,
-is unchanged; it is at least the set hours old; no request waits on it; no claimed task of any board
-is held by it; nothing is going on (no turn, no background work); it is not a sub-agent, nor one of
-the office's own helpers (the stand-up writer, a branch or a rewrite, which the host marks internal
-or background, the stand-up writer by its title), nor archived; it has a saved session; and on a Mac
-**Clean up on a Mac** is on. An idle time that is missing, zero, in the future or unreadable closes
-nothing. The hours are counted by the wall clock from when the agent went idle, but not from before
-this process began to watch with the setting on: an agent already idle then (after a restart, or when the
-setting was just switched on) is counted from when it was first seen, so a restart never makes every
-agent look idle for days. A sleep counts, since the agent did sit idle through it. Once per idle
-spell: an agent that worked and went idle again is counted afresh. A close that fails is logged
-once for that spell and not tried again for an hour. At most three closes start in any ten minutes,
-so a first run after a long absence closes three and the rest follow. Each close is written to the
-host's log ("closed idle session <id> after <n> hours idle"). It signals no process, and it does not
-touch what a closed agent left running: that stays for **Clean up** on the Host card, pressed by
-the owner.
-
 At the top of the Host card, on Linux and macOS, one line says why the host is slow, with one suggestion, and nothing is shown while it is healthy. The first cause that applies wins: memory pressure (on a Mac the level `sysctl -n kern.memorystatus_vm_pressure_level` prints, 1, 2 or 4 for normal, warning or critical; where that is not read, memory at 80% of the host's or more), then swap in use (over 1 GiB and over a quarter of its size), then a disk with under 10% or 5 GiB free, then a CPU over 90%. Against memory or swap the suggestion is "3 idle sessions hold 4.1 GB: clean up" (the memory of the idle agents summed) when idle agents hold memory and the card offers to clean them up (the host can close a runtime, and the agent has a saved session and no request waiting), else "Close apps you do not need". A Mac whose pressure was not read has no memory line; its swap, disk and CPU still count. Swap and disk come from the details, which the card reads when it opens; if that read fails the rest of the line still works. A failed or unreadable pressure read leaves `pressure` out of the reading and the rest of it intact. Not seen on a Mac: see `docs/verified.md`.
 
 In **Host → This instance → Details**, inspect system swap, disk space on the home filesystem, load averages and the largest process groups by resident memory. RAM and CPU history covers up to 30 minutes of Office readings. With **Keep watching** on, the

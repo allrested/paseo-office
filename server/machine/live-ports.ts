@@ -1,9 +1,7 @@
 import { extra } from "../../shared/host-extras.js";
 import { AgentStatusSchema } from "../../shared/contracts.js";
 import type { Paseo, PaseoHolder } from "../paseo-holder.js";
-import { availableForOfficeWork } from "../live-ports.js";
 import type { CleanupPorts } from "./cleanup.js";
-import type { IdleCloseAgent } from "./idle-close.js";
 import type { MachinePorts } from "./machine.js";
 import type { KnownAgent } from "./reading.js";
 
@@ -105,27 +103,5 @@ export function liveCleanupPorts(
       await call();
     },
     canCloseRuntime: () => canCloseRuntime(holder),
-  };
-}
-
-/**
- * The agent as the host has it now, for the idle close. The office's own rule for an agent free
- * for its work decides `available`, so a request waiting, a turn or background work, a sub-agent
- * and the office's own helpers (internal or background, the stand-up writer) are all left alone.
- */
-export function liveIdleReader(
-  holder: PaseoHolder,
-): (agentId: string) => Promise<IdleCloseAgent | null> {
-  return async (agentId) => {
-    const result = await holder.require().agents.ref(agentId).refresh();
-    if (result === null) return null;
-    const status = statusOf(result.agent);
-    if (status === null) return null;
-    return {
-      status,
-      idleSince: result.agent.updatedAt,
-      available: availableForOfficeWork(result.agent),
-      closable: known(result.agent)?.closable === true,
-    };
   };
 }

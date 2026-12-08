@@ -173,8 +173,7 @@ import {
 import { createSshMonitor } from "./server/ssh/monitor.js";
 import { sshReadingRpc, sshServersRpc } from "./shared/ssh.js";
 import { cleanUpAgent } from "./server/machine/cleanup.js";
-import { createIdleCloser, idleCloseAllowed } from "./server/machine/idle-close.js";
-import { liveCleanupPorts, liveIdleReader, liveMachinePorts } from "./server/machine/live-ports.js";
+import { liveCleanupPorts, liveMachinePorts } from "./server/machine/live-ports.js";
 import { hostDetailsRpc, type HostSample } from "./shared/host-details.js";
 import { recordSample } from "./server/machine/details.js";
 import { MAC_CLEANUP_OFF, macProcReader, runCommand, type Run } from "./server/machine/macos.js";
@@ -797,33 +796,6 @@ export function createOfficePlugin(
     ...liveCleanupPorts(holder),
   };
 
-  // Closes the runtime of a session left idle for the owner's hours, off until a setting says. It
-  // signals nothing: the clean-up's idle path closes through Paseo, and a stop that does nothing
-  // keeps what a closed agent left behind for the owner's own press of Clean up.
-  let closeIdleHours: number | null = null;
-  const idleCloser = createIdleCloser({
-    clock: deps.clock,
-    after: () => closeIdleHours,
-    // A Mac's switch is not a way round: the same one the clean-up's own press asks.
-    allowed: () =>
-      idleCloseAllowed({
-        held: holder.held(),
-        // Asked only when held: the handle needs the API.
-        canCloseRuntime: holder.held() && cleanupPorts.canCloseRuntime(),
-        platform: deps.machine.platform,
-        macCleanup: macCleanupOn,
-      }),
-    // Boards unread, or a claim on any board: not closed.
-    claimed: (agentId) =>
-      office.allPosts()?.some((post) => post.state === "claimed" && post.claimedBy === agentId) ??
-      true,
-    read: liveIdleReader(holder),
-    closeRuntime: (agentId) => cleanUpAgent({ ...cleanupPorts, stop: () => undefined }, agentId),
-    log,
-  });
-  const stopIdleCloser = hub.watch(idleCloser.view);
-  void holder.wait().then(() => idleCloser.settingsChanged());
-
   const janitorPorts = liveJanitorPorts(holder);
   const logPorts = liveScriptLogPorts(holder, hub, () => deps.clock.now());
   const skillsPorts = liveSkillsPorts(holder, hub, deps.skillFolders, () => deps.clock.now(), log);
@@ -1132,8 +1104,6 @@ export function createOfficePlugin(
       macCleanupOn = false;
       machine.refresh();
     }
-    closeIdleHours = null;
-    idleCloser.settingsChanged();
     handOverOn = false;
     loopGuard = false;
     warnFirst = false;
@@ -1186,9 +1156,6 @@ export function createOfficePlugin(
       macCleanupOn = state.values.macCleanup;
       machine.refresh();
     }
-    closeIdleHours =
-      state.values.closeIdleAfter === "off" ? null : Number(state.values.closeIdleAfter);
-    idleCloser.settingsChanged();
     planHidden = new Set(state.values.planHidden);
     handOverOn = state.values.handOverWhenOut;
     loopGuard = state.values.loopGuard;
@@ -1949,8 +1916,6 @@ export function createOfficePlugin(
     stopWatchers();
     stopColdWatch();
     coldWatch.stop();
-    stopIdleCloser();
-    idleCloser.stop();
     waitingWatch.stop();
     stopCheckouts();
     stopCosts();

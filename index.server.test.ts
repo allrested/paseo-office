@@ -143,7 +143,6 @@ const ON: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
-    closeIdleAfter: "off",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -195,7 +194,6 @@ const OFF: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
-    closeIdleAfter: "off",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -843,7 +841,6 @@ function notesSettings(
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
-      closeIdleAfter: "off",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -868,7 +865,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 24 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 23 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1631,7 +1628,6 @@ const NOTES: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
-    closeIdleAfter: "off",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -1781,7 +1777,6 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
-      closeIdleAfter: "off",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -2287,7 +2282,6 @@ const JIRA_ON: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
-    closeIdleAfter: "off",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
