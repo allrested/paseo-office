@@ -881,6 +881,10 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Hand over when a plan runs out": "Giao lại khi gói hết hạn mức",
   "When a provider's limit is used up, the lobby tasks its agents hold go to an agent of another provider. Needs Keep watching.":
     "Khi một nhà cung cấp dùng hết hạn mức, các việc ở sảnh mà agent của họ đang giữ sẽ chuyển cho agent của nhà cung cấp khác. Cần Tiếp tục theo dõi.",
+  "Model for agents the office starts": "Model cho agent do văn phòng khởi động",
+  "Provider's default": "Mặc định của nhà cung cấp",
+  "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
+    "Dùng cho người viết stand-up, nhánh của phiên không báo model, agent được giao việc bị bỏ quên và lựa chọn đầu tiên của biểu mẫu agent mới. Model mà nhà cung cấp không còn liệt kê sẽ khởi động bằng mặc định của nhà cung cấp. Không thể đặt model của sub-agent do chính nhà cung cấp chạy.",
   "Start under (%)": "Bắt đầu khi dưới (%)",
   "At once": "Cùng lúc",
   "Per day": "Mỗi ngày",

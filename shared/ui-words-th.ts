@@ -854,6 +854,10 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Hand over when a plan runs out": "ส่งต่อเมื่อแพ็กเกจหมดโควตา",
   "When a provider's limit is used up, the lobby tasks its agents hold go to an agent of another provider. Needs Keep watching.":
     "เมื่อโควตาของผู้ให้บริการรายหนึ่งหมด งานในล็อบบี้ที่เอเจนต์ของรายนั้นถืออยู่จะถูกส่งให้เอเจนต์ของผู้ให้บริการรายอื่น ต้องเปิด เฝ้าดูต่อ",
+  "Model for agents the office starts": "โมเดลสำหรับเอเจนต์ที่ออฟฟิศเริ่ม",
+  "Provider's default": "ค่าเริ่มต้นของผู้ให้บริการ",
+  "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
+    "ใช้กับผู้เขียนสแตนด์อัป สาขาของเซสชันที่ไม่รายงานโมเดล เอเจนต์ที่ได้รับงานที่ถูกลืม และตัวเลือกแรกของฟอร์มเอเจนต์ใหม่ โมเดลที่ผู้ให้บริการไม่แสดงรายการแล้วจะเริ่มด้วยค่าเริ่มต้นของผู้ให้บริการ ไม่สามารถตั้งโมเดลของเอเจนต์ย่อยที่ผู้ให้บริการรันเองได้",
   "Start under (%)": "เริ่มเมื่อต่ำกว่า (%)",
   "At once": "พร้อมกัน",
   "Per day": "ต่อวัน",

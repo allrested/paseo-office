@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { Text } from "./text.js";
+import { SegmentPill } from "./segment-pill.js";
+import type { ProviderOption } from "./new-agent-model.js";
+import type { OfficeStyles } from "./styles.js";
+
+/** The section's label, and the setting a refused save names. */
+export const AGENT_MODELS_LABEL = "Model for agents the office starts";
+const DEFAULT_CHOICE = "Provider's default";
+const HINT =
+  "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.";
+
+export interface AgentModelsRowProps {
+  /** The stored model id per provider id; null while the settings are read or cannot be read. */
+  value: Readonly<Record<string, string>> | null;
+  /** The ready providers with the models they offer. */
+  providers: readonly ProviderOption[];
+  /** Resolves once the host has answered, and never rejects. */
+  onSave(next: Record<string, string>): Promise<unknown>;
+  problem: string | null;
+  styles: OfficeStyles;
+}
+
+/**
+ * Each ready provider with a pill for its default and one per model it offers. A press saves the
+ * whole record, with the provider's entry removed for the default; a press shows, and the row
+ * takes no other, until the host has answered.
+ */
+export function AgentModelsRow({ value, providers, onSave, problem, styles }: AgentModelsRowProps) {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [wanted, setWanted] = useState<Record<string, string> | null>(null);
+  const shown = wanted ?? value;
+  const choose = useCallback(
+    (provider: string, model: string) => {
+      if (shown === null || wanted !== null || (shown[provider] ?? "") === model) return;
+      const { [provider]: _dropped, ...rest } = shown;
+      const next = model === "" ? rest : { ...rest, [provider]: model };
+      setWanted(next);
+      void onSave(next).finally(() => {
+        if (mounted.current) setWanted(null);
+      });
+    },
+    [shown, wanted, onSave],
+  );
+  const disabled = shown === null || wanted !== null;
+  return (
+    <View style={styles.headerFieldWide}>
+      <Text style={styles.sheetLabel}>{AGENT_MODELS_LABEL}</Text>
+      {providers.map((provider) => (
+        <ProviderModels
+          key={provider.id}
+          provider={provider}
+          stored={shown?.[provider.id] ?? ""}
+          disabled={disabled}
+          choose={choose}
+          styles={styles}
+        />
+      ))}
+      <Text style={styles.fieldHint}>{HINT}</Text>
+      {problem === null ? null : (
+        <Text accessibilityRole="alert" style={styles.actionError}>
+          {problem}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+interface ProviderModelsProps {
+  provider: ProviderOption;
+  stored: string;
+  disabled: boolean;
+  choose(provider: string, model: string): void;
+  styles: OfficeStyles;
+}
+
+function ProviderModels({ provider, stored, disabled, choose, styles }: ProviderModelsProps) {
+  const press = useCallback((model: string) => choose(provider.id, model), [choose, provider.id]);
+  // A stored model the provider no longer lists still shows, so what is stored can be seen.
+  const gone = stored !== "" && !provider.models.some((model) => model.id === stored);
+  return (
+    <View style={styles.headerFieldWide}>
+      <Text style={styles.fieldHint}>{provider.label}</Text>
+      <View
+        role="group"
+        aria-label={provider.label}
+        style={disabled ? styles.notesDaysDisabled : styles.notesDays}
+      >
+        <SegmentPill
+          value=""
+          name={DEFAULT_CHOICE}
+          on={stored === ""}
+          disabled={disabled}
+          onPress={press}
+          styles={styles}
+        />
+        {provider.models.map((model) => (
+          <SegmentPill
+            key={model.id}
+            value={model.id}
+            name={model.label}
+            on={stored === model.id}
+            disabled={disabled}
+            onPress={press}
+            styles={styles}
+          />
+        ))}
+        {gone ? (
+          <SegmentPill
+            value={stored}
+            name={stored}
+            on
+            disabled={disabled}
+            onPress={press}
+            styles={styles}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}

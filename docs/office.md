@@ -389,7 +389,10 @@ box, shows the session's own options as its provider describes them to Paseo, ea
 row of choices, and a press changes one at once; what a provider refuses to change says why. That
 is how a model or a mode is changed here, for a provider that offers it as an option: Paseo gives
 a plugin no call of its own for either, so a provider that offers neither shows "This session has
-no options to change here." For other files or terminal work, choose **Open in workspace**. A session that leaves the directory keeps its tab until you close it. On a compact layout the sheet shows the session with a Back to Sessions button;
+no options to change here." A **Model** control, where the provider offers one, is listed first;
+it takes effect as the provider says (the next turn, for most). No picker is drawn for a provider
+that does not offer it. This changes the session's own model only: the model of a provider's own
+sub-agents (Claude's Agent tool) cannot be set or read from here. For other files or terminal work, choose **Open in workspace**. A session that leaves the directory keeps its tab until you close it. On a compact layout the sheet shows the session with a Back to Sessions button;
 dismissing the sheet leaves the session open, and the Sessions tab on the bar carries the count.
 The open sessions are kept on the device (`sessions` in the `office-column` setting, twelve at most), so a reload opens their tabs again, on the Sessions tab; the chosen tab itself is not kept.
 
@@ -1833,6 +1836,17 @@ moments of a turn may already be in its before tree, and is then not undone.
 - **Models.** The Host card lists each agent that has sub-agents with its model and the models
   they run on. A provider's own sub-agents (Claude's Agent tool) are not Paseo agents and have no
   model the office can read.
+- **Model for agents the office starts.** Under Agents in the Host card's settings
+  (`agentModels`, host-wide, empty by default) each ready provider has a row of pills: "Provider's
+  default" first, then the models it offers. The model chosen is used for the agents the office
+  starts itself: the stand-up writer, a branch whose source reports no model (a branch otherwise
+  keeps its source's), the agent that **Give to an agent** starts where none rests in the
+  workspace, and the new-agent form's first choice when the device's last choice is no longer
+  offered. A model the provider no longer lists does not stop an agent: it starts on the
+  provider's default and the host's log says so (`[office] model x is no longer offered by
+Claude: starting on its default`); the row still shows the stored name as pressed. A hand-over
+  when a plan runs out starts no agent, so the setting does not reach it. Not done: the model of
+  a provider's own sub-agents cannot be set or read.
 - **The cache clock.** On the 3D floor a resting desk has a cup that steams while the session's
   prompt cache is taken to be warm, and stands cold after. Paseo does not report the cache, so
   it is an estimate from the end of the last turn: an hour by default, five minutes or no cup in

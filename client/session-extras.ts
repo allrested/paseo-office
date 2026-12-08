@@ -55,7 +55,8 @@ function record(value: unknown): Record<string, unknown> | null {
 
 /**
  * An agent's options as the panel draws them: each control with the value the agent runs with,
- * or the control's default. A control of a kind the office does not know is left out.
+ * or the control's default. A control of a kind the office does not know is left out. A provider's
+ * `model` select comes first, so the choice that decides most is the first the panel shows.
  */
 export function sessionOptions(controls: unknown, options: unknown): SessionOption[] {
   if (!Array.isArray(controls)) return [];
@@ -90,5 +91,8 @@ export function sessionOptions(controls: unknown, options: unknown): SessionOpti
       });
     }
   }
-  return drawn;
+  const model = drawn.findIndex((option) => option.type === "select" && option.key === "model");
+  return model > 0
+    ? [...drawn.slice(model, model + 1), ...drawn.slice(0, model), ...drawn.slice(model + 1)]
+    : drawn;
 }

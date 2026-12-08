@@ -104,13 +104,16 @@ function defaultModel(models: readonly ModelOption[]): string | null {
 
 /**
  * The provider and model to start with: the last choice if it is still offered, else the first
- * provider that has a model and its default model. A provider with no model is never the start.
- * A last choice that is still loading is kept rather than replaced.
+ * provider that has a model and the model the host's setting names for it while it is offered,
+ * else its default model. A provider with no model is never the start. A last choice that is
+ * still loading is kept rather than replaced.
  */
 export function startingAgent(
   providers: readonly ProviderOption[],
   last: LastAgent | null,
   starting: readonly StartingProvider[] = [],
+  /** The host's model per provider id; it counts only while that provider still offers it. */
+  preferred: Readonly<Record<string, string>> = {},
 ): { provider: string | null; model: string | null } {
   const kept = providers.find((entry) => entry.id === last?.provider);
   if (kept !== undefined && kept.models.some((model) => model.id === last?.model)) {
@@ -122,7 +125,11 @@ export function startingAgent(
   }
   const first = providers.find((entry) => entry.models.length > 0);
   if (first === undefined) return { provider: null, model: null };
-  return { provider: first.id, model: defaultModel(first.models) };
+  const wanted = preferred[first.id];
+  const model = first.models.some((candidate) => candidate.id === wanted)
+    ? (wanted ?? null)
+    : defaultModel(first.models);
+  return { provider: first.id, model };
 }
 
 /**

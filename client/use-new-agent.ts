@@ -2,7 +2,7 @@ import { APPEARANCE_KEY, savedAppearance } from "../shared/appearance.js";
 import { useCallback, useEffect, useState } from "react";
 import { useSettings, type PluginPaseoApi } from "@getpaseo/plugin/client";
 import { useFloorPaseo } from "./use-floor.js";
-import { officeDeviceSettings } from "../shared/settings.js";
+import { officeDeviceSettings, officeHostSettings } from "../shared/settings.js";
 import { failureText } from "./action-button.js";
 import {
   newAgentProblem,
@@ -31,6 +31,8 @@ interface Loaded {
   starting: StartingProvider[];
 }
 
+const NO_MODELS: Readonly<Record<string, string>> = {};
+
 const LOADING: Loaded = {
   status: "loading",
   error: null,
@@ -52,6 +54,26 @@ async function readProviders(paseo: PluginPaseoApi) {
   } catch {
     return paseo.providers.snapshot();
   }
+}
+
+/** The ready providers and their models as the form offers them; empty until read, or when unreadable. */
+export function useProviderOptions(): ProviderOption[] {
+  const paseo = useFloorPaseo();
+  const [providers, setProviders] = useState<ProviderOption[]>([]);
+  useEffect(() => {
+    let current = true;
+    readProviders(paseo).then(
+      (snapshot) => {
+        if (current) setProviders(providerOptions(snapshot.entries));
+        return undefined;
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [paseo]);
+  return providers;
 }
 
 async function readWorkspaces(paseo: PluginPaseoApi): Promise<WorkspaceOption[]> {
@@ -88,6 +110,7 @@ interface NewAgentInput {
 export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
   const paseo = useFloorPaseo();
   const device = useSettings(officeDeviceSettings);
+  const host = useSettings(officeHostSettings);
   const [loaded, setLoaded] = useState(LOADING);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -117,6 +140,8 @@ export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
 
   // The device's last choice decides the start, so a start waits for the setting to be read.
   const last = device.status === "ready" ? (device.values.lastAgent ?? null) : null;
+  // The host's model for each provider decides the first choice when no last choice is offered.
+  const preferred = host.status === "ready" ? host.values.agentModels : NO_MODELS;
   const settingRead = device.status !== "loading";
   const { providers, starting } = loaded;
   const chosen = providers.find((entry) => entry.id === choice.provider);
@@ -125,8 +150,8 @@ export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
   const stillOffered = chosenModelOffered || starting.some((entry) => entry.id === choice.provider);
   useEffect(() => {
     if (loaded.status !== "ready" || !settingRead || stillOffered) return;
-    change(startingAgent(providers, last, starting));
-  }, [loaded.status, settingRead, stillOffered, providers, starting, last, change]);
+    change(startingAgent(providers, last, starting, preferred));
+  }, [loaded.status, settingRead, stillOffered, providers, starting, last, preferred, change]);
 
   // A remembered workspace the host no longer lists is no choice.
   const { workspaceId } = choice;
@@ -149,9 +174,9 @@ export function useNewAgent({ choice, change }: NewAgentInput): NewAgent {
     (provider: string) => {
       // A provider with no model cannot start an agent: it is never the choice.
       const offered = providers.filter((entry) => entry.id === provider && entry.models.length > 0);
-      if (offered.length > 0) change(startingAgent(offered, null));
+      if (offered.length > 0) change(startingAgent(offered, null, [], preferred));
     },
-    [providers, change],
+    [providers, preferred, change],
   );
   const { save } = device;
   const revision = device.status === "ready" ? device.revision : null;
