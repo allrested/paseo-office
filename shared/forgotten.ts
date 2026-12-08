@@ -8,6 +8,16 @@ export const ForgottenSchema = z.object({
   name: z.string(),
   /** Null for a worktree no workspace has. */
   workspaceId: z.string().nullable(),
+  /** Null while Streamer mode is on: the server holds the folder back, so no client ever has it. */
+  folder: z.string().nullable(),
+  /** Null for a detached HEAD, a repository with no commit yet, and while Streamer mode is on. */
+  branch: z.string().nullable(),
+  /** "linked" is a worktree made with `git worktree add`; "main" is the repository's own checkout. */
+  kind: z.enum(["main", "linked"]),
+  /** A linked worktree git was told to keep (`git worktree lock`). */
+  locked: z.boolean(),
+  /** The workspace's own kind: Paseo made it as a worktree, or not; null with no workspace. */
+  workspaceKind: z.enum(["worktree", "other"]).nullable(),
   changed: z.number(),
   unpushed: z.number(),
   stashes: z.number(),

@@ -340,6 +340,10 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Setiap agen dari alat yang membaca folder ini memilikinya.",
   "Every checkout is committed and pushed.": "Semua checkout sudah di-commit dan di-push.",
   "First prompt": "Prompt pertama",
+  Branch: "Cabang",
+  "no branch checked out": "tidak ada cabang yang di-checkout",
+  "linked worktree": "worktree tertaut",
+  locked: "terkunci",
   "Forgotten work": "Pekerjaan terlupa",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Hijau sedang bekerja, kuning menunggu Anda, merah berhenti karena galat, abu-abu istirahat. Celah berarti kantor sedang ditutup. Tanda-tandanya adalah pemanggilan alat.",

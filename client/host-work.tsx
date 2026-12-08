@@ -9,6 +9,7 @@ import {
   subModelsText,
   type Forgotten,
 } from "../shared/forgotten.js";
+import { useT } from "./ui-language.js";
 import { ActionButton } from "./action-button.js";
 import type { OfficeStyles } from "./styles.js";
 
@@ -17,6 +18,7 @@ import type { OfficeStyles } from "./styles.js";
  * asked, since it runs git in every workspace's folder.
  */
 export function ForgottenWork({ styles }: { styles: OfficeStyles }) {
+  const t = useT();
   const read = useRpc(forgottenRpc);
   const [found, setFound] = useState<readonly Forgotten[] | null>(null);
   const check = useCallback(async () => {
@@ -46,20 +48,31 @@ export function ForgottenWork({ styles }: { styles: OfficeStyles }) {
       {found !== null && found.length === 0 && (
         <Text style={styles.host.empty}>Every checkout is committed and pushed.</Text>
       )}
-      {found?.map((item) => (
-        <View
-          key={`${item.workspaceId ?? ""}:${item.name}`}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`${item.name}: ${forgottenText(item)}`}
-        >
-          <Text style={styles.host.name}>{item.name}</Text>
-          <Text style={styles.host.note}>
-            {forgottenText(item)}
-            {item.workspaceId === null ? " (a worktree no workspace has)" : ""}
-          </Text>
-        </View>
-      ))}
+      {found?.map((item, index) => {
+        // Both are null while Streamer mode is on: the row then has only its workspace's name.
+        const place = [
+          item.branch === null ? null : `${t("Branch")}: ${item.branch}`,
+          item.branch === null && item.folder !== null ? t("no branch checked out") : null,
+          item.kind === "linked" ? t("linked worktree") : null,
+          item.locked ? t("locked") : null,
+        ].filter((part) => part !== null);
+        const counts = `${forgottenText(item)}${item.workspaceId === null ? " (a worktree no workspace has)" : ""}`;
+        return (
+          <View
+            key={`${item.workspaceId ?? ""}:${item.folder ?? index}`}
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={[item.name, item.folder, ...place, counts]
+              .filter((part) => part !== null)
+              .join(", ")}
+          >
+            <Text style={styles.host.name}>{item.name}</Text>
+            {item.folder !== null && <Text style={styles.host.note}>{item.folder}</Text>}
+            {place.length > 0 && <Text style={styles.host.note}>{place.join(" · ")}</Text>}
+            <Text style={styles.host.note}>{counts}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }

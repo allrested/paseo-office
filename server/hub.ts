@@ -600,6 +600,7 @@ export function createHub(ports: HubPorts): Hub {
       agents: named(next, requests.settle(resets.size === 0 ? next.agents : settled.agents)),
       workspaces: next.workspaces,
       folders: next.folders,
+      workspaceKinds: next.workspaceKinds,
     };
     writeFacts(next, view.agents);
     tell(view);
