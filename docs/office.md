@@ -1731,8 +1731,7 @@ request once, with a line that names the other agent and ends "Asking again goes
 same request asked again by the same agent goes to you as any other, and the warning is
 forgotten after 20 minutes, with the agent, and when it rests. The line never names the file or
 the command. A request for its own file or port, an edit older than 20 minutes, or a request that
-names neither is left alone. On a Mac, whose Host readings cannot tie a process to an agent, only
-the file rule applies. Where the provider asks nothing (an auto, full access or bypass mode)
+names neither is left alone. On a Mac the ports are read with `lsof`, and the port rule applies as on Linux, unless `ps` shows no environments (`perAgent: false`): that reading lists no agent, so only the file rule applies. Where the provider asks nothing (an auto, full access or bypass mode)
 there is no request to refuse, and the warning stays the card after the fact.
 
 Not done here: blocking a call before it runs where no permission is asked. That needs real
