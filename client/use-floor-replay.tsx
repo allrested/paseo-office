@@ -5,7 +5,13 @@ import type { OfficeSnapshot } from "../shared/contracts.js";
 import { buildOfficeModel, type OfficeModel } from "../shared/model.js";
 import type { Timeline } from "../shared/timeline.js";
 import { ActionButton } from "./action-button.js";
-import { replayedOffice, replaySignature } from "./floor-replay.js";
+import {
+  recordProblem,
+  replayedOffice,
+  replaySignature,
+  type FloorRecorder,
+  type RecorderLink,
+} from "./floor-replay.js";
 import { SegmentPill } from "./segment-pill.js";
 import type { OfficeStyles } from "./styles.js";
 
@@ -49,6 +55,15 @@ export interface FloorReplay {
   /** Moves the head by this long, back for a negative time; it stays inside the range. */
   skip(ms: number): void;
   stop(): void;
+  /** The floor is being recorded: the replay runs on from its start and is saved at its end. */
+  recording: boolean;
+  /**
+   * Restarts the replay from its beginning at the same speed and records the floor to its end.
+   * Absent unless the scene said it can record, and while nothing is replayed.
+   */
+  record: (() => void) | undefined;
+  /** What the 3D floor tells the replay about recording. */
+  sceneLink: RecorderLink;
 }
 
 /** The head moved to `at`, kept inside the range and a moment short of its end. */
@@ -57,28 +72,89 @@ function headAt(playing: Playing, at: number): number {
   return Math.max(from, Math.min(at, to - 1));
 }
 
+const NOT_SAVED = "The recording was stopped and was not saved.";
+const NO_START = "The floor could not start recording.";
+const nobody = () => undefined;
+
 /**
  * A replay of the timeline on the floor: the head moves from the range's start to its end at the
  * chosen speed, and the floor draws the office as it was seen then. It ends at the range's end,
  * at Now, when another view takes the 3D floor's place, and when the office's data stops being live.
+ *
+ * Recording keeps one rule: only the replay reaching its own end saves. Anything else that moves
+ * the replay (pause, seek, skip, speed, Now, a new replay), another floor, another view and the
+ * scene going away discards the recording, and `tell` says it was not saved. `floor` is the floor
+ * shown (null for this host's), `tell` shows the person a line.
  */
-export function useFloorReplay(state: OfficeSnapshot, live: boolean, on3d: boolean): FloorReplay {
+export function useFloorReplay(
+  state: OfficeSnapshot,
+  live: boolean,
+  on3d: boolean,
+  floor: string | null = null,
+  tell: (text: string) => void = nobody,
+): FloorReplay {
   const [playing, setPlaying] = useState<Playing | null>(null);
+  // What the tick and the controls read: the last thing set, not the last render's.
+  const current = useRef<Playing | null>(null);
+  const set = useCallback((next: Playing | null) => {
+    current.current = next;
+    setPlaying(next);
+  }, []);
+  const [recorder, setRecorder] = useState<FloorRecorder | null>(null);
+  const recorderNow = useRef<FloorRecorder | null>(null);
+  const [recording, setRecording] = useState(false);
+  const recordingNow = useRef(false);
+  const told = useRef(tell);
+  useEffect(() => {
+    told.current = tell;
+  });
+
+  /** Ends the recording once: saved at the replay's end, discarded and told otherwise. */
+  const endRecording = useCallback((save: boolean, say: boolean) => {
+    if (!recordingNow.current) return;
+    recordingNow.current = false;
+    setRecording(false);
+    recorderNow.current?.stop(save);
+    if (say) told.current(NOT_SAVED);
+  }, []);
+  const discard = useCallback(() => endRecording(false, true), [endRecording]);
+
   const running = playing !== null && !playing.paused;
   useEffect(() => {
     if (!running) return undefined;
     const timer = setInterval(() => {
-      setPlaying((now) => {
-        if (now === null || now.paused) return now;
-        const head = now.head + TICK_MS * now.speed;
-        return head >= now.timeline.to ? null : { ...now, head };
-      });
+      const now = current.current;
+      if (now === null || now.paused) return;
+      const head = now.head + TICK_MS * now.speed;
+      if (head >= now.timeline.to) {
+        endRecording(true, false);
+        set(null);
+      } else {
+        set({ ...now, head });
+      }
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, endRecording, set]);
   useEffect(() => {
-    if (!live || !on3d) setPlaying(null);
-  }, [live, on3d]);
+    if (!live || !on3d) {
+      discard();
+      set(null);
+    }
+  }, [live, on3d, discard, set]);
+  // Another floor is another office: what was recorded of this one is not that one's.
+  const floorShown = useRef(floor);
+  useEffect(() => {
+    if (floorShown.current === floor) return;
+    floorShown.current = floor;
+    discard();
+  }, [floor, discard]);
+  // Nothing can end the recording once the hook is gone but this: nobody is left to tell.
+  useEffect(
+    () => () => {
+      endRecording(false, false);
+    },
+    [endRecording],
+  );
 
   // The floor is told only when something on it changes: most moves of the head change nothing.
   const kept = useRef<{ signature: string; model: OfficeModel } | null>(null);
@@ -95,12 +171,21 @@ export function useFloorReplay(state: OfficeSnapshot, live: boolean, on3d: boole
     return kept.current.model;
   }, [state, playing]);
 
-  const start = useCallback((timeline: Timeline, speed: number) => {
-    setPlaying({ timeline, speed, head: timeline.from, paused: false });
-  }, []);
+  const start = useCallback(
+    (timeline: Timeline, speed: number) => {
+      discard();
+      set({ timeline, speed, head: timeline.from, paused: false });
+    },
+    [discard, set],
+  );
   const change = useCallback(
-    (next: (now: Playing) => Playing) => setPlaying((now) => (now === null ? now : next(now))),
-    [],
+    (next: (now: Playing) => Playing) => {
+      const now = current.current;
+      if (now === null) return;
+      discard();
+      set(next(now));
+    },
+    [discard, set],
   );
   const toggle = useCallback(() => change((now) => ({ ...now, paused: !now.paused })), [change]);
   const setSpeed = useCallback((speed: number) => change((now) => ({ ...now, speed })), [change]);
@@ -116,8 +201,46 @@ export function useFloorReplay(state: OfficeSnapshot, live: boolean, on3d: boole
     (ms: number) => change((now) => ({ ...now, head: headAt(now, now.head + ms) })),
     [change],
   );
-  const stop = useCallback(() => setPlaying(null), []);
+  const stop = useCallback(() => {
+    discard();
+    set(null);
+  }, [discard, set]);
   const shown = useCallback((today: OfficeModel) => model ?? today, [model]);
+
+  const sceneLink = useMemo<RecorderLink>(
+    () => ({
+      ready(next) {
+        // The scene went away with a recording running: it is discarded, and told while it is there.
+        if (next === null) endRecording(false, true);
+        recorderNow.current = next;
+        setRecorder(next);
+      },
+      state(next) {
+        // The scene ended it itself (and said so), or the file was saved from its Save.
+        if (next === "recording" || !recordingNow.current) return;
+        recordingNow.current = false;
+        setRecording(false);
+      },
+    }),
+    [endRecording],
+  );
+  const record = useMemo(() => {
+    if (recorder === null || playing === null) return undefined;
+    return () => {
+      const now = current.current;
+      if (now === null || recordingNow.current) return;
+      if (recordProblem({ from: now.timeline.from, to: now.timeline.to, speed: now.speed })) return;
+      // The recording starts with the replay's first moment, not part way in.
+      set({ ...now, head: now.timeline.from, paused: false });
+      if (!recorder.start()) {
+        told.current(NO_START);
+        return;
+      }
+      recordingNow.current = true;
+      setRecording(true);
+    };
+  }, [recorder, playing, set]);
+
   return {
     model,
     shown,
@@ -133,6 +256,9 @@ export function useFloorReplay(state: OfficeSnapshot, live: boolean, on3d: boole
     seek,
     skip,
     stop,
+    recording,
+    record,
+    sceneLink,
   };
 }
 
@@ -220,6 +346,19 @@ function Track({ share, from, to, onSeek, styles }: TrackProps) {
  */
 export function FloorReplayBar({ replay, now, styles }: BarProps) {
   const { head, from, to, speed, paused, toggle, stop, skip, seek, setSpeed, seen } = replay;
+  const { recording, record } = replay;
+  // A bar nobody can see cannot stop a replay, so one that goes while recording ends it.
+  const latest = useRef(replay);
+  useEffect(() => {
+    latest.current = replay;
+  });
+  useEffect(
+    () => () => {
+      if (latest.current.recording) latest.current.stop();
+    },
+    [],
+  );
+  const recordNow = useCallback(async () => record?.(), [record]);
   const press = useCallback(async () => toggle(), [toggle]);
   const end = useCallback(async () => stop(), [stop]);
   const back = useCallback(async () => skip(-SKIP_MS), [skip]);
@@ -228,10 +367,13 @@ export function FloorReplayBar({ replay, now, styles }: BarProps) {
   if (head === null || speed === null || from === null || to === null) return null;
   const ui = styles.replay;
   const label = paused ? "Resume" : "Pause";
+  let kicker = paused ? "Replay paused" : "Replaying";
+  if (recording) kicker = "Recording";
+  const problem = record === undefined || recording ? null : recordProblem({ from, to, speed });
   return (
     <View accessibilityRole="toolbar" aria-label="Replay" style={ui.bar}>
       <View style={ui.when}>
-        <Text style={ui.kicker}>{paused ? "Replay paused" : "Replaying"}</Text>
+        <Text style={ui.kicker}>{kicker}</Text>
         <View style={ui.clockRow}>
           <Text style={ui.day}>{replayDay(head, now ?? Date.now())}</Text>
           <Text accessibilityLiveRegion="none" style={ui.clock}>
@@ -290,6 +432,15 @@ export function FloorReplayBar({ replay, now, styles }: BarProps) {
               />
             ))}
           </View>
+          {record === undefined || recording ? null : (
+            <ActionButton
+              label="Record"
+              pendingLabel="Record"
+              onPress={recordNow}
+              disabled={problem !== null}
+              styles={styles}
+            />
+          )}
           <ActionButton
             label="Back to now"
             pendingLabel="Back to now"
@@ -297,6 +448,7 @@ export function FloorReplayBar({ replay, now, styles }: BarProps) {
             styles={styles}
           />
         </View>
+        {problem === null ? null : <Text style={ui.seen}>{problem}</Text>}
       </View>
     </View>
   );

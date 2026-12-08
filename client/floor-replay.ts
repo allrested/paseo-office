@@ -1,5 +1,6 @@
 import type { OfficeAgent, OfficeSnapshot } from "../shared/contracts.js";
 import type { ActivityStep } from "../shared/names.js";
+import type { WorldRecordState } from "./world/world-api.js";
 import { doingAt, stateAt, type Timeline, type TimelineLane } from "../shared/timeline.js";
 
 /** How long a tool call stays what a replayed agent is at: the reads are 5 s apart. */
@@ -57,4 +58,26 @@ export function replaySignature(state: OfficeSnapshot): string {
     state.agents.map((agent) => [agent.id, agent.status, agent.permissions.length]),
     state.doing,
   ]);
+}
+
+/** A recording is at most this long: the replay's range over its speed. */
+export const REPLAY_RECORD_MAX_MS = 180_000;
+
+/** Why a replay cannot be recorded at its speed, or null when it can. */
+export function recordProblem(replay: { from: number; to: number; speed: number }): string | null {
+  if ((replay.to - replay.from) / replay.speed <= REPLAY_RECORD_MAX_MS) return null;
+  return "Pick a higher speed to record: a recording is at most three minutes.";
+}
+
+/** The scene's recorder, as the replay uses it: `WorldApi.recordStart` and `recordStop`. */
+export interface FloorRecorder {
+  start(): boolean;
+  stop(save: boolean): void;
+}
+
+/** What the 3D floor tells the replay: that it can record, and what its recording is doing. */
+export interface RecorderLink {
+  /** The scene's recorder once it has said it can record; null when it cannot or is gone. */
+  ready(recorder: FloorRecorder | null): void;
+  state(state: WorldRecordState): void;
 }

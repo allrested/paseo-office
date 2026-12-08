@@ -1,9 +1,14 @@
 import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeSnapshot } from "../shared/contracts.js";
 import type { Timeline, TimelineLane } from "../shared/timeline.js";
-import { replayedOffice, replaySignature } from "./floor-replay.js";
+import {
+  REPLAY_RECORD_MAX_MS,
+  recordProblem,
+  replayedOffice,
+  replaySignature,
+} from "./floor-replay.js";
 import { EMPTY_OFFICE } from "./office-state.js";
-import { replayClock, replayDay, replaySeen } from "./use-floor-replay.js";
+import { FLOOR_SPEEDS, replayClock, replayDay, replaySeen } from "./use-floor-replay.js";
 
 const MIN = 60_000;
 
@@ -100,4 +105,22 @@ test("the bar says the time to the second, the day as it is spoken of, and who i
   expect(replaySeen(0)).toBe("Nobody was seen at this moment");
   expect(replaySeen(1)).toBe("1 person on the floor");
   expect(replaySeen(4)).toBe("4 people on the floor");
+});
+
+const TOO_LONG = "Pick a higher speed to record: a recording is at most three minutes.";
+
+test("a recording is at most three minutes at its speed, and exactly three passes", () => {
+  expect(REPLAY_RECORD_MAX_MS).toBe(180_000);
+  for (const speed of FLOOR_SPEEDS) {
+    const exact = { from: 1_000, to: 1_000 + REPLAY_RECORD_MAX_MS * speed, speed };
+    expect(recordProblem(exact), `${speed}x, exactly 180 s`).toBeNull();
+    expect(recordProblem({ ...exact, to: exact.to + 1 }), `${speed}x, a moment over`).toBe(
+      TOO_LONG,
+    );
+    expect(recordProblem({ ...exact, to: exact.from + 60_000 }), `${speed}x, short`).toBeNull();
+  }
+  // A day is 144 s at 600x and too long at 120x.
+  const day = { from: 0, to: 86_400_000 };
+  expect(recordProblem({ ...day, speed: 600 })).toBeNull();
+  expect(recordProblem({ ...day, speed: 120 })).toBe(TOO_LONG);
 });

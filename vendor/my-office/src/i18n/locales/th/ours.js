@@ -17,4 +17,12 @@ export default {
   'paseo.recap.sending': 'กำลังส่งไปยังแชตทีม…',
   'paseo.recap.postFailed': 'ภาพใหญ่เกินกว่าจะส่ง ให้บันทึกภาพแทน',
   'paseo.recap.drawFailed': 'วาดภาพไม่ได้',
+  // (การบันทึกการเล่นย้อนหลัง, paseo-replay-record.js)
+  'paseo.record.label': 'การบันทึกการเล่นย้อนหลัง',
+  'paseo.record.ready': 'บันทึกการเล่นย้อนหลังแล้ว ({size})',
+  'paseo.record.close': 'ปิด',
+  'paseo.record.notSaved': 'ไม่ได้บันทึกวิดีโอ',
+  'paseo.record.failed': 'การบันทึกล้มเหลวและไม่ได้บันทึกวิดีโอ',
+  'paseo.record.cap': 'การบันทึกเกินสามนาที จึงไม่ได้บันทึกวิดีโอ',
+  'paseo.record.floor': 'เปลี่ยนชั้นแล้ว จึงไม่ได้บันทึกวิดีโอ',
 };

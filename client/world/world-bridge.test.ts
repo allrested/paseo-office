@@ -225,3 +225,29 @@ test("a recap picture posted from the page reaches onRecapPost, and is offered o
   b.api.start(options());
   expect(posted[1]?.args[0]?.callbacks).not.toContain("onRecapPost");
 });
+
+test("recordStart and recordStop are forwarded to the page", () => {
+  const { api, posted } = bridge();
+  expect(api.recordStart?.()).toBe(true);
+  api.recordStop?.(true);
+  api.recordStop?.(false);
+  expect(posted).toEqual([
+    { call: "recordStart", args: [] },
+    { call: "recordStop", args: [true] },
+    { call: "recordStop", args: [false] },
+  ]);
+});
+
+test("the page's recording states reach onRecord, and the callback is offered only when given", () => {
+  const posted: { call: string; args: { callbacks: string[] }[] }[] = [];
+  const b = createWorldBridge((text) => posted.push(JSON.parse(text)));
+  const onRecord = vi.fn();
+  b.api.start(options({ onRecord }));
+  expect(posted[0]?.args[0]?.callbacks).toContain("onRecord");
+  for (const state of ["recording", "saved", "failed", "unsupported"]) {
+    b.receive(JSON.stringify({ callback: "onRecord", args: [state] }));
+  }
+  expect(onRecord.mock.calls).toEqual([["recording"], ["saved"], ["failed"], ["unsupported"]]);
+  b.api.start(options());
+  expect(posted[1]?.args[0]?.callbacks).not.toContain("onRecord");
+});

@@ -90,4 +90,12 @@ export default {
   'paseo.recap.sending': 'Mengirim ke obrolan tim…',
   'paseo.recap.postFailed': 'Gambar terlalu besar untuk dikirim. Simpan saja.',
   'paseo.recap.drawFailed': 'Gambar tidak bisa dibuat.',
+  // (rekaman putar ulang, paseo-replay-record.js)
+  'paseo.record.label': 'Rekaman putar ulang',
+  'paseo.record.ready': 'Putar ulang direkam ({size}).',
+  'paseo.record.close': 'Tutup',
+  'paseo.record.notSaved': 'Rekaman tidak disimpan.',
+  'paseo.record.failed': 'Rekaman gagal dan tidak disimpan.',
+  'paseo.record.cap': 'Rekaman melewati tiga menit dan tidak disimpan.',
+  'paseo.record.floor': 'Lantai berganti, jadi rekaman tidak disimpan.',
 };

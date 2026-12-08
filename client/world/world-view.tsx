@@ -21,6 +21,7 @@ import type { WorldApi, WorldStartOptions } from "./world-api.js";
 import { focusApp, openWorldFrame } from "./world-frame.web.js";
 import { WorldLoading } from "./world-loading.js";
 import type { GroupPhotoCapture } from "../use-group-photo.js";
+import type { RecorderLink } from "../floor-replay.js";
 import type { OpenRecap } from "../use-recap.js";
 import { recapOf } from "../../shared/timeline.js";
 import { messageOf } from "./world-loader.js";
@@ -38,6 +39,11 @@ export interface WorldViewProps {
   onRecapReady?: ((open: OpenRecap | null) => void) | undefined;
   /** The picture's JPEG after Post to team chat; absent, the card has no such button. */
   onRecapPost?: ((photo: string) => void) | undefined;
+  /**
+   * The floor's recorder, once the scene has said it can record (and with null when it cannot
+   * any more); never offered where the page cannot record, which includes the app's.
+   */
+  record?: RecorderLink | undefined;
   scene?: WorldStartOptions["scene"];
   night?: boolean | undefined;
   streetOn?: boolean | null;
@@ -120,6 +126,7 @@ function WorldScene({
   onPhotoReady,
   onRecapReady,
   onRecapPost,
+  record,
   theme,
   styles,
   plan,
@@ -159,6 +166,12 @@ function WorldScene({
   const brand = useSceneBrand();
   const [sized, setSized] = useState(false);
   const [api, setApi] = useState<WorldApi | null>(null);
+  // Whether the page, at its start, said it can record the floor.
+  const canRecord = useRef(false);
+  const recordLink = useRef(record);
+  useEffect(() => {
+    recordLink.current = record;
+  });
   // What the frame's callbacks and its start read: always the last render's.
   const latest = useRef<WorldLatest>({
     model,
@@ -262,9 +275,10 @@ function WorldScene({
     const frame = openWorldFrame({ container, script, title: "Office in 3D" });
     function start(world: WorldApi): void {
       if (!live) return;
+      canRecord.current = world.recordStart !== undefined;
       try {
-        world.start(
-          worldStartOptions(latest, {
+        world.start({
+          ...worldStartOptions(latest, {
             focus: focusApp,
             onToggleFullscreen,
             brand: worldBrand(brand),
@@ -272,7 +286,12 @@ function WorldScene({
             words: words.words,
             plan,
           }),
-        );
+          // The page says `unsupported` while it starts when it cannot record here.
+          onRecord: (state) => {
+            if (state === "unsupported") canRecord.current = false;
+            recordLink.current?.state(state);
+          },
+        });
       } catch (error) {
         latest.current.onProblem(messageOf(error));
         return;
@@ -320,6 +339,16 @@ function WorldScene({
     );
     return () => onRecapReady(null);
   }, [api, brand, onRecapReady]);
+
+  useEffect(() => {
+    const link = recordLink.current;
+    if (!api?.recordStart || !canRecord.current || !link) return undefined;
+    link.ready({
+      start: () => api.recordStart?.() ?? false,
+      stop: (save) => api.recordStop?.(save),
+    });
+    return () => link.ready(null);
+  }, [api]);
 
   const fullscreenActive = fullscreen?.active ?? false;
   useEffect(() => {

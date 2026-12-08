@@ -41,7 +41,7 @@ function dayLine() {
 
 // a recorder for the stream, with its sound when a format can carry it; else the picture alone (a clip is never lost to
 // the music) -> { mr, type, sound }
-function recorder(stream, snd) {
+export function recorder(stream, snd) {   // PASEO: exported, for the replay's recording (paseo-replay-record.js)
   const ok = (x) => MediaRecorder.isTypeSupported(x), opts = (type, sound) => (type ? { mimeType: type, videoBitsPerSecond: 8e6, ...(sound && { audioBitsPerSecond: 128e3 }) } : undefined);
   const withSound = snd && WITH_SOUND.find(ok);
   if (withSound) { try { return { mr: new MediaRecorder(stream, opts(withSound, true)), type: withSound, sound: true }; } catch { /* the picture alone, below */ } }

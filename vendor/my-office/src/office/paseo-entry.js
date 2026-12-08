@@ -6,6 +6,7 @@ import { state } from './core/state.js';
 import { MODULES } from './paseo-modules.js';
 import { captureGroupPhoto } from './paseo-group-photo.js';
 import { closeRecap, openRecap } from './paseo-recap.js';
+import { abortRecording, closeRecording, recordingSupported, startRecording, stopRecording } from './paseo-replay-record.js';
 import { host } from './paseo-host.js';
 import { STYLE } from './paseo-style.js';
 import { CSS2DObject } from '../../three/addons/renderers/CSS2DRenderer.js';
@@ -70,6 +71,7 @@ let boardRows = [];
 let problem = () => {};
 let onMachine = null;
 let onRecapPost = null;
+let onRecord = null;
 let stopped = false;
 // Where each person who is away from their desk is ("Fetching the lunch"), as upstream's session list said it
 // (people/outings.js whereabouts): looked at once a second of the scene's clock, and told to the host when it changes.
@@ -376,6 +378,9 @@ const api = {
     host.street = host.scene === 'city';
     host.streetKit = host.street ? options.street?.kit ?? null : null;
     host.photo = options.photo !== false;
+    onRecord = typeof options.onRecord === 'function' ? (state) => { if (!stopped) options.onRecord(state); } : null;
+    // told once, here: the host offers Record only where the scene says nothing against it
+    if (!recordingSupported()) onRecord?.('unsupported');
     onRecapPost = typeof options.onRecapPost === 'function' ? (photo) => { if (!stopped) options.onRecapPost(photo); } : null;
     host.limits = () => limits;
     host.stickies = () => stickies;
@@ -466,6 +471,7 @@ const api = {
     stopWatchingAudio();
     closePlace();
     closeRecap();
+    closeRecording();
     renderer.dispose();
     renderer.forceContextLoss();
   },
@@ -529,6 +535,7 @@ const api = {
    */
   changeFloor(change) {
     if (!started || stopped) return;
+    abortRecording('paseo.record.floor');   // (a recording is of one floor)
     if (!change || document.hidden) { glassClosing = false; glassList = null; glass.reset(); showOnPage('open'); clearEveryone(); return; }
     glassClosing = true;
     glass.shut(change, () => {
@@ -583,6 +590,10 @@ const api = {
     if (!drawn && started && !stopped) host.toast(tr('paseo.recap.drawFailed'));
     return drawn;
   },
+  /** Starts recording the floor's canvas (paseo-replay-record.js); false when it cannot, or one is running. */
+  recordStart() { return started && !stopped && startRecording(onRecord); },
+  /** Ends it: true is the replay reaching its own end (the scene then offers Save); false keeps nothing. */
+  recordStop(save) { if (started && !stopped) stopRecording(save === true); },
   setMachine(snapshot) {
     if (!started) return;
     setMacSnap(snapshot || null);
