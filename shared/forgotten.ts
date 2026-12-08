@@ -4,6 +4,8 @@ import { agentTitle } from "./model.js";
 
 /** A checkout with work nobody has finished: files not committed, commits on no remote, a stash. */
 export const ForgottenSchema = z.object({
+  /** Issued by the server for this check, random: it says nothing of the folder or the branch. */
+  id: z.string(),
   /** The team's name, or the folder's for a worktree no workspace has. */
   name: z.string(),
   /** Null for a worktree no workspace has. */
@@ -16,6 +18,8 @@ export const ForgottenSchema = z.object({
   kind: z.enum(["main", "linked"]),
   /** A linked worktree git was told to keep (`git worktree lock`). */
   locked: z.boolean(),
+  /** Some read of git failed, so `kind`, `locked`, `branch` and the counts are not to be trusted: no Remove. */
+  unread: z.boolean(),
   /** The workspace's own kind: Paseo made it as a worktree, or not; null with no workspace. */
   workspaceKind: z.enum(["worktree", "other"]).nullable(),
   changed: z.number(),

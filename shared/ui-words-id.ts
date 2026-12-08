@@ -344,6 +344,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "no branch checked out": "tidak ada cabang yang di-checkout",
   "linked worktree": "worktree tertaut",
   locked: "terkunci",
+  "could not be read": "tidak dapat dibaca",
   "Forgotten work": "Pekerjaan terlupa",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Hijau sedang bekerja, kuning menunggu Anda, merah berhenti karena galat, abu-abu istirahat. Celah berarti kantor sedang ditutup. Tanda-tandanya adalah pemanggilan alat.",

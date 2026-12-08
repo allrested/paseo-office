@@ -344,6 +344,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "no branch checked out": "không có nhánh nào được checkout",
   "linked worktree": "worktree liên kết",
   locked: "đã khóa",
+  "could not be read": "không đọc được",
   "Forgotten work": "Việc bị bỏ quên",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "Xanh lá là đang làm, vàng là chờ bạn, đỏ là dừng vì lỗi, xám là đang nghỉ. Khoảng trống là lúc văn phòng đóng. Các dấu là lệnh gọi công cụ.",

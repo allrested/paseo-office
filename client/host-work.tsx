@@ -48,18 +48,23 @@ export function ForgottenWork({ styles }: { styles: OfficeStyles }) {
       {found !== null && found.length === 0 && (
         <Text style={styles.host.empty}>Every checkout is committed and pushed.</Text>
       )}
-      {found?.map((item, index) => {
+      {found?.map((item) => {
         // Both are null while Streamer mode is on: the row then has only its workspace's name.
-        const place = [
-          item.branch === null ? null : `${t("Branch")}: ${item.branch}`,
-          item.branch === null && item.folder !== null ? t("no branch checked out") : null,
-          item.kind === "linked" ? t("linked worktree") : null,
-          item.locked ? t("locked") : null,
-        ].filter((part) => part !== null);
-        const counts = `${forgottenText(item)}${item.workspaceId === null ? " (a worktree no workspace has)" : ""}`;
+        // A place git could not be read in says so: its other fields are not to be believed.
+        const place = item.unread
+          ? []
+          : [
+              item.branch === null ? null : `${t("Branch")}: ${item.branch}`,
+              item.branch === null && item.folder !== null ? t("no branch checked out") : null,
+              item.kind === "linked" ? t("linked worktree") : null,
+              item.locked ? t("locked") : null,
+            ].filter((part) => part !== null);
+        const counts = item.unread
+          ? t("could not be read")
+          : `${forgottenText(item)}${item.workspaceId === null ? " (a worktree no workspace has)" : ""}`;
         return (
           <View
-            key={`${item.workspaceId ?? ""}:${item.folder ?? index}`}
+            key={item.id}
             accessible
             accessibilityRole="text"
             accessibilityLabel={[item.name, item.folder, ...place, counts]

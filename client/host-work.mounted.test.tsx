@@ -13,7 +13,10 @@ import { ForgottenWork } from "./host-work.js";
 import { useOfficeStyles } from "./styles.js";
 
 let named: boolean;
+let items: Forgotten[];
 const MAIN: Forgotten = {
+  id: "r1",
+  unread: false,
   name: "shop-api",
   workspaceId: "w1",
   folder: "/home/me/secret-client/api",
@@ -27,6 +30,7 @@ const MAIN: Forgotten = {
 };
 const LINKED: Forgotten = {
   ...MAIN,
+  id: "r2",
   name: "api-old",
   workspaceId: null,
   folder: "/home/me/secret-client/api-old",
@@ -39,7 +43,7 @@ const LINKED: Forgotten = {
 };
 
 vi.mock("@getpaseo/plugin/client", () => ({
-  useRpc: () => async () => ({ items: forgottenSent([MAIN, LINKED], named) }),
+  useRpc: () => async () => ({ items: forgottenSent(items, named) }),
 }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -53,6 +57,7 @@ let container: HTMLElement;
 let root: Root;
 
 beforeEach(() => {
+  items = [MAIN, LINKED];
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -77,6 +82,15 @@ test("each place is listed with its folder, its branch and its counts", async ()
   expect(text).toContain("2 changed files");
   expect(text).toContain("/home/me/secret-client/api-old");
   expect(text).toContain("no branch checked out · linked worktree · locked");
+});
+
+test("a place that could not be read says so instead of counts", async () => {
+  named = true;
+  items = [{ ...MAIN, unread: true, changed: 0, kind: "main", branch: null }];
+  const text = await check();
+  expect(text).toContain("could not be read");
+  expect(text).not.toContain("changed file");
+  expect(text).not.toContain("no branch checked out");
 });
 
 test("with Streamer mode on a row names its workspace and shows no folder or branch", async () => {

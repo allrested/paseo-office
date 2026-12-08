@@ -340,6 +340,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "no branch checked out": "ไม่มีสาขาที่เช็คเอาต์อยู่",
   "linked worktree": "worktree ที่เชื่อมโยง",
   locked: "ล็อกอยู่",
+  "could not be read": "อ่านไม่ได้",
   "Forgotten work": "งานที่ถูกลืม",
   "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
     "สีเขียวคือกำลังทำงาน สีเหลืองอำพันคือรอคุณ สีแดงคือหยุดเพราะข้อผิดพลาด สีเทาคือพัก ช่องว่างคือช่วงที่ออฟฟิศปิด เครื่องหมายคือการเรียกเครื่องมือ",
