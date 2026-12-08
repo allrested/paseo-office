@@ -267,4 +267,13 @@ body.is-photo #paseo-note { bottom: 118px; }
 .pickle-tally.ok { border-color: var(--o-success); color: #BFF5D6; }
 .pickle-tally.fail { border-color: var(--o-danger); color: #FFC2C2; }
 
+/* the week's picture card (paseo-recap.js): over the floor, under the note */
+.recap-cover { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 16px; background: rgba(8, 12, 20, .72); }
+.recap-card { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; max-height: 100%; min-height: 0; }
+.recap-canvas { display: block; min-height: 0; max-width: 100%; max-height: calc(100vh - 32px - 56px - 12px); aspect-ratio: 1080 / 1350; width: auto; height: auto; border-radius: 12px; background: var(--o-surface-raised); object-fit: contain; }
+.recap-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.recap-btn { all: unset; box-sizing: border-box; cursor: pointer; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--o-surface-raised); color: var(--o-fg); border: 1px solid var(--o-border); font-size: 13px; font-weight: 600; }
+.recap-btn:hover { border-color: var(--o-muted); }
+.recap-btn:focus-visible { outline: 2px solid var(--o-fg); outline-offset: 2px; }
+@media (pointer: coarse) { .recap-btn { min-height: 44px; } }
 `;

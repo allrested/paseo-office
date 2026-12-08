@@ -4,8 +4,8 @@
 //   set once, by setLanguage(), from the words the host sent for it (JSON text), so a device carries only its own.
 // - Upstream's lines end in emoji; Paseo's labels are text and the speech bubbles have line icons, so a line is given
 //   without them (a line that is nothing but emoji is kept as it is). The rule holds in every language.
-// - OURS is Paseo's wording where upstream's line needs a file name, a command or a repository's state. It is English
-//   in every language but Indonesian, whose words bring their own `ours`.
+// - OURS is Paseo's wording where upstream's line needs a file name, a command or a repository's state. A language's own
+//   `ours` wins over it: Indonesian has every line, Vietnamese and Thai the recap card's, and a line they lack is English.
 // - {mac} is "host": the office runs on a host, upstream's names the machine from <html data-os>.
 // A line is looked up in: the language's `ours`, OURS, the language's dictionary, English.
 import en from './locales/en/index.js';
@@ -94,6 +94,24 @@ export const OURS = {
   // (the board's tooltip rows, interact/props.js: one left from an earlier day, and one done that nobody is named for)
   'paseo.duty.owed': 'owed',
   'paseo.duty.done': 'done',
+  // (the week's picture card, paseo-recap-card.js and paseo-recap.js; Save and Copy are ui.wrapped.save and ui.wrapped.copy)
+  'paseo.recap.label': 'Recap picture',
+  'paseo.recap.title': 'My week in the office',
+  'paseo.recap.hours': { one: '{h} hour at work', other: '{h} hours at work' },
+  'paseo.recap.turns': 'turns',
+  'paseo.recap.edits': 'file edits',
+  'paseo.recap.commands': 'commands run',
+  'paseo.recap.cost': 'cost',
+  'paseo.recap.notReported': 'Not reported',
+  'paseo.recap.busiestDay': 'Busiest day: {day} {date}',
+  'paseo.recap.busiestTeam': 'Busiest team: {name}',
+  'paseo.recap.post': 'Post to team chat',
+  'paseo.recap.close': 'Close',
+  'paseo.recap.copied': 'Image copied. Paste it into your post.',
+  'paseo.recap.copyFailed': 'Your browser would not copy the image: use "{button}" instead.',
+  'paseo.recap.posted': 'Posted to team chat.',
+  'paseo.recap.postFailed': 'The picture is too large to send. Save it instead.',
+  'paseo.recap.drawFailed': 'Could not draw the picture.',
 };
 
 const get = (dict, key) => { let o = dict; for (const k of key.split('.')) { if (o == null || typeof o !== 'object' || !own(o, k)) return undefined; o = o[k]; } return o; };

@@ -246,8 +246,36 @@ export interface WorldStartOptions {
   onSound?(on: boolean): void;
   /** Fullscreen belongs to the surface containing the floor and both sidebars. */
   onToggleFullscreen?(): void;
+  /**
+   * The recap picture's JPEG (288 × 360, within the group photo's limit) after a press on the
+   * card's Post to team chat. Absent: the card has no such button.
+   */
+  onRecapPost?(photo: string): void;
   /** False hides Photo mode: a WebView cannot keep a download. Absent: Photo mode is offered. */
   photo?: boolean;
+}
+
+/**
+ * The week as the Timeline card has it, for the scene's picture card (`openRecap`). Times are
+ * milliseconds; `busiestDay` and each day's `from` are the start of a 24-hour window, and the
+ * last window ends at `to`. `costUsd` is null when no provider reported a cost: the card says so
+ * and never estimates. With `streamer` the card leaves the team's name off.
+ */
+export interface WorldRecap {
+  name: string;
+  /** A `data:` image URL, or null. */
+  logo: string | null;
+  from: number;
+  to: number;
+  workMs: number;
+  turns: number;
+  edits: number;
+  commands: number;
+  costUsd: number | null;
+  busiestDay: number | null;
+  busiestTeam: string | null;
+  days: { from: number; workMs: number }[];
+  streamer: boolean;
 }
 
 /** A change of floor: the floors are numbered from 1, the office's own host's first. */
@@ -264,6 +292,12 @@ export interface WorldFloorChange {
 export interface WorldApi {
   /** A small JPEG of the current floor, where this renderer supports capture. */
   captureGroupPhoto?(): string | null;
+  /**
+   * Draws the week as a 1080 × 1350 card over the floor, with Save, Copy, Post to team chat (only
+   * with `onRecapPost`) and Close. False where the scene cannot draw it. Through the bridge the
+   * answer is true once the call is sent: the page says in a note when it cannot draw.
+   */
+  openRecap?(recap: WorldRecap): boolean;
   version: number;
   start(options: WorldStartOptions): void;
   /** Gives the graphics context back; the page is thrown away after it. */

@@ -1,6 +1,6 @@
 // What the locale tests, the brand script and the words build read: the locale folders under the
-// vendored i18n. A locale's index.js is a folder's entry; `ours.js` (Indonesian only) is the port's
-// own wording of the stand-in's OURS strings.
+// vendored i18n. A locale's index.js is a folder's entry; `ours.js` is the port's own wording of the stand-in's OURS
+// strings: Indonesian has all of them, Vietnamese and Thai the ones they have been given.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

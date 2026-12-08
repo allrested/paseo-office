@@ -1227,6 +1227,16 @@ the staff scenes, the weather and the sound, which follow the device's clock.
 the provider reports one, the busiest team, and a bar for each 24 hours. **Plan** breaks the same
 seven days down by agent, provider, team, day and kind of call (see Plan and machine tools).
 
+The scene can draw the week as a picture: a 1080 × 1350 card (`openRecap` in the scene's API) with the
+office as it stands on top, then the hours at work, tiles for turns, edits, commands and cost
+(**Not reported** where no provider reported one, never an estimate), the busiest day and team, a bar
+for each day, and the office's name and logo. **Save** downloads `office-week-YYYY-MM-DD.png`, **Copy**
+puts it on the clipboard where the browser allows and says to save where it does not, and **Post to
+team chat** (only where the host gave `onRecapPost`) sends a 288 × 360 JPEG, at the best quality
+that fits the group photo's 96,000 characters; a picture that cannot be made that small is not sent.
+With Streamer mode on the team's name is left off. The picture is made in the browser and goes
+nowhere unless one of those three is pressed.
+
 The office's server keeps this log itself (`server/timeline.ts`, `office/timeline.jsonl`, mode 600):
 each change of an agent's state, the kind of each tool call (never its file, command or text) and
 for an MCP server's or a skill's call also its name (never its arguments, 50 characters at most, hidden under Streamer mode), and each rise of its cost, for eight days and at most 40,000 marks. It sees only while an office

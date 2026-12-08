@@ -4,6 +4,13 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **The week as a picture (the scene's card).** The 3D scene can draw the week as a 1080 × 1350
+  picture card over the floor: the office as it stands, the hours at work, turns, edits, commands
+  and cost (**Not reported** where none was reported), the busiest day and team and a bar for each
+  day, with **Save**, **Copy** and **Post to team chat**. The picture is made in the browser and
+  goes nowhere unless one of them is pressed; Streamer mode leaves the team's name off. The button
+  in the Timeline card comes next.
+
 - **The plan, broken down.** The Timeline card has a **Plan** tab for the last seven days: **By
   agent**, **By provider** (with each provider's closest limit), **By team** and **By day**, by
   cost where it is reported and by time at work otherwise, and **By kind of call**, which counts

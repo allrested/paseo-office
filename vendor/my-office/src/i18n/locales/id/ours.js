@@ -72,4 +72,22 @@ export default {
   // (the board's tooltip rows, interact/props.js: one left from an earlier day, and one done that nobody is named for)
   'paseo.duty.owed': 'tertunda',
   'paseo.duty.done': 'selesai',
+  // (kartu gambar mingguan, paseo-recap-card.js dan paseo-recap.js)
+  'paseo.recap.label': 'Gambar ringkasan',
+  'paseo.recap.title': 'Minggu saya di kantor',
+  'paseo.recap.hours': { other: '{h} jam bekerja' },
+  'paseo.recap.turns': 'giliran',
+  'paseo.recap.edits': 'edit berkas',
+  'paseo.recap.commands': 'perintah dijalankan',
+  'paseo.recap.cost': 'biaya',
+  'paseo.recap.notReported': 'Tidak dilaporkan',
+  'paseo.recap.busiestDay': 'Hari tersibuk: {day} {date}',
+  'paseo.recap.busiestTeam': 'Tim tersibuk: {name}',
+  'paseo.recap.post': 'Kirim ke obrolan tim',
+  'paseo.recap.close': 'Tutup',
+  'paseo.recap.copied': 'Gambar disalin. Tempel ke unggahanmu.',
+  'paseo.recap.copyFailed': 'Browser tidak mengizinkan menyalin gambar: pakai "{button}".',
+  'paseo.recap.posted': 'Terkirim ke obrolan tim.',
+  'paseo.recap.postFailed': 'Gambar terlalu besar untuk dikirim. Simpan saja.',
+  'paseo.recap.drawFailed': 'Gambar tidak bisa dibuat.',
 };
