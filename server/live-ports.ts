@@ -314,8 +314,10 @@ export function liveBranchPorts(
   holder: PaseoHolder,
   uploads: string | null,
   ledger: BranchLedger,
+  log: (message: string) => void = () => undefined,
 ): BranchPorts {
   return {
+    log,
     async source(agentId) {
       const result = await holder.require().agents.ref(agentId).refresh();
       if (result === null) return null;

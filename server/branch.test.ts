@@ -186,13 +186,28 @@ test("a prompt carries at most the limit of the conversation", async () => {
   expect(started[0]?.prompt.match(/z/g)).toHaveLength(BRANCH_TEXT_MAX - 1);
 });
 
-test("timeline items become turns: chunks of a reply join, tool calls and reasoning stay out", () => {
+test("a tool call or reasoning between two pieces of text starts a new reply", () => {
+  expect(
+    branchTurnsOf([
+      { type: "assistant_message", text: "Let me check." },
+      { type: "tool_call" },
+      { type: "assistant_message", text: "Found it." },
+      { type: "reasoning", text: "hm" },
+      { type: "assistant_message", text: "Done." },
+    ]),
+  ).toEqual([
+    { role: "assistant", text: "Let me check." },
+    { role: "assistant", text: "Found it." },
+    { role: "assistant", text: "Done." },
+  ]);
+});
+
+test("timeline items become turns: pieces of one reply join, tool calls and reasoning stay out", () => {
   expect(
     branchTurnsOf([
       { type: "user_message", text: "one" },
       { type: "reasoning", text: "thinking" },
       { type: "assistant_message", text: "Hel" },
-      { type: "tool_call" },
       { type: "assistant_message", text: "lo" },
       { type: "assistant_message", text: " there" },
       { type: "user_message", text: "two" },
@@ -205,4 +220,31 @@ test("timeline items become turns: chunks of a reply join, tool calls and reason
     { role: "assistant", text: "done" },
   ]);
   expect(branchTurnsOf([])).toEqual([]);
+});
+
+test("a slot nothing ever frees is dropped after an hour, bound or not", () => {
+  const clock = createFakeClock(0);
+  const ledger = createBranchLedger(() => clock.now());
+  const slots = [ledger.reserve(), ledger.reserve(), ledger.reserve()];
+  for (const reserved of slots) if (!reserved.ok) throw new Error("expected slots");
+  // Two are bound to agents whose hooks never fire; one never got an id.
+  if (slots[0]?.ok) slots[0].slot.bind("lost-1");
+  if (slots[1]?.ok) slots[1].slot.bind("lost-2");
+  clock.advance(59 * 60_000);
+  expect(ledger.reserve().ok).toBe(false);
+  clock.advance(60_000 + 1);
+  // The hour has also passed for the hourly count: all three are free.
+  for (let i = 0; i < BRANCH_AT_ONCE; i += 1) expect(ledger.reserve().ok).toBe(true);
+  expect(ledger.reserve().ok).toBe(false);
+});
+
+test("a source that cannot be read is told as the error it is, and logged", async () => {
+  const { ports } = setup();
+  const logged: string[] = [];
+  ports.source = async () => {
+    throw new Error("The daemon is away");
+  };
+  ports.log = (message) => logged.push(message);
+  expect(await createBranch(ports, ask)).toEqual({ ok: false, problem: "The daemon is away" });
+  expect(logged).toEqual([expect.stringContaining("The daemon is away")]);
 });

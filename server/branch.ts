@@ -6,6 +6,8 @@ import { errorMessage } from "./errors.js";
 export const BRANCH_AT_ONCE = 3;
 export const BRANCH_PER_HOUR = 12;
 const HOUR_MS = 3_600_000;
+// A slot nothing freed (no end hook fired for the agent, or the start hung) is dropped after this.
+export const BRANCH_SLOT_MAX_MS = HOUR_MS;
 
 /** The label a branch's agent carries: the id of the session it was branched from. */
 export const BRANCH_LABEL = "office.branch";
@@ -46,6 +48,7 @@ export interface BranchPorts {
   /** Starts the agent; answers its id. */
   start(input: BranchStart): Promise<string>;
   ledger: BranchLedger;
+  log?(message: string): void;
 }
 
 interface Slot {
@@ -89,6 +92,8 @@ export function createBranchLedger(now: () => number): BranchLedger {
     reserve() {
       const at = now();
       starts = starts.filter((slot) => slot.at > at - HOUR_MS);
+      for (const slot of held) if (slot.at <= at - BRANCH_SLOT_MAX_MS) free(slot);
+      settled();
       if (held.size >= BRANCH_AT_ONCE) {
         return {
           ok: false,
@@ -135,8 +140,8 @@ export function createBranchLedger(now: () => number): BranchLedger {
 }
 
 /**
- * Items of a timeline, oldest first, as turns: each prompt is one, and the chunks of a reply that
- * follow one another are one. Tool calls, reasoning and the rest are not copied.
+ * Items of a timeline, oldest first, as turns: each prompt is one, and the pieces of a reply with
+ * nothing between them are one. Tool calls, reasoning and the rest are not copied.
  */
 export function branchTurnsOf(items: readonly { type: string; text?: unknown }[]): BranchTurn[] {
   const turns: BranchTurn[] = [];
@@ -146,12 +151,14 @@ export function branchTurnsOf(items: readonly { type: string; text?: unknown }[]
     reply = null;
   };
   for (const item of items) {
-    if (typeof item.text !== "string") continue;
-    if (item.type === "assistant_message") {
+    if (item.type === "assistant_message" && typeof item.text === "string") {
       reply ??= [];
       reply.push(item.text);
-    } else if (item.type === "user_message") {
-      closeReply();
+      continue;
+    }
+    // A tool call, reasoning or anything else ends the reply: the next text is a new one.
+    closeReply();
+    if (item.type === "user_message" && typeof item.text === "string") {
       turns.push({ role: "user", text: item.text });
     }
   }
@@ -164,7 +171,13 @@ export async function createBranch(
   ports: BranchPorts,
   input: { agentId: string; task: string; images?: ChatImage[] },
 ): Promise<BranchResult> {
-  const source = await ports.source(input.agentId).catch(() => null);
+  let source: BranchSource | null;
+  try {
+    source = await ports.source(input.agentId);
+  } catch (error) {
+    ports.log?.(`[office] branch could not read ${input.agentId}: ${errorMessage(error)}`);
+    return { ok: false, problem: errorMessage(error) };
+  }
   if (source === null) return { ok: false, problem: "That agent is not known to Paseo." };
   if (source.workspaceId === null) {
     return { ok: false, problem: "A lobby agent has no workspace to branch in." };

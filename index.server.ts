@@ -1033,7 +1033,7 @@ export function createOfficePlugin(
     : null;
   const chatPorts = liveChatPorts(holder, uploadsDir);
   const branchLedger = createBranchLedger(() => deps.clock.now());
-  const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger);
+  const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger, log);
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,

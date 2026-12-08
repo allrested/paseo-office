@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { GroupSessionUnavailable } from "./chat-service.js";
-import { createBranchLedger } from "./branch.js";
+import { createBranch, createBranchLedger } from "./branch.js";
 import {
   liveAgentPorts,
   liveBranchPorts,
@@ -815,4 +815,64 @@ test("sentWith keeps no image on a host without uploads, and sends bytes when ke
   expect(await sentWith([image], null)).toEqual({ images: [image] });
   // Four zero bytes are not an image, so nothing is kept and the bytes go as they are.
   expect(await sentWith([image], "/nonexistent-uploads")).toEqual({ images: [image] });
+});
+
+test("a branch only reads the source: a refresh and the timeline, nothing else", async () => {
+  const reads: string[] = [];
+  const strict = (name: string, target: object) =>
+    new Proxy(target, {
+      get(found, key) {
+        if (key in found) return Reflect.get(found, key);
+        throw new Error(`${name}.${String(key)} was called`);
+      },
+    });
+  const timeline = strict("timeline", {
+    refetch: async () => {
+      reads.push("timeline");
+      return { entries: NEWER, hasOlder: false };
+    },
+  });
+  const source = strict("source", {
+    refresh: async () => {
+      reads.push("refresh");
+      return {
+        agent: {
+          id: "a",
+          title: "Ada",
+          provider: "claude",
+          model: "opus",
+          workspaceId: "w1",
+          cwd: "/w",
+        },
+      };
+    },
+    timeline,
+  });
+  const created: unknown[] = [];
+  const holder = {
+    require: () => ({
+      agents: { ref: () => source },
+      workspaces: {
+        ref: () => ({
+          agents: {
+            create: async (options: unknown) => {
+              created.push(options);
+              return { id: "new" };
+            },
+          },
+        }),
+      },
+    }),
+  } as unknown as PaseoHolder;
+  const ports = liveBranchPorts(
+    holder,
+    null,
+    createBranchLedger(() => 0),
+  );
+  expect(await createBranch(ports, { agentId: "a", task: "Go" })).toEqual({
+    ok: true,
+    agentId: "new",
+  });
+  expect(reads).toEqual(["refresh", "timeline"]);
+  expect(created).toHaveLength(1);
 });
