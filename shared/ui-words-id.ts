@@ -1092,4 +1092,11 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and a share of the weekly limit in money is not shown either.":
     "Panggilan dihitung, tidak dibiayai: tidak ada yang melaporkan biaya per server MCP, skill atau model, dan porsi batas mingguan dalam uang juga tidak ditampilkan.",
   "Plan breakdown": "Rincian paket",
+  "Unknown provider": "Penyedia tidak dikenal",
+  "part of it reports no cost": "sebagian tidak melaporkan biaya",
+  "No cost reported: by time at work": "Tanpa laporan biaya: menurut waktu bekerja",
+  "Calls cover the whole seven days as far as the log reaches back: it keeps at most 40,000 marks, and drops the oldest first.":
+    "Panggilan mencakup seluruh tujuh hari sejauh log kantor menjangkau: log menyimpan paling banyak 40.000 tanda dan membuang yang terlama lebih dulu.",
+  Web: "Web",
+  Skill: "Skill",
 };

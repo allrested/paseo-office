@@ -39,6 +39,8 @@ test("no entry is empty, and none only repeats its English but for the names the
     "QA",
     "SSH",
     "Stand-up",
+    "Skill",
+    "Web",
     "Workspace",
   ]);
   for (const table of [UI_ID, UI_VI, UI_TH]) {

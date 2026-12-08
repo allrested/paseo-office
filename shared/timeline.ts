@@ -30,6 +30,11 @@ export const TimelineLaneSchema = z.object({
   /** Tool calls in the range by what they were for: files changed, commands run. */
   edits: z.number(),
   commands: z.number(),
+  /**
+   * Calls by kind over every step of the range, the ones past `LANE_STEPS_MAX` too: the keys
+   * `callCounts` writes (`read`, `edit`, `mcp:<server>`...). Absent in an older payload.
+   */
+  calls: z.record(z.string(), z.number()).optional(),
   /** What the agent's turns cost in the range; null when its provider says no cost. */
   costUsd: z.number().nullable(),
 });
@@ -131,33 +136,6 @@ export interface WeekRecap {
   days: { from: number; workMs: number }[];
 }
 
-export interface PlanEater {
-  id: string;
-  name: string;
-  team: string;
-  workMs: number;
-  /** Null when its provider says no cost. */
-  costUsd: number | null;
-}
-
-/** The lanes that used the most: by cost where a provider says one, else by time at work. */
-export function planEaters(timeline: Timeline, most = 5): PlanEater[] {
-  return timeline.lanes
-    .map((lane) => ({
-      id: lane.id,
-      name: lane.name,
-      team: lane.team,
-      costUsd: lane.costUsd,
-      workMs: lane.spans.reduce(
-        (total, span) => total + (span.state === "work" ? span.to - span.from : 0),
-        0,
-      ),
-    }))
-    .filter((eater) => eater.workMs > 0 || (eater.costUsd ?? 0) > 0)
-    .sort((a, b) => (b.costUsd ?? 0) - (a.costUsd ?? 0) || b.workMs - a.workMs)
-    .slice(0, most);
-}
-
 function overlap(span: TimelineSpan, from: number, to: number): number {
   return Math.max(0, Math.min(span.to, to) - Math.max(span.from, from));
 }
@@ -219,22 +197,32 @@ export function weekRecap(timeline: Timeline): WeekRecap {
  */
 export function callCounts(timeline: Timeline, named: boolean): { kind: string; count: number }[] {
   const counts = new Map<string, number>();
-  const bump = (kind: string) => counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const bump = (kind: string, by: number) => {
+    const hidden = kind.startsWith("mcp:") ? "mcp:a server" : "skill:a skill";
+    const key = named || !kind.includes(":") ? kind : hidden;
+    counts.set(key, (counts.get(key) ?? 0) + by);
+  };
   for (const lane of timeline.lanes) {
+    if (lane.calls !== undefined) {
+      for (const [kind, count] of Object.entries(lane.calls)) bump(kind, count);
+      continue;
+    }
     for (const step of lane.steps) {
-      if (step.n !== undefined) {
-        const hidden = step.n.startsWith("mcp:") ? "mcp:a server" : "skill:a skill";
-        bump(named ? step.n : hidden);
-      } else if (isEdit(step.kind)) bump("edit");
-      else if (isCommand(step.kind)) bump("command");
-      else bump(step.kind);
+      const kind = callKind(step.kind, step.n);
+      if (kind !== null) bump(kind, 1);
     }
   }
-  const counted = new Set(["read", "web", "skill", "subagent", "edit", "command"]);
   return [...counts]
-    .filter(([kind]) => counted.has(kind) || kind.includes(":"))
     .map(([kind, count]) => ({ kind, count }))
     .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind));
+}
+
+/** The key a call is counted under, or null for a kind that is not counted. */
+export function callKind(kind: ActivityKind, n: string | undefined): string | null {
+  if (n !== undefined) return n;
+  if (isEdit(kind)) return "edit";
+  if (isCommand(kind)) return "command";
+  return ["read", "web", "skill", "subagent"].includes(kind) ? kind : null;
 }
 
 /**

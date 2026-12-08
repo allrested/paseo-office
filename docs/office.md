@@ -1788,10 +1788,10 @@ moments of a turn may already be in its before tree, and is then not undone.
 - **What eats your plan.** The **Plan** tab of the Timeline card, for the last seven days, with a
   choice of **By agent**, **By provider**, **By team**, **By day** and **By kind of call**. The
   first four rank by cost where the lanes' provider reports one and by time at work otherwise, and
-  a row shows both when it has both; By day is by time at work only, since a cost is not told by
+  a row shows both when it has both, costed rows come first with their bars measured against the largest cost, then the rows with no cost reported under a line saying so, measured against their own longest time, and a row whose cost covers only some of its agents says so; By day is by time at work only, since a cost is not told by
   day. A provider's row also shows its closest limit as Paseo reports it, with when it resets.
   By kind of call counts calls: reads, edits, commands, web, sub-agents, skills, and each MCP
-  server and skill by the name the call used (counted from the 5-second reads, like the edits).
+  server and skill by the name the call used (counted from the 5-second reads, like the edits, over every call in the log, not only the newest 600 a lane sends; the log keeps at most 40,000 marks, so a busy week may reach back less than seven days).
   Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and
   a share of the weekly limit in money is not shown either; the card says so. With Streamer mode on
   the host sends "a server" and "a skill" in place of the names. It counts what the office saw.

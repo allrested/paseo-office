@@ -1084,4 +1084,11 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and a share of the weekly limit in money is not shown either.":
     "Lệnh gọi chỉ được đếm, không tính chi phí: không có gì báo cáo chi phí cho từng máy chủ MCP, skill hay model, và phần trăm giới hạn tuần quy ra tiền cũng không được hiển thị.",
   "Plan breakdown": "Chi tiết gói",
+  "Unknown provider": "Provider không rõ",
+  "part of it reports no cost": "một phần không báo cáo chi phí",
+  "No cost reported: by time at work": "Không báo cáo chi phí: theo thời gian làm việc",
+  "Calls cover the whole seven days as far as the log reaches back: it keeps at most 40,000 marks, and drops the oldest first.":
+    "Lệnh gọi bao gồm cả bảy ngày trong phạm vi nhật ký của văn phòng: nhật ký giữ tối đa 40.000 dấu và bỏ dấu cũ nhất trước.",
+  Web: "Web",
+  Skill: "Skill",
 };

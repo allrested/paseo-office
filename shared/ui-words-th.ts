@@ -1052,4 +1052,11 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Calls are counted, not costed: nothing reports a cost for an MCP server, a skill or a model, and a share of the weekly limit in money is not shown either.":
     "การเรียกถูกนับ ไม่ได้คิดค่าใช้จ่าย: ไม่มีใครรายงานค่าใช้จ่ายต่อเซิร์ฟเวอร์ MCP, skill หรือโมเดล และสัดส่วนของขีดจำกัดรายสัปดาห์เป็นเงินก็ไม่แสดงเช่นกัน",
   "Plan breakdown": "แยกรายละเอียดแพลน",
+  "Unknown provider": "ไม่ทราบ provider",
+  "part of it reports no cost": "บางส่วนไม่รายงานค่าใช้จ่าย",
+  "No cost reported: by time at work": "ไม่มีรายงานค่าใช้จ่าย: ตามเวลาทำงาน",
+  "Calls cover the whole seven days as far as the log reaches back: it keeps at most 40,000 marks, and drops the oldest first.":
+    "การเรียกครอบคลุมทั้งเจ็ดวันเท่าที่บันทึกของสำนักงานย้อนไปถึง: เก็บได้มากที่สุด 40,000 รายการ และทิ้งรายการเก่าสุดก่อน",
+  Web: "เว็บ",
+  Skill: "Skill",
 };

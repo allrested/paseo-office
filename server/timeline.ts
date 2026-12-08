@@ -6,6 +6,7 @@ import {
   DAY_MS,
   LANE_STEPS_MAX,
   TIMELINE_STATES,
+  callKind,
   isCommand,
   isEdit,
   type Timeline,
@@ -266,15 +267,34 @@ export function timelineSent(timeline: Timeline, named: boolean): Timeline {
   const hide = (n: string) => (n.startsWith("mcp:") ? "mcp:a server" : "skill:a skill");
   return {
     ...timeline,
-    lanes: timeline.lanes.map((lane) => ({
+    lanes: timeline.lanes.map(({ calls, ...lane }) => ({
       ...lane,
       steps: lane.steps.map(({ n, ...step }) => (n === undefined ? step : { ...step, n: hide(n) })),
+      ...(calls === undefined ? {} : { calls: hiddenCalls(calls, hide) }),
     })),
   };
 }
 
+/** Counts with every named server or skill merged into the one hidden key. */
+function hiddenCalls(
+  calls: Readonly<Record<string, number>>,
+  hide: (n: string) => string,
+): Record<string, number> {
+  const merged: Record<string, number> = {};
+  for (const [kind, count] of Object.entries(calls)) {
+    const key = kind.includes(":") ? hide(kind) : kind;
+    merged[key] = (merged[key] ?? 0) + count;
+  }
+  return merged;
+}
+
 function countStep(lane: TimelineLane, at: number, kind: ActivityKind, n?: string): void {
   lane.steps.push({ at, kind, ...(n === undefined ? {} : { n }) });
+  // Counted here, before the steps are cut to the newest `LANE_STEPS_MAX`.
+  const call = callKind(kind, n);
+  if (call !== null) {
+    lane.calls = { ...lane.calls, [call]: (lane.calls?.[call] ?? 0) + 1 };
+  }
   if (isEdit(kind)) lane.edits += 1;
   if (isCommand(kind)) lane.commands += 1;
 }

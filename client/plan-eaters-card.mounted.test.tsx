@@ -142,23 +142,116 @@ test("lanes that report no cost fall to time at work", async () => {
   ]);
 });
 
+const bars = () =>
+  [...container.querySelectorAll("[aria-label]")]
+    .filter((node) => node.getAttribute("aria-label")!.includes(": "))
+    .map((node) => (node.lastElementChild as HTMLElement).style.width);
+
+test("costed rows and cost-less rows are measured each in their own unit, with a line between", async () => {
+  timeline = {
+    ...timeline,
+    lanes: [
+      ...timeline.lanes,
+      lane({ id: "d", name: "Long", team: "ops", spans: [work(TO - 5 * DAY_MS, 40 * 60)] }),
+    ],
+  };
+  await show();
+  // Builder is the only costed row: it fills its bar. Long has the most time of the cost-less
+  // ones, and fills its own; Writer's hour is a fraction of Long's 40 hours.
+  expect(rows()).toEqual([
+    "Builder: $0.75, 30 min at work",
+    "Long: 40 h at work",
+    "Writer: 1 h at work",
+    "Helper: 10 min at work",
+  ]);
+  expect(container.textContent).toContain("No cost reported: by time at work");
+  expect(bars()[0]).toBe("100%");
+  expect(bars()[1]).toBe("100%");
+  expect(Number.parseFloat(bars()[2]!)).toBeCloseTo((1 / 40) * 100, 1);
+});
+
+test("a view with no costed row has no dividing line", async () => {
+  timeline = { ...timeline, lanes: timeline.lanes.map((one) => ({ ...one, costUsd: null })) };
+  await show();
+  expect(container.textContent).not.toContain("No cost reported");
+});
+
+test("a group whose cost covers only some of its lanes says so", async () => {
+  await show();
+  await press("By team");
+  expect(rows()[0]).toBe("shop-api: $0.75, 40 min at work, part of it reports no cost");
+});
+
+test("a lane with no provider is labelled Unknown provider", async () => {
+  timeline = {
+    ...timeline,
+    lanes: [lane({ id: "z", name: "Z", provider: "", spans: [work(TO - 60 * MIN, 60)] })],
+  };
+  await show();
+  await press("By provider");
+  expect(rows()).toEqual(["Unknown provider: 1 h at work"]);
+});
+
+test("a server named like one of the office's words is not translated", async () => {
+  timeline = {
+    ...timeline,
+    lanes: [
+      lane({
+        id: "z",
+        name: "Z",
+        spans: [work(TO - 60 * MIN, 60)],
+        steps: [{ at: TO - 30 * MIN, kind: "tool", n: "mcp:Chat" }],
+      }),
+    ],
+  };
+  await show();
+  await press("By kind of call");
+  expect(rows()).toEqual(["MCP server: Chat: 1 call"]);
+});
+
+test("calls are shown from the lane's own counts, which cover steps not sent", async () => {
+  timeline = {
+    ...timeline,
+    lanes: [
+      lane({
+        id: "z",
+        name: "Z",
+        spans: [work(TO - 60 * MIN, 60)],
+        calls: { read: 900, "mcp:x": 3 },
+      }),
+    ],
+  };
+  await show();
+  await press("By kind of call");
+  expect(rows()).toEqual(["Reads: 900 calls", "MCP server: x: 3 calls"]);
+});
+
 test("By provider adds up its lanes and carries the provider's closest limit", async () => {
   await show();
   await press("By provider");
-  expect(rows()).toEqual(["claude: $0.75, 40 min at work", "Codex: 1 h at work, Week 82%"]);
+  expect(rows()).toEqual([
+    "claude: $0.75, 40 min at work, part of it reports no cost",
+    "Codex: 1 h at work, Week 82%",
+  ]);
 });
 
 test("a provider that reports no limit shows none", async () => {
   usage = [];
   await show();
   await press("By provider");
-  expect(rows()).toEqual(["claude: $0.75, 40 min at work", "codex: 1 h at work"]);
+  expect(rows()).toEqual([
+    "claude: $0.75, 40 min at work, part of it reports no cost",
+    "codex: 1 h at work",
+  ]);
 });
 
 test("By team adds up the lanes of a team", async () => {
   await show();
   await press("By team");
-  expect(rows()).toEqual(["shop-api: $0.75, 40 min at work", "docs: 1 h at work"]);
+  expect(rows()).toEqual([
+    "shop-api: $0.75, 40 min at work, part of it reports no cost",
+    "docs: 1 h at work",
+  ]);
 });
 
 test("By day lists each of the seven days by time at work, today first", async () => {
@@ -169,6 +262,27 @@ test("By day lists each of the seven days by time at work, today first", async (
   expect(days[0]).toMatch(/: 40 min at work$/);
   expect(days.filter((day) => day!.endsWith(": 1 h at work"))).toHaveLength(1);
   expect(days.filter((day) => day!.endsWith(": under a minute at work"))).toHaveLength(5);
+});
+
+test("By day says its days are the 24 hours before now, and a span over an edge is split", async () => {
+  timeline = {
+    ...timeline,
+    // Starts 30 minutes before the edge between today's window and yesterday's.
+    lanes: [lane({ id: "z", name: "Z", spans: [work(TO - DAY_MS - 30 * MIN, 60)] })],
+  };
+  await show();
+  await press("By day");
+  expect(rows().slice(0, 2)).toEqual(["Mon: 30 min at work", "Sun: 30 min at work"]);
+  expect(container.textContent).toContain(
+    "Counted from what the office saw while it was open, in the 24 hours each bar ends.",
+  );
+});
+
+test("lanes with nobody at work in the week show the empty text, not a header", async () => {
+  timeline = { ...timeline, lanes: [lane({ id: "z", name: "Z" })] };
+  await show();
+  expect(container.textContent).toContain("Nobody was seen at work in the last seven days.");
+  expect(container.textContent).not.toContain("What eats your plan");
 });
 
 test("By kind of call counts calls and says what is not costed", async () => {
@@ -185,7 +299,7 @@ test("By kind of call counts calls and says what is not costed", async () => {
   );
 });
 
-test("with Streamer mode on the server has hidden the names and the card shows what arrives", async () => {
+test("the card prints the names it is sent: under Streamer mode the server has already made them a server and a skill", async () => {
   timeline = {
     ...timeline,
     lanes: timeline.lanes.map((one) => ({
