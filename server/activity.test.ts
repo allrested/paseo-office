@@ -870,18 +870,37 @@ test("a step keeps the name of an MCP server or a skill, never arguments, and a 
   expect(use({ type: "read", filePath: "/repo/a.ts" }, {})).toBeUndefined();
 });
 
-test("a name from outside is cut, and loses its control characters", () => {
-  const step = describeStep([
-    call({ type: "plain_text", label: `a\u001b[31m\nb${"x".repeat(100)}` }, { name: "Skill" }),
-  ]);
-  expect(step?.use?.skill?.length).toBeLessThanOrEqual(50);
-  expect(step?.use?.skill?.includes("\u001b") || step?.use?.skill?.includes("\n")).toBe(false);
-  expect(
-    describeStep([call({ type: "plain_text", label: " \n " }, { name: "Skill" })])?.use,
-  ).toBeUndefined();
+test("a name from outside loses its control characters", () => {
+  const skill = (label: string) =>
+    describeStep([call({ type: "plain_text", label }, { name: "Skill" })])?.use?.skill;
+  expect(skill("re\u001blease\u0000")).toBe("release");
+  expect(skill(" \n ")).toBeUndefined();
 });
 
 test("the floor's steps carry no server or skill", () => {
   const step = { kind: "tool" as const, key: "c", use: { server: "ops" } };
   expect(floorSteps({ a: step })).toEqual({ a: { kind: "tool", key: "c" } });
+});
+
+test("only a name-shaped value is kept as a skill or a server", () => {
+  const skill = (label: string) =>
+    describeStep([call({ type: "plain_text", label }, { name: "Skill" })]);
+  expect(skill("Skill: release --prod")?.use).toBeUndefined();
+  expect(skill("Run the release skill for the shop")?.use).toBeUndefined();
+  // Still a skill call, only with no name.
+  expect(skill("Skill: release --prod")?.kind).toBe("skill");
+  expect(skill("superpowers:brainstorming")?.use).toEqual({ skill: "superpowers:brainstorming" });
+  expect(skill("@scope/pkg")?.use).toEqual({ skill: "@scope/pkg" });
+  const server = describeStep([call({ type: "unknown" }, { name: "mcp__my server__run" })]);
+  expect(server?.use).toBeUndefined();
+  expect(server?.kind).toBe("tool");
+});
+
+test("a name is cut to the limit by whole characters, and one with a pair in it is no name", () => {
+  const skill = (label: string) =>
+    describeStep([call({ type: "plain_text", label }, { name: "Skill" })])?.use?.skill;
+  expect(skill("a".repeat(60))).toBe("a".repeat(50));
+  // A pair cut in half would leave a lone surrogate: the cut is by code points, and a name
+  // with one is not name-shaped.
+  expect(skill(`${"a".repeat(49)}\u{1D400}b`)).toBeUndefined();
 });

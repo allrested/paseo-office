@@ -182,25 +182,28 @@ function labelOf(item: ActivityItem): string {
 /** The longest name of an MCP server or a skill that is kept. */
 export const USE_NAME_MAX = 50;
 
-/** A name from outside: control characters out, one line, cut to a limit; null when nothing is left. */
+const NAME_SHAPE = /^[\w.@:/-]+$/;
+
+/** A name from outside: control characters out, cut to a limit; null when nothing is left. */
 function cleanName(value: unknown): string | null {
   if (typeof value !== "string") return null;
   let text = "";
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
     const control = code < 32 || (code >= 127 && code < 160) || code === 0x2028 || code === 0x2029;
-    text += control ? " " : char;
+    if (!control) text += char;
   }
-  text = text.trim();
-  if (text === "") return null;
-  return text.length > USE_NAME_MAX ? text.slice(0, USE_NAME_MAX).trimEnd() : text;
+  // Only a name: a label with a space in it holds a sentence or arguments.
+  const short = [...text.trim()].slice(0, USE_NAME_MAX).join("");
+  return NAME_SHAPE.test(short) ? short : null;
 }
 
 /** The MCP server or skill a call used: its name, never its arguments. */
 function usedBy(item: ActivityItem): ActivityStep["use"] | null {
   const { name, detail } = item;
   if (typeof name === "string" && name.startsWith("mcp__")) {
-    // `mcp__<server>__<tool>`: a name with no tool part is no server's call.
+    // `mcp__<server>__<tool>`: a name with no tool part is no server's call, and a server name
+    // with `__` in it is cut at the first, as `ownName` does.
     const parts = name.split("__");
     const server = parts.length >= 3 ? cleanName(parts[1]) : null;
     return server === null ? null : { server };
