@@ -54,6 +54,8 @@ export function namedMachine(
  * the verdict's "clean up" suggestion both ask this, so one never offers what the other refuses.
  */
 export function cleanupOffered(machine: Machine, agent: MachineAgent): boolean {
+  // A Mac's clean-up is off until the owner switches it on.
+  if (machine.macCleanup === false) return false;
   if (agent.status === "closed") return true;
   return agent.status === "idle" && machine.canCloseRuntime !== false && agent.closable !== false;
 }

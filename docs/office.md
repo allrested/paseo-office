@@ -2052,22 +2052,42 @@ arguments are never shown or stored; the name stays the program's `comm`. If `ps
 environment at all (the flag unsupported or everything hidden, judged by `PATH=`, `HOME=` or
 `USER=` on any row), the reading says so (`perAgent: false`) and lists no agent, and the Agents
 section explains why instead of "Memory by agent". Live agents are counted, and so are the closed ones this
-daemon knows that still have a process, as on Linux. Clean-up works on a Mac by the Linux rules and
-no others (`macProcReader` in `server/machine/macos.ts`, behind the `ProcReader` port of
-`server/machine/proc.ts`): what a closed agent left behind gets SIGTERM, an idle agent's runtime is
-closed only where the SDK has `closeRuntime()` (`canCloseRuntime` is that answer, as on Linux), an
-agent at work, an unknown id and the daemon's own agent ids are refused. The daemon's chain comes
-from one `ps -axEww -o pid=,ppid=,rss=,command=` listing; when it fails, is empty, lacks the
-daemon's pid or a link of the chain, or shows no process environment (`perAgent: false`), the whole
-clean-up is refused with its own reason and nothing is signalled. A process's identity is its
-`lstart` (one second resolution) together with its command line, read in one call
-(`ps -Eww -o lstart=,command= -p <pid>`) when the process is listed and again right before the
-signal; a pid whose start time or command line differs, or whose read fails or does not parse, is
-not signalled. Its processes are those `macAgentProcesses` finds for the Host card, never a looser
-match. No `ps` output is logged, returned or put in an error. **Not run on a Mac**: it was written
-against the commands' documented output and tested with recorded `ps` output and a fake runner
-(see `docs/verified.md`).
-Mac. The readings were built from the commands' documented output (see `docs/verified.md`).
+daemon knows that still have a process, as on Linux.
+
+Clean-up works on a Mac by the Linux rules and no others (`macProcReader` in
+`server/machine/macos.ts`, behind the `ProcReader` port of `server/machine/proc.ts`), and it is
+**off until the owner switches on "Clean up on a Mac"** (host setting `macCleanup`, shown only on a
+Mac host): it has not been run on a Mac. Off, a Mac refuses with its own reason and the card offers
+no clean-up button and says it is off. Linux is unaffected. On, what a closed agent left behind
+gets SIGTERM (never SIGKILL), an idle agent's runtime is closed only where the SDK has
+`closeRuntime()` (`canCloseRuntime`, as on Linux), and an agent at work, one with a request waiting
+on the owner, an unknown id and the daemon's own agent ids are refused. On both platforms the agent
+is read again before each signal and must still be closed (or just closed by the clean-up and not
+at work), and a process that started in or after the second of the press is never signalled, so an
+agent a prompt or a schedule resumed in between keeps its new process. Linux knows a process's start
+from its ticks and `btime` in `/proc/stat` (100 ticks a second); with no `btime` it relies on the
+re-read of the status alone. A Mac knows it from `lstart` (C locale, a single-digit day padded with
+a space), and a start that does not parse is not signalled.
+
+The Mac's processes come from one `ps -axEww -o pid=,ppid=,rss=,command=` listing, but `ps -E`
+prints the arguments and the environment on one line, so the clean-up does not take the listing's
+word for whose a process is. For each candidate it also reads `ps -ww -o command= -p <pid>`; the
+line must start with exactly that text and a space, and the id is looked for only in the rest (the
+environment). An empty value, or two different ids in the environment, is no id. Its own process's
+environment must show `PATH=`, `HOME=` or `USER=`, which proves `ps -E` shows environments; if not
+(`perAgent: false`) the whole clean-up is refused. The Host card's own reading keeps the looser
+rule and makes no call per process: it is read every minute and signals nothing. The daemon's chain
+comes from the same listing and is refused when the listing fails, is empty, lacks the plugin's own
+pid or a link of the chain. A process's identity is its `lstart` with its command line, read in one
+call (`ps -Eww -o lstart=,command= -p <pid>`) when listed and again right before the signal, and
+kept as a SHA-256: the environment is never held. A pid whose identity differs, or whose read fails,
+is not signalled. The providers of agents are children of the daemon's worker, not of the plugin,
+so on a Mac they are not seen as the plugin's: closing an idle agent's runtime is done through
+Paseo alone, and when nothing of the agent was visible the result says that whether it ended is not
+verified. A signal refused with EPERM is reported as a failure ("not permitted"); one for a process
+that is gone (ESRCH) is not. No `ps` output is logged, returned or put in an error. **Not run on a
+Mac**: written against the commands' documented output and tested with recorded `ps` output and a
+fake runner (see `docs/verified.md`). The readings above were built the same way.
 
 At the top of the Host card, on Linux and macOS, one line says why the host is slow, with one suggestion, and nothing is shown while it is healthy. The first cause that applies wins: memory pressure (on a Mac the level `sysctl -n kern.memorystatus_vm_pressure_level` prints, 1, 2 or 4 for normal, warning or critical; where that is not read, memory at 80% of the host's or more), then swap in use (over 1 GiB and over a quarter of its size), then a disk with under 10% or 5 GiB free, then a CPU over 90%. Against memory or swap the suggestion is "3 idle sessions hold 4.1 GB: clean up" (the memory of the idle agents summed) when idle agents hold memory and the card offers to clean them up (the host can close a runtime, and the agent has a saved session and no request waiting), else "Close apps you do not need". A Mac whose pressure was not read has no memory line; its swap, disk and CPU still count. Swap and disk come from the details, which the card reads when it opens; if that read fails the rest of the line still works. A failed or unreadable pressure read leaves `pressure` out of the reading and the rest of it intact. Not seen on a Mac: see `docs/verified.md`.
 

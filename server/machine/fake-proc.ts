@@ -24,6 +24,8 @@ export interface FakeHost {
   cgroup?: { max: string; current: number };
   /** user nice system idle iowait irq softirq steal. */
   cpu?: number[];
+  /** The kernel's boot time in seconds since 1970, the `btime` line of /proc/stat. */
+  bootTime?: number;
 }
 
 export interface FakeRoots {
@@ -82,8 +84,11 @@ export async function fakeHost(host: FakeHost): Promise<FakeRoots> {
     await writeFile(join(cgroupRoot, "memory.max"), `${host.cgroup.max}\n`);
     await writeFile(join(cgroupRoot, "memory.current"), `${host.cgroup.current}\n`);
   }
-  if (host.cpu)
-    await writeFile(join(procRoot, "stat"), `cpu  ${host.cpu.join(" ")} 0 0\ncpu0 1 2 3\n`);
+  if (host.cpu || host.bootTime !== undefined) {
+    const cpu = host.cpu ? `cpu  ${host.cpu.join(" ")} 0 0\ncpu0 1 2 3\n` : "";
+    const boot = host.bootTime === undefined ? "" : `btime ${host.bootTime}\n`;
+    await writeFile(join(procRoot, "stat"), `${cpu}${boot}`);
+  }
   return { procRoot, cgroupRoot };
 }
 
@@ -91,8 +96,10 @@ export interface FakeMacProcess {
   pid: number;
   ppid: number;
   rssKb?: number;
-  /** The arguments and then the environment, as `ps -E` prints them. */
-  command: string;
+  /** The program and its arguments, as `ps -ww -o command=` prints them. */
+  args: string;
+  /** The environment `ps -E` prints after the arguments; none for a process whose own is hidden. */
+  env?: string;
   /** What `ps -o lstart=` prints; a fixed time when omitted. */
   lstart?: string;
 }
@@ -108,9 +115,15 @@ export interface FakeMac {
 
 export const FAKE_LSTART = "Fri Nov 27 09:00:00 2026";
 
+/** The line `ps -E` prints: the arguments, then the environment. */
+export function withEnvironment(row: FakeMacProcess): string {
+  return row.env === undefined ? row.args : `${row.args} ${row.env}`;
+}
+
 /**
- * A Mac's `ps`: the whole listing for `-axEww`, one process's start and command for
- * `-Eww -o lstart=,command= -p <pid>`, and nothing for any other command line.
+ * A Mac's `ps`: the whole listing for `-axEww`, and for one pid either its start and command with
+ * the environment (`-Eww -o lstart=,command= -p`) or its arguments alone (`-ww -o command= -p`).
+ * Any other command line gets nothing.
  */
 export function fakeMacPs(mac: FakeMac): Run {
   return async (file, args) => {
@@ -118,13 +131,16 @@ export function fakeMacPs(mac: FakeMac): Run {
     if (file !== "ps" || mac.failWhen?.(args)) return null;
     if (args[0] === "-axEww") {
       const rows = mac.processes.map(
-        (row) => `${row.pid} ${row.ppid} ${row.rssKb ?? 1000} ${row.command}`,
+        (row) => `${row.pid} ${row.ppid} ${row.rssKb ?? 1000} ${withEnvironment(row)}`,
       );
       return `  PID  PPID   RSS COMMAND\n${rows.join("\n")}\n`;
     }
-    if (args.join(" ").startsWith("-Eww -o lstart=,command= -p ") && args.length === 5) {
-      const row = mac.processes.find((candidate) => String(candidate.pid) === args[4]);
-      return row === undefined ? "" : `${row.lstart ?? FAKE_LSTART} ${row.command}\n`;
+    const row = mac.processes.find((candidate) => String(candidate.pid) === args[4]);
+    if (args.length === 5 && args.slice(0, 4).join(" ") === "-Eww -o lstart=,command= -p") {
+      return row === undefined ? "" : `${row.lstart ?? FAKE_LSTART} ${withEnvironment(row)}\n`;
+    }
+    if (args.length === 5 && args.slice(0, 4).join(" ") === "-ww -o command= -p") {
+      return row === undefined ? "" : `${row.args}\n`;
     }
     return null;
   };

@@ -2,6 +2,7 @@
 // groups and the processes of each agent, from the commands macOS ships. An agent's processes are
 // found by the PASEO_AGENT_ID that `ps -E` prints after the arguments of the user's own processes.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { availableParallelism, hostname, loadavg } from "node:os";
 import { promisify } from "node:util";
 import type { Machine } from "../../shared/contracts.js";
@@ -265,11 +266,13 @@ export function macAgentProcesses(
   rows: readonly EnvironmentRow[],
   knownIds: ReadonlySet<string>,
   daemonPid: number,
+  /** The agent id of a row; the last token of its line by default. */
+  idOf: (row: EnvironmentRow) => string | null = (row) => lastAgentId(row.command),
 ): MacAgentProcesses {
   const byPid = new Map(rows.map((row) => [row.pid, row]));
   const claimed = new Map<number, string>();
   for (const row of rows) {
-    const id = lastAgentId(row.command);
+    const id = idOf(row);
     if (id !== null && knownIds.has(id)) claimed.set(row.pid, id);
   }
   const barred = new Set<number>([daemonPid]);
@@ -341,23 +344,80 @@ export const MAC_NO_ENVIRONMENT =
   "ps showed no process environments, so an agent's processes cannot be told apart and nothing was stopped";
 export const MAC_CHAIN_UNPROVED =
   "The daemon's place in the process list could not be proved, so nothing was stopped";
+/** Why a Mac refuses clean-up while the host setting is off. */
+export const MAC_CLEANUP_OFF =
+  "Clean-up on a Mac is off: it has not been run on a Mac, and is switched on in the office settings";
 
 const identityArgs = (pid: number) => ["-Eww", "-o", "lstart=,command=", "-p", String(pid)];
-// `ps -o lstart=` prints "Fri Nov 27 09:00:00 2026" in the C locale, which runCommand sets.
+const argumentsArgs = (pid: number) => ["-ww", "-o", "command=", "-p", String(pid)];
+// `ps -o lstart=` prints "Fri Nov 27 09:00:00 2026" in the C locale, which runCommand sets; a
+// single-digit day is padded with a space ("Mon Dec  7 10:15:02 2026").
 const IDENTITY_LINE =
-  /^\s*([A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d \d{4})\s+(\S.*?)\s*$/;
+  /^\s*([A-Z][a-z]{2}) ([A-Z][a-z]{2}) ([ \d]\d) (\d\d):(\d\d):(\d\d) (\d{4})\s+(\S.*?)\s*$/;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ID_TOKEN = /(?:^|\s)PASEO_AGENT_ID=(\S*)/g;
+
+/**
+ * The agent id in the environment part of a `ps -E` line (what follows the arguments). A token
+ * with no value, or two tokens that name different agents (a variable's value can hold the text
+ * of another token), is no id: the process then belongs to nobody. Linux has the same rule with
+ * the first entry of a list whose entries cannot hold each other.
+ */
+export function environmentAgentId(environment: string): string | null {
+  const values = new Set<string>();
+  for (const match of environment.matchAll(ID_TOKEN)) values.add(match[1] ?? "");
+  if (values.size !== 1) return null;
+  const [value] = values;
+  return value !== undefined && AGENT_ID_FORMAT.test(value) ? value : null;
+}
+
+/** The environment of a `ps -E` line given the line's own arguments; null unless it starts with them. */
+function environmentOf(line: string, args: string): string | null {
+  const arguments_ = args.trim();
+  const full = line.trim();
+  return arguments_ !== "" && full.startsWith(`${arguments_} `)
+    ? full.slice(arguments_.length + 1)
+    : null;
+}
+
+/** The start time `ps -o lstart=` printed, in milliseconds since 1970 (local time); null if it is no date. */
+function startedAt(parts: readonly (string | undefined)[]): number | null {
+  const [, , month, day, hour, minute, second, year] = parts;
+  const monthIndex = MONTHS.indexOf(month ?? "");
+  if (monthIndex < 0) return null;
+  const numbers = [year, day, hour, minute, second].map((part) => Number((part ?? "").trim()));
+  const [y, d, h, m, sec] = numbers as [number, number, number, number, number];
+  const date = new Date(y, monthIndex, d, h, m, sec);
+  const valid =
+    date.getFullYear() === y &&
+    date.getMonth() === monthIndex &&
+    date.getDate() === d &&
+    date.getHours() === h &&
+    date.getMinutes() === m &&
+    date.getSeconds() === sec;
+  return valid ? date.getTime() : null;
+}
 
 interface Identity {
-  lstart: string;
+  /** The start time and command line as one hash: nothing with an environment is kept. */
+  hash: string;
   command: string;
+  startedAt: number;
 }
 
 /**
  * A Mac's processes for a clean-up, read with fixed `ps` command lines. The listing is
- * `ps -axEww` as the Host card reads it; the chain above the daemon comes from the same kind of
- * listing and is refused when it cannot be proved. A process's identity is its start time (one
- * second resolution) together with its command line, read by pid in one `ps` call, so a pid that
- * went to another process or was reused within the second does not match.
+ * `ps -axEww` as the Host card reads it, but a clean-up does not take the card's word for whose a
+ * process is: `ps -E` prints the arguments and the environment on one line, so an id in the
+ * arguments (`grep PASEO_AGENT_ID=<id> log`, `tmux new -d '...'`) cannot be told from one in the
+ * environment. Each candidate is read again without `-E`, the line must start with exactly that
+ * text, and the id is looked for in the remainder only. The Host card's own reading keeps the
+ * looser rule and makes no call per process: it is read every minute and signals nothing.
+ *
+ * A process's identity is its start time (one second resolution) together with its command line,
+ * read by pid in one `ps` call and kept as a hash, so a pid that went to another process or was
+ * reused within the second does not match. The chain above the daemon is refused when it cannot be
+ * proved.
  */
 export function macProcReader(run: Run, daemonPid: number): ProcReader {
   async function listing(): Promise<Map<number, EnvironmentRow>> {
@@ -386,35 +446,52 @@ export function macProcReader(run: Run, daemonPid: number): ProcReader {
     const text = await run("ps", identityArgs(pid));
     const lines = (text ?? "").split("\n").filter((line) => line.trim() !== "");
     const match = lines.length === 1 ? IDENTITY_LINE.exec(lines[0] ?? "") : null;
-    return match ? { lstart: match[1] ?? "", command: match[2] ?? "" } : null;
+    if (match === null) return null;
+    const started = startedAt(match);
+    if (started === null) return null;
+    const command = match[8] ?? "";
+    const stamp = `${match[1]} ${match[2]} ${match[3]} ${match[4]}:${match[5]}:${match[6]} ${match[7]}`;
+    const hash = createHash("sha256").update(`${stamp}\n${command}`).digest("hex");
+    return { hash, command, startedAt: started };
   }
 
-  const join = (found: Identity) => `${found.lstart}\n${found.command}`;
+  /** The environment part of a pid's `-E` line, proved against its arguments read alone. */
+  async function environmentFor(row: EnvironmentRow): Promise<string | null> {
+    const text = await run("ps", argumentsArgs(row.pid));
+    const lines = (text ?? "").split("\n").filter((line) => line.trim() !== "");
+    return lines.length === 1 ? environmentOf(row.command, lines[0] ?? "") : null;
+  }
 
   return {
+    treeKnown: false,
     async agentProcesses(agentId) {
       const rows = await listing();
-      const ids = new Set<string>();
-      for (const row of rows.values()) {
-        const id = lastAgentId(row.command);
-        if (id !== null) ids.add(id);
+      // Proof that `ps -E` shows an environment at all: this process's own has PATH or HOME.
+      const own = rows.get(daemonPid);
+      const ownEnvironment = own === undefined ? null : await environmentFor(own);
+      if (ownEnvironment === null || !ENVIRONMENT_SIGN.test(ownEnvironment)) {
+        throw new Error(MAC_NO_ENVIRONMENT);
       }
-      const found = macAgentProcesses([...rows.values()], ids, daemonPid);
-      if (!found.environmentSeen) throw new Error(MAC_NO_ENVIRONMENT);
+      const needle = `PASEO_AGENT_ID=${agentId}`;
+      const claimed = new Map<number, string>();
+      for (const row of rows.values()) {
+        if (!row.command.includes(needle)) continue;
+        const environment = await environmentFor(row);
+        const id = environment === null ? null : environmentAgentId(environment);
+        if (id !== null) claimed.set(row.pid, id);
+      }
+      const found = macAgentProcesses(
+        [...rows.values()],
+        new Set([agentId]),
+        daemonPid,
+        (row) => claimed.get(row.pid) ?? null,
+      );
       const processes: AgentProcess[] = [];
       for (const process of found.processes) {
-        if (agentId !== undefined && process.agentId !== agentId) continue;
         // The process must still be what the listing showed when its identity is first read.
         const now = await identity(process.pid);
-        const listed = rows.get(process.pid)?.command.trim();
-        if (
-          now === null ||
-          now.command !== listed ||
-          lastAgentId(now.command) !== process.agentId
-        ) {
-          continue;
-        }
-        processes.push({ ...process, startTime: join(now) });
+        if (now === null || now.command !== rows.get(process.pid)?.command.trim()) continue;
+        processes.push({ ...process, startTime: now.hash, startedAt: now.startedAt });
       }
       return processes;
     },
@@ -426,6 +503,7 @@ export function macProcReader(run: Run, daemonPid: number): ProcReader {
     async chainAgentIds(pid) {
       const rows = await listing();
       if (!rows.has(daemonPid)) throw new Error(MAC_CHAIN_UNPROVED);
+      // Looser than the rule above on purpose: more ids refused is only more caution.
       const ids = new Set<string>();
       for (const row of chainOf(rows, pid)) {
         const id = lastAgentId(row.command);
@@ -434,8 +512,7 @@ export function macProcReader(run: Run, daemonPid: number): ProcReader {
       return ids;
     },
     async startOf(pid) {
-      const found = await identity(pid);
-      return found === null ? null : join(found);
+      return (await identity(pid))?.hash ?? null;
     },
   };
 }
@@ -451,6 +528,8 @@ export interface MacReaderPorts {
   agent?(id: string): Promise<KnownAgent | null>;
   /** Whether this host can close an agent's runtime; false when not given. */
   canCloseRuntime?(): boolean;
+  /** Whether the host setting that switches clean-up on is on; off when not given. */
+  macCleanup?(): boolean;
 }
 
 /**
@@ -513,6 +592,7 @@ export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise
           cpuPercent,
           agents: [],
           canCloseRuntime: ports.canCloseRuntime?.() ?? false,
+          macCleanup: ports.macCleanup?.() ?? false,
           perAgent: false,
           ...pressureKey,
         };
@@ -528,6 +608,7 @@ export function createMacMachineReader(ports: MacReaderPorts): { read(): Promise
           agents,
         }),
         canCloseRuntime: ports.canCloseRuntime?.() ?? false,
+        macCleanup: ports.macCleanup?.() ?? false,
         perAgent: true,
         ...pressureKey,
       };

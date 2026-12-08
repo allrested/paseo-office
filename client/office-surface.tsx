@@ -2048,6 +2048,11 @@ export function OfficeSurface(props: OfficeSurfaceInput) {
   );
 }
 
+/** Only a Mac's reading carries whether its clean-up is on. */
+function isMacReading(reading: Machine | null): boolean {
+  return reading !== null && reading.macCleanup !== undefined;
+}
+
 function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice }) {
   const { layout, navigation, onOpenSettings, floors } = props;
   const focusRoomId = "workspaceId" in props ? props.workspaceId : null;
@@ -2673,6 +2678,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         street={street}
         sound={sound}
         boards={boardChoices}
+        macHost={isMacReading(reading)}
       />
     </View>
   );

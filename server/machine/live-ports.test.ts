@@ -75,3 +75,20 @@ test("a live agent can be closed when it has a saved session and no request wait
     ["bare", false],
   ]);
 });
+
+test("the agent a clean-up reads carries whether a request waits on the owner", async () => {
+  const agent = (pendingPermissions: unknown[]) => ({
+    id: "a1",
+    title: null,
+    status: "idle",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    persistence: {},
+    pendingPermissions,
+  });
+  const read = async (pendingPermissions: unknown[]) =>
+    liveCleanupPorts(
+      holderOf({ refresh: async () => ({ agent: agent(pendingPermissions) }) }),
+    ).agent("a1");
+  expect(await read([])).toEqual({ status: "idle", resumable: true, pending: false });
+  expect(await read([{ id: "p" }])).toEqual({ status: "idle", resumable: true, pending: true });
+});

@@ -16,6 +16,7 @@ import { useOfficeStyles, type OfficeStyles } from "./styles.js";
 import { useBoardActions } from "./use-board-actions.js";
 import { useOffice } from "./use-office.js";
 import { useBoardLayoutChoices } from "./use-board-layouts.js";
+import { useMachine } from "./use-machine.js";
 import { useOfficeScene } from "./use-street.js";
 import { useSoundSwitch } from "./use-sound.js";
 import { BoardChoices, SceneChoices } from "./scene-picker.js";
@@ -43,8 +44,11 @@ function SettingsPage({ theme, layout }: PluginSurfaceProps) {
   const street = useOfficeScene(layout);
   const sound = useSoundSwitch();
   const boards = useBoardLayoutChoices();
+  // Only a Mac's reading says whether its clean-up is on; the switch is shown on a Mac alone.
+  const { machine } = useMachine();
   return (
     <OfficeSettingsFields
+      macHost={machine !== null && machine.macCleanup !== undefined}
       office={office}
       styles={styles}
       actions={actions}
@@ -66,6 +70,8 @@ interface FieldsProps {
   boards: ReturnType<typeof useBoardLayoutChoices>;
   /** In a dialog: the sections scroll inside its body. */
   bounded?: boolean;
+  /** Whether the host is a Mac: its reading carries `macCleanup`. */
+  macHost?: boolean;
 }
 
 function OfficeSettingsFields({
@@ -77,6 +83,7 @@ function OfficeSettingsFields({
   sound,
   boards,
   bounded,
+  macHost,
 }: FieldsProps) {
   const language = useMemo(() => <LanguageSetting styles={styles} />, [styles]);
   // The office's offer to bring back the settings it kept, where the settings read as wiped.
@@ -95,6 +102,7 @@ function OfficeSettingsFields({
     <OfficeBrandContext.Provider value={office.state.brand}>
       <HostSwitches
         bounded={bounded}
+        macHost={macHost}
         notice={kept}
         rosterHolders={rosterHolders}
         language={language}

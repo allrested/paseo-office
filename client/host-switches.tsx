@@ -57,6 +57,7 @@ type HostSetting =
   | "Keep watching"
   | "Start backlog tasks"
   | "Hand over when a plan runs out"
+  | "Clean up on a Mac"
   | "Start under (%)"
   | "At once"
   | "Per day"
@@ -144,6 +145,8 @@ export interface HostSwitchesProps {
   language?: ReactNode;
   /** In a dialog: the sections scroll inside its body. */
   bounded?: boolean;
+  /** Whether the host is a Mac, whose clean-up has a switch of its own; false until a reading says. */
+  macHost?: boolean;
   /** Shown under the sections' tabs, whatever the section. */
   notice?: ReactNode;
   children?: ReactNode;
@@ -169,6 +172,7 @@ export function HostSwitches({
   rosterHolders,
   language,
   bounded,
+  macHost,
   notice,
   children,
 }: HostSwitchesProps) {
@@ -330,6 +334,13 @@ export function HostSwitches({
           </View>
           <BacklogGate values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <HandOverGate values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <MacCleanupGate
+            host={macHost}
+            values={stored}
+            change={change}
+            saveProblem={saveProblem}
+            styles={styles}
+          />
           <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <ArchiveSetting
             values={stored}
@@ -753,6 +764,42 @@ function HandOverGate({
       <Text style={styles.fieldHint}>
         {
           "When a provider's limit is used up, the lobby tasks its agents hold go to an agent of another provider. Needs Keep watching."
+        }
+      </Text>
+      {problem && (
+        <Text accessibilityRole="alert" style={styles.actionError}>
+          {problem}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** Whether the Host card's clean-up may stop processes on a Mac, shown on a Mac host only. */
+function MacCleanupGate({
+  host,
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents"> & { host: boolean | undefined }) {
+  const toggle = useCallback(
+    (next: boolean) => void change("Clean up on a Mac", { macCleanup: next }),
+    [change],
+  );
+  const problem = saveProblem("Clean up on a Mac");
+  if (host !== true) return null;
+  return (
+    <View style={settingsLayout.block}>
+      <LabeledSwitch
+        label="Clean up on a Mac"
+        value={stored?.macCleanup ?? null}
+        onChange={toggle}
+        styles={styles}
+      />
+      <Text style={styles.fieldHint}>
+        {
+          "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can."
         }
       </Text>
       {problem && (

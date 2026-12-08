@@ -90,7 +90,12 @@ export function liveCleanupPorts(
       const result = await holder.require().agents.ref(agentId).refresh();
       if (result === null) return null;
       const status = statusOf(result.agent);
-      return status === null ? null : { status, resumable: result.agent.persistence != null };
+      if (status === null) return null;
+      return {
+        status,
+        resumable: result.agent.persistence != null,
+        pending: (result.agent.pendingPermissions?.length ?? 0) > 0,
+      };
     },
     async closeRuntime(agentId) {
       const call = extra(holder.require().agents.ref(agentId), "closeRuntime");

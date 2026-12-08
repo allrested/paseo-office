@@ -367,6 +367,17 @@ function VerdictLine({
   );
 }
 
+/** What the Left running group says under its rows about clean-up. */
+function cleanupNote(machine: Machine, canClose: boolean, cleanable: number): string {
+  if (machine.macCleanup === false) {
+    return "Clean-up on a Mac is off. Switch it on in the office settings.";
+  }
+  if (canClose) {
+    return "Cleaning up closes an idle agent, which its next prompt resumes, and stops what a closed agent left behind.";
+  }
+  return `This host cannot close an idle agent's runtime.${cleanable > 0 ? " Cleaning up stops what a closed agent left behind." : ""}`;
+}
+
 function MachineBody({
   machine,
   cleanUp,
@@ -415,11 +426,7 @@ function MachineBody({
           cleanUp={cleanUp}
           styles={styles}
         />
-        <Text style={styles.rowMeta}>
-          {canClose
-            ? "Cleaning up closes an idle agent, which its next prompt resumes, and stops what a closed agent left behind."
-            : `This host cannot close an idle agent's runtime.${cleanable.length > 0 ? " Cleaning up stops what a closed agent left behind." : ""}`}
-        </Text>
+        <Text style={styles.rowMeta}>{cleanupNote(machine, canClose, cleanable.length)}</Text>
         {cleanable.length > 1 ? (
           <ActionButton
             label={`Clean up all ${cleanable.length}`}

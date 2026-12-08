@@ -28,6 +28,8 @@ export interface MachinePorts {
   agent(id: string): Promise<KnownAgent | null>;
   /** Whether this host can close an agent's runtime; a reading carries the answer when given. */
   canCloseRuntime?(): boolean;
+  /** Whether a Mac's clean-up is switched on in the host settings; off when not given. */
+  macCleanup?(): boolean;
 }
 
 export interface MachineReader {
@@ -54,6 +56,7 @@ export function createMachineReader(ports: MachinePorts): MachineReader {
       liveAgents: ports.liveAgents,
       daemonPid: ports.daemonPid ?? process.pid,
       agent: ports.agent,
+      ...(ports.macCleanup ? { macCleanup: ports.macCleanup } : {}),
       ...(ports.canCloseRuntime ? { canCloseRuntime: ports.canCloseRuntime } : {}),
     });
   }

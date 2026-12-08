@@ -909,6 +909,11 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Hand over when a plan runs out": "Serahkan saat paket habis",
   "When a provider's limit is used up, the lobby tasks its agents hold go to an agent of another provider. Needs Keep watching.":
     "Saat batas sebuah penyedia habis, tugas lobi yang dipegang agennya diserahkan ke agen dari penyedia lain. Perlu Tetap memantau.",
+  "Clean up on a Mac": "Bersihkan di Mac",
+  "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can.":
+    "Mati secara bawaan. Ini belum pernah dijalankan di Mac. Jika aktif, Bersihkan di kartu Host mengirim SIGTERM ke proses yang ditinggalkan agent yang sudah ditutup, dan menutup runtime agent yang menganggur jika host bisa.",
+  "Clean-up on a Mac is off. Switch it on in the office settings.":
+    "Pembersihan di Mac nonaktif. Aktifkan di pengaturan kantor.",
   "Model for agents the office starts": "Model untuk agen yang dimulai kantor",
   "Provider's default": "Bawaan penyedia",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":

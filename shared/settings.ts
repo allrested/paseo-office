@@ -186,6 +186,7 @@ const HostValuesSchema = z.object({
   telegramCold: z.boolean().default(false),
   telegramLands: z.enum(INTAKE_LANDS).default("backlog"),
   handOverWhenOut: z.boolean().default(false),
+  macCleanup: z.boolean().default(false),
 });
 type HostValues = z.output<typeof HostValuesSchema>;
 
@@ -362,12 +363,14 @@ const SUNDAY_TO_THURSDAY = [0, 1, 2, 3, 4];
  * about to go cold, by `cacheClock`) each send one kind of message there; a task posted with
  * `/task` lands where `telegramLands` says. `handOverWhenOut` on has the office hand over the
  * lobby tasks held by a provider's agents not in a turn when its closest limit reads Out, to an
- * agent of another provider; it needs `keepWatching`, which reads the limits.
+ * agent of another provider; it needs `keepWatching`, which reads the limits. `macCleanup` on
+ * lets the Host card's clean-up stop what a closed agent left running on a Mac; it has not been
+ * run on a Mac, so it is off until the owner switches it on, and it does nothing on Linux.
  */
 export const officeHostSettings = defineSettings({
   id: "office",
   scope: "host",
-  version: 22,
+  version: 23,
   schema: HostValuesSchema.superRefine(refuseBadTrackerValues)
     .superRefine(refuseBadAwsValues)
     .superRefine(refuseBadGithubValues)
@@ -413,7 +416,7 @@ export const officeHostSettings = defineSettings({
   // `telegramIncidents` and `telegramPlan`, on, `telegramStalled`, off, and `telegramLands`, backlog.
   // Version 18 adds `handOverWhenOut`, off. Version 19 adds `telegramCold`, off.
   // Version 20 adds `hermesTarget`, empty. Version 21 adds `warnBeforeClash`, off.
-  // Version 22 adds `agentModels`, none.
+  // Version 22 adds `agentModels`, none. Version 23 adds `macCleanup`, off.
   migrate: (values, fromVersion) =>
     fromVersion < 4 && typeof values === "object" && values !== null
       ? { notesDays: SUNDAY_TO_THURSDAY, ...values }

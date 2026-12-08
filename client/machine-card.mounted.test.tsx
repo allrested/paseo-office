@@ -561,3 +561,10 @@ test("no clean-up is suggested, or offered, for an idle agent that cannot be clo
   await section("Agents");
   expect(container.querySelector('button[aria-label^="Close runtime"]')).toBeNull();
 });
+
+test("a Mac whose clean-up is off offers no button and says it is off; on, it offers them as Linux does", async () => {
+  const mac = (macCleanup: boolean): Machine => ({ ...reading([CLOSED, IDLE], true), macCleanup });
+  expect(await labels(mac(false))).toEqual([]);
+  expect(container.textContent).toContain("Clean-up on a Mac is off");
+  expect(await labels(mac(true))).toEqual(await labels(reading([CLOSED, IDLE], true)));
+});

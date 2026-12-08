@@ -176,7 +176,7 @@ import { cleanUpAgent } from "./server/machine/cleanup.js";
 import { liveCleanupPorts, liveMachinePorts } from "./server/machine/live-ports.js";
 import { hostDetailsRpc, type HostSample } from "./shared/host-details.js";
 import { recordSample } from "./server/machine/details.js";
-import { macProcReader, runCommand, type Run } from "./server/machine/macos.js";
+import { MAC_CLEANUP_OFF, macProcReader, runCommand, type Run } from "./server/machine/macos.js";
 import { linuxProcReader } from "./server/machine/proc.js";
 import { createMachineReader, readDetails } from "./server/machine/machine.js";
 import { machineTitle } from "./shared/machine-text.js";
@@ -724,10 +724,13 @@ export function createOfficePlugin(
   const hostAlert = createHostAlert((percent) =>
     tell(hostNotice(percent, deps.clock.now(), officeName)),
   );
+  // A Mac's clean-up is off until the owner switches it on: it has not been run on a Mac.
+  let macCleanupOn = false;
   const reader = createMachineReader({
     procRoot: deps.machine.procRoot,
     cgroupRoot: deps.machine.cgroupRoot,
     platform: deps.machine.platform,
+    macCleanup: () => macCleanupOn,
     ...liveMachinePorts(holder, () => deps.clock.now()),
   });
   const machine = createMachineWatch({
@@ -787,6 +790,7 @@ export function createOfficePlugin(
         ? macProcReader(deps.machine.run ?? runCommand, deps.machine.selfPid)
         : linuxProcReader(deps.machine.procRoot),
     selfPid: deps.machine.selfPid,
+    now: () => deps.clock.now(),
     stop: deps.machine.stop,
     sleep: deps.machine.sleep,
     ...liveCleanupPorts(holder),
@@ -1144,6 +1148,10 @@ export function createOfficePlugin(
     chatLines = chatWords(state.values.chatCulture);
     pinnedNotes = state.values.pinnedNotes;
     keepWatching = state.values.keepWatching;
+    if (macCleanupOn !== state.values.macCleanup) {
+      macCleanupOn = state.values.macCleanup;
+      machine.refresh();
+    }
     planHidden = new Set(state.values.planHidden);
     handOverOn = state.values.handOverWhenOut;
     loopGuard = state.values.loopGuard;
@@ -1265,6 +1273,14 @@ export function createOfficePlugin(
   server.handle(cleanupRpc, (input, context) => {
     holder.remember(context.paseo);
     return guarded("cleanup", async () => {
+      if (deps.machine.platform === "darwin" && !macCleanupOn) {
+        const refused = input.agentIds.map((agentId) => ({
+          agentId,
+          ok: false,
+          error: MAC_CLEANUP_OFF,
+        }));
+        return { results: refused };
+      }
       // One at a time: each close waits for its runtime's processes.
       const results = [];
       for (const agentId of new Set(input.agentIds)) {

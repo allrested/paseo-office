@@ -875,6 +875,11 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Hand over when a plan runs out": "ส่งต่อเมื่อแพ็กเกจหมดโควตา",
   "When a provider's limit is used up, the lobby tasks its agents hold go to an agent of another provider. Needs Keep watching.":
     "เมื่อโควตาของผู้ให้บริการรายหนึ่งหมด งานในล็อบบี้ที่เอเจนต์ของรายนั้นถืออยู่จะถูกส่งให้เอเจนต์ของผู้ให้บริการรายอื่น ต้องเปิด เฝ้าดูต่อ",
+  "Clean up on a Mac": "ล้างข้อมูลบน Mac",
+  "Off by default. This has not been run on a Mac. On, Clean up on the Host card sends SIGTERM to the processes a closed agent left running, and closes an idle agent's runtime where the host can.":
+    "ปิดไว้เป็นค่าเริ่มต้น ฟีเจอร์นี้ยังไม่เคยรันบน Mac เมื่อเปิด ล้างข้อมูลในการ์ดโฮสต์จะส่ง SIGTERM ไปยังโปรเซสที่เอเจนต์ซึ่งปิดแล้วทิ้งไว้ และปิดรันไทม์ของเอเจนต์ที่ว่างอยู่หากโฮสต์ทำได้",
+  "Clean-up on a Mac is off. Switch it on in the office settings.":
+    "การล้างข้อมูลบน Mac ปิดอยู่ เปิดได้ในการตั้งค่าออฟฟิศ",
   "Model for agents the office starts": "โมเดลสำหรับเอเจนต์ที่ออฟฟิศเริ่ม",
   "Provider's default": "ค่าเริ่มต้นของผู้ให้บริการ",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":

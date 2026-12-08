@@ -147,7 +147,7 @@ test("the Linux reader gives an agent's processes, a chain, the ids in it and a 
     ],
   });
   const reader = linuxProcReader(procRoot);
-  expect((await reader.agentProcesses()).map((process) => process.pid)).toEqual([30, 50]);
+  expect((await reader.agentProcesses("a")).map((process) => process.pid)).toEqual([30]);
   expect((await reader.agentProcesses("b")).map((process) => process.pid)).toEqual([50]);
   expect(await reader.ancestors(40)).toEqual(new Set([40, 30, 1]));
   expect(await reader.chainAgentIds(40)).toEqual(new Set(["a"]));

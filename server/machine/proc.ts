@@ -11,6 +11,11 @@ export interface AgentProcess {
    * after boot as text on Linux, the start time with the command line on a Mac.
    */
   startTime: string;
+  /**
+   * When it started, in milliseconds since 1970, where the reader knows; a clean-up never signals
+   * what started after it was asked for. Absent where it cannot be known (no boot time on Linux).
+   */
+  startedAt?: number;
   ppid: number;
   agentId: string;
   /** The kernel's short name of the program ("node", "python3"), never its arguments. */
@@ -248,27 +253,50 @@ export async function readStartTime(procRoot: string, pid: number): Promise<stri
   return startTime === undefined ? null : String(startTime);
 }
 
+/** The kernel's boot time in seconds since 1970 (the `btime` line of /proc/stat); null when unread. */
+export async function readBootTime(procRoot: string): Promise<number | null> {
+  const stat = await read(join(procRoot, "stat"));
+  const seconds = Number(/^btime (\d+)$/m.exec(stat ?? "")?.[1]);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
+}
+
+/** /proc counts start times in USER_HZ, which is 100 on every Linux the kernel reports to user space. */
+const CLOCK_TICKS_PER_SECOND = 100;
+
 /**
  * What a clean-up needs to know of the host's processes, whatever it reads them from. Every
  * answer that cannot be proved is an error or a null, never a guess: a clean-up signals only on
  * what it was told.
  */
 export interface ProcReader {
-  /** The processes an agent started; those of one agent when an id is given. */
-  agentProcesses(agentId?: string): Promise<AgentProcess[]>;
+  /** The processes an agent started. */
+  agentProcesses(agentId: string): Promise<AgentProcess[]>;
   /** The pid and every ancestor of it. */
   ancestors(pid: number): Promise<Set<number>>;
   /** The agent ids in the environments of the pid and its ancestors. */
   chainAgentIds(pid: number): Promise<Set<string>>;
   /** The identity of the process a pid names now, as `AgentProcess.startTime` is; null when unreadable. */
   startOf(pid: number): Promise<string | null>;
+  /**
+   * Whether every process of an agent is seen, a provider's included. False where some are not,
+   * so a closed runtime that shows nothing cannot be taken as one that ended.
+   */
+  treeKnown: boolean;
 }
 
 export function linuxProcReader(procRoot: string): ProcReader {
   return {
     async agentProcesses(agentId) {
-      const all = await readAgentProcesses(procRoot);
-      return agentId === undefined ? all : all.filter((process) => process.agentId === agentId);
+      const own = (await readAgentProcesses(procRoot)).filter(
+        (process) => process.agentId === agentId,
+      );
+      const boot = own.length === 0 ? null : await readBootTime(procRoot);
+      if (boot === null) return own;
+      return own.map((process) =>
+        Object.assign({}, process, {
+          startedAt: (boot + Number(process.startTime) / CLOCK_TICKS_PER_SECOND) * 1000,
+        }),
+      );
     },
     ancestors: (pid) => readAncestors(procRoot, pid),
     async chainAgentIds(pid) {
@@ -279,5 +307,6 @@ export function linuxProcReader(procRoot: string): ProcReader {
       );
     },
     startOf: (pid) => readStartTime(procRoot, pid),
+    treeKnown: true,
   };
 }

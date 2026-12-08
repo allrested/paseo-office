@@ -6,10 +6,21 @@ import type { ProcReader } from "./proc.js";
 export const RUNTIME_EXIT_WAIT_MS = 500;
 export const RUNTIME_EXIT_CHECKS = 6;
 
+/** Fixed texts: what a result says never carries anything read from a process. */
+export const NOT_PERMITTED = "The system did not permit stopping a process this agent left running";
+export const AGENT_MOVED =
+  "The agent is no longer closed, so nothing more was stopped; clean up again once it is closed";
+export const PENDING_REQUEST =
+  "This agent has a request waiting for you; answer it before cleaning up";
+export const UNVERIFIED_CLOSE =
+  "The runtime was closed, but this host cannot see the agent's provider process, so whether it ended is not verified";
+
 export interface CleanupAgent {
   status: string;
   /** Whether a closed runtime can be resumed by the next prompt. */
   resumable: boolean;
+  /** Whether a request (a permission) waits on the owner: closing the runtime would lose it. */
+  pending: boolean;
 }
 
 export interface CleanupPorts {
@@ -17,6 +28,8 @@ export interface CleanupPorts {
   proc: ProcReader;
   /** The office's own process: it and its ancestors are never signalled. */
   selfPid: number;
+  /** Milliseconds since 1970 now; a process that started after the press is never signalled. */
+  now(): number;
   /** Null when this daemon does not know the id. */
   agent(agentId: string): Promise<CleanupAgent | null>;
   closeRuntime(agentId: string): Promise<void>;
@@ -39,37 +52,65 @@ function daemonAgentIds(ports: CleanupPorts): Promise<Set<string>> {
   return ports.proc.chainAgentIds(ports.selfPid);
 }
 
-async function leftovers(ports: CleanupPorts, agentId: string) {
+/**
+ * The processes the agent left, but not the office's own or its ancestors, and not one that began
+ * in or after the second of the press: a resumed agent's new process is not a leftover. A start
+ * the reader could not give is no reason to refuse here (only a Linux without a boot time).
+ */
+async function leftovers(ports: CleanupPorts, agentId: string, pressedAt: number) {
   const protectedPids = await ports.proc.ancestors(ports.selfPid);
   const processes = await ports.proc.agentProcesses(agentId);
+  const pressSecond = Math.floor(pressedAt / 1000) * 1000;
   return processes.filter(
     (process) =>
       process.agentId === agentId &&
       signallable(process.pid) &&
       process.pid !== ports.selfPid &&
-      !protectedPids.has(process.pid),
+      !protectedPids.has(process.pid) &&
+      (process.startedAt === undefined || process.startedAt < pressSecond),
   );
 }
 
+/** Whether the agent is still where the clean-up found it: closed, or just closed by it and not at work. */
+async function stillClean(ports: CleanupPorts, agentId: string, closedByUs: boolean) {
+  const agent = await ports.agent(agentId);
+  if (agent === null || agent.pending) return false;
+  return agent.status === "closed" || (closedByUs && agent.status === "idle");
+}
+
+type Stopped = "done" | "moved" | "not permitted";
+
 /**
- * Asks each process the agent left to end, unless its pid now names another process. The identity
- * is read again just before the signal; an identity that cannot be read is no match.
+ * Asks each process the agent left to end. Before every signal the agent is read again and must
+ * still be closed, and the pid's identity is read again and must be what it was when listed; an
+ * identity that cannot be read is no match.
  */
-async function stopLeftovers(ports: CleanupPorts, agentId: string): Promise<void> {
-  for (const process of await leftovers(ports, agentId)) {
+async function stopLeftovers(
+  ports: CleanupPorts,
+  agentId: string,
+  pressedAt: number,
+  closedByUs: boolean,
+): Promise<Stopped> {
+  const found = await leftovers(ports, agentId, pressedAt);
+  let denied = false;
+  for (const process of found) {
+    if (!(await stillClean(ports, agentId, closedByUs))) return "moved";
     const now = await ports.proc.startOf(process.pid);
     if (now === null || now === "" || now !== process.startTime) continue;
     try {
       ports.stop(process.pid);
-    } catch {
-      // It ended on its own, or it is not ours to signal: it is left as it is.
+    } catch (error) {
+      const text = `${(error as { code?: unknown } | null)?.code ?? ""} ${errorMessage(error)}`;
+      // Gone already is what was asked; not permitted leaves it running, which is said.
+      if (text.includes("EPERM")) denied = true;
     }
   }
+  return denied ? "not permitted" : "done";
 }
 
-async function waitForExit(ports: CleanupPorts, agentId: string): Promise<void> {
+async function waitForExit(ports: CleanupPorts, agentId: string, pressedAt: number) {
   for (let check = 0; check < RUNTIME_EXIT_CHECKS; check += 1) {
-    if ((await leftovers(ports, agentId)).length === 0) return;
+    if ((await leftovers(ports, agentId, pressedAt)).length === 0) return;
     await ports.sleep(RUNTIME_EXIT_WAIT_MS);
   }
 }
@@ -78,11 +119,14 @@ async function waitForExit(ports: CleanupPorts, agentId: string): Promise<void> 
  * Frees what one agent holds. An idle agent's runtime is closed through Paseo, so its provider
  * and its tools end together and the next prompt resumes them; whatever outlives that, and
  * whatever an already closed agent left, is asked to end. An agent at work is left alone, and so
- * is an id this daemon does not know: its processes may be another daemon's. An id the daemon's
- * own chain carries is refused: its processes include the daemon's children.
+ * is one with a request waiting on the owner, and an id this daemon does not know: its processes
+ * may be another daemon's. An id the daemon's own chain carries is refused: its processes include
+ * the daemon's children. The agent is read again before each signal, since a prompt or a schedule
+ * can resume it between the press and the signal.
  */
 export async function cleanUpAgent(ports: CleanupPorts, agentId: string): Promise<CleanupResult> {
   const fail = (error: string): CleanupResult => ({ agentId, ok: false, error });
+  const pressedAt = ports.now();
   try {
     if ((await daemonAgentIds(ports)).has(agentId)) {
       return fail(
@@ -91,16 +135,27 @@ export async function cleanUpAgent(ports: CleanupPorts, agentId: string): Promis
     }
     const agent = await ports.agent(agentId);
     if (agent === null) return fail("This host does not know the agent");
+    let closedByUs = false;
+    let unverified = false;
     if (agent.status === "idle") {
+      if (agent.pending) return fail(PENDING_REQUEST);
       if (!agent.resumable) {
         return fail("This agent has no saved session to resume, so it stays open");
       }
+      const seenBefore = ports.proc.treeKnown
+        ? true
+        : (await leftovers(ports, agentId, pressedAt)).length > 0;
       await ports.closeRuntime(agentId);
-      await waitForExit(ports, agentId);
+      closedByUs = true;
+      await waitForExit(ports, agentId, pressedAt);
+      unverified = !seenBefore;
     } else if (agent.status !== "closed") {
       return fail("The agent is not idle; clean up once its turn has ended");
     }
-    await stopLeftovers(ports, agentId);
+    const outcome = await stopLeftovers(ports, agentId, pressedAt, closedByUs);
+    if (outcome === "moved") return fail(AGENT_MOVED);
+    if (outcome === "not permitted") return fail(NOT_PERMITTED);
+    if (unverified) return fail(UNVERIFIED_CLOSE);
     return { agentId, ok: true, error: null };
   } catch (error) {
     return fail(errorMessage(error));

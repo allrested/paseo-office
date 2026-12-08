@@ -812,6 +812,11 @@ export const MachineSchema = z.object({
    */
   perAgent: z.boolean().optional(),
   /**
+   * On a Mac only: whether the host setting that switches clean-up on is on. Absent elsewhere and
+   * from an older version of this server: clean-up is then not held back.
+   */
+  macCleanup: z.boolean().optional(),
+  /**
    * The memory pressure macOS reports (`kern.memorystatus_vm_pressure_level`: 1, 2, 4). Absent
    * where the host has none (Linux), when the read failed, and from an older version of this server.
    */
