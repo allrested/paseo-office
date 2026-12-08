@@ -760,3 +760,56 @@ test("Give is refused while an agent of the workspace is at work, so a second pr
   expect(send).not.toHaveBeenCalled();
   expect(startAgent).not.toHaveBeenCalled();
 });
+
+test("the press refuses when it cannot read which files git is told not to watch", async () => {
+  const git = rig(CLEAN);
+  const id = await checkedRow(git.exec);
+  const asked: string[][] = [];
+  const exec: Exec = (command, args, options) => {
+    if (args[0] === "ls-files") {
+      asked.push(args);
+      throw new Error("maxBuffer exceeded");
+    }
+    return git.exec(command, args, options);
+  };
+  const answer = await actOnForgotten({ op: "remove", id, confirm: true }, portsOf(exec));
+  expect(answer).toEqual({ ok: false, problem: expect.stringMatching(/told not to watch/) });
+  expect(asked).toEqual([["ls-files", "-v", "-z"]]);
+  expect(git.removes).toEqual([]);
+});
+
+test("a tag of skip-worktree or a lowercase tag refuses, an ordinary one does not", async () => {
+  const git = rig(CLEAN);
+  const id = await checkedRow(git.exec);
+  const withFiles =
+    (out: string): Exec =>
+    (command, args, options) =>
+      args[0] === "ls-files"
+        ? Promise.resolve({ stdout: out, stderr: "" })
+        : git.exec(command, args, options);
+  for (const out of ["H a.ts\0S b.ts\0", "H a.ts\0h b.ts\0", "s c.ts\0"]) {
+    const answer = await actOnForgotten(
+      { op: "remove", id, confirm: true },
+      portsOf(withFiles(out)),
+    );
+    expect(answer).toMatchObject({ ok: false });
+  }
+  expect(git.removes).toEqual([]);
+  expect(
+    await actOnForgotten(
+      { op: "remove", id, confirm: true },
+      portsOf(withFiles("H a.ts\0H b c\0")),
+    ),
+  ).toEqual({ ok: true });
+});
+
+test("a workspace folder whose real path cannot be read makes its repository's worktrees unread, not removable", async () => {
+  const git = rig(CLEAN);
+  const failing = async (path: string) => {
+    if (path === "/w/api") throw new Error("EACCES");
+    return path;
+  };
+  const found = await readForgotten([MAIN], git.exec, failing);
+  const orphan = found.find((item) => item.folder === "/w/api-old");
+  expect(orphan?.unread).toBe(true);
+});

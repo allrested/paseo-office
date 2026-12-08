@@ -1797,12 +1797,16 @@ moments of a turn may already be in its before tree, and is then not undone.
     `git worktree remove -- <folder>` in the main checkout, as an argument list with no shell and
     without `--force`, only when:
     nothing is uncommitted (untracked files included), no commit is on no remote, the repository
-    has no stash, the worktree is not locked, it is not the repository's own checkout, no other
+    has no stash, the worktree is not locked, no file is marked `--skip-worktree` or
+    `--assume-unchanged` (git status does not show their edits; `git ls-files -v` is
+    read at the press
+    and a failed read refuses), it is not the repository's own checkout, no other
     worktree and no repository of any kind is inside it (a walk below it, links not followed,
     looks for a `.git`; one it cannot finish refuses), and no agent of any state (running,
     resting, closed or archived) has the folder or a folder inside it as its working folder. Each
     reason has its own words. **Files git ignores, such as `.env`, local databases and build
-    output, are deleted with the folder**, because git does not see them as work. A change made
+    output, are deleted with the folder**, and so are the
+    worktree's own refs (`refs/worktree/*`), because git does not see them as work. A change made
     between the read and the removal is not seen, and agents of a provider Paseo cannot load are
     not counted. The removal may take up to two minutes; one that is cut off is reported as
     interrupted and possibly partial. If git itself refuses, its words are shown. The office never

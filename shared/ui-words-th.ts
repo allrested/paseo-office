@@ -347,6 +347,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Press again within 5 s. This runs git worktree remove without force. Files git ignores, such as .env, local databases and build output, are deleted with the folder.":
     "กดอีกครั้งภายใน 5 วินาที การทำเช่นนี้รัน git worktree remove โดยไม่บังคับ ไฟล์ที่ git ไม่สนใจ เช่น .env ฐานข้อมูลในเครื่อง และผลลัพธ์การ build จะถูกลบไปพร้อมกับโฟลเดอร์",
   "Nothing is unfinished here. The worktree can be removed.": "ที่นี่ไม่มีงานค้าง ลบ worktree นี้ได้",
+  "Nothing is unfinished here. The worktree is locked.": "ที่นี่ไม่มีงานค้าง worktree นี้ถูกล็อกอยู่",
   "Archive the workspace in Paseo to remove its worktree.":
     "เก็บ workspace ใน Paseo เข้าคลังเพื่อลบ worktree ของมัน",
   "Forgotten work": "งานที่ถูกลืม",

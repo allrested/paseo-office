@@ -42,7 +42,11 @@ function rowWords(item: Forgotten, t: (text: string) => string) {
         item.locked ? t("locked") : null,
       ].filter((part) => part !== null);
   const unfinished = forgottenText(item);
-  const nothing = t("Nothing is unfinished here. The worktree can be removed.");
+  const nothing = t(
+    item.locked
+      ? "Nothing is unfinished here. The worktree is locked."
+      : "Nothing is unfinished here. The worktree can be removed.",
+  );
   const orphan = item.workspaceId === null ? " (a worktree no workspace has)" : "";
   const counts = item.unread
     ? t("could not be read")

@@ -199,3 +199,11 @@ test("a clean worktree no workspace has says nothing is unfinished and offers Re
   expect(text).toContain("Nothing is unfinished here. The worktree can be removed.");
   expect(buttonOf("Remove worktree: api-old")).not.toBeNull();
 });
+
+test("a clean locked worktree says it is locked, not that it can be removed", async () => {
+  named = true;
+  items = [{ ...LINKED, locked: true, unpushed: 0 }];
+  const text = await check();
+  expect(text).not.toContain("The worktree can be removed");
+  expect(text).toContain("Nothing is unfinished here. The worktree is locked.");
+});

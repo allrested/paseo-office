@@ -1450,6 +1450,9 @@ export function createOfficePlugin(
       ...liveForgottenPorts(holder),
       named: stepsNamed,
       exec: execCommand,
+    }).then((answer) => {
+      if (!answer.ok) log(`[office] forgotten work ${input.op} refused: ${answer.problem}`);
+      return answer;
     });
   });
   server.handle(alertsRpc, async () => ({ alerts: watchers.alerts() }));

@@ -131,3 +131,35 @@ test("a walk that hits its limit, or cannot read a folder, vouches for nothing",
   expect(await nestedRepository(outer(), 2)).toMatch(/too large/);
   expect(await nestedRepository(join(base, "gone"))).toMatch(/could not be read/);
 });
+
+test.each([
+  ["skip-worktree", "--skip-worktree"],
+  ["assume-unchanged", "--assume-unchanged"],
+])(
+  "a file marked %s with local edits keeps the worktree from being removed",
+  async (_name, flag) => {
+    await writeFile(join(outer(), "config.local"), "a");
+    await git(outer(), "add", "config.local");
+    await git(outer(), "commit", "-m", "config");
+    await git(outer(), "push", "origin", "outer");
+    await git(outer(), "update-index", flag, "config.local");
+    await writeFile(join(outer(), "config.local"), "my edits");
+    const id = await rowOf(outer());
+    const answer = await press(id);
+    expect(answer).toEqual({ ok: false, problem: expect.stringMatching(/told not to watch/) });
+    expect(await readFile(join(outer(), "config.local"), "utf8")).toBe("my edits");
+  },
+);
+
+test("a worktree recorded under a symlinked path is not taken for one no workspace has", async () => {
+  const link = join(base, "link-outer");
+  await symlink(outer(), link);
+  const found = await readForgotten(
+    [
+      { workspaceId: "w1", name: "main", folder: main, workspaceKind: "other" },
+      { workspaceId: "w2", name: "outer", folder: link, workspaceKind: "worktree" },
+    ],
+    exec,
+  );
+  expect(found.filter((item) => item.workspaceId === null)).toEqual([]);
+});

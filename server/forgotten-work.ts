@@ -13,6 +13,8 @@ export interface Checkout {
   folder: string;
   /** The workspace descriptor's kind, from the directory; null for a worktree no workspace has. */
   workspaceKind: "worktree" | "other" | null;
+  /** Whether a workspace might own it, which could not be ruled out: it is then read as unread. */
+  doubtful?: boolean;
 }
 
 /** The real path of a folder, as git prints them; injected like `exec` so tests can fake it. */
@@ -155,7 +157,9 @@ async function readCheckout(
   const worktrees = await worktreesFor(folder);
   const { place, repo } = await whereIs(real, folder, worktrees, common?.[0]);
   const branch = head?.[0]?.trim() ?? "";
-  const unread = [changed, unpushed, stashes, head, common, worktrees, place].includes(null);
+  const unread =
+    checkout.doubtful === true ||
+    [changed, unpushed, stashes, head, common, worktrees, place].includes(null);
   const item = {
     name: checkout.name,
     workspaceId: checkout.workspaceId,
@@ -214,15 +218,34 @@ export async function readForgotten(
     }
     return read;
   };
-  const known = new Set(workspaces.map((workspace) => workspace.folder));
+  // Git lists real paths, a workspace may be recorded under a link: known by both forms.
+  const known = new Set<string>();
+  const unsure = new Set<string>();
+  for (const workspace of workspaces) {
+    known.add(workspace.folder);
+    try {
+      known.add(await real(workspace.folder));
+    } catch {
+      unsure.add(workspace.folder);
+    }
+  }
   const checkouts: Checkout[] = workspaces.slice(0, FORGOTTEN_MAX);
   for (const workspace of workspaces) {
     if (checkouts.length >= FORGOTTEN_MAX) break;
     for (const other of (await worktreesFor(workspace.folder)) ?? []) {
       if (other.empty || known.has(other.path)) continue;
-      known.add(other.path);
+      const own = await forms(other.path, real);
+      if (own.some((form) => known.has(form))) continue;
+      for (const form of own) known.add(form);
       const name = other.path.split(/[\\/]/).at(-1) ?? other.path;
-      checkouts.push({ workspaceId: null, name, folder: other.path, workspaceKind: null });
+      const doubtful = unsure.has(workspace.folder);
+      checkouts.push({
+        workspaceId: null,
+        name,
+        folder: other.path,
+        workspaceKind: null,
+        doubtful,
+      });
     }
   }
   const stashed = new Set<string>();
@@ -401,6 +424,16 @@ function interrupted(error: unknown): boolean {
   return cut?.killed === true || typeof cut?.signal === "string" || cut?.code === "ETIMEDOUT";
 }
 
+/**
+ * Whether no file of the worktree carries a tag that hides its edits from `git status`: `S`
+ * (skip-worktree) or any lowercase one (assume-unchanged). A read that failed or was cut short says no.
+ */
+async function watchesEverything(exec: Exec, root: string): Promise<boolean> {
+  const text = await gitText(exec, root, ["ls-files", "-v", "-z"]);
+  if (text === null) return false;
+  return text.split("\0").every((entry) => entry === "" || !/^(S|[a-z])/.test(entry));
+}
+
 /** Removing a worktree with a large ignored folder can take a while; killed, it is half gone. */
 const REMOVE_TIMEOUT_MS = 120_000;
 
@@ -440,6 +473,11 @@ export async function removeWorktree(
   const found = await (ports.nested ?? nestedRepository)(root);
   if (found !== null) {
     return refuse(withheld(`${found} The worktree is left alone.`, paths, ports.named));
+  }
+  if (!(await watchesEverything(ports.exec, root))) {
+    return refuse(
+      "It has files git is told not to watch (skip-worktree or assume-unchanged), or that could not be read, so the worktree is left alone.",
+    );
   }
   try {
     await ports.exec("git", ["worktree", "remove", "--", folder], {

@@ -352,6 +352,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Tekan lagi dalam 5 dtk. Ini menjalankan git worktree remove tanpa paksa. File yang diabaikan git, seperti .env, basis data lokal, dan hasil build, ikut terhapus bersama folder.",
   "Nothing is unfinished here. The worktree can be removed.":
     "Tidak ada yang belum selesai di sini. Worktree ini dapat dihapus.",
+  "Nothing is unfinished here. The worktree is locked.":
+    "Tidak ada yang belum selesai di sini. Worktree ini terkunci.",
   "Archive the workspace in Paseo to remove its worktree.":
     "Arsipkan workspace di Paseo untuk menghapus worktree-nya.",
   "Forgotten work": "Pekerjaan terlupa",

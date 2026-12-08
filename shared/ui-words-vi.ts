@@ -352,6 +352,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Nhấn lại trong 5 giây. Thao tác này chạy git worktree remove không ép buộc. Các tệp git bỏ qua, như .env, cơ sở dữ liệu cục bộ và kết quả build, bị xóa cùng thư mục.",
   "Nothing is unfinished here. The worktree can be removed.":
     "Ở đây không còn gì dang dở. Có thể xóa worktree này.",
+  "Nothing is unfinished here. The worktree is locked.":
+    "Ở đây không còn gì dang dở. Worktree này đã bị khóa.",
   "Archive the workspace in Paseo to remove its worktree.":
     "Hãy lưu trữ workspace trong Paseo để xóa worktree của nó.",
   "Forgotten work": "Việc bị bỏ quên",
