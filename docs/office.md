@@ -315,14 +315,18 @@ A device that never chose shows the 3D floor where it can draw it, and the 2D fl
 | Where                         | 3D floor | 2D floor | List |
 | ----------------------------- | -------- | -------- | ---- |
 | Desktop app, browser (WebGL2) | yes      | yes      | yes  |
+| Paseo phone app 0.20 or later | yes      | yes      | yes  |
 | Phone app with `ScriptFrame`  | yes      | yes      | yes  |
-| Store phone app               | no       | yes      | yes  |
+| Older store phone app         | no       | yes      | yes  |
 
 On the web and in the desktop app the scene runs in an `iframe` of its own
-(`client/world/world-frame.web.ts`). In a phone app it needs the plugin kit's `ScriptFrame`, a
-frame that runs a script (`client/world/script-frame-kit.ts`); `client/world/world-bridge.ts`
-carries the scene's API over messages. The store app's plugin frame runs no script, so it gets the
-2D floor and the list. An app's page finds out whether the phone has WebGL2; with none, and for
+(`client/world/world-frame.web.ts`). In a phone app the 3D floor needs the Paseo app 0.20 or later,
+whose plugin kit has `HtmlFrame`: a frame that runs a page with no network and no storage, which
+holds the scene in an inline script. A fork build's `ScriptFrame` runs it too, and is used where
+there is no `HtmlFrame` (`client/world/frame-kit.ts`). `client/world/world-bridge.ts` carries the
+scene's API over messages on either frame: JSON values, which `ScriptFrame` moves as text. The
+page says it is ready before the office sends it anything. An older store app has neither frame, so
+it gets the 2D floor and the list. This has not yet been seen on a phone. An app's page finds out whether the phone has WebGL2; with none, and for
 any other failure, the 3D floor gives way to the 2D one under a banner with a way to try again.
 Photo mode is off in an app, since a WebView cannot keep a download, and so are clips. The tour is
 off wherever the screen is touch.

@@ -7,26 +7,34 @@ export interface BridgeCall {
   args: unknown[];
 }
 
-/** From the page to the plugin: a callback the plugin gave `start`, or a problem. */
-export type BridgeReply = { callback: string; args: unknown[] } | { problem: string };
+/**
+ * From the page to the plugin: it is ready (its scene ran and it listens), a callback the plugin
+ * gave `start`, or a problem.
+ */
+export type BridgeReply =
+  | { ready: true }
+  | { callback: string; args: unknown[] }
+  | { problem: string };
 
 export interface WorldBridge {
   api: WorldApi;
-  receive(text: string): void;
+  /** A reply the page posted, already read from the frame's own encoding (see `world-transport.ts`). */
+  receive(value: unknown): void;
 }
 
 type Handler = (...args: unknown[]) => void;
 
-/** The page's reply in `text`, or null for text that is not one. */
-function parseReply(text: string): BridgeReply | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return null;
-  }
+/**
+ * How many messages wait for the page. HtmlFrame itself holds only 50 before its page has loaded,
+ * so more would be lost there.
+ */
+const MAX_WAITING = 50;
+
+/** The page's reply in `value`, or null for a value that is not one. */
+function parseReply(value: unknown): BridgeReply | null {
   if (typeof value !== "object" || value === null) return null;
-  const { callback, args, problem } = value as Record<string, unknown>;
+  const { callback, args, problem, ready } = value as Record<string, unknown>;
+  if (ready === true) return { ready: true };
   if (typeof problem === "string") return { problem };
   if (typeof callback === "string" && Array.isArray(args)) return { callback, args };
   return null;
@@ -45,13 +53,43 @@ function brandForPage(brand: WorldStartOptions["brand"]): WorldStartOptions["bra
  * The scene's API over messages. Each call becomes `{ call, args }` for `post`; the page answers
  * with `{ callback, args }` for a callback `start` was given, or `{ problem }`. A photo request waits
  * for its matching JPEG or the capture timeout.
+ *
+ * Nothing goes to the page until it has answered `{ ready: true }`: calls made before wait, in
+ * order, up to 50 (the oldest go first, but never `start`). A later `ready` means the frame
+ * reloaded, a new page that knows nothing, so `start` is sent again. The state calls that followed
+ * `start` are not: the feed sends them again as its data changes.
  */
 export function createWorldBridge(
-  post: (text: string) => void,
+  post: (message: BridgeCall) => void,
   onPhotoReady?: (capture: GroupPhotoCapture | null) => void,
 ): WorldBridge {
   const handlers = new Map<string, Handler>();
-  const send = (message: BridgeCall) => post(JSON.stringify(message));
+  let ready = false;
+  let waiting: BridgeCall[] = [];
+  let lastStart: BridgeCall | null = null;
+  const send = (message: BridgeCall) => {
+    if (message.call === "start") lastStart = message;
+    if (message.call === "stop") lastStart = null;
+    if (ready) {
+      post(message);
+      return;
+    }
+    waiting.push(message);
+    if (waiting.length > MAX_WAITING) {
+      const oldest = waiting.findIndex((held) => held.call !== "start");
+      waiting.splice(oldest === -1 ? 0 : oldest, 1);
+    }
+  };
+  const open = () => {
+    if (ready) {
+      if (lastStart !== null) post(lastStart);
+      return;
+    }
+    ready = true;
+    const held = waiting;
+    waiting = [];
+    for (const message of held) post(message);
+  };
   const sender =
     (call: string) =>
     (...args: unknown[]) =>
@@ -155,10 +193,11 @@ export function createWorldBridge(
 
   return {
     api,
-    receive(text) {
-      const reply = parseReply(text);
+    receive(value) {
+      const reply = parseReply(value);
       if (reply === null) return;
-      if ("problem" in reply) handlers.get("onProblem")?.(reply.problem);
+      if ("ready" in reply) open();
+      else if ("problem" in reply) handlers.get("onProblem")?.(reply.problem);
       else handlers.get(reply.callback)?.(...reply.args);
     },
   };

@@ -2,6 +2,13 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **Show the 3D floor in the Paseo phone app 0.20 and later.** The native view runs the scene in the
+  app's `HtmlFrame`, which has no network and no storage, and keeps `ScriptFrame` for fork builds
+  and the 2D floor for apps with neither. The page now says it is ready before the office sends it
+  anything, and start is sent again if the frame reloads. Not yet seen on a phone.
+
 ## 0.7.0 (2026-12-09)
 
 - **Clean up what a closed agent left running on a Mac, off until switched on.** The Host card's
