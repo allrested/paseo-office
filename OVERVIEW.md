@@ -14,7 +14,7 @@ With more than one host connected in the app, Office has a **floor per host**. F
 
 ## Setup and compatibility
 
-Office 3D requires Paseo 0.16.0 or newer and plugins enabled on the host. Desktop and web support the 3D floor with WebGL 2. The Paseo mobile app 0.20 or later can also show 3D, in the app's `HtmlFrame`, which gives the scene no network and no storage; the scene makes no network request. Older store apps offer the 2D floor and List, and so does any app with no script-capable frame. This has not yet been seen on a phone.
+Office 3D requires Paseo 0.16.0 or newer and plugins enabled on the host. Desktop and web support the 3D floor with WebGL 2. The Paseo mobile app 0.20 or later can also show 3D, in the app's `HtmlFrame`, which gives the scene no network and no storage; the scene makes no network request. Older store apps offer the 2D floor and List, and so does any app with no script-capable frame. The 3D floor has not yet been seen in the store app (see docs/verified.md).
 
 The settings gear controls the floor plan, backdrop, lighting and sound. Under **Appearance → Branding**, the host can set a shared office name, logo and mark color. The 3D scene supports English, Vietnamese, Thai and Indonesian. The surrounding Office controls follow the same choice: Vietnamese, Thai or Indonesian when that language is chosen, English otherwise.
 

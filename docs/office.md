@@ -325,11 +325,18 @@ whose plugin kit has `HtmlFrame`: a frame that runs a page with no network and n
 holds the scene in an inline script. A fork build's `ScriptFrame` runs it too, and is used where
 there is no `HtmlFrame` (`client/world/frame-kit.ts`). `client/world/world-bridge.ts` carries the
 scene's API over messages on either frame: JSON values, which `ScriptFrame` moves as text. The
-page says it is ready before the office sends it anything. An older store app has neither frame, so
-it gets the 2D floor and the list. This has not yet been seen on a phone. An app's page finds out whether the phone has WebGL2; with none, and for
-any other failure, the 3D floor gives way to the 2D one under a banner with a way to try again.
-Photo mode is off in an app, since a WebView cannot keep a download, and so are clips. The tour is
-off wherever the screen is touch.
+page says it is ready before the office sends it anything, and if it reloads (a phone may end the
+WebView's process in the background) the office sends it its start and its state again. An older
+store app has neither frame, so it gets the 2D floor and the list.
+
+The 3D floor has not yet been seen in the store app: the one device it was tried on has a graphics
+stack that crashes (see [verified.md](verified.md#the-3d-floor-in-the-store-phone-app)). The frame
+has no storage, so on a phone the scene's own preferences (sound, auto-camera, auto-quality) are not
+kept between launches, and a link on a deploy card does not open there. An app's page finds out
+whether the phone has WebGL2; with none, and for any other failure (a page that does not say it is
+ready within 15 seconds counts), the 3D floor gives way to the 2D one under a banner with a way to
+try again. Photo mode is off in an app, since a WebView cannot keep a download, and so are clips.
+The tour is off wherever the screen is touch.
 
 The list's bar filters the room cards by tab (All, Needs you, Working, Resting) and by a search
 that `/` focuses on the web. On a phone the four tabs share the row's width, so a language with

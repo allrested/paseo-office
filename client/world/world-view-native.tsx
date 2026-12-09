@@ -27,6 +27,8 @@ import {
 import type { WorldViewProps } from "./world-view.js";
 
 const noFocus = () => undefined;
+/** How long the page has to say it is ready before the 3D view gives way to the 2D office. */
+const READY_WITHIN_MS = 15_000;
 
 type WorldViewNativeSceneProps = Omit<WorldViewProps, "plan"> & {
   plan: WorldPlan;
@@ -36,8 +38,8 @@ type WorldViewNativeSceneProps = Omit<WorldViewProps, "plan"> & {
 /**
  * The office in 3D where there is no DOM to open a frame in: the kit's HtmlFrame (Paseo 0.20 and
  * later) or, in a fork build, its ScriptFrame runs the scene's script, and a bridge gives this view
- * the scene's API over messages. The surface renders it only where the kit has one of them. Whether the phone can draw it is found in the page: with no
- * WebGL2 the scene posts a problem, and the surface gives way to the 2D office.
+ * the scene's API over messages. The surface renders it only where the kit has one of them.
+ * Whether the phone can draw it is found in the page: with no WebGL2 the scene posts a problem, and the surface gives way to the 2D office.
  *
  * `focusApp` has nothing to do here: a page of a WebView does not take the app's keys. Photo mode is
  * off, since a WebView cannot keep a download.
@@ -142,6 +144,8 @@ function WorldViewNativeScene({
   const scriptFrame = useRef<ScriptFrameHandle | null>(null);
   const bridge = useRef<WorldBridge | null>(null);
   const [api, setApi] = useState<WorldApi | null>(null);
+  const [pageReady, setPageReady] = useState(false);
+  const readyRef = useRef(false);
 
   // The frame is mounted when this runs, so its handle is there. The bridge holds its posts until
   // the page says it is ready, in order: start goes first, then whatever the feed sends once `api`
@@ -149,7 +153,20 @@ function WorldViewNativeScene({
   useEffect(() => {
     const transport = transportOf(htmlFrame.current, scriptFrame.current);
     if (!brand || words.status !== "ready" || page === null || transport === null) return undefined;
-    const made = createWorldBridge((message) => transport.post(message), onPhotoReady);
+    readyRef.current = false;
+    const lateTimer = setTimeout(
+      () => latest.current.onProblem("The 3D view did not start in time."),
+      READY_WITHIN_MS,
+    );
+    const made = createWorldBridge(
+      (message) => transport.post(message),
+      onPhotoReady,
+      () => {
+        clearTimeout(lateTimer);
+        readyRef.current = true;
+        setPageReady(true);
+      },
+    );
     decode.current = transport.decode;
     bridge.current = made;
     try {
@@ -164,11 +181,15 @@ function WorldViewNativeScene({
         }),
       );
     } catch (error) {
+      clearTimeout(lateTimer);
       latest.current.onProblem(messageOf(error));
       return undefined;
     }
     setApi(made.api);
     return () => {
+      clearTimeout(lateTimer);
+      readyRef.current = false;
+      setPageReady(false);
       made.api.stop();
       bridge.current = null;
       setApi(null);
@@ -195,10 +216,19 @@ function WorldViewNativeScene({
 
   const decode = useRef<WorldTransport["decode"]>(() => undefined);
   const onMessage = useCallback((raw: unknown) => bridge.current?.receive(decode.current(raw)), []);
+  const lateScriptErrors = useRef(0);
   const onError = useCallback(
-    // ScriptFrame says what failed in text; HtmlFrame in an event.
-    (error: string | { message: string }) =>
-      latest.current.onProblem(typeof error === "string" ? error : error.message),
+    // ScriptFrame says what failed in text; HtmlFrame in an event. HtmlFrame's bootstrap reports
+    // any uncaught error or rejected promise of the page as "script": once the scene is up one
+    // such is not worth the whole floor, so it is logged, once, and the floor stays.
+    (error: string | { type?: string; message: string }) => {
+      if (typeof error === "string") return latest.current.onProblem(error);
+      if (error.type === "script" && readyRef.current) {
+        if (lateScriptErrors.current++ === 0) console.warn("Office 3D page:", error.message);
+        return undefined;
+      }
+      return latest.current.onProblem(error.message);
+    },
     [],
   );
 
@@ -226,7 +256,9 @@ function WorldViewNativeScene({
         />
       ) : null}
       {api && street ? <StreetEvents api={api} /> : null}
-      {api === null ? <Text style={styles.sceneStatus}>Loading the 3D view...</Text> : null}
+      {api === null || !pageReady ? (
+        <Text style={styles.sceneStatus}>Loading the 3D view...</Text>
+      ) : null}
       {api !== null && note !== null ? (
         <View style={styles.sceneNote}>
           <Text style={styles.sceneNoteText}>{note}</Text>

@@ -370,6 +370,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Less: "Thu gọn",
   Live: "Trực tiếp",
   "Loading the 3D view...": "Đang tải giao diện 3D...",
+  "The 3D view did not start in time.": "Giao diện 3D không khởi động kịp.",
   "Loading the duty list...": "Đang tải danh sách trực nhật...",
   "Local resource readings are unavailable on this host.":
     "Host này không có số liệu tài nguyên cục bộ.",

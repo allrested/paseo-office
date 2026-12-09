@@ -79,6 +79,8 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 /** What the frame hands the plugin when the page posts `value`. */
 const arrives = (value: unknown) => (h.kind === "script" ? JSON.stringify(value) : value);
+const closeView = () => act(() => root.unmount());
+const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const fire = (value: unknown) => act(() => h.props?.onMessage(arrives(value)));
 
 const THEME = { colors: new Proxy({}, { get: () => "#808080" }) } as unknown as PluginTheme;
@@ -178,11 +180,76 @@ describe.each(["script", "html"] as const)("the native view on the %s frame", (k
     expect(h.posted).toEqual([]);
     await fire({ ready: true });
     expect(calls()[0].call).toBe("start");
-    const count = calls().length;
-    // the frame reloaded: its page says ready again
+    const first = new Set(calls().map((message) => message.call));
+    h.posted = [];
+    // the frame reloaded: its page says ready again, and is given its start and its state
     await fire({ ready: true });
-    expect(calls().length).toBe(count + 1);
-    expect(calls()[count].call).toBe("start");
+    const again = calls().map((message) => message.call);
+    expect(again[0]).toBe("start");
+    expect(again).toEqual(
+      expect.arrayContaining(["setTheme", "setSessions", "setBoardRows", "setMachine", "select"]),
+    );
+    expect(again.indexOf("setSessions")).toBeLessThan(again.indexOf("select"));
+    // none of the feed's one-shots went again
+    expect(again.filter((name) => !first.has(name))).toEqual([]);
+    expect(again).not.toContain("event");
+  });
+
+  test("the loading text stays until the page is ready", async () => {
+    await mount({ notReady: true });
+    expect(container.textContent).toContain("Loading the 3D view...");
+    await fire({ ready: true });
+    expect(container.textContent).not.toContain("Loading the 3D view...");
+  });
+
+  describe("when the page never says it is ready", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    test("after 15 s the surface is told, in a fixed text that has its translations", async () => {
+      const onProblem = vi.fn();
+      await mount({ notReady: true, onProblem });
+      advance(14_999);
+      expect(onProblem).not.toHaveBeenCalled();
+      advance(1);
+      expect(onProblem.mock.calls).toEqual([["The 3D view did not start in time."]]);
+    });
+
+    test("a ready in time, and closing the view, cancel it", async () => {
+      const onProblem = vi.fn();
+      await mount({ notReady: true, onProblem });
+      await fire({ ready: true });
+      advance(60_000);
+      expect(onProblem).not.toHaveBeenCalled();
+      closeView();
+      advance(60_000);
+      expect(onProblem).not.toHaveBeenCalled();
+      root = createRoot(container);
+    });
+
+    test("closing the view before the page was ready cancels it too", async () => {
+      const onProblem = vi.fn();
+      await mount({ notReady: true, onProblem });
+      closeView();
+      advance(60_000);
+      expect(onProblem).not.toHaveBeenCalled();
+      root = createRoot(container);
+    });
+  });
+
+  test("an uncaught error in the page before it is ready is a problem; after, it is not", async () => {
+    if (kind !== "html") return;
+    const onProblem = vi.fn();
+    await mount({ notReady: true, onProblem });
+    act(() => h.props?.onError?.({ type: "script", message: "boom" }));
+    expect(onProblem.mock.calls).toEqual([["boom"]]);
+    await fire({ ready: true });
+    act(() => h.props?.onError?.({ type: "script", message: "late rejection" }));
+    act(() => h.props?.onError?.({ type: "script", message: "another" }));
+    expect(onProblem).toHaveBeenCalledTimes(1);
+    // other failures still are
+    act(() => h.props?.onError?.({ type: "load", message: "The page failed to load" }));
+    expect(onProblem).toHaveBeenLastCalledWith("The page failed to load");
   });
 
   test("start is the first message; photo is off; the feed follows in order", async () => {
@@ -244,7 +311,7 @@ describe.each(["script", "html"] as const)("the native view on the %s frame", (k
       h.props?.onError?.(
         h.kind === "script"
           ? "The page's process ended"
-          : { type: "script", message: "The page's process ended" },
+          : { type: "load", message: "The page's process ended" },
       ),
     );
     expect(onProblem.mock.calls).toEqual([

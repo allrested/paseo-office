@@ -270,8 +270,8 @@ export function viewOptions(can3d: boolean): readonly OfficeViewChoice[] {
 
 /**
  * Whether this device can draw the 3D office: a browser with WebGL2, or an app whose kit has
- * HtmlFrame or ScriptFrame. The other is not asked. On an app the page finds out whether the phone has WebGL2
- * (the scene reports a problem if not), and the surface gives way to 2D.
+ * HtmlFrame or ScriptFrame. The other is not asked. On an app the page finds out whether the phone
+ * has WebGL2 (the scene reports a problem if not), and the surface gives way to 2D.
  */
 export function canDraw3D(
   platform: Platform,
@@ -281,7 +281,10 @@ export function canDraw3D(
   return platform === "web" ? webgl2() : appFrame();
 }
 
-/** The view that draws the 3D office: its frame in a browser, the kit's HtmlFrame or ScriptFrame in an app. */
+/**
+ * The view that draws the 3D office: its frame in a browser, the kit's HtmlFrame or ScriptFrame
+ * in an app.
+ */
 export function worldViewFor(platform: Platform): typeof WorldView | typeof WorldViewNative {
   return platform === "web" ? WorldView : WorldViewNative;
 }

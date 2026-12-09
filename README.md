@@ -41,11 +41,11 @@ Under **Branding**, set the office name, logo URL and mark color. Blank fields i
 
 ## Platform support
 
-| Client                         | Available views and controls                                                                                                                                                        |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Paseo Desktop and web browsers | 3D with WebGL 2, 2D and List. Fullscreen workbench, walk-in controls, photos and 15-second clips.                                                                                   |
-| Mobile app                     | 2D and List. Paseo app 0.20 or later also shows 3D (not yet seen on a phone), as do fork builds with a script-capable frame. Use Office session controls for replies and approvals. |
-| Stock Paseo                    | Stop runs the host's own `paseo agent stop`. Closing an idle agent on request needs host SDK support, which stock Paseo lacks.                                                      |
+| Client                         | Available views and controls                                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paseo Desktop and web browsers | 3D with WebGL 2, 2D and List. Fullscreen workbench, walk-in controls, photos and 15-second clips.                                                                                         |
+| Mobile app                     | 2D and List. Paseo app 0.20 or later also shows 3D (not yet seen in the store app), as do fork builds with a script-capable frame. Use Office session controls for replies and approvals. |
+| Stock Paseo                    | Stop runs the host's own `paseo agent stop`. Closing an idle agent on request needs host SDK support, which stock Paseo lacks.                                                            |
 
 The Host panel shows memory, CPU and processes on Linux and macOS (on a Mac with a breakdown by agent, without clean-up). Choose **Host → SSH** for memory, load averages and disk use on hosts configured through SSH-MCP. The floor also reflects reported agent spending, repository birthdays and team tenure. Git tags, pull-request checks and the installed Claude CLI version can trigger city activities. Weather and Jira or Sentry alerts are optional. [Feature guide](https://github.com/allrested/paseo-office/blob/main/docs/office.md) · [Compatibility checks](https://github.com/allrested/paseo-office/blob/main/docs/verified.md)
 

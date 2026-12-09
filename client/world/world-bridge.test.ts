@@ -37,9 +37,17 @@ describe.each([
   ["ScriptFrame, as text", scriptWire],
   ["HtmlFrame, as values", htmlWire],
 ])("the bridge over %s", (_name, makeWire) => {
-  function bridge(onPhotoReady?: (capture: GroupPhotoCapture | null) => void, open = true) {
+  function bridge(
+    onPhotoReady?: (capture: GroupPhotoCapture | null) => void,
+    open = true,
+    onReady?: () => void,
+  ) {
     const wire = makeWire();
-    const made = createWorldBridge((message) => wire.transport.post(message), onPhotoReady);
+    const made = createWorldBridge(
+      (message) => wire.transport.post(message),
+      onPhotoReady,
+      onReady,
+    );
     const receive = (value: unknown) => made.receive(wire.transport.decode(wire.arrives(value)));
     if (open) receive({ ready: true });
     return { ...made, receive, posted: wire.sent };
@@ -316,19 +324,112 @@ describe.each([
     ]);
   });
 
-  test("a second ready, after the frame reloaded, sends start again and only start", () => {
+  test("a second ready, after the frame reloaded, sends start and then the latest of each state call, not the one-shots", () => {
     const b = bridge(undefined, false);
     b.api.start(options({ plan: "cozy" }));
     b.receive({ ready: true });
-    b.api.setSessions([]);
+    b.api.setTheme({ dark: false, colors: {} as never });
+    b.api.setSessions([{ id: "old" } as never]);
+    b.api.setSessions([{ id: "a1" } as never]);
+    b.api.setTheme({ dark: true, colors: {} as never });
+    b.api.select("a1");
+    b.api.setMachine(null);
+    b.api.event({ sess: "a1", type: "edit" });
+    b.api.openRecap?.({} as never);
+    b.api.meet?.();
+    b.posted.length = 0;
     b.receive({ ready: true });
-    expect(b.posted.map((message) => message.call)).toEqual(["start", "setSessions", "start"]);
-    expect(b.posted[2]).toEqual(b.posted[0]);
+    expect(b.posted).toEqual([
+      expect.objectContaining({ call: "start" }),
+      { call: "setTheme", args: [{ dark: true, colors: {} }] },
+      { call: "setSessions", args: [[{ id: "a1" }]] },
+      { call: "select", args: ["a1"] },
+      { call: "setMachine", args: [null] },
+    ]);
     // the callbacks still work after the reload
     const onSelect = vi.fn();
     b.api.start(options({ onSelect }));
     b.receive({ callback: "onSelect", args: ["a1"] });
     expect(onSelect).toHaveBeenCalledWith("a1");
+  });
+
+  test("every state call of the API is replayed, and clearSessions takes setSessions's place", () => {
+    const b = bridge();
+    b.api.start(options());
+    const names = [
+      "setTheme",
+      "setSessions",
+      "setBoardRows",
+      "setDuties",
+      "setClaudeVersion",
+      "setTenure",
+      "setTrophies",
+      "setLiftService",
+      "setMachine",
+      "setLimits",
+      "setStreamer",
+      "setGraphics",
+      "setNotes",
+      "setIncidents",
+      "setWeather",
+      "setSound",
+      "select",
+    ] as const;
+    for (const name of names) (b.api[name] as (v: unknown) => void)(1);
+    b.api.clearSessions?.();
+    b.posted.length = 0;
+    b.receive({ ready: true });
+    const replayed = b.posted.map((message) => message.call);
+    expect(replayed[0]).toBe("start");
+    expect(replayed.slice(1).sort()).toEqual(
+      names
+        .filter((name) => name !== "setSessions")
+        .concat("clearSessions" as never)
+        .sort(),
+    );
+  });
+
+  test("a state call sent before ready is kept once, as the latest, and goes after start", () => {
+    const b = bridge(undefined, false);
+    b.api.setTheme({ dark: false, colors: {} as never });
+    b.api.start(options());
+    for (let n = 0; n < 80; n += 1) b.api.setTheme({ dark: n % 2 === 0, colors: {} as never });
+    b.receive({ ready: true });
+    expect(b.posted.map((message) => message.call)).toEqual(["start", "setTheme"]);
+    expect(b.posted[1].args[0]).toMatchObject({ dark: false });
+  });
+
+  test("stop forgets the state, so a later ready replays nothing", () => {
+    const b = bridge();
+    b.api.start(options());
+    b.api.setTheme({ dark: true, colors: {} as never });
+    b.api.stop();
+    b.posted.length = 0;
+    b.receive({ ready: true });
+    expect(b.posted).toEqual([]);
+  });
+
+  test("onReady is told at each ready, the first and a reload's", () => {
+    const onReady = vi.fn();
+    const b = bridge(undefined, false, onReady);
+    b.receive({ ready: true });
+    b.receive({ ready: true });
+    expect(onReady).toHaveBeenCalledTimes(2);
+  });
+
+  test("a start whose logo would pass 3.5 MB goes without the logo; a smaller one keeps it", () => {
+    const b = bridge();
+    b.api.start(
+      options({
+        brand: { name: "Acme", logoUrl: `data:image/png;base64,${"A".repeat(4_000_000)}` },
+      }),
+    );
+    b.api.start(options({ brand: { name: "Acme", logoUrl: "data:image/png;base64,AAAA" } }));
+    expect(b.posted.map((m) => (m.args[0] as { brand: unknown }).brand)).toEqual([
+      { name: "Acme", logoUrl: null },
+      { name: "Acme", logoUrl: "data:image/png;base64,AAAA" },
+    ]);
+    expect(JSON.stringify(b.posted[0]).length).toBeLessThan(3_500_000);
   });
 
   test("after stop a ready does not start the page again", () => {
@@ -339,15 +440,15 @@ describe.each([
     expect(b.posted.map((message) => message.call)).toEqual(["start", "stop"]);
   });
 
-  test("the wait is bounded at 50 messages: the start is kept, the oldest others go", () => {
+  test("one-shot calls wait in order, bounded at 50: the oldest go first, and the start is kept", () => {
     const b = bridge(undefined, false);
     b.api.start(options());
-    for (let n = 0; n < 60; n += 1) b.api.select(`a${n}`);
+    for (let n = 0; n < 60; n += 1) b.api.event({ sess: `a${n}`, type: "edit" } as never);
     b.receive({ ready: true });
-    expect(b.posted).toHaveLength(50);
+    expect(b.posted).toHaveLength(51);
     expect(b.posted[0].call).toBe("start");
-    expect(b.posted[1]).toEqual({ call: "select", args: ["a11"] });
-    expect(b.posted[49]).toEqual({ call: "select", args: ["a59"] });
+    expect(b.posted[1].args[0]).toMatchObject({ sess: "a10" });
+    expect(b.posted[50].args[0]).toMatchObject({ sess: "a59" });
   });
 
   test("the largest message the bridge sends, the start with a full street kit and words, is far under 4 MB", () => {
