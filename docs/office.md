@@ -329,8 +329,8 @@ page says it is ready before the office sends it anything, and if it reloads (a 
 WebView's process in the background) the office sends it its start and its state again. An older
 store app has neither frame, so it gets the 2D floor and the list.
 
-The 3D floor has not yet been seen in the store app: the one device it was tried on has a graphics
-stack that crashes (see [verified.md](verified.md#the-3d-floor-in-the-store-phone-app)). The frame
+The owner saw the 3D floor in the store app on a phone on 2026-12-10; the test device's graphics
+stack crashes (see [verified.md](verified.md#the-3d-floor-in-the-store-phone-app)). The frame
 has no storage, so on a phone the scene's own preferences (sound, auto-camera, auto-quality) are not
 kept between launches, and a link on a deploy card does not open there. An app's page finds out
 whether the phone has WebGL2; with none, and for any other failure (a page that does not say it is
