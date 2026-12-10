@@ -737,8 +737,8 @@ which the office does not offer.
 
 ## The 3D floor in the store phone app
 
-Not verified: the 3D floor has not yet been seen in the store Paseo app. It needs a phone or an
-emulator with a real GPU.
+The owner saw the 3D floor in the store Paseo app on a phone on 2026-12-10, with the plugin from
+this change. Frame rate and touch input were not measured.
 
 What was observed, on an Android test device (a redroid container, WebView 125 with ANGLE and
 SwiftShader), with the store app 0.20.1: the app loaded the plugin's frame
@@ -746,4 +746,4 @@ SwiftShader), with the store app 0.20.1: the app loaded the plugin's frame
 WebView's GPU process crashed while compiling the scene's first shader, and the app went down with
 it. The same crash happens on that device with a plain three.js cube with a standard material, and
 in the fork app with `ScriptFrame`, so the cause is that device's graphics stack, not the plugin.
-What the crash leaves open: whether the scene draws, how fast, and touch input, on a real phone.
+What the crash leaves open on that device: how fast the scene draws, and touch input.
