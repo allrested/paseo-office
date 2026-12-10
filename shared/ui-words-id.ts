@@ -370,6 +370,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Less: "Ringkas",
   Live: "Langsung",
   "Loading the 3D view...": "Memuat tampilan 3D...",
+  "The 3D view did not start in time.": "Tampilan 3D tidak mulai tepat waktu.",
   "Loading the duty list...": "Memuat daftar piket...",
   "Local resource readings are unavailable on this host.":
     "Pembacaan sumber daya lokal tidak tersedia di host ini.",

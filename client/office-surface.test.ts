@@ -83,7 +83,7 @@ test("the switch offers 3D only where the device can draw it", () => {
   ]);
 });
 
-test("3D can be drawn in a browser with WebGL2, and in an app with ScriptFrame, and nowhere else", () => {
+test("3D can be drawn in a browser with WebGL2, and in an app whose kit has HtmlFrame or ScriptFrame, and nowhere else", () => {
   const yes = () => true;
   const no = () => false;
   expect([
@@ -97,14 +97,14 @@ test("3D can be drawn in a browser with WebGL2, and in an app with ScriptFrame, 
 
 test("the browser is not asked on a phone, and the kit is not asked in a browser", () => {
   const webgl2 = vi.fn(() => true);
-  const scriptFrame = vi.fn(() => true);
-  canDraw3D("android", webgl2, scriptFrame);
+  const appFrame = vi.fn(() => true);
+  canDraw3D("android", webgl2, appFrame);
   expect(webgl2).not.toHaveBeenCalled();
-  canDraw3D("web", webgl2, scriptFrame);
-  expect(scriptFrame).toHaveBeenCalledTimes(1);
+  canDraw3D("web", webgl2, appFrame);
+  expect(appFrame).toHaveBeenCalledTimes(1);
 });
 
-test("a browser draws the 3D office in the web's view, and an app in ScriptFrame's", () => {
+test("a browser draws the 3D office in the web's view, and an app in the kit's frame", () => {
   expect(worldViewFor("web")).toBe(WorldView);
   expect(worldViewFor("android")).toBe(WorldViewNative);
   expect(worldViewFor("ios")).toBe(WorldViewNative);

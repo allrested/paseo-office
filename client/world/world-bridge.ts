@@ -7,26 +7,82 @@ export interface BridgeCall {
   args: unknown[];
 }
 
-/** From the page to the plugin: a callback the plugin gave `start`, or a problem. */
-export type BridgeReply = { callback: string; args: unknown[] } | { problem: string };
+/**
+ * From the page to the plugin: it is ready (its scene ran and it listens), a callback the plugin
+ * gave `start`, or a problem.
+ */
+export type BridgeReply =
+  | { ready: true }
+  | { callback: string; args: unknown[] }
+  | { problem: string };
 
 export interface WorldBridge {
   api: WorldApi;
-  receive(text: string): void;
+  /** A reply the page posted, already read from the frame's own encoding (see `world-transport.ts`). */
+  receive(value: unknown): void;
 }
 
 type Handler = (...args: unknown[]) => void;
 
-/** The page's reply in `text`, or null for text that is not one. */
-function parseReply(text: string): BridgeReply | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return null;
+/**
+ * How many one-shot calls wait for the page. HtmlFrame itself holds only 50 before its page has
+ * loaded, so more would be lost there.
+ */
+const MAX_WAITING = 50;
+
+/**
+ * A start message past this is sent without the logo: HtmlFrame refuses a message over 4 MB, and
+ * a refused start would lose the floor. The logo is the one part of it a person supplies.
+ */
+const MAX_START_BYTES = 3_500_000;
+
+/**
+ * Calls that set what the scene shows, so only the latest matters, and a reloaded page needs it
+ * again. Each is kept (the latest args) and replayed after `start`, in the order first sent.
+ * `clearSessions` shares a slot with `setSessions`. The other calls are one-shots: an event, a
+ * recap, a recording, a floor change, a camera move.
+ */
+const STATE_SLOTS: Record<string, string> = {
+  setTheme: "setTheme",
+  setSessions: "sessions",
+  clearSessions: "sessions",
+  select: "select",
+  setBoardRows: "setBoardRows",
+  setDuties: "setDuties",
+  setClaudeVersion: "setClaudeVersion",
+  setTenure: "setTenure",
+  setTrophies: "setTrophies",
+  setLiftService: "setLiftService",
+  setMachine: "setMachine",
+  setLimits: "setLimits",
+  setStreamer: "setStreamer",
+  setGraphics: "setGraphics",
+  setNotes: "setNotes",
+  setIncidents: "setIncidents",
+  setWeather: "setWeather",
+  setSound: "setSound",
+};
+
+/** The bytes of `text` in UTF-8, which is what a message is measured in. */
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4;
+      index += 1;
+    } else bytes += 3;
   }
+  return bytes;
+}
+
+/** The page's reply in `value`, or null for a value that is not one. */
+function parseReply(value: unknown): BridgeReply | null {
   if (typeof value !== "object" || value === null) return null;
-  const { callback, args, problem } = value as Record<string, unknown>;
+  const { callback, args, problem, ready } = value as Record<string, unknown>;
+  if (ready === true) return { ready: true };
   if (typeof problem === "string") return { problem };
   if (typeof callback === "string" && Array.isArray(args)) return { callback, args };
   return null;
@@ -45,13 +101,57 @@ function brandForPage(brand: WorldStartOptions["brand"]): WorldStartOptions["bra
  * The scene's API over messages. Each call becomes `{ call, args }` for `post`; the page answers
  * with `{ callback, args }` for a callback `start` was given, or `{ problem }`. A photo request waits
  * for its matching JPEG or the capture timeout.
+ *
+ * Nothing goes to the page until it has answered `{ ready: true }`. Until then `start` waits, the
+ * latest of each state call waits (see STATE_SLOTS), and the one-shot calls wait in order, up to 50
+ * (the oldest go first). At each ready, the first or a reload's, `start` goes, then the state, so a
+ * reloaded page is whole again; the one-shots wait only for the first. `onReady` is told each time.
  */
 export function createWorldBridge(
-  post: (text: string) => void,
+  post: (message: BridgeCall) => void,
   onPhotoReady?: (capture: GroupPhotoCapture | null) => void,
+  onReady?: () => void,
 ): WorldBridge {
   const handlers = new Map<string, Handler>();
-  const send = (message: BridgeCall) => post(JSON.stringify(message));
+  let ready = false;
+  let waiting: BridgeCall[] = [];
+  let lastStart: BridgeCall | null = null;
+  const state = new Map<string, BridgeCall>();
+  const send = (message: BridgeCall) => {
+    if (message.call === "start") {
+      lastStart = message;
+      state.clear();
+      waiting = [];
+    } else if (message.call === "stop") {
+      lastStart = null;
+      state.clear();
+    } else if (message.call in STATE_SLOTS) {
+      state.set(STATE_SLOTS[message.call], message);
+      if (ready) post(message);
+      return;
+    }
+    if (ready) {
+      post(message);
+      return;
+    }
+    if (message.call === "start") return;
+    waiting.push(message);
+    if (waiting.length > MAX_WAITING) waiting.shift();
+  };
+  const open = () => {
+    const first = !ready;
+    ready = true;
+    if (lastStart !== null) {
+      post(lastStart);
+      for (const message of state.values()) post(message);
+    }
+    if (first) {
+      const held = waiting;
+      waiting = [];
+      for (const message of held) post(message);
+    }
+    onReady?.();
+  };
   const sender =
     (call: string) =>
     (...args: unknown[]) =>
@@ -107,10 +207,15 @@ export function createWorldBridge(
         callbacks.push("onCaptureReady", "onCaptured");
       }
       const brand = brandForPage(options.brand);
-      send({
+      const start = (page: WorldStartOptions["brand"]): BridgeCall => ({
         call: "start",
-        args: [{ ...data, ...(brand === undefined ? {} : { brand }), callbacks }],
+        args: [{ ...data, ...(page === undefined ? {} : { brand: page }), callbacks }],
       });
+      let message = start(brand);
+      if (brand?.logoUrl && utf8Length(JSON.stringify(message)) > MAX_START_BYTES) {
+        message = start({ ...brand, logoUrl: null });
+      }
+      send(message);
     },
     stop() {
       handlers.clear();
@@ -155,10 +260,11 @@ export function createWorldBridge(
 
   return {
     api,
-    receive(text) {
-      const reply = parseReply(text);
+    receive(value) {
+      const reply = parseReply(value);
       if (reply === null) return;
-      if ("problem" in reply) handlers.get("onProblem")?.(reply.problem);
+      if ("ready" in reply) open();
+      else if ("problem" in reply) handlers.get("onProblem")?.(reply.problem);
       else handlers.get(reply.callback)?.(...reply.args);
     },
   };

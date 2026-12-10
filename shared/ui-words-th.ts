@@ -363,6 +363,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   Less: "ย่อ",
   Live: "สด",
   "Loading the 3D view...": "กำลังโหลดมุมมอง 3D...",
+  "The 3D view did not start in time.": "มุมมอง 3D เริ่มทำงานไม่ทันเวลา",
   "Loading the duty list...": "กำลังโหลดรายการเวร...",
   "Local resource readings are unavailable on this host.": "ไม่มีการอ่านทรัพยากรในเครื่องบน host นี้",
   Models: "Model",

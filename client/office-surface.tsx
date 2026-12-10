@@ -165,7 +165,7 @@ import {
 import { UNSAVED_SOUND, useSoundSwitch, type SoundSwitch } from "./use-sound.js";
 import { ViewSwitch } from "./view-switch.js";
 import { hasWebGL2 } from "./web-env.web.js";
-import { hasScriptFrame } from "./world/script-frame-kit.js";
+import { hasAppFrame } from "./world/frame-kit.js";
 import { useFloorPlan } from "./world/use-floor-plan.js";
 import { useOfficeScene } from "./use-street.js";
 import { WorldView } from "./world/world-view.js";
@@ -270,18 +270,21 @@ export function viewOptions(can3d: boolean): readonly OfficeViewChoice[] {
 
 /**
  * Whether this device can draw the 3D office: a browser with WebGL2, or an app whose kit has
- * ScriptFrame. The other is not asked. On an app the page finds out whether the phone has WebGL2
- * (the scene reports a problem if not), and the surface gives way to 2D.
+ * HtmlFrame or ScriptFrame. The other is not asked. On an app the page finds out whether the phone
+ * has WebGL2 (the scene reports a problem if not), and the surface gives way to 2D.
  */
 export function canDraw3D(
   platform: Platform,
   webgl2: () => boolean,
-  scriptFrame: () => boolean,
+  appFrame: () => boolean,
 ): boolean {
-  return platform === "web" ? webgl2() : scriptFrame();
+  return platform === "web" ? webgl2() : appFrame();
 }
 
-/** The view that draws the 3D office: its frame in a browser, ScriptFrame in an app. */
+/**
+ * The view that draws the 3D office: its frame in a browser, the kit's HtmlFrame or ScriptFrame
+ * in an app.
+ */
 export function worldViewFor(platform: Platform): typeof WorldView | typeof WorldViewNative {
   return platform === "web" ? WorldView : WorldViewNative;
 }
@@ -469,7 +472,7 @@ const DEVICE_DEFAULTS = officeDeviceSettings.schema.parse({});
 /** The per-device view. The 3D office is loaded only where it is the chosen view. */
 export function useViewChoice(platform: Platform): ViewChoiceState {
   const settings = useSettings(officeDeviceSettings);
-  const can3d = useMemo(() => canDraw3D(platform, hasWebGL2, hasScriptFrame), [platform]);
+  const can3d = useMemo(() => canDraw3D(platform, hasWebGL2, hasAppFrame), [platform]);
   // The view follows the tap at once. A choice the device could not store stays here, so the
   // switch still does what it says until the surface closes.
   const [sync, dispatch] = useReducer(viewSync, IDLE_SWITCH);

@@ -1,4 +1,5 @@
 import { leaveFullscreenAfter, sceneUsesEscape } from "./escape.js";
+import { pageShell } from "./world-document.js";
 import { isWorldApi, type WorldApi } from "./world-api.js";
 
 // Web only. world-view.tsx calls this from an effect, and the surface renders that view only in
@@ -19,8 +20,6 @@ export interface WorldFrameInput {
   title: string;
 }
 
-// Standards mode: without the doctype the page's `height: 100%` rules do not hold.
-const PAGE = '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>';
 /** What a press on leaves the keyboard in the frame for. */
 const FRAME_CONTROLS = 'button, a, input, select, textarea, [role="button"]';
 const FRAME_STYLE =
@@ -42,7 +41,7 @@ export function focusApp(): void {
 export function openWorldFrame({ container, script, title }: WorldFrameInput): WorldFrame {
   const element = document.createElement("iframe");
   element.title = title;
-  element.srcdoc = PAGE;
+  element.srcdoc = pageShell();
   // The host surface owns fullscreen so its session controls stay alongside the floor.
   element.setAttribute("allow", "fullscreen 'none'; autoplay");
   element.style.cssText = FRAME_STYLE;
