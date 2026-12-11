@@ -489,6 +489,22 @@ server into one bundle. So `scripts/build-world.mjs` bundles the vendored entry 
 module is not what the build makes, so run `npm run build:world` after any change under
 `vendor/`.
 
+The published package carries what the scene is built from: `vendor/my-office/` (the scene's readable
+source, and three.js 0.160.0 as the file npm publishes, `build/three.module.min.js`; its SHA-256 is in
+`vendor/my-office/MANIFEST.json`) and the build script. To check that the minified bundle is that
+source and nothing else, unpack the package, put esbuild 0.28.1 beside it and run the check. It
+rebuilds the three generated modules and fails if a byte differs:
+
+```sh
+npm pack paseo-office && tar -xzf paseo-office-*.tgz
+mkdir tool && (cd tool && npm init -y && npm install esbuild@0.28.1)
+ln -s ../tool/node_modules package/node_modules
+(cd package && node scripts/build-world.mjs --check)
+```
+
+The build does not read the repository's `tsconfig.json`; the two options it took from there are
+in the script.
+
 The client runs the script in a frame and drives it through the `PaseoOfficeWorld` object it sets
 (`client/world/world-api.ts`), mapping the office model to the scene's people in
 `client/world/adapter.ts`. The scene is one app per page: module state, a stylesheet for `html`

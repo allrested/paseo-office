@@ -25,6 +25,9 @@ const result = await build({
   format: "iife",
   platform: "browser",
   target: "es2020",
+  // The options esbuild would otherwise read from the repository's tsconfig.json, given here so the
+  // build makes the same bytes from the published package, which has no tsconfig.
+  tsconfigRaw: { compilerOptions: { strict: true, target: "ES2022" } },
   minify: true,
   write: false,
   logLevel: "silent",

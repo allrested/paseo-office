@@ -2,6 +2,17 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## 0.7.2 (2026-12-12)
+
+- **The package carries the 3D scene's readable source, and the bundle can be rebuilt from it.**
+  `vendor/my-office/` and `scripts/build-world.mjs` are now in the npm package, and
+  `node scripts/build-world.mjs --check` with esbuild 0.28.1 rebuilds `server/world.generated.ts`
+  from them and fails if a byte differs (docs/office.md has the commands). The build no longer
+  reads the repository's `tsconfig.json`, so it makes the same bytes from the unpacked package. The
+  scene itself is unchanged: the bundle is byte-identical to 0.7.1's. The package grows from about
+  6 MB to about 12 MB unpacked.
+- The overview and the guide say the 3D floor was seen in the store phone app.
+
 ## 0.7.1 (2026-12-10)
 
 - **Show the 3D floor in the Paseo phone app 0.20 and later.** The native view runs the scene in the
