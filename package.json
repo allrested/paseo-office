@@ -1,6 +1,6 @@
 {
   "name": "paseo-office",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "A community port of my-office for Paseo: your agents at their desks, in 3D.",
   "keywords": [
     "3d",
@@ -29,6 +29,9 @@
     "shared",
     "docs/office.md",
     "vendor/genui/LICENSE",
+    "vendor/my-office",
+    "scripts/build-world.mjs",
+    "scripts/locale-words.mjs",
     "!**/*.test.ts",
     "!**/*.test.tsx",
     "!**/*.test.mjs"
