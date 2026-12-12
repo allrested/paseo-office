@@ -2326,9 +2326,11 @@ read" says the proposal is a guess), the helper's questions and notes, and the m
   mention the helper wrote that you did not stays `(at)` in the proposal and is listed above Use:
   "The helper wrote these file mentions; they were neutralised, so nothing will be attached" (the
   view's `attachments`). A proposal whose first character is `/` (the Claude CLI reads that as a
-  command; `!` and `#` are only a terminal's, the SDK reads them as text; the view's `leading`) gets
-  a warning and **Add a line above it**, which puts a line before it. Use is not blocked. A proposal
-  whose block was not closed says it may be incomplete (`truncated`). If your own edit adds an
+  command; `!` and `#` are only a terminal's, the SDK reads them as text; the view's `leading`)
+  cannot be used: Use is off, with a warning and **Add a line above it**, which puts a line before
+  it and turns Use on. A proposal whose block was not closed, or whose block looks closed early
+  (a bare fence inside it, so that what follows holds another fence that is not a quoted `prompt`
+  block, or is longer than 1,500 characters), says it may be incomplete (`truncated`). If your own edit adds an
   `@path` that was not in the draft, the card warns "This will attach a file". The card belongs to
   the workspace and provider it was started for: in another one it shows a line with **Copy** and
   **Discard** and no Use. If the helper closes while you hold a proposal, the proposal stays on the
@@ -2342,7 +2344,9 @@ read" says the proposal is a guess), the helper's questions and notes, and the m
 - When the helper tried to read a protected file (see "What it can and cannot do") and the CLI
   refused, the card says "The helper tried to read a protected file" with the file's label (the
   view's `blocked`; only the note under Streamer mode). It is built from the refused call in the
-  helper's timeline, the CLI's own "Permission to read <path> has been denied", never from what
+  helper's timeline (the CLI's refusal of a Read, of a Grep or Glob by `path`, the symbolic-link and
+  outside-the-paths variants, or a rule that names the tool), labelled by the call's own path,
+  never from what
   the model says. A file a search merely skipped is not reported: it never shows.
 - With **Streamer mode** on (the default) the server sends no source labels, no notes, no answer
   text, no asked path or pattern and no title words from the draft: only each kind of source and how
@@ -2379,7 +2383,7 @@ the host says it started with, not a read-back of the running process.
   sub-agent, scheduling (CronCreate, CronDelete, CronList, ScheduleWakeup), plan-mode exit
   (ExitPlanMode), notification and feedback tool the CLI has, and the host's own `paseo` MCP
   server (which can start agents and type into terminals). The owner's own
-  `providers.<id>.options.disallowedTools` and `settings.permissions.ask` are merged into ours: the
+  `providers.<id>.options.disallowedTools` and `settings.permissions.deny` are merged into ours: the
   host's merge replaces arrays, so ours alone would drop them. The agent is also created with
   `CLAUDE_CODE_DISABLE_CRON=1`.
 - Sensitive files are never read by the helper. `HELPER_SENSITIVE_RULES` (from
@@ -2387,22 +2391,37 @@ the host says it started with, not a read-back of the running process.
   `shared/helper-text.ts`) are `Read(...)` deny rules (`HELPER_SENSITIVE_RULE_KIND` is `"deny"`),
   passed as `options.settings.permissions.deny` and merged with your own provider-level `deny`
   list. The owner first chose ask rules and changed to never-read on 2026-12-12, because the CLI
-  cannot make a content search ask. Each file pattern is written both as `Read(//**/<name>)` (at
-  any depth anywhere on disk) and bare: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`,
-  `id_ed25519*`, `*.p12`, `*.pfx`, `credentials*`, `secrets*`, `*.tfvars`, `*.tfstate`,
-  `kubeconfig` and others; plus `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.pgpass` and the
-  folders `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.config/gh`,
-  `~/.docker` and `~/.paseo`. In the CLI deny is read first, so an allow rule of
-  the owner's does not undo them. What the CLI does with them (from its code, not yet seen live):
-  Read of a matching path is refused ("Permission to read <path> has been denied."); Grep and Glob
-  with a `path` that matches (the file, or a protected folder) are refused the same way; a Grep or
-  Glob over a folder is run by ripgrep with the unrooted patterns added as exclusions, so a
-  matching file is skipped, also when a `glob` names it, and its lines or name never appear. Rules
-  rooted at `/` or `~` are only handed to ripgrep when the search starts at that root, which is
-  why every folder also has an unrooted `Read(.ssh/**)` form. Grep stays. A secret in a file with
-  an ordinary name is not covered; MCP resource reads and filesystem MCP servers are not covered
-  by these rules at all. If a prompt needs a value from a protected file, paste it into the
-  draft.
+  cannot make a content search ask. The list, which a test checks against the constants:
+  The file names (each written `Read(//**/<name>)`, so at any depth anywhere on disk):
+  `.env`, `.env.local`, `.env.*.local`, `.env.development`, `.env.dev`, `.env.test`, `.env.staging`, `.env.stage`, `.env.production`, `.env.prod`, `.env.docker`, `.envrc`, `*.env`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `key.properties`, `*.kdbx`, `credentials.json`, `credentials.yml`, `credentials.yaml`, `credentials.xml`, `credentials.csv`, `credentials.ini`, `credentials.toml`, `credentials.properties`, `secrets.json`, `secrets.yml`, `secrets.yaml`, `secrets.env`, `secrets.toml`, `secrets.properties`, `*.secrets`, `config/credentials.yml.enc`, `config/credentials/*.yml.enc`, `*.tfvars`, `*.tfstate`, `*.tfstate.backup`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `kubeconfig`.
+  The home folders (each as the folder and `<folder>/**`): `~/.ssh`, `~/.aws`, `~/.azure`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.config/gh`, `~/.docker`, `~/.paseo`.
+  The home files: `~/.claude.json`, `~/.pypirc`. That is 68 rules.
+  A deny rule cannot have an exception, so the `.env` family is listed by its real names:
+  `.env.example`, `.env.sample`, `.env.template` and `.env.dist` stay readable, and **an unusual
+  `.env.<name>` is not covered**. `credentials` and `secrets` are the data files only, so
+  `credentials_controller.rb`, `Secrets.tsx` and the source under `config/credentials/` stay
+  visible; there is no bare `credentials` (a rule on a name also hides a folder of that name; the
+  AWS file is under `~/.aws`). Your own `.docker/`, `.kube/` or `deploy/.aws/` folders are not hidden.
+  What the CLI does with them, read in Claude CLI 2.1.335 and seen in the live re-run: deny is read
+  first, so an allow rule of yours does not undo them. Read of a matching path is refused (the
+  CLI's text is "File is in a directory that is denied by your permission settings.", inside a
+  `tool_use_error`); a Grep or Glob whose `path` is the file or a protected folder is refused with
+  "Permission to read <path> has been denied."; a Grep or Glob over a folder is run by ripgrep
+  with every overlapping rule re-anchored for the folder the search starts in (a `//**/<name>` rule
+  from any folder above or below the file, the `~/` rules from `/`, from the home folder and from
+  a parent), as `--iglob` exclusions placed after the model's own `glob`, so a matching file is
+  skipped, also when a `glob` names it, and its lines or name never appear. Grep stays. A secret
+  in a file with an ordinary name is not covered; MCP resource reads and filesystem MCP servers
+  are not covered by these rules at all. If a prompt needs a value from a protected file, paste it
+  into the draft.
+- **The guarantee is for the CLI version read (2.1.335) and for a host without a managed policy
+  that allows managed permission rules only.** When the CLI's managed settings set
+  `allowManagedPermissionRulesOnly`, the permission rules passed in `--settings` are ignored, and
+  with them these deny rules: the helper would read a protected file. The office refuses a profile
+  whose `extraArgs` carry `managed-settings` or `managed-settings-in-initialize`, but it does not
+  look for the policy itself: it is a file under `/etc/claude-code/` on Linux, other paths on
+  macOS and Windows, a registry key, or delivered by the account, so a check would be neither
+  cheap nor reliable. If your host has such a policy, treat the protection as absent.
 - The helper can still fetch web pages and run a search, and can call the MCP tools your rules
   allow. A ticket or page it reads is untrusted and can hold instructions aimed at it. The
   instructions tell it to treat what it reads as material, but a hostile ticket could make it send
@@ -2425,20 +2444,29 @@ a marker line, and only the turn holding it counts. A helper that ended in error
 archived too, and a helper whose agent could not be archived stays known to the office, which
 tries again, until it is. At the plugin's start the office archives the agents that carry the
 helper's label and that it no longer tracks, but never one this process is creating. The first
-build was run on a live host once (design-prompt-helper.md, "Live run"); round 2's fixes were not.
+build was run on a live host, and again after the deny-rule change (design-prompt-helper.md, "Live
+run" and "Re-run"): the argv, the tool list, the leak checks and nested fences were seen. Not run:
+a model that follows a hostile ticket end to end (the small model often declines by itself), and a
+denied MCP write.
 
 Providers. The server reads the host's provider config (`paseo.config.get()`, `providers`) and
 accepts only `claude` itself, or a profile whose entry says `extends: "claude"`, and neither with a
 `command` of its own (a wrapper, or an ACP passthrough that echoes `disallowedTools` back while
 ignoring it) and neither with an `extraArgs` flag that the CLI lets beat plan mode or change the
-tools or settings (`dangerously-skip-permissions`, `allow-dangerously-skip-permissions`,
-`permission-mode`, `allowedTools`, `tools`, `permission-prompt-tool`, `settings`, `mcp-config`,
-`add-dir`, `plugin-dir`, `append-system-prompt`, `system-prompt`), whatever its case, dashes or
-`name=value` spelling. A profile `settings` file is refused because the helper's own settings
-would drop it; a provider-level `options.settings` object is merged and your `permissions.deny`
-stays. Otherwise it answers "The prompt helper was not
-started: this provider is set up in a way that could undo its limits" (or "cannot run on this
-provider"). `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
+tools, settings or prompt (`dangerously-skip-permissions`, `allow-dangerously-skip-permissions`,
+`permission-mode`, `allowedTools`, `allowed-tools`, `tools`, `permission-prompt-tool`, `settings`,
+`managed-settings`, `managed-settings-in-initialize`, `add-dir`, `plugin-dir`,
+`plugin-dir-no-mcp`, `plugin-url`, `system-prompt`, `system-prompt-file`, `ide`, `chrome`,
+`agent`, `agents`), whatever its case, dashes or `name=value` spelling. `mcp-config` and
+`append-system-prompt(-file)` are allowed: neither can remove the allow-list or the deny rules, and
+the helper already has all of your MCP servers. `system-prompt` stays refused because it replaces
+the CLI's own prompt, which the helper's instructions are written against. A profile `settings`
+file is refused because the helper's own settings would drop it; a provider-level
+`options.settings` object is merged and your `permissions.deny` stays. Otherwise it answers
+"The prompt helper was not started: this provider's extra argument "<name>" could undo its
+limits" (naming the flag, which the server log names too, and never the draft), or, for a
+`command` of its own, "this provider has a command of its own, or extra arguments such as a
+settings file or a permission mode, that could undo its limits", or "cannot run on this provider". `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
 only a cheap first filter; the real answer is `office.helper.providers.request`, which the button
 and the settings row read, so no button shows for a refused profile. A provider named in the
 settings that cannot run the helper does not block it: the task's own provider is used, with a
@@ -2461,9 +2489,9 @@ block. Every `@` in the draft and in a request for changes is replaced by `(at)`
 attaches a file for `@path` in a message with no tool call, and a text with no `@` character cannot
 match its reader. In the proposal every `@` (the helper's own included) is neutralised first, and
 then only a word that is exactly a word the owner wrote with an `@` (trailing punctuation set aside,
-in the notes too) gets it back; any other `@word`
-stays `(at)word` and is listed in the view's `attachments`. A word the owner wrote with `(at)` in
-it is never restored. The notes and the helper's plain text never get an `@` back.
+in the notes too, and inside backticks, quotes or brackets) gets it back; any other `@word` stays
+`(at)word` and is listed in the view's `attachments`. A word the owner wrote with `(at)` in it is
+never restored. The helper's plain text (a turn with no proposal) never gets an `@` back.
 
 The answer. The office reads the helper's timeline when its turn ends and sends the client a view:
 the proposal (the first `prompt` block of the helper's final answer, cleaned and cut to 8,000

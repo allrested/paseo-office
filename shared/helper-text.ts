@@ -132,33 +132,72 @@ export const HELPER_DISALLOWED_TOOLS: readonly string[] = [
 export const HELPER_SENSITIVE_RULE_KIND: "ask" | "deny" = "deny";
 
 /**
- * File names the helper may not read without the owner's say, in any folder on the disk. A name
- * alone is matched by the CLI only against paths inside the session's folder (a path outside it is
- * not compared), so each is also written as `//**` + `/name`: `//` is a path from the filesystem
- * root, and `**` + `/` stands for any depth. A secret in a file with an ordinary name is not covered.
+ * File names the helper may not read, at any depth anywhere on the disk, each written as
+ * `Read(//**` + `/name)`: `//` is a path from the filesystem root and `**` + `/` stands for any
+ * depth. The CLI checks that form for Read and re-anchors it for a Grep or Glob started at any
+ * folder that holds the file, so no second, unrooted form is needed. A deny rule cannot have an
+ * exception, so the `.env` family is listed by its real names: `.env.example`, `.env.sample`,
+ * `.env.template` and `.env.dist` stay readable, and an unusual `.env.<name>` is not covered.
+ * `credentials` and `secrets` are the data files only, so a source file such as
+ * `credentials_controller.rb` stays readable. There is no bare `credentials`: a deny rule on a name
+ * also hides a folder of that name, and Rails keeps source under `config/credentials/`; the AWS
+ * file of that name is covered by `~/.aws`. A secret in a file with an ordinary name is not covered.
  */
 export const HELPER_SENSITIVE_FILES: readonly string[] = [
   ".env",
-  ".env.*",
+  ".env.local",
+  ".env.*.local",
+  ".env.development",
+  ".env.dev",
+  ".env.test",
+  ".env.staging",
+  ".env.stage",
+  ".env.production",
+  ".env.prod",
+  ".env.docker",
+  ".envrc",
+  "*.env",
   "*.pem",
   "*.key",
   "id_rsa*",
   "id_ed25519*",
   "*.p12",
   "*.pfx",
-  "credentials*",
-  "secrets*",
+  "*.jks",
+  "*.keystore",
+  "key.properties",
+  "*.kdbx",
+  "credentials.json",
+  "credentials.yml",
+  "credentials.yaml",
+  "credentials.xml",
+  "credentials.csv",
+  "credentials.ini",
+  "credentials.toml",
+  "credentials.properties",
+  "secrets.json",
+  "secrets.yml",
+  "secrets.yaml",
+  "secrets.env",
+  "secrets.toml",
+  "secrets.properties",
+  "*.secrets",
+  "config/credentials.yml.enc",
+  "config/credentials/*.yml.enc",
   "*.tfvars",
   "*.tfstate",
+  "*.tfstate.backup",
   ".npmrc",
   ".netrc",
   ".pgpass",
+  ".git-credentials",
   "kubeconfig",
 ];
 /** Folders under the home folder (`~/`), and the Paseo home: the folder and everything in it. */
 export const HELPER_SENSITIVE_FOLDERS: readonly string[] = [
   "~/.ssh",
   "~/.aws",
+  "~/.azure",
   "~/.gnupg",
   "~/.kube",
   "~/.config/gcloud",
@@ -166,23 +205,14 @@ export const HELPER_SENSITIVE_FOLDERS: readonly string[] = [
   "~/.docker",
   "~/.paseo",
 ];
-/** Single files in the home folder. */
-export const HELPER_SENSITIVE_HOME_FILES: readonly string[] = [
-  "~/.git-credentials",
-  "~/.netrc",
-  "~/.npmrc",
-  "~/.pgpass",
-];
+/** Single files that only count in the home folder. */
+export const HELPER_SENSITIVE_HOME_FILES: readonly string[] = ["~/.claude.json", "~/.pypirc"];
 
-/** The permission rules for the list above, of the kind `HELPER_SENSITIVE_RULE_KIND` says. */
+/** The permission rules for the lists above, of the kind `HELPER_SENSITIVE_RULE_KIND` says. */
 export const HELPER_SENSITIVE_RULES: readonly string[] = [
-  ...HELPER_SENSITIVE_FILES.flatMap((pattern) => [`Read(//**/${pattern})`, `Read(${pattern})`]),
+  ...HELPER_SENSITIVE_FILES.map((pattern) => `Read(//**/${pattern})`),
   ...HELPER_SENSITIVE_HOME_FILES.map((file) => `Read(${file})`),
   ...HELPER_SENSITIVE_FOLDERS.flatMap((folder) => [`Read(${folder})`, `Read(${folder}/**)`]),
-  // The CLI hands ripgrep only the rules that are not rooted at `/` or `~` (the others are dropped
-  // unless the search starts at their root), so a content search or a file listing started above
-  // a home folder skips it by this unrooted form of each folder.
-  ...HELPER_SENSITIVE_FOLDERS.map((folder) => `Read(${folder.slice(2)}/**)`),
 ];
 
 /**
@@ -238,11 +268,11 @@ const ATTACHMENT_LABEL_MAX = 200;
 function splitWord(word: string): { lead: string; core: string; trail: string } {
   let lead = "";
   let rest = word;
-  while (rest !== "" && !rest.startsWith(AT_WORD) && /^["'[{<(]/.test(rest)) {
+  while (rest !== "" && !rest.startsWith(AT_WORD) && /^["'`[{<(]/.test(rest)) {
     lead += rest.charAt(0);
     rest = rest.slice(1);
   }
-  const trail = /[.,;:!?)\]}>"']*$/.exec(rest)?.[0] ?? "";
+  const trail = /[.,;:!?)\]}>"'`]*$/.exec(rest)?.[0] ?? "";
   const core = rest.slice(0, rest.length - trail.length);
   // A word that is only `(at)` keeps its parenthesis.
   return core.includes(AT_WORD) ? { lead, core, trail } : { lead: "", core: word, trail: "" };
@@ -363,12 +393,18 @@ export interface HelperAnswer {
   notes: string | null;
   /** The proposal was longer than the limit and is cut. */
   cut?: true;
-  /** The block was never closed: the proposal runs to the end of the answer and may be incomplete. */
+  /**
+   * The block was never closed, or its closing fence looks like an inner one (what follows holds
+   * another fence that is not a quoted `prompt` block, or is longer than notes are): the proposal
+   * may be incomplete.
+   */
   truncated?: true;
 }
 
 const OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*prompt[ \t]*$/i;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+/** Notes longer than this after a closed block look like the rest of the prompt. */
+const NOTES_LONG = 1_500;
 
 /**
  * Where a block opened by `open` closes: the first bare fence of the same character at least as
@@ -392,6 +428,15 @@ function closeIndex(lines: readonly string[], from: number, open: string): numbe
   }
   return -1;
 }
+
+/** The text without the `prompt` blocks quoted in it (a block quoted from a ticket is notes, not prompt). */
+const withoutQuotedPrompts = (text: string): string =>
+  text.replace(
+    /^ {0,3}(`{3,}|~{3,})[ \t]*prompt[ \t]*$[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gim,
+    "",
+  );
+
+const hasFence = (text: string): boolean => text.split("\n").some((line) => FENCE.test(line));
 
 /**
  * The first fenced block tagged `prompt` in one answer, and what comes after it. The caller gives
@@ -419,12 +464,17 @@ export function readAnswer(text: string): HelperAnswer {
       .slice(end + 1)
       .join("\n")
       .trim();
+    // A bare fence inside a prompt fenced with the same character closes it early. What follows is
+    // taken for more of the prompt, so the card warns, when it holds another fence line or is
+    // longer than the notes after a prompt are.
+    const continued =
+      found >= 0 && (notes.length > NOTES_LONG || hasFence(withoutQuotedPrompts(notes)));
     const cut = body.length > HELPER_PROPOSAL_MAX;
     return {
       proposal: cut ? body.slice(0, HELPER_PROPOSAL_MAX) : body,
       notes: notes === "" ? null : notes.slice(0, HELPER_NOTES_MAX),
       ...(cut ? { cut: true as const } : {}),
-      ...(found < 0 ? { truncated: true as const } : {}),
+      ...(found < 0 || continued ? { truncated: true as const } : {}),
     };
   }
   return { proposal: null, notes: null };

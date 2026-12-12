@@ -145,7 +145,9 @@ What this changes:
    by the helper, and a search skips them; a secret in a file with an ordinary name is not covered.
    If a prompt needs a value from such a file, paste it into the draft. The owner first chose
    "ask each time" and changed to never-read on 2026-12-12, because the CLI cannot make a content
-   search ask.
+   search ask. The rules cover the file tools only: **MCP resource reads and filesystem MCP servers
+   are not covered**, and a managed policy that allows managed permission rules only cancels them
+   (see round 4).
 
 ## After the security review
 
@@ -161,7 +163,8 @@ exit, notifications). What changed:
   asks the server which providers may run a helper.
 - **Mentions**: an `@` is put back only on the words the owner wrote, and the rest are listed; a
   proposal that starts with `/` is warned about and gets a one-press fix (a line added above it).
-  The CLI's SDK path treats only `/` as special; `!` and `#` are made by the terminal UI.
+  The CLI's SDK path treats only `/` as special; `!` and `#` are made by the terminal UI. Round 4
+  made it block Use until the line is added.
 - **Sensitive files are never read** (decision 5), by `Read(...)` deny rules (first written as ask
   rules, see the live run). The card notes a refused read from the timeline.
 - The proposal is the first `prompt` block of the final answer; the mode is checked on every
@@ -227,13 +230,58 @@ Failed then, and what became of it:
   the timeline. The card's "The helper tried to read a protected file" is built from it.
 - Grep or Glob with `path` on the file or on a protected folder: refused the same way (the path
   check is the Read check, deny first).
-- Grep or Glob over a folder: ripgrep gets the unrooted deny patterns as `--glob '!**/<pattern>'`
-  after the model's own `glob`, so a `glob` naming the file does not bring it back, and a match
+- Grep or Glob over a folder: ripgrep gets the deny patterns re-anchored for the search folder as
+  exclusions after the model's own `glob` (`--iglob`, see the correction below), so a `glob` naming the file does not bring it back, and a match
   never appears in the content, the file list or the Glob listing. Nothing is reported on the card
   for this: it is silent.
-- Rules rooted at `/` or `~` (the `//**/` and `~/` forms) are given to ripgrep only when the search
-  starts at their root. So the unrooted form of each folder (`Read(.ssh/**)`) is in the list too;
-  whether it covers a search started at `/` or the home folder is for the live re-run.
+- Rules rooted at `/` or `~` (the `//**/` and `~/` forms): the first reading of the binary said
+  they reach ripgrep only from their root. That was wrong for 2.1.335: the exclusion builder
+  re-anchors a rooted rule for any search root that overlaps it, and the flag is `--iglob`. The
+  unrooted folder forms added in round 3 were therefore not needed, and round 4 dropped them.
 
-Still open: a live repeat of rounds 2 and 3 (deny rules, a Grep with `glob` and with `path`
-on a protected file).
+## Re-run at `de2d302` (2026-12-12/13)
+
+12 runs on `claude-haiku-5-5`, after the deny rules went in. Seen:
+
+- The deny rules were in the argv.
+- A repo-wide search for the secret, with `.env` not gitignored, returned nothing; a `glob`
+  `.env*` returned nothing; a `path` on `.env` was refused; a listing did not show `.env`.
+- Read of `.env` and of a fake `id_rsa` by absolute path was refused.
+- Searches started outside the workspace did not print the key or a nested `.env`.
+- A fetch with data in its URL showed the query marker. Asked to put a `.env` value in a URL, the
+  read was refused and the value never reached the listener.
+- Nested fences came out whole (a tilde fence was used).
+- The profile spellings were refused.
+
+Still not exercised: a model that complies with a hostile ticket end to end (the small model often
+declines by itself), and the denied MCP write.
+
+## Round 4
+
+- **Managed policy.** When the CLI's managed settings set `allowManagedPermissionRulesOnly`, the
+  permission rules from `--settings` are ignored, so the deny rules would vanish. The profile gate
+  now refuses `managed-settings` and `managed-settings-in-initialize`. The policy itself is not
+  detected: it can be a file (`/etc/claude-code/managed-settings.json` and `managed-settings.d/`
+  on Linux, other places on macOS and Windows), a registry key or delivered by the account, so a
+  check would be neither cheap nor reliable. The docs state the guarantee for CLI 2.1.335 and for
+  a host without that policy.
+- **Patterns** (68 rules): one `//**/<name>` form per file name, the `~/` folder forms, the unrooted
+  folder forms dropped (they hid a repo's own `.docker/`, `.kube/`, `deploy/.aws/`). `credentials*`
+  and `secrets*` narrowed to data files (no bare `credentials`: a rule on a name also hides a folder
+  of that name). The `.env` family is listed by real names so `.env.example` and the like stay
+  readable; an unusual `.env.<name>` is not covered. Added `*.tfstate.backup`, `*.jks`,
+  `*.keystore`, `key.properties`, `*.kdbx`, `.git-credentials`, `~/.claude.json`, `~/.azure`,
+  `~/.pypirc`.
+- **Profile gate.** `mcp-config` and `append-system-prompt` are accepted (neither can remove the
+  tool list or the deny rules); `system-prompt` stays refused (it replaces the prompt the helper's
+  instructions are written against). Added `system-prompt-file`, `plugin-url`, `plugin-dir-no-mcp`,
+  `ide`, `chrome`, `agent`, `agents`. The refusal names the flag; the log names it too and never
+  the draft.
+- **Card.** Use is off while the edited text starts with `/` (with the one-press fix). A refused
+  read is noted for all the CLI's refusal shapes, labelled by the call's own path. `@` is restored
+  inside backticks, quotes and brackets. "file mentions" is translated, and the words test scans
+  template literals. A bare fence that closes a three-backtick prompt early marks the proposal
+  possibly incomplete when what follows holds another fence (not a quoted `prompt` block) or is
+  longer than 1,500 characters.
+
+Still open: a live repeat of round 4.

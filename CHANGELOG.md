@@ -18,14 +18,16 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   allow asks; an MCP read tool that does not declare itself read-only asks in plan mode even when
   allowed; a read outside the workspace may run without asking where your rules allow it.
   `.env`, a key, `~/.ssh`, `~/.aws` and the like are never read by the helper (deny rules at any
-  depth, which also make its searches skip them; the card says when it tried); MCP resource reads
+  depth, which also make its searches skip them; the card says when it tried; checked for Claude
+  CLI 2.1.335, and not on a host whose managed policy allows managed permission rules only; an
+  unusual `.env.<name>` is not covered); MCP resource reads
   and filesystem MCP servers are not covered, and neither is a secret in a file with an ordinary
   name. If a prompt needs a value from such a file, paste it into the draft. The proposal can carry a
   hostile instruction (a "how to verify" command) for the worker agent: read it before Use; it is
   shown even under Streamer mode. An `@` is restored only on the owner's own words (also in the
   notes), other mentions are listed, an `@path` added by your edit is warned about, and a proposal
-  that begins with `/` is warned about with an "add a line above it" fix. Profiles with
-  `name=value`, `settings`, `mcp-config` and similar flags are refused. The card follows its own
+  that begins with `/` cannot be used until a line is added above it. Profiles with
+  `name=value`, `settings`, `managed-settings` and similar flags are refused. The card follows its own
   workspace only, keeps the proposal to copy when the helper closes, and handles nested code fences. The draft goes to the
   provider and counts against its plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
   once. **Help me write this** is in the New agent form and in a session's reply box wherever the

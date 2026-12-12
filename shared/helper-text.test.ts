@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   AT_WORD,
@@ -24,6 +25,63 @@ import {
   readAnswer,
   restoreMentions,
 } from "./helper-text.js";
+
+const HOME = "/home/u";
+
+/** A gitignore-style glob as a regular expression: `**` + `/` any depth, `*` within a name. */
+function picomatch(glob: string, _options?: { dot: boolean }): (path: string) => boolean {
+  const source = glob
+    .split("**/")
+    .map((part) =>
+      part
+        .split("*")
+        .map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+        .join("[^/]*"),
+    )
+    .join("(?:.*/)?");
+  const expression = new RegExp(`^${source.replace(/\/\*\*$/, "(?:/.*)?")}$`);
+  return (path) => expression.test(path);
+}
+
+/**
+ * A rule as the CLI turns it into a glob for a search started at `start`: a rule rooted at `//` or
+ * `~/` is a path from `/` or from the home folder, and the search sees it from its own root when
+ * the rule's folder holds, or sits inside, the search folder. `null` where it cannot reach.
+ */
+function reanchored(rule: string, start: string): string | null {
+  const body = /^Read\((.*)\)$/.exec(rule)?.[1] ?? "";
+  const full = body.startsWith("//") ? body.slice(1) : `${HOME}${body.slice(1)}`;
+  const base = start === "/" ? "" : start;
+  // `/**/x` from the root reaches anywhere; a deeper rule is reached only from a folder above it.
+  const literal = full.split("/**")[0] ?? full;
+  const prefix =
+    literal === "" ? "" : literal.replace(/\/[^/]*$/, (last) => (/[*?]/.test(last) ? "" : last));
+  const reaches =
+    `${prefix}/`.startsWith(`${base}/`) || `${base}/`.startsWith(`${prefix}/`) || prefix === "";
+  if (!reaches) return null;
+  return full.startsWith(`${base}/`) ? full.slice(base.length) : full;
+}
+
+function matchesAny(file: string): boolean {
+  return HELPER_SENSITIVE_RULES.some((rule) => {
+    const body = /^Read\((.*)\)$/.exec(rule)?.[1] ?? "";
+    const glob = body.startsWith("//") ? body.slice(1) : `${HOME}${body.slice(1)}`;
+    return picomatch(glob, { dot: true })(file) || picomatch(`${glob}/**`, { dot: true })(file);
+  });
+}
+
+function excludedFrom(start: string, file: string): boolean {
+  const base = start === "/" ? "" : start;
+  if (!file.startsWith(`${base}/`)) return false;
+  const relative = file.slice(base.length);
+  return HELPER_SENSITIVE_RULES.some((rule) => {
+    const glob = reanchored(rule, start);
+    if (glob === null) return false;
+    return (
+      picomatch(glob, { dot: true })(relative) || picomatch(`${glob}/**`, { dot: true })(relative)
+    );
+  });
+}
 
 describe("helperCapable", () => {
   test("is true for Claude and its custom profiles, and for nothing else", () => {
@@ -112,31 +170,69 @@ describe("the tools the helper starts with", () => {
   });
 });
 
-describe("the files the helper asks about", () => {
-  test("hold every pattern and folder the owner named", () => {
+describe("the files the helper may not read", () => {
+  const rules = (): readonly string[] => HELPER_SENSITIVE_RULES;
+
+  test("every file pattern is one rooted rule that matches at any depth, and nothing is twice", () => {
+    for (const name of HELPER_SENSITIVE_FILES) expect(rules()).toContain(`Read(//**/${name})`);
+    expect(rules().filter((rule) => rule.startsWith("Read(//**/"))).toHaveLength(
+      HELPER_SENSITIVE_FILES.length,
+    );
+    expect(new Set(rules()).size).toBe(rules().length);
+    // No unrooted copies: they would hide a repo's own `.docker/` or `deploy/.aws/`.
+    expect(rules().filter((rule) => /^Read\(\.?[a-z]/.test(rule))).toEqual([]);
+  });
+
+  test("the .env family is listed by real names, and the templates stay readable", () => {
     for (const name of [
       ".env",
-      ".env.*",
-      "*.pem",
-      "*.key",
-      "id_rsa*",
-      "id_ed25519*",
-      "*.p12",
-      "*.pfx",
-      "credentials*",
-      "secrets*",
-      "*.tfvars",
-      "*.tfstate",
-      ".npmrc",
-      ".netrc",
-      ".pgpass",
-      "kubeconfig",
+      ".env.local",
+      ".env.production",
+      ".env.*.local",
+      ".envrc",
+      "*.env",
     ]) {
       expect(HELPER_SENSITIVE_FILES).toContain(name);
     }
+    for (const template of [".env.example", ".env.sample", ".env.template", ".env.dist"]) {
+      expect(matchesAny(`/work/repo/${template}`)).toBe(false);
+    }
+    expect(matchesAny("/work/repo/.env.production")).toBe(true);
+    expect(matchesAny("/work/repo/web/.env.staging.local")).toBe(true);
+  });
+
+  test("credentials and secrets are the data files, not source files that share the word", () => {
+    for (const visible of [
+      "app/controllers/credentials_controller.rb",
+      "src/Secrets.tsx",
+      "src/secrets_manager.py",
+      "config/credentials/README.md",
+    ]) {
+      expect(matchesAny(`/work/repo/${visible}`), visible).toBe(false);
+    }
+    for (const hidden of [
+      "credentials.json",
+      "deploy/secrets.yaml",
+      "prod.secrets",
+      "config/credentials.yml.enc",
+      "config/credentials/production.key",
+      "config/master.key",
+      "android/key.properties",
+      "release.jks",
+      "my.keystore",
+      "vault.kdbx",
+      "terraform.tfstate.backup",
+      "x/.git-credentials",
+    ]) {
+      expect(matchesAny(`/work/repo/${hidden}`), hidden).toBe(true);
+    }
+  });
+
+  test("the home folders and files are named", () => {
     expect([...HELPER_SENSITIVE_FOLDERS]).toEqual([
       "~/.ssh",
       "~/.aws",
+      "~/.azure",
       "~/.gnupg",
       "~/.kube",
       "~/.config/gcloud",
@@ -144,31 +240,40 @@ describe("the files the helper asks about", () => {
       "~/.docker",
       "~/.paseo",
     ]);
-    expect([...HELPER_SENSITIVE_HOME_FILES]).toEqual([
-      "~/.git-credentials",
-      "~/.netrc",
-      "~/.npmrc",
-      "~/.pgpass",
-    ]);
-  });
-
-  test("every file name is matched anywhere on the disk, and inside the session's folder", () => {
-    for (const name of HELPER_SENSITIVE_FILES) {
-      expect(HELPER_SENSITIVE_RULES).toContain(`Read(//**/${name})`);
-      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${name})`);
-    }
-  });
-
-  test("a folder is ruled for itself and for everything under it, a home file for itself", () => {
+    expect([...HELPER_SENSITIVE_HOME_FILES]).toEqual(["~/.claude.json", "~/.pypirc"]);
     for (const folder of HELPER_SENSITIVE_FOLDERS) {
-      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder})`);
-      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder}/**)`);
-      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder.slice(2)}/**)`);
+      expect(rules()).toContain(`Read(${folder})`);
+      expect(rules()).toContain(`Read(${folder}/**)`);
     }
-    for (const file of HELPER_SENSITIVE_HOME_FILES) {
-      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${file})`);
+    for (const file of HELPER_SENSITIVE_HOME_FILES) expect(rules()).toContain(`Read(${file})`);
+  });
+
+  test("the guide lists every pattern, folder and home file, and the rule count", () => {
+    const guide = readFileSync("docs/office.md", "utf8");
+    for (const entry of [
+      ...HELPER_SENSITIVE_FILES,
+      ...HELPER_SENSITIVE_FOLDERS,
+      ...HELPER_SENSITIVE_HOME_FILES,
+    ]) {
+      expect(guide, entry).toContain(`\`${entry}\``);
     }
-    expect(new Set(HELPER_SENSITIVE_RULES).size).toBe(HELPER_SENSITIVE_RULES.length);
+    expect(guide).toContain(`That is ${HELPER_SENSITIVE_RULES.length} rules.`);
+  });
+
+  test("a folder rule still covers its files from a search started at /, at ~ or at a parent", () => {
+    for (const start of ["/", HOME, "/home"]) {
+      for (const file of [`${HOME}/.ssh/id_rsa`, `${HOME}/.ssh/config`, `${HOME}/.aws/config`]) {
+        expect(excludedFrom(start, file), `${start} ${file}`).toBe(true);
+      }
+      expect(excludedFrom(start, `${HOME}/work/proj/.env`), start).toBe(true);
+      expect(excludedFrom(start, `${HOME}/work/proj/src/app.ts`), start).toBe(false);
+    }
+  });
+
+  test("a repo's own .docker, .kube and .aws folders are not hidden", () => {
+    for (const folder of [".docker", ".kube", "deploy/.aws"]) {
+      expect(excludedFrom("/work/repo", `/work/repo/${folder}/config.yml`), folder).toBe(false);
+    }
   });
 
   test("sensitive files are denied, never asked about: the owner's decision of 2026-12-12", () => {
@@ -353,6 +458,21 @@ describe("readAnswer", () => {
     });
   });
 
+  test("a bare fence inside a three-backtick prompt closes it early, and the card is told", () => {
+    const answer = readAnswer(
+      "```prompt\nRun this:\n```\nnpm test\n```bash\nnpm run lint\n```\nThen report.\n```\nRead: a.ts",
+    );
+    expect(answer.proposal).toBe("Run this:");
+    expect(answer.truncated).toBe(true);
+  });
+
+  test("long text after the block is taken for the rest of the prompt; short notes are not", () => {
+    expect(readAnswer(`~~~~prompt\nA\n~~~~\n${"more words ".repeat(200)}`).truncated).toBe(true);
+    expect(
+      readAnswer("~~~~prompt\nA\n~~~~\nRead a.ts. Question: which?").truncated,
+    ).toBeUndefined();
+  });
+
   test("goes on after an empty block", () => {
     expect(readAnswer("```prompt\n\n```\n```prompt\nreal\n```")).toEqual({
       proposal: "real",
@@ -402,6 +522,23 @@ describe("readAnswer", () => {
   test("an indented fence of up to three spaces counts, four does not", () => {
     expect(readAnswer("   ```prompt\nhi\n   ```")).toEqual({ proposal: "hi", notes: null });
     expect(readAnswer("    ```prompt\nhi\n    ```")).toEqual({ proposal: null, notes: null });
+  });
+});
+
+describe("restoreMentions in code spans and quotes", () => {
+  test("a word the owner wrote is restored inside backticks, quotes and brackets", () => {
+    const said = "ping @alice-dev about @src/a.ts";
+    const out = restoreMentions(
+      'ask `(at)alice-dev`, "(at)src/a.ts", [(at)alice-dev] or `(at)alice-dev.',
+      said,
+    );
+    expect(out.text).toBe('ask `@alice-dev`, "@src/a.ts", [@alice-dev] or `@alice-dev.');
+    expect(out.attachments).toEqual([]);
+  });
+
+  test("a mention the owner did not write is listed without the backtick that clung to it", () => {
+    const out = restoreMentions("see `(at)other and `(at)third`", "no mentions");
+    expect(out.attachments).toEqual(["@other", "@third"]);
   });
 });
 

@@ -431,14 +431,18 @@ test("the file mentions the helper wrote are listed above Use, from the server's
   expect(text()).not.toContain("they were neutralised");
 });
 
-test("a proposal that begins with a slash gets a warning and a one-press fix, and Use is not blocked", async () => {
+test("a proposal that begins with a slash blocks Use until the one-press fix puts a line above it", async () => {
   await started();
   await at(proposal({ proposal: "/clear\nGoal: x", leading: "/" }));
   expect(text()).toContain("starts with /");
-  expect(labelled("Use").getAttribute("aria-disabled")).not.toBe("true");
+  expect(labelled("Use").getAttribute("aria-disabled")).toBe("true");
   await press("Add a line above it");
   expect(field("Proposal").value).toBe("Task:\n/clear\nGoal: x");
   expect(text()).not.toContain("starts with /");
+  expect(labelled("Use").getAttribute("aria-disabled")).not.toBe("true");
+  // Typing a slash in front blocks it again.
+  await type("Proposal", "/x");
+  expect(labelled("Use").getAttribute("aria-disabled")).toBe("true");
 });
 
 test("a heading or a bang at the start is not warned about", async () => {
@@ -478,7 +482,8 @@ test("Streamer mode hides what the helper waits on, and the mentions it wrote, i
   expect(text()).not.toContain("with a query");
   await at(proposal({ attachments: ["@src/secret.ts"] }));
   expect(text()).not.toContain("@src/secret.ts");
-  expect(text()).toContain("1 file mentions");
+  expect(text()).toContain("file mentions");
+  expect(text()).not.toContain("secret.ts");
 });
 
 test("a protected file the CLI refused is named on the card, and under Streamer mode only the note shows", async () => {

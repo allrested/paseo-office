@@ -63,16 +63,24 @@ describe("checkHelperProvider", () => {
     "--tools",
     "permission-prompt-tool",
     "settings",
-    "mcp-config",
+    "managed-settings",
+    "managed-settings-in-initialize",
     "add-dir",
     "plugin-dir",
-    "append-system-prompt",
+    "plugin-dir-no-mcp",
+    "plugin-url",
     "system-prompt",
+    "system-prompt-file",
+    "ide",
+    "chrome",
+    "agent",
+    "agents",
     // The spellings that must not slip past: `name=value`, other case, dashes.
     "permission-mode=bypassPermissions",
     "--Permission-Mode=bypassPermissions",
     "TOOLS=Bash",
     "--settings=/tmp/x.json",
+    "--Managed-Settings=/tmp/m.json",
   ])("refuses a profile whose extraArgs hold %s", (flag) => {
     const providers = {
       "claude-x": {
@@ -81,6 +89,34 @@ describe("checkHelperProvider", () => {
       },
     };
     expect(accepted("claude-x", providers)).toBe(false);
+  });
+
+  test.each([
+    "mcp-config",
+    "append-system-prompt",
+    "append-system-prompt-file",
+    "strict-mcp-config",
+  ])(
+    "accepts a profile whose extraArgs hold %s: it cannot undo the tool list or the deny rules",
+    (flag) => {
+      const providers = {
+        "claude-x": { extends: "claude", options: { extraArgs: { [flag]: "x" } } },
+      };
+      expect(accepted("claude-x", providers)).toBe(true);
+    },
+  );
+
+  test("says which flag caused the refusal", () => {
+    const providers = {
+      "claude-x": {
+        extends: "claude",
+        options: { extraArgs: { "max-turns": "3", "--Managed-Settings=/x": null } },
+      },
+    };
+    expect(checkHelperProvider("claude-x", providers)).toEqual({
+      ok: false,
+      flag: "managed-settings",
+    });
   });
 
   test("reads the old params spelling too, and the claude entry a profile falls back on", () => {

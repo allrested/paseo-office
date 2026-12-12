@@ -62,7 +62,7 @@ const CUT_NOTE = "The proposal was longer than 8,000 characters and is cut.";
 const ATTACHMENTS =
   "The helper wrote these file mentions; they were neutralised, so nothing will be attached:";
 const LEADING_COMMAND =
-  "This prompt starts with /, which an agent would run as a command, not read as a task.";
+  "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.";
 const ADD_LINE = "Add a line above it";
 const WILL_ATTACH = "This will attach a file when an agent gets it:";
 const STREAMER_MENTIONS = "file mentions";
@@ -294,6 +294,7 @@ function useHelperActions({
     [close, helperId],
   );
   const use = useCallback(async () => {
+    if (startsAsCommand(edited)) return;
     const unchanged = draftUnchanged(text, claim.draft);
     // Kept before the helper is closed: the office's "closed" arrives while the call is out, and
     // a card with nothing kept would drop itself with the proposal.
@@ -407,10 +408,9 @@ function Cautions({
             {ATTACHMENTS}
           </Text>
           <Text selectable style={styles.muted}>
-            {streamer
-              ? `${view.attachments.length} ${STREAMER_MENTIONS}`
-              : view.attachments.join(", ")}
+            {streamer ? view.attachments.length : view.attachments.join(", ")}
           </Text>
+          {streamer && <Text style={styles.muted}>{STREAMER_MENTIONS}</Text>}
         </View>
       )}
       {added.length > 0 && (
@@ -419,8 +419,9 @@ function Cautions({
             {WILL_ATTACH}
           </Text>
           <Text selectable style={styles.muted}>
-            {streamer ? `${added.length} ${STREAMER_MENTIONS}` : added.join(", ")}
+            {streamer ? added.length : added.join(", ")}
           </Text>
+          {streamer && <Text style={styles.muted}>{STREAMER_MENTIONS}</Text>}
         </View>
       )}
       {startsAsCommand(edited) && (
@@ -538,7 +539,7 @@ export function HelperCard(props: CardProps) {
         {atRest && <AskField request={request} setRequest={setRequest} styles={styles} />}
         <Buttons
           state={view.state}
-          useDisabled={edited.trim() === ""}
+          useDisabled={edited.trim() === "" || startsAsCommand(edited)}
           askDisabled={request.trim() === ""}
           run={run}
           canOpen={props.onOpenSession !== undefined}

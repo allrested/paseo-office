@@ -1223,8 +1223,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "ฉบับร่างและสิ่งที่ผู้ช่วยอ่านจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
   "The prompt helper needs Claude on this host.": "ผู้ช่วยเขียนพรอมต์ต้องใช้ Claude บนโฮสต์นี้",
-  "This prompt starts with /, which an agent would run as a command, not read as a task.":
-    "พรอมต์นี้ขึ้นต้นด้วย / ซึ่งเอเจนต์จะรันเป็นคำสั่ง ไม่ได้อ่านเป็นงาน",
+  "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
+    "พรอมต์นี้ขึ้นต้นด้วย / ซึ่งเอเจนต์จะรันเป็นคำสั่ง ไม่ได้อ่านเป็นงาน จึงปิดปุ่มใช้ เพิ่มหนึ่งบรรทัดไว้ด้านบน",
   "Add a line above it": "เพิ่มหนึ่งบรรทัดไว้ด้านบน",
   "This will attach a file when an agent gets it:": "สิ่งนี้จะแนบไฟล์เมื่อเอเจนต์ได้รับ:",
   "file mentions": "การกล่าวถึงไฟล์",

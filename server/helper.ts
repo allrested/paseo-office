@@ -83,6 +83,10 @@ export const HELPER_PROBLEMS = {
   notReady: "The prompt helper cannot take that request now.",
   followUpFailed: "The request could not be sent to the prompt helper.",
 } as const;
+/** The refusal that names the `extraArgs` flag the helper would not run under. */
+export const unsafeFlagProblem = (flag: string): string =>
+  `The prompt helper was not started: this provider's extra argument "${flag.replace(/[^a-z0-9_-]/g, "").slice(0, 40)}" could undo its limits.`;
+
 export const HELPER_PROBLEM_TEXTS: readonly string[] = Object.values(HELPER_PROBLEMS);
 
 /** Fixed notes a helper's view can carry. Each has its words in the three languages. */
@@ -376,25 +380,45 @@ function askedLabel(
   return { label: "", query: false };
 }
 
-/** The CLI's own refusal of a read by a deny rule: "Permission to read <path> has been denied." */
-const DENIED_READ = /^Permission to read (.+) has been denied\.?$/s;
+/** The CLI wraps some refusals in this tag. */
+const TOOL_ERROR = /^<tool_use_error>([\s\S]*)<\/tool_use_error>$/;
+
+/**
+ * The shapes of the CLI's refusal of a read by a deny rule (Claude CLI 2.1.335): a plain Read, a
+ * Grep or Glob whose `path` is the file, the same through a symbolic link or outside the allowed
+ * paths (a parenthesis after "denied"), and a rule that names the tool.
+ */
+const DENIED_DIRECTORY = "File is in a directory that is denied by your permission settings.";
+const DENIED_READ = /^Permission to read (.+?) has been denied(?: \([^]*\))?\.?$/;
+const DENIED_BY_RULE = /^Permission to use (?:Read|Grep|Glob) has been denied by your rule /;
 
 /** The most protected files the card names. */
 const BLOCKED_MAX = 5;
 
+/** What a failed call's error said, as plain text. */
+function errorText(error: unknown): string {
+  const raw = typeof error === "string" ? error : field(error, "content");
+  const text = typeof raw === "string" ? raw.trim() : "";
+  return TOOL_ERROR.exec(text)?.[1]?.trim() ?? text;
+}
+
 /**
  * The files the CLI refused to read because a deny rule names them, from the failed tool calls of
- * the timeline and the CLI's own refusal text, never from what the model says.
+ * the timeline, never from what the model says. The label is the call's own path (a Read's
+ * `filePath`); for a Grep or Glob, which carry none, the path in the CLI's refusal text; and "…"
+ * where the refusal names none.
  */
 export function blockedOf(items: readonly HelperTimelineItem[], folder: string): string[] {
   const seen = new Set<string>();
   for (const item of items) {
     if (item.type !== "tool_call" || item.status !== "failed") continue;
-    const content = typeof item.error === "string" ? item.error : field(item.error, "content");
-    if (typeof content !== "string") continue;
-    const path = DENIED_READ.exec(content.trim())?.[1];
-    if (path === undefined) continue;
-    seen.add(label(pathLabel(path, folder)));
+    const text = errorText(item.error);
+    const named = DENIED_READ.exec(text)?.[1];
+    const refused = named !== undefined || text === DENIED_DIRECTORY || DENIED_BY_RULE.test(text);
+    if (!refused) continue;
+    const own = field(item.detail, "filePath");
+    const path = typeof own === "string" && own !== "" ? own : named;
+    seen.add(path === undefined ? "…" : label(pathLabel(path, folder)));
     if (seen.size >= BLOCKED_MAX) break;
   }
   return [...seen];
@@ -909,10 +933,11 @@ export function createHelper(ports: HelperPorts): Helper {
     task: string,
   ): Promise<
     | { ok: true; id: string; owner: OwnerOptions; fellBack: boolean }
-    | { ok: false; code: "notCapable" | "unsafeProfile" }
+    | { ok: false; code: "notCapable" | "unsafeProfile"; flag?: string }
   > {
     const providers = await ports.providerConfig();
     let refused = false;
+    let flag: string | undefined;
     const candidates = [...new Set([stored, task].filter((id) => id !== ""))];
     for (const id of candidates) {
       if (!helperCapable(id)) continue;
@@ -920,8 +945,14 @@ export function createHelper(ports: HelperPorts): Helper {
       if (verdict.ok)
         return { ok: true, id, owner: verdict.owner, fellBack: id !== stored && stored !== "" };
       refused = true;
+      flag ??= verdict.flag;
     }
-    return { ok: false, code: refused ? "unsafeProfile" : "notCapable" };
+    if (flag !== undefined) log(`[office] prompt helper refused: extra argument "${flag}"`);
+    return {
+      ok: false,
+      code: refused ? "unsafeProfile" : "notCapable",
+      ...(flag === undefined ? {} : { flag }),
+    };
   }
 
   return {
@@ -946,11 +977,12 @@ export function createHelper(ports: HelperPorts): Helper {
         return no("unavailable", HELPER_PROBLEMS.unavailable);
       }
       if (!chosen.ok) {
+        if (chosen.code === "notCapable") return no("notCapable", HELPER_PROBLEMS.notCapable);
         return no(
-          chosen.code,
-          chosen.code === "unsafeProfile"
+          "unsafeProfile",
+          chosen.flag === undefined
             ? HELPER_PROBLEMS.unsafeProfile
-            : HELPER_PROBLEMS.notCapable,
+            : unsafeFlagProblem(chosen.flag),
         );
       }
       const providerId = chosen.id;

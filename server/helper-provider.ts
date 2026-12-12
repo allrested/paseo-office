@@ -25,17 +25,41 @@ const FORBIDDEN_FLAGS: ReadonlySet<string> = new Set([
   // A settings file replaces the helper's own settings (the host folds it in under them and the
   // helper's `options.settings` wins), so the owner's file would be dropped without a word.
   "settings",
-  // These add servers, folders, plugins or a system prompt the helper's limits do not account for.
-  "mcp-config",
+  // Managed settings sit above everything: with `allowManagedPermissionRulesOnly` in them the
+  // CLI ignores the permission rules passed in `--settings`, and with them the deny rules.
+  "managed-settings",
+  "managed-settings-in-initialize",
+  // These add folders, plugins, subagents, an IDE or browser, or replace the system prompt, which
+  // the helper's limits do not account for. `mcp-config` and `append-system-prompt(-file)` are not
+  // here: neither can remove the tool allow-list or the deny rules (the helper already has every
+  // MCP server of the owner's Claude, and `--tools` leaves MCP alone), and refusing them would
+  // switch the helper off for common profiles. `system-prompt` replaces the CLI's own prompt
+  // wholesale, which the helper's instructions (sent as a message) are written against.
   "add-dir",
   "plugin-dir",
-  "append-system-prompt",
+  "plugin-dir-no-mcp",
+  "plugin-url",
   "system-prompt",
+  "system-prompt-file",
+  "ide",
+  "chrome",
+  "agent",
+  "agents",
 ]);
 
 /** The name of a flag as written in `extraArgs`: no dashes, no `=value`, any case. */
 const flagName = (flag: string): string =>
   (flag.replace(/^-+/, "").split("=")[0] ?? "").toLowerCase();
+
+/** The first forbidden flag of an `extraArgs` record, by the name the check read; null if none. */
+export function firstForbiddenFlag(extraArgs: unknown): string | null {
+  if (!isRecord(extraArgs)) return null;
+  for (const key of Object.keys(extraArgs)) {
+    const name = flagName(key);
+    if (FORBIDDEN_FLAGS.has(name)) return name;
+  }
+  return null;
+}
 
 /** The keys of an `extraArgs` record the helper may not run under. */
 export function forbiddenFlags(extraArgs: unknown): string[] {
@@ -48,11 +72,14 @@ export function forbiddenFlags(extraArgs: unknown): string[] {
 export interface OwnerOptions {
   /** `options.disallowedTools`: an array replaces in the host's merge, so ours would drop it. */
   disallowedTools: string[];
-  /** `options.settings.permissions[kind]` (see `HELPER_SENSITIVE_RULE_KIND`), for the same reason. */
+  /** `options.settings.permissions[kind]` (see `HELPER_SENSITIVE_RULE_KIND`: the deny list), for the same reason. */
   rules: string[];
 }
 
-export type HelperProviderCheck = { ok: true; owner: OwnerOptions } | { ok: false };
+export type HelperProviderCheck =
+  | { ok: true; owner: OwnerOptions }
+  /** `flag`: the forbidden `extraArgs` name that caused it (not set for a command or a wrong provider). */
+  | { ok: false; flag?: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -87,13 +114,9 @@ export function checkHelperProvider(
     if (config !== undefined && config["command"] !== undefined) return { ok: false };
   }
   const options = configuredOptions(own) ?? configuredOptions(base);
-  if (hasForbiddenFlag(options)) return { ok: false };
+  const flag = firstForbiddenFlag(options?.["extraArgs"]);
+  if (flag !== null) return { ok: false, flag };
   return { ok: true, owner: ownerOptions(options) };
-}
-
-function hasForbiddenFlag(options: Record<string, unknown> | undefined): boolean {
-  const extraArgs = options?.["extraArgs"];
-  return forbiddenFlags(extraArgs).length > 0;
 }
 
 function ownerOptions(options: Record<string, unknown> | undefined): OwnerOptions {

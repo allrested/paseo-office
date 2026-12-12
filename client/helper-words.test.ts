@@ -13,8 +13,8 @@ const FILES = [
   "client/helper-providers.ts",
 ];
 
-/** Texts that are not words of the interface: a marker line the helper's instructions use. */
-const NOT_UI = new Set<string>([]);
+/** Texts that are not words of the interface: the keys that tell one workspace's card from another's. */
+const NOT_UI = new Set<string>(["workspace:", "folder:"]);
 /** Texts that are the same word in the languages (a loanword), as the table test allows. */
 const LOANWORDS = new Set<string>(["Model"]);
 
@@ -34,6 +34,16 @@ function textsOf(file: string): { where: string; text: string }[] {
   const attribute = /\b(label|pendingLabel|accessibilityLabel|placeholder|title|hint)="([^"]*)"/g;
   for (const match of source.matchAll(attribute)) {
     found.push({ where: `${file} ${match[1]}=`, text: match[2] ?? "" });
+  }
+  // A template literal's fixed parts are words too, and a number or name in `${}` between them
+  // cannot be translated with them: each fixed part with a word in it must have its own entry.
+  for (const match of source.matchAll(/`((?:[^`\\]|\\.)*)`/g)) {
+    const parts = (match[1] ?? "").split(/\$\{[^}]*\}/);
+    if (parts.length < 2) continue;
+    for (const part of parts) {
+      const text = part.trim();
+      if (/[A-Za-z]{3,}/.test(text)) found.push({ where: `${file} template`, text });
+    }
   }
   const child = />\s*([A-Z][^<>{}\n]{2,}?)\s*</g;
   for (const match of source.matchAll(child)) {

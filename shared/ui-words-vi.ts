@@ -1263,8 +1263,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "Bản nháp và những gì trợ lý đọc được gửi tới nhà cung cấp đó và tính vào gói của họ.",
   "The prompt helper needs Claude on this host.": "Trợ lý viết prompt cần Claude trên máy chủ này.",
-  "This prompt starts with /, which an agent would run as a command, not read as a task.":
-    "Prompt này bắt đầu bằng /, tác nhân sẽ chạy nó như một lệnh chứ không đọc như một nhiệm vụ.",
+  "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
+    "Prompt này bắt đầu bằng /, tác nhân sẽ chạy nó như một lệnh chứ không đọc như một nhiệm vụ, nên nút Dùng bị tắt. Hãy thêm một dòng phía trên.",
   "Add a line above it": "Thêm một dòng phía trên",
   "This will attach a file when an agent gets it:":
     "Điều này sẽ đính kèm một tệp khi tác nhân nhận được:",

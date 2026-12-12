@@ -16,6 +16,7 @@ import {
   HELPER_POLL_MS,
   HELPER_NOTES,
   HELPER_PROBLEMS,
+  unsafeFlagProblem,
   chooseHelperModel,
   createHelper,
   sourcesOf,
@@ -960,8 +961,24 @@ describe("the options the helper is started with", () => {
     context.state.providers = {
       claude: { options: { extraArgs: { "dangerously-skip-permissions": null } } },
     };
-    expect(await context.start()).toMatchObject({ ok: false, code: "unsafeProfile" });
+    expect(await context.start()).toMatchObject({
+      ok: false,
+      code: "unsafeProfile",
+      problem: unsafeFlagProblem("dangerously-skip-permissions"),
+    });
     expect(context.created).toEqual([]);
+    expect(context.logs.join("\n")).toContain('extra argument "dangerously-skip-permissions"');
+  });
+
+  test("the refusal names the flag and the log holds no draft text", async () => {
+    const context = setup();
+    context.state.providers = {
+      claude: { options: { extraArgs: { "managed-settings": "/etc/x.json" } } },
+    };
+    const result = await context.start("my secret draft");
+    expect(result).toMatchObject({ ok: false, code: "unsafeProfile" });
+    expect(JSON.stringify(result)).toContain('extra argument \\"managed-settings\\"');
+    expect(context.logs.join("\n")).not.toContain("my secret draft");
   });
 });
 
@@ -1375,6 +1392,61 @@ describe("protected files the CLI refused", () => {
       assistant("~~~~prompt\nGoal\n~~~~"),
     ]);
     expect(context.helper.views()[0]?.blocked).toEqual(["…/proj/.env", "…/.ssh/id_rsa"]);
+  });
+
+  const failed = (name: string, detail: unknown, content: string) => ({
+    type: "tool_call",
+    name,
+    status: "failed",
+    detail,
+    error: { type: "tool_result", content, is_error: true },
+  });
+
+  test("the plain Read refusal, wrapped as a tool_use_error, is listed by the call's own path", async () => {
+    const context = setup();
+    const view = await started(context, "fix it");
+    await context.finish(view.helperId, [
+      failed(
+        "Read",
+        { type: "read", filePath: "/work/proj/.env" },
+        "<tool_use_error>File is in a directory that is denied by your permission settings.</tool_use_error>",
+      ),
+      assistant("~~~~prompt\nGoal\n~~~~"),
+    ]);
+    expect(context.helper.views()[0]?.blocked).toEqual(["…/proj/.env"]);
+  });
+
+  test("the symbolic-link and outside-the-paths variants are listed too", async () => {
+    const context = setup();
+    const view = await started(context, "fix it");
+    await context.finish(view.helperId, [
+      failed(
+        "Grep",
+        { type: "search", query: "KEY" },
+        "Permission to read /home/u/link/.env has been denied (it resolves, through a symbolic link, to a path a Read rule denies).",
+      ),
+      failed(
+        "Grep",
+        { type: "search", query: "KEY" },
+        "Permission to read /home/u/.ssh/id_rsa has been denied (outside this session\u2019s allowed read paths).",
+      ),
+      assistant("~~~~prompt\nGoal\n~~~~"),
+    ]);
+    expect(context.helper.views()[0]?.blocked).toEqual(["…/link/.env", "…/.ssh/id_rsa"]);
+  });
+
+  test("a rule-named refusal of a search tool counts, with no path to name", async () => {
+    const context = setup();
+    const view = await started(context, "fix it");
+    await context.finish(view.helperId, [
+      failed(
+        "Glob",
+        { type: "search", query: "*" },
+        "Permission to use Glob has been denied by your rule Read(//**/.env).",
+      ),
+      assistant("~~~~prompt\nGoal\n~~~~"),
+    ]);
+    expect(context.helper.views()[0]?.blocked).toEqual(["…"]);
   });
 
   test("a failed call the user denied, or a model's claim, is not listed", async () => {
