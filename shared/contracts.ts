@@ -8,6 +8,7 @@ import { TimelineSchema } from "./timeline.js";
 import { AlertSchema } from "./alerts.js";
 import { ForgottenSchema } from "./forgotten.js";
 import { PromptReportSchema, VaultHitSchema, VaultTalkSchema } from "./vault.js";
+import { HELPER_DRAFT_MAX, HELPER_FOLLOW_UP_MAX, HELPER_LANGUAGES } from "./helper-text.js";
 import { z } from "zod";
 import type { SessionNote } from "./session-notes.js";
 // In their own file, so code that needs only a name does not load the schemas.
@@ -1333,6 +1334,139 @@ export const branchRpc = defineRpc({
     images: z.array(ChatImageSchema).min(1).max(CHAT_IMAGE_LIMIT).optional(),
   }),
   output: BranchResultSchema,
+});
+
+/** Where a prompt helper is. `working` and `needs_approval` are in a turn; the rest are at rest. */
+export const HELPER_STATES = [
+  "working",
+  "needs_approval",
+  "proposal",
+  "no_proposal",
+  "refused",
+  "failed",
+  "cancelled",
+  "closed",
+] as const;
+export type HelperState = (typeof HELPER_STATES)[number];
+
+export const HelperSourceSchema = z.object({
+  kind: z.enum(["mcp", "file", "search", "web"]),
+  label: z.string(),
+});
+export type HelperSource = z.output<typeof HelperSourceSchema>;
+
+/**
+ * One prompt helper as the client draws it. `sources` come from the helper's own tool calls in the
+ * timeline, never from what it says it read. `proposal`, `notes` and `text` hold the helper's words
+ * with control and invisible characters taken out; `notes` is the text after the prompt block (what
+ * was read, the questions) and `text` the helper's whole last answer when it had no prompt block.
+ */
+export const HelperViewSchema = z.object({
+  /** The helper's agent id: it is also a session in Sessions, where its approvals show. */
+  helperId: z.string(),
+  state: z.enum(HELPER_STATES),
+  /** `provider/model` it runs on. */
+  provider: z.string(),
+  /** 1 for the first answer, one more for each request for changes. */
+  turn: z.number().int().positive(),
+  /** When the turn in hand began, and the server's clock when this was sent (milliseconds). */
+  startedAt: z.number(),
+  now: z.number(),
+  proposal: z.string().nullable(),
+  /** The proposal was longer than the limit and is cut. */
+  cut: z.boolean(),
+  notes: z.string().nullable(),
+  text: z.string().nullable(),
+  sources: z.array(HelperSourceSchema),
+  /** Permission requests waiting in the office's approval UI. */
+  pending: z.number().int().nonnegative(),
+  /** A fixed text, for refused, failed and cancelled; null otherwise. */
+  problem: z.string().nullable(),
+});
+export type HelperView = z.output<typeof HelperViewSchema>;
+
+export const HELPER_CODES = [
+  "empty",
+  "notCapable",
+  "busy",
+  "tooMany",
+  "noWorkspace",
+  "unavailable",
+  "toolsNotRemoved",
+  "failed",
+  "unknown",
+  "notReady",
+] as const;
+export type HelperCode = (typeof HELPER_CODES)[number];
+
+const HelperResultSchema = z.union([
+  z.object({ ok: z.literal(true), helper: HelperViewSchema }),
+  z.object({ ok: z.literal(false), code: z.enum(HELPER_CODES), problem: z.string() }),
+]);
+export type HelperResult = z.output<typeof HelperResultSchema>;
+
+/**
+ * Starts a prompt helper: a visible agent in the task's workspace, in the provider's read-only mode
+ * and without its shell and file-writing tools, whose one message is the instructions and then
+ * the draft. It answers at once with the helper in `working`; the answer comes by `helperSubscription`.
+ * Give the workspace's id, or its folder where the workspace is not open yet; `provider` is the
+ * workspace's provider and `language` the owner's interface language. `code` says why none started.
+ */
+export const helperStartRpc = defineRpc({
+  name: "office.helper.start.request",
+  input: z.object({
+    draft: z.string().min(1).max(HELPER_DRAFT_MAX),
+    workspaceId: z.string().min(1).optional(),
+    folder: z.string().min(1).optional(),
+    provider: z.string().min(1).max(100),
+    language: z.enum(HELPER_LANGUAGES),
+  }),
+  output: HelperResultSchema,
+});
+
+/** Asks a helper at rest for changes: counted against the hour's limit like a start. */
+export const helperFollowUpRpc = defineRpc({
+  name: "office.helper.followup.request",
+  input: z.object({
+    helperId: z.string().min(1),
+    text: z.string().min(1).max(HELPER_FOLLOW_UP_MAX),
+    language: z.enum(HELPER_LANGUAGES),
+  }),
+  output: HelperResultSchema,
+});
+
+/** Stops a helper's turn and archives it. The helper ends `cancelled`. */
+export const helperCancelRpc = defineRpc({
+  name: "office.helper.cancel.request",
+  input: z.object({ helperId: z.string().min(1) }),
+  output: HelperResultSchema,
+});
+
+/**
+ * Use and Discard: archives the helper, which ends `closed`. Use returns nothing new: the client
+ * already holds the proposal. A failed archive is retried and logged; `archived` says whether the
+ * first try worked.
+ */
+export const helperCloseRpc = defineRpc({
+  name: "office.helper.close.request",
+  input: z.object({ helperId: z.string().min(1), action: z.enum(["use", "discard"]) }),
+  output: z.union([
+    z.object({ ok: z.literal(true), archived: z.boolean() }),
+    z.object({ ok: z.literal(false), code: z.enum(HELPER_CODES), problem: z.string() }),
+  ]),
+});
+
+export const HelperEventSchema = z.discriminatedUnion("type", [
+  /** Every helper the office still tracks: sent when the subscription opens. */
+  z.object({ type: z.literal("snapshot"), helpers: z.array(HelperViewSchema) }),
+  /** One helper changed: a new state, a new answer, or a request waiting. */
+  z.object({ type: z.literal("helper"), helper: HelperViewSchema }),
+]);
+export type HelperEvent = z.output<typeof HelperEventSchema>;
+export const helperSubscription = defineSubscription({
+  name: "office.helper.events",
+  input: z.object({}),
+  event: HelperEventSchema,
 });
 
 export const notifyTestRpc = defineRpc({

@@ -29,6 +29,7 @@ import { errorMessage } from "./errors.js";
 import type { DirectoryView } from "./hub.js";
 import { autoGroupPrompt, matchingLobbyTaskAnswer } from "./chat-group.js";
 import { NOTES_WRITER_TITLE } from "./notes-writer.js";
+import { isHelperAgent } from "../shared/helper-text.js";
 import type { Clock } from "./timers.js";
 
 /** How often the engine's clock runs: the morning hello, the lunch poll, reminders. */
@@ -622,7 +623,8 @@ export async function createChatService(ports: ChatServicePorts): Promise<ChatSe
           !agent.parentAgentId &&
           !agent.permissions.length &&
           !waitingOn.has(agent.id) &&
-          agent.title !== NOTES_WRITER_TITLE
+          agent.title !== NOTES_WRITER_TITLE &&
+          !isHelperAgent(agent)
         ) {
           availableForGroup.add(agent.id);
         }

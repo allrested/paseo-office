@@ -9,6 +9,9 @@ const HOUR_MS = 3_600_000;
 // A slot nothing freed (no end hook fired for the agent, or the start hung) is dropped after this.
 export const BRANCH_SLOT_MAX_MS = HOUR_MS;
 
+/** Said of a prompt helper, which is never branched. */
+export const BRANCH_HELPER_PROBLEM = "A prompt helper cannot be branched.";
+
 /** The label a branch's agent carries: the id of the session it was branched from. */
 export const BRANCH_LABEL = "office.branch";
 
@@ -21,6 +24,8 @@ export interface BranchSource {
   workspaceId: string | null;
   /** Its folder, where the provider's models are asked for. */
   folder: string;
+  /** A prompt helper: the owner's tool, not a conversation of work. */
+  helper: boolean;
 }
 
 export interface BranchStart {
@@ -183,6 +188,7 @@ export async function createBranch(
   if (source.workspaceId === null) {
     return { ok: false, problem: "A lobby agent has no workspace to branch in." };
   }
+  if (source.helper) return { ok: false, problem: BRANCH_HELPER_PROBLEM };
   const reserved = ports.ledger.reserve();
   if (!reserved.ok) return reserved;
   try {

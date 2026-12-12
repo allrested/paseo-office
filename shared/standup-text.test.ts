@@ -303,3 +303,11 @@ test("the line under the buttons says why nobody is asked, or what asking does",
     "Wake agents is off, so a post would wait. Turn it on to ask for updates.",
   );
 });
+
+test("a prompt helper is not a person of the stand-up: it is not listed and not asked for an update", () => {
+  const model = buildOfficeModel(
+    office([agent("Spare"), agent("helper", { title: "Prompt helper: do BWLT-3525" })], [SHOP]),
+  );
+  const [team] = standupTeams(model, NOW);
+  expect(team?.people.map((person) => person.title)).toEqual(["Spare"]);
+});

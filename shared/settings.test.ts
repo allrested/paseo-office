@@ -89,6 +89,8 @@ const COMPANY = {
   ...WEATHER_DEFAULTS,
   handOverWhenOut: false,
   macCleanup: false,
+  helperProvider: "",
+  helperModel: "",
 };
 
 test("version 1 settings keep their Agent tools choice and have no notes folder", async () => {
@@ -127,7 +129,7 @@ test("a version 3 document keeps its values and its Sunday to Thursday notes", a
     sentryProjects: "web",
     sentryUrl: "https://sentry.acme.dev",
   };
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(await upgraded(stored, 3)).toEqual({
     ...stored,
     notesDays: SUNDAY_TO_THURSDAY,
@@ -148,7 +150,7 @@ test("a version 4 document without a floor plan keeps its values and draws the c
     sentryProjects: "web",
     sentryUrl: "https://sentry.acme.dev",
   };
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(await upgraded(stored, 4)).toEqual({ ...stored, ...COMPANY });
 });
 
@@ -413,7 +415,7 @@ test("the roster is off and empty until the owner writes it, and a bad team is r
     ],
   });
   expect(twice.success).toBe(false);
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
 });
 
 test("starting by itself is off, with its three numbers, and a number out of range is refused", async () => {
@@ -475,7 +477,7 @@ test("the Jira intake is off with no JQL, lands in the backlog, writes nothing b
   ).toBe(true);
   expect(schema.safeParse({ jiraIntakeJql: "j".repeat(1_001) }).success).toBe(false);
   expect(schema.safeParse({ intakeLands: "done" }).success).toBe(false);
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
 });
 
 test("the GitHub intake has no repository, searches label:agent is:open, and a version 15 document starts so", async () => {
@@ -543,7 +545,7 @@ test("a GitHub search that names a repository, organisation or user is refused",
 });
 
 test("Telegram has no chat and no user, tells what needs you, is done, incidents and plans, and a version 16 document starts so", async () => {
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(officeHostSettings.schema.parse({})).toMatchObject(TELEGRAM_DEFAULTS);
   expect(await upgraded({ agentTools: true, githubIntakeRepos: ["acme/web"] }, 16)).toMatchObject({
     githubIntakeRepos: ["acme/web"],
@@ -577,7 +579,7 @@ test("the Telegram chat is digits with an optional leading minus, and each user 
 });
 
 test("handing over when a plan runs out is off, and a version 17 document starts so", async () => {
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(officeHostSettings.schema.parse({}).handOverWhenOut).toBe(false);
   expect(await upgraded({ agentTools: true, telegramChat: "123" }, 17)).toMatchObject({
     telegramChat: "123",
@@ -588,7 +590,7 @@ test("handing over when a plan runs out is off, and a version 17 document starts
 });
 
 test("telling Telegram of a session about to go cold is off, and a version 18 document starts so", async () => {
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(officeHostSettings.schema.parse({}).telegramCold).toBe(false);
   expect(await upgraded({ agentTools: true, telegramPlan: false }, 18)).toMatchObject({
     telegramPlan: false,
@@ -599,7 +601,7 @@ test("telling Telegram of a session about to go cold is off, and a version 18 do
 });
 
 test("the Hermes target is empty, a version 19 document starts so, and only what hermes send takes is saved", async () => {
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(officeHostSettings.schema.parse({}).hermesTarget).toBe("");
   expect(await upgraded({ agentTools: true, notifyLevel: "warning" }, 19)).toMatchObject({
     notifyLevel: "warning",
@@ -649,7 +651,7 @@ test("Warn before a clash is off, and a version 20 document starts so", async ()
 });
 
 test("the model for agents the office starts is empty, and a version 21 document starts so", async () => {
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(officeHostSettings.schema.parse({}).agentModels).toEqual({});
   expect(await upgraded({ warnBeforeClash: true }, 21)).toMatchObject({
     warnBeforeClash: true,
@@ -673,9 +675,29 @@ test("agentModels bounds a provider id, a model id and the number of entries at 
 });
 
 test("a Mac's clean-up is off by default, a version 22 document starts so, and the value must be a boolean", async () => {
-  expect(officeHostSettings.version).toBe(23);
+  expect(officeHostSettings.version).toBe(24);
   expect(officeHostSettings.schema.parse({}).macCleanup).toBe(false);
   expect(await upgraded({ agentTools: true }, 22)).toMatchObject({ macCleanup: false });
   expect(officeHostSettings.schema.safeParse({ macCleanup: true }).success).toBe(true);
   expect(officeHostSettings.schema.safeParse({ macCleanup: "yes" }).success).toBe(false);
+});
+
+test("the prompt helper's provider and model are empty by default, a version 23 document starts so, and they must be bounded text", async () => {
+  expect(officeHostSettings.schema.parse({})).toMatchObject({
+    helperProvider: "",
+    helperModel: "",
+  });
+  expect(await upgraded({ agentTools: true, macCleanup: true }, 23)).toMatchObject({
+    macCleanup: true,
+    helperProvider: "",
+    helperModel: "",
+  });
+  expect(
+    officeHostSettings.schema.safeParse({ helperProvider: "claude", helperModel: "haiku" }).success,
+  ).toBe(true);
+  expect(officeHostSettings.schema.safeParse({ helperProvider: 3 }).success).toBe(false);
+  expect(officeHostSettings.schema.safeParse({ helperProvider: "p".repeat(101) }).success).toBe(
+    false,
+  );
+  expect(officeHostSettings.schema.safeParse({ helperModel: "m".repeat(201) }).success).toBe(false);
 });

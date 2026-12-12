@@ -1061,6 +1061,27 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The conversation could not be read": "ไม่สามารถอ่านการสนทนาได้",
   "A lobby agent has no workspace to branch in.": "agent ในล็อบบี้ไม่มี workspace สำหรับแตกแขนง",
   "That agent is not known to Paseo.": "Paseo ไม่รู้จัก agent นั้น",
+  "A prompt helper cannot be branched.": "ไม่สามารถแตกแขนงจากตัวช่วย prompt ได้",
+  "There is nothing to help with.": "ไม่มีอะไรให้ช่วย",
+  "The prompt helper cannot run on this provider.": "ตัวช่วย prompt ไม่สามารถทำงานบนผู้ให้บริการนี้ได้",
+  "Prompt helpers are already at work. Wait for one to finish or cancel it.":
+    "ตัวช่วย prompt กำลังทำงานอยู่ รอให้ตัวใดตัวหนึ่งเสร็จหรือยกเลิกก่อน",
+  "The hourly limit of prompt helper requests is used up. Try again later.":
+    "ใช้โควตาคำขอตัวช่วย prompt ต่อชั่วโมงหมดแล้ว ลองใหม่ภายหลัง",
+  "The workspace for this task could not be found.": "ไม่พบ workspace ของงานนี้",
+  "The provider or model for the prompt helper is not available on this host.":
+    "ผู้ให้บริการหรือโมเดลของตัวช่วย prompt ไม่พร้อมใช้งานบนโฮสต์นี้",
+  "The prompt helper was not started: its shell and file tools could not be confirmed removed.":
+    "ไม่ได้เริ่มตัวช่วย prompt: ยืนยันไม่ได้ว่าเครื่องมือ shell และไฟล์ถูกถอดออกแล้ว",
+  "The prompt helper could not be started.": "ไม่สามารถเริ่มตัวช่วย prompt ได้",
+  "The prompt helper used a tool it should not have, so it was stopped and closed.":
+    "ตัวช่วย prompt ใช้เครื่องมือที่ไม่ควรใช้ จึงถูกหยุดและปิด",
+  "The prompt helper stopped with an error.": "ตัวช่วย prompt หยุดทำงานเพราะเกิดข้อผิดพลาด",
+  "The prompt helper's session is gone.": "เซสชันของตัวช่วย prompt หายไปแล้ว",
+  "The prompt helper was stopped.": "ตัวช่วย prompt ถูกหยุดแล้ว",
+  "That prompt helper is not known. It may have been closed.": "ไม่รู้จักตัวช่วย prompt นั้น อาจถูกปิดไปแล้ว",
+  "The prompt helper cannot take that request now.": "ตัวช่วย prompt ยังรับคำขอนั้นไม่ได้ในตอนนี้",
+  "The request could not be sent to the prompt helper.": "ไม่สามารถส่งคำขอไปยังตัวช่วย prompt ได้",
   "The branch could not be started": "ไม่สามารถเริ่มแขนงได้",
   "By agent": "ตาม agent",
   "By provider": "ตาม provider",

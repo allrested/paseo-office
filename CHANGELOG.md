@@ -2,6 +2,17 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **Prompt helper, server side.** An ordinary, visible agent in the task's workspace turns a draft
+  into a prompt that quotes the ticket, names the files and says how to verify, and answers with a
+  proposal the owner reads before using it. It starts in the provider's read-only mode and without
+  the shell and file-writing tools (Claude and its `claude-` profiles only, and the office checks
+  the started agent's options before sending it anything); the MCP tools the owner's rules allow
+  still run, ticket text is untrusted, and the draft goes to the provider and counts against its
+  plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
+  once. Not yet run on a live host; the buttons come in the next change.
+
 ## 0.7.2 (2026-12-12)
 
 - **The package carries the 3D scene's readable source, and the bundle can be rebuilt from it.**

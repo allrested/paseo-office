@@ -1102,6 +1102,31 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A lobby agent has no workspace to branch in.":
     "Agen lobi tidak punya workspace untuk dicabangkan.",
   "That agent is not known to Paseo.": "Agen itu tidak dikenal Paseo.",
+  "A prompt helper cannot be branched.": "Pembantu prompt tidak dapat dicabangkan.",
+  "There is nothing to help with.": "Tidak ada yang bisa dibantu.",
+  "The prompt helper cannot run on this provider.":
+    "Pembantu prompt tidak dapat berjalan di provider ini.",
+  "Prompt helpers are already at work. Wait for one to finish or cancel it.":
+    "Pembantu prompt sedang bekerja. Tunggu salah satunya selesai atau batalkan.",
+  "The hourly limit of prompt helper requests is used up. Try again later.":
+    "Batas permintaan pembantu prompt per jam sudah habis. Coba lagi nanti.",
+  "The workspace for this task could not be found.": "Workspace untuk tugas ini tidak ditemukan.",
+  "The provider or model for the prompt helper is not available on this host.":
+    "Provider atau model untuk pembantu prompt tidak tersedia di host ini.",
+  "The prompt helper was not started: its shell and file tools could not be confirmed removed.":
+    "Pembantu prompt tidak dimulai: tidak dapat dipastikan alat shell dan filenya sudah dihapus.",
+  "The prompt helper could not be started.": "Pembantu prompt tidak dapat dimulai.",
+  "The prompt helper used a tool it should not have, so it was stopped and closed.":
+    "Pembantu prompt memakai alat yang tidak seharusnya, jadi dihentikan dan ditutup.",
+  "The prompt helper stopped with an error.": "Pembantu prompt berhenti karena kesalahan.",
+  "The prompt helper's session is gone.": "Sesi pembantu prompt sudah hilang.",
+  "The prompt helper was stopped.": "Pembantu prompt dihentikan.",
+  "That prompt helper is not known. It may have been closed.":
+    "Pembantu prompt itu tidak dikenal. Mungkin sudah ditutup.",
+  "The prompt helper cannot take that request now.":
+    "Pembantu prompt tidak dapat menerima permintaan itu sekarang.",
+  "The request could not be sent to the prompt helper.":
+    "Permintaan tidak dapat dikirim ke pembantu prompt.",
   "The branch could not be started": "Cabang tidak dapat dimulai",
   "By agent": "Per agen",
   "By provider": "Per penyedia",

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { writerMode, writerModeChoices } from "./writer-mode.js";
+import { readOnlyMode, writerMode, writerModeChoices } from "./writer-mode.js";
 
 const CLAUDE = {
   defaultModeId: "auto",
@@ -56,4 +56,12 @@ test("a mode the provider offers is the writer's", () => {
 test("a mode the provider does not offer, or the one that only plans, falls back and says so", () => {
   expect(writerMode(CODEX, "bypassPermissions")).toEqual({ modeId: "auto-review", fellBack: true });
   expect(writerMode(CLAUDE, "plan")).toEqual({ modeId: "acceptEdits", fellBack: true });
+});
+
+test("the helper's read-only mode is Claude's plan mode, and none where the provider has no such mode", () => {
+  expect(readOnlyMode(CLAUDE)).toBe("plan");
+  expect(readOnlyMode(CODEX)).toBeNull();
+  expect(readOnlyMode({})).toBeNull();
+  // A listed mode is what counts, not the provider's name.
+  expect(readOnlyMode({ modes: [{ id: "plan" }] })).toBe("plan");
 });

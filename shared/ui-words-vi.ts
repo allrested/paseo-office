@@ -1094,6 +1094,30 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The conversation could not be read": "Không thể đọc cuộc trò chuyện",
   "A lobby agent has no workspace to branch in.": "Agent ở sảnh không có workspace để tạo nhánh.",
   "That agent is not known to Paseo.": "Paseo không biết agent đó.",
+  "A prompt helper cannot be branched.": "Không thể tạo nhánh từ trợ lý prompt.",
+  "There is nothing to help with.": "Không có gì để hỗ trợ.",
+  "The prompt helper cannot run on this provider.":
+    "Trợ lý prompt không thể chạy trên nhà cung cấp này.",
+  "Prompt helpers are already at work. Wait for one to finish or cancel it.":
+    "Các trợ lý prompt đang làm việc. Hãy chờ một trợ lý xong hoặc hủy nó.",
+  "The hourly limit of prompt helper requests is used up. Try again later.":
+    "Đã dùng hết giới hạn yêu cầu trợ lý prompt mỗi giờ. Hãy thử lại sau.",
+  "The workspace for this task could not be found.": "Không tìm thấy workspace của nhiệm vụ này.",
+  "The provider or model for the prompt helper is not available on this host.":
+    "Nhà cung cấp hoặc mô hình cho trợ lý prompt không có trên máy chủ này.",
+  "The prompt helper was not started: its shell and file tools could not be confirmed removed.":
+    "Trợ lý prompt chưa được khởi động: không xác nhận được công cụ shell và tệp đã bị gỡ.",
+  "The prompt helper could not be started.": "Không thể khởi động trợ lý prompt.",
+  "The prompt helper used a tool it should not have, so it was stopped and closed.":
+    "Trợ lý prompt đã dùng một công cụ không được phép nên đã bị dừng và đóng.",
+  "The prompt helper stopped with an error.": "Trợ lý prompt đã dừng do lỗi.",
+  "The prompt helper's session is gone.": "Phiên của trợ lý prompt không còn nữa.",
+  "The prompt helper was stopped.": "Trợ lý prompt đã bị dừng.",
+  "That prompt helper is not known. It may have been closed.":
+    "Không biết trợ lý prompt đó. Có thể nó đã được đóng.",
+  "The prompt helper cannot take that request now.":
+    "Trợ lý prompt không thể nhận yêu cầu đó lúc này.",
+  "The request could not be sent to the prompt helper.": "Không thể gửi yêu cầu đến trợ lý prompt.",
   "The branch could not be started": "Không thể bắt đầu nhánh",
   "By agent": "Theo agent",
   "By provider": "Theo provider",

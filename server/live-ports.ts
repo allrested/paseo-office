@@ -15,6 +15,9 @@ import { BRANCH_TEXT_MAX } from "../shared/branch-text.js";
 import { branchTurnsOf, type BranchLedger, type BranchPorts } from "./branch.js";
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
+import { isHelperAgent } from "../shared/helper-text.js";
+import type { HelperPorts } from "./helper.js";
+import type { Clock, Timers } from "./timers.js";
 import type { ForgottenActPorts } from "./forgotten-work.js";
 import type { ChatImage, SentUpload, WriterModes } from "../shared/contracts.js";
 import { storeSentImages } from "./sent-upload.js";
@@ -40,7 +43,6 @@ import type { Paseo, PaseoHolder } from "./paseo-holder.js";
 import type { SkillFolder } from "./paths.js";
 import type { ScriptLogPorts } from "./script-log.js";
 import { nodeSkillFiles, type SkillsPorts } from "./skills.js";
-import type { Timers } from "./timers.js";
 import type { WatchedEntry } from "./watchers.js";
 
 /** Hub ports on the daemon's own API. The holder is set before the first attach. */
@@ -105,7 +107,9 @@ function availableForOfficeWork(agent: AgentSnapshotPayload, home = false): bool
     !agent.internal &&
     !agent.background &&
     !agent.labels?.[PARENT_AGENT_ID_LABEL]?.trim() &&
-    agent.title !== NOTES_WRITER_TITLE
+    agent.title !== NOTES_WRITER_TITLE &&
+    // The owner's tool, never given work: not a lobby task, a hand-over or a group reply.
+    !isHelperAgent(agent)
   );
 }
 
@@ -330,6 +334,7 @@ export function liveBranchPorts(
         model: agent.runtimeInfo?.model || agent.model || null,
         workspaceId: agent.workspaceId ?? null,
         folder: agent.cwd,
+        helper: isHelperAgent(agent),
       };
     },
     async turns(agentId) {
@@ -372,6 +377,96 @@ export function liveBranchPorts(
       return agent.id;
     },
     ledger,
+  };
+}
+
+const HELPER_TAIL = 400;
+
+/**
+ * The prompt helper's ports on the daemon's own API; the holder is set by the handler. The agent
+ * is created with no prompt, so it can be looked at before it is sent anything. `stop` is the
+ * office's own way to stop a turn (the host SDK has none): false where the host cannot.
+ */
+export function liveHelperPorts(
+  holder: PaseoHolder,
+  settings: () => { provider: string; model: string },
+  stop: (agentId: string) => Promise<boolean>,
+  clock: Clock,
+  log: (message: string) => void = () => undefined,
+): HelperPorts {
+  const ref = (agentId: string) => holder.require().agents.ref(agentId);
+  return {
+    settings,
+    async target({ workspaceId, folder }) {
+      if (workspaceId !== undefined) {
+        const snapshot = await holder.require().workspaces.ref(workspaceId).refresh();
+        const where = snapshot?.workspaceDirectory ?? snapshot?.projectRootPath ?? null;
+        return where === null ? null : { workspaceId, folder: where };
+      }
+      return folder === undefined ? null : { workspaceId: null, folder };
+    },
+    async provider(provider, folder) {
+      const { entries } = await holder.require().providers.waitForReady({ cwd: folder });
+      return entries.find((entry) => entry.provider === provider) ?? null;
+    },
+    async create({ target, provider, modeId, disallowedTools, title, labels }) {
+      const paseo = holder.require();
+      const workspace =
+        target.workspaceId === null
+          ? await paseo.workspaces.open(target.folder)
+          : paseo.workspaces.ref(target.workspaceId);
+      // No prompt and no `background`: the agent is visible, and idle until it is sent its message.
+      const agent = await workspace.agents.create({
+        config: { provider, modeId, options: { disallowedTools } },
+        title,
+        labels,
+      });
+      return agent.id;
+    },
+    async snapshot(agentId) {
+      const result = await ref(agentId).refresh();
+      if (result === null) return null;
+      const { agent } = result;
+      const listed: unknown = agent.options?.["disallowedTools"];
+      return {
+        status: agent.status,
+        archived: Boolean(agent.archivedAt),
+        pending: agent.pendingPermissions.length,
+        modeId: agent.currentModeId ?? null,
+        provider: agent.provider,
+        disallowed: Array.isArray(listed)
+          ? listed.filter((name): name is string => typeof name === "string")
+          : null,
+      };
+    },
+    send: (agentId, text) => ref(agentId).send(text),
+    async turn(agentId) {
+      const page = await ref(agentId).timeline.refetch({
+        direction: "tail",
+        limit: HELPER_TAIL,
+        wholeTurns: true,
+      });
+      if (page.error) throw new Error(page.error);
+      const turnId = page.entries.at(-1)?.turnId ?? null;
+      if (turnId !== null) {
+        return {
+          turnId,
+          items: page.entries.filter((entry) => entry.turnId === turnId).map((entry) => entry.item),
+        };
+      }
+      // A host that gives no turn id: from the newest message of the owner's.
+      const items = page.entries.map((entry) => entry.item);
+      const from = items.map((item) => item.type).lastIndexOf("user_message");
+      return { turnId: null, items: items.slice(Math.max(0, from)) };
+    },
+    async stop(agentId) {
+      if (!(await stop(agentId))) throw new Error("This host cannot stop a turn");
+    },
+    async archive(agentId) {
+      await ref(agentId).archive();
+    },
+    clock,
+    log,
   };
 }
 
@@ -552,8 +647,11 @@ export function liveForgottenPorts(
   log: (message: string) => void = () => undefined,
 ): Omit<ForgottenActPorts, "exec" | "real" | "named"> {
   return {
+    // A prompt helper that was archived is not in the way of removing a worktree it was in.
     agentFolders: async () =>
-      (await listAgents(holder.require(), { archived: true })).map((agent) => agent.cwd),
+      (await listAgents(holder.require(), { archived: true }))
+        .filter((agent) => !(agent.archivedAt && isHelperAgent(agent)))
+        .map((agent) => agent.cwd),
     async busyAgent(workspaceId) {
       const working = await listAgents(holder.require(), {
         statuses: ["running", "initializing"],
