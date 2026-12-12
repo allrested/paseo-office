@@ -1094,6 +1094,36 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The conversation could not be read": "Không thể đọc cuộc trò chuyện",
   "A lobby agent has no workspace to branch in.": "Agent ở sảnh không có workspace để tạo nhánh.",
   "That agent is not known to Paseo.": "Paseo không biết agent đó.",
+  "A prompt helper cannot be branched.": "Không thể tạo nhánh từ trợ lý prompt.",
+  "There is nothing to help with.": "Không có gì để hỗ trợ.",
+  "The prompt helper cannot run on this provider.":
+    "Trợ lý prompt không thể chạy trên nhà cung cấp này.",
+  "Prompt helpers are already at work. Wait for one to finish or cancel it.":
+    "Các trợ lý prompt đang làm việc. Hãy chờ một trợ lý xong hoặc hủy nó.",
+  "The hourly limit of prompt helper requests is used up. Try again later.":
+    "Đã dùng hết giới hạn yêu cầu trợ lý prompt mỗi giờ. Hãy thử lại sau.",
+  "The workspace for this task could not be found.": "Không tìm thấy workspace của nhiệm vụ này.",
+  "The provider or model for the prompt helper is not available on this host.":
+    "Nhà cung cấp hoặc mô hình cho trợ lý prompt không có trên máy chủ này.",
+  "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
+    "Trợ lý prompt chưa được khởi động: không xác nhận được giới hạn công cụ trên agent.",
+  "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.":
+    "Trợ lý prompt chưa được khởi động: nhà cung cấp này có lệnh riêng, hoặc đối số thêm như tệp cài đặt hay chế độ quyền, có thể gỡ bỏ các giới hạn của nó.",
+  "The prompt helper could not be started.": "Không thể khởi động trợ lý prompt.",
+  "The prompt helper used a tool it should not have, so it was stopped and closed.":
+    "Trợ lý prompt đã dùng một công cụ không được phép nên đã bị dừng và đóng.",
+  "The prompt helper left its read-only mode, so it was stopped and closed.":
+    "Trợ lý prompt đã rời chế độ chỉ đọc nên đã bị dừng và đóng.",
+  "The provider chosen for the prompt helper cannot run it, so the task's own was used.":
+    "Nhà cung cấp đã chọn cho trợ lý prompt không chạy được nó, nên dùng nhà cung cấp của nhiệm vụ.",
+  "The prompt helper stopped with an error.": "Trợ lý prompt đã dừng do lỗi.",
+  "The prompt helper's session is gone.": "Phiên của trợ lý prompt không còn nữa.",
+  "The prompt helper was stopped.": "Trợ lý prompt đã bị dừng.",
+  "That prompt helper is not known. It may have been closed.":
+    "Không biết trợ lý prompt đó. Có thể nó đã được đóng.",
+  "The prompt helper cannot take that request now.":
+    "Trợ lý prompt không thể nhận yêu cầu đó lúc này.",
+  "The request could not be sent to the prompt helper.": "Không thể gửi yêu cầu đến trợ lý prompt.",
   "The branch could not be started": "Không thể bắt đầu nhánh",
   "By agent": "Theo agent",
   "By provider": "Theo provider",
@@ -1177,4 +1207,71 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Delete task": "Xoá việc",
   "Delete note": "Xoá ghi chú",
   "Start task": "Bắt đầu việc",
+  "Prompt helper": "Trợ lý viết prompt",
+  "Writing the prompt...": "Đang viết prompt...",
+  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
+    "Trợ lý đang chờ bạn duyệt. Hãy trả lời ở nơi các yêu cầu duyệt hiện ra, trong tab Phiên hoặc trong phiên của nó: thẻ này không trả lời thay bạn.",
+  "The prompt is ready.": "Prompt đã sẵn sàng.",
+  "Your draft": "Bản nháp của bạn",
+  Proposal: "Đề xuất",
+  Sources: "Nguồn",
+  "Nothing was read, so this proposal is a guess from your draft alone.":
+    "Không đọc gì cả, nên đề xuất này chỉ là phỏng đoán từ bản nháp của bạn.",
+  "Streamer mode is on, so only the kinds of what was read are shown, not their names.":
+    "Chế độ streamer đang bật, nên chỉ hiện loại của những gì đã đọc, không hiện tên.",
+  "Streamer mode is on, so the helper's notes are hidden. Turn it off in the office's settings to read them.":
+    "Chế độ streamer đang bật, nên ghi chú của trợ lý bị ẩn. Hãy tắt nó trong cài đặt văn phòng để đọc.",
+  "The helper's notes": "Ghi chú của trợ lý",
+  "The helper's answer": "Câu trả lời của trợ lý",
+  "The helper did not write a prompt.": "Trợ lý không viết prompt.",
+  "The proposal was longer than 8,000 characters and is cut.":
+    "Đề xuất dài hơn 8.000 ký tự và đã bị cắt.",
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:":
+    "Trợ lý đã viết các nhắc đến tệp này; chúng đã bị vô hiệu hóa nên sẽ không có gì được đính kèm:",
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.":
+    "Prompt này bắt đầu bằng một ký tự mà agent sẽ hiểu là lệnh nên không dùng được. Hãy đổi ký tự đầu tiên trước.",
+  "sent with a query": "gửi kèm truy vấn",
+  "Waiting on": "Đang chờ",
+  "Your draft has changed since the helper started, so Use will not replace it.":
+    "Bản nháp của bạn đã thay đổi từ khi trợ lý bắt đầu, nên Dùng sẽ không thay thế nó.",
+  "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":
+    "Bản nháp của bạn đã đổi khi trợ lý làm việc, nên đề xuất chưa được đưa vào ô soạn. Hãy sao chép từ đây.",
+  "What should change?": "Cần thay đổi gì?",
+  "For example: shorter, or name the test file": "Ví dụ: ngắn hơn, hoặc nêu tên tệp kiểm thử",
+  "Open the helper's session": "Mở phiên của trợ lý",
+  Copy: "Sao chép",
+  "Cancelling...": "Đang hủy...",
+  Use: "Dùng",
+  "Using...": "Đang dùng...",
+  "Ask for changes": "Yêu cầu thay đổi",
+  Discard: "Bỏ",
+  "Discarding...": "Đang bỏ...",
+  "Show the prompt helper's card": "Hiện thẻ trợ lý viết prompt",
+  "Showing...": "Đang hiện...",
+  "Help me write this": "Giúp tôi viết cái này",
+  "Tool server": "Máy chủ công cụ",
+  File: "Tệp",
+  Search: "Tìm kiếm",
+  "Web page": "Trang web",
+  "The draft is longer than 4,000 characters. Shorten it to ask for help.":
+    "Bản nháp dài hơn 4.000 ký tự. Hãy rút ngắn để nhờ giúp.",
+  "Prompt helper runs on": "Trợ lý viết prompt chạy trên",
+  "Model for the prompt helper": "Mô hình cho trợ lý viết prompt",
+  "The workspace's provider, smallest model":
+    "Nhà cung cấp của không gian làm việc, mô hình nhỏ nhất",
+  "Smallest model": "Mô hình nhỏ nhất",
+  "The draft and what the helper reads go to that provider and count against its plan.":
+    "Bản nháp và những gì trợ lý đọc được gửi tới nhà cung cấp đó và tính vào gói của họ.",
+  "The prompt helper needs Claude on this host.": "Trợ lý viết prompt cần Claude trên máy chủ này.",
+  "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
+    "Prompt này bắt đầu bằng /, tác nhân sẽ chạy nó như một lệnh chứ không đọc như một nhiệm vụ, nên nút Dùng bị tắt. Hãy thêm một dòng phía trên.",
+  "Add a line above it": "Thêm một dòng phía trên",
+  "This will attach a file when an agent gets it:":
+    "Điều này sẽ đính kèm một tệp khi tác nhân nhận được:",
+  "file mentions": "lượt nhắc tệp",
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.":
+    "Khối prompt của trợ lý chưa được đóng, nên đề xuất này có thể chưa đầy đủ. Hãy kiểm tra phần cuối.",
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
+    "Trợ lý prompt này được bắt đầu cho không gian làm việc khác, nên nút Dùng bị tắt ở đây. Hãy sao chép đề xuất hoặc bỏ trợ lý.",
+  "The helper tried to read a protected file": "Trợ lý đã thử đọc một tệp được bảo vệ",
 };

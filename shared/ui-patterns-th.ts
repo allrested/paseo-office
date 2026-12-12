@@ -426,6 +426,10 @@ export const RULES: readonly Rule[] = [
     },
   ],
   [/^Offline: (.+)$/, (names) => `ออฟไลน์: ${names}`],
+  [
+    /^The prompt helper was not started: this provider's extra argument "([a-z0-9_-]+)" could undo its limits\.$/,
+    (flag) => `ไม่ได้เริ่มผู้ช่วยพรอมต์: อาร์กิวเมนต์เพิ่มเติม "${flag}" ของผู้ให้บริการนี้อาจยกเลิกข้อจำกัดของมัน`,
+  ],
 ];
 
 /**

@@ -24,6 +24,10 @@ const metadataMock = vi.hoisted(() => {
 const notesRpc = vi.hoisted(() => ({
   call: async (_input: unknown): Promise<unknown> => undefined,
 }));
+// The prompt helper has its own mounted test: here it is not drawn.
+vi.mock("./help-me-write.js", () => ({
+  HelpMeWrite: ({ composerKey }: { composerKey: string }) => <i data-helper={composerKey} />,
+}));
 vi.mock("@getpaseo/plugin/client", () => ({
   usePaseo: () => ({ agents: { ref: metadataMock.ref } }),
   useRpc: () => (input: unknown) => notesRpc.call(input),
@@ -215,6 +219,11 @@ const touchScreen = () =>
   (window.matchMedia = ((query: string) => ({
     matches: query === "(any-pointer: coarse)",
   })) as never);
+
+test("the reply box offers Help me write this, named for its session", async () => {
+  await draw();
+  expect(container.querySelector('[data-helper="session:a1"]')).not.toBeNull();
+});
 
 test("the header shows the title, the room and the state; Open in workspace and Close press through", async () => {
   await draw();

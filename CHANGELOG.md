@@ -2,6 +2,40 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **Prompt helper, server side.** An ordinary, visible agent in the task's workspace turns a draft
+  into a prompt that quotes the ticket, names the files and says how to verify, and answers with a
+  proposal the owner reads before using it. It starts in the provider's read-only mode with an
+  allow-list of the CLI's read tools (Read, Grep, Glob, WebFetch, WebSearch, LSP, ToolSearch,
+  TodoWrite, the MCP resource tools) and a deny list under it, with the CLI's scheduler off, on
+  `claude` or a profile that extends it with no command and no flag that undoes plan mode (the
+  server reads the host's provider config; the office checks the options the host reports for the
+  started agent before sending it anything). It can fetch pages and search the web, and the MCP
+  tools the owner's rules allow still run, so a hostile ticket could make it send what it read to
+  a web address or an MCP tool. The helper has all the MCP servers your Claude has in that
+  workspace, user-level ones included (mail, drive, ssh, a browser). A tool your rules do not
+  allow asks; an MCP read tool that does not declare itself read-only asks in plan mode even when
+  allowed; a read outside the workspace may run without asking where your rules allow it.
+  `.env`, a key, `~/.ssh`, `~/.aws` and the like are never read by the helper (deny rules at any
+  depth, which also make its searches skip them; the card says when it tried; checked for Claude
+  CLI 2.1.335, and not on a host whose managed policy allows managed permission rules only; an
+  unusual `.env.<name>` is not covered); MCP resource reads
+  and filesystem MCP servers are not covered, and neither is a secret in a file with an ordinary
+  name. If a prompt needs a value from such a file, paste it into the draft. The proposal can carry a
+  hostile instruction (a "how to verify" command) for the worker agent: read it before Use; it is
+  shown even under Streamer mode. An `@` is restored only on the owner's own words (also in the
+  notes), other mentions are listed, an `@path` added by your edit is warned about, and a proposal
+  that begins with `/` cannot be used until a line is added above it. Profiles with
+  `name=value`, `settings`, `managed-settings` and similar flags are refused. The card follows its own
+  workspace only, keeps the proposal to copy when the helper closes, and handles nested code fences. The draft goes to the
+  provider and counts against its plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
+  once. **Help me write this** is in the New agent form and in a session's reply box wherever the
+  provider can run it: a card with your draft beside the proposal (plain text, editable), what was
+  read, the helper's questions, and Use, Ask for changes, Discard and Cancel; a draft changed
+  meanwhile is never overwritten. A "Prompt helper runs on" row in the office settings picks
+  another provider and model. Streamer mode shows only the kinds of what was read. Run once on a live host before the second round of fixes.
+
 ## 0.7.2 (2026-12-12)
 
 - **The package carries the 3D scene's readable source, and the bundle can be rebuilt from it.**

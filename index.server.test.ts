@@ -143,6 +143,8 @@ const ON: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    helperProvider: "",
+    helperModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -194,6 +196,8 @@ const OFF: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    helperProvider: "",
+    helperModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -841,6 +845,8 @@ function notesSettings(
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
+      helperProvider: "",
+      helperModel: "",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -865,7 +871,7 @@ test("the office keeps the host settings and offers them back after a wipe", asy
   const office = openOffice(recorded, context);
   const offered = () => office.events.at(-1)?.state?.settingsKept;
   await settle();
-  expect(kept).toMatchObject({ keptAt: clock.now(), version: 23 });
+  expect(kept).toMatchObject({ keptAt: clock.now(), version: 24 });
   expect(offered()).toBeUndefined();
 
   // The plugin was removed and installed again: the stored document is gone, and every
@@ -1325,6 +1331,12 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.hermes.test.request",
     "office.agent.stop.request",
     "office.branch.request",
+    "office.helper.providers.request",
+    "office.helper.start.request",
+    "office.helper.followup.request",
+    "office.helper.cancel.request",
+    "office.helper.close.request",
+    "office.helper.events",
     "office.incidents.dismiss.request",
     "office.timeline.request",
     "office.forgotten.request",
@@ -1628,6 +1640,8 @@ const NOTES: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    helperProvider: "",
+    helperModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -1777,6 +1791,8 @@ test("the writer starts in the settings' mode, and accepts edits while none is s
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
+      helperProvider: "",
+      helperModel: "",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -2282,6 +2298,8 @@ const JIRA_ON: SettingsState = {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    helperProvider: "",
+    helperModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -3781,6 +3799,35 @@ test("a branch of an agent with no workspace is refused through the entry", asyn
     ok: false,
     problem: "A lobby agent has no workspace to branch in.",
   });
+  await stop();
+});
+
+test("the prompt helper is refused for a folder that is no workspace, before any agent is made", async () => {
+  const { recorded, context, stop } = setup(async () => notesSettings("", "Asia/Riyadh"));
+  await settle();
+  const start = recorded.handlers.get("office.helper.start.request");
+  expect(
+    await start?.(
+      { draft: "do BWLT-3525", folder: "/work/shop", provider: "codex", language: "en" },
+      context,
+    ),
+  ).toEqual({
+    ok: false,
+    code: "noWorkspace",
+    problem: "The workspace for this task could not be found.",
+  });
+  expect(
+    await recorded.handlers.get("office.helper.followup.request")?.(
+      { helperId: "nobody", text: "shorter", language: "en" },
+      context,
+    ),
+  ).toMatchObject({ ok: false, code: "unknown" });
+  expect(
+    await recorded.handlers.get("office.helper.close.request")?.(
+      { helperId: "nobody", action: "discard" },
+      context,
+    ),
+  ).toMatchObject({ ok: false, code: "unknown" });
   await stop();
 });
 

@@ -20,6 +20,7 @@ const SOURCE: BranchSource = {
   model: "opus-5",
   workspaceId: "ws-1",
   folder: "/work/app",
+  helper: false,
 };
 
 function setup(over: { source?: Partial<BranchSource> | null; fail?: boolean } = {}) {
@@ -276,4 +277,13 @@ test("a source that cannot be read gets a fixed message, and the error's text st
     problem: "The conversation could not be read",
   });
   expect(logged).toEqual([expect.stringContaining("/home/ana/secret-project")]);
+});
+
+test("a prompt helper cannot be branched: it is not a conversation of work", async () => {
+  const { ports, started } = setup({ source: { helper: true } });
+  expect(await createBranch(ports, ask)).toEqual({
+    ok: false,
+    problem: "A prompt helper cannot be branched.",
+  });
+  expect(started).toEqual([]);
 });

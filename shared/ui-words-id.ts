@@ -1102,6 +1102,37 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A lobby agent has no workspace to branch in.":
     "Agen lobi tidak punya workspace untuk dicabangkan.",
   "That agent is not known to Paseo.": "Agen itu tidak dikenal Paseo.",
+  "A prompt helper cannot be branched.": "Pembantu prompt tidak dapat dicabangkan.",
+  "There is nothing to help with.": "Tidak ada yang bisa dibantu.",
+  "The prompt helper cannot run on this provider.":
+    "Pembantu prompt tidak dapat berjalan di provider ini.",
+  "Prompt helpers are already at work. Wait for one to finish or cancel it.":
+    "Pembantu prompt sedang bekerja. Tunggu salah satunya selesai atau batalkan.",
+  "The hourly limit of prompt helper requests is used up. Try again later.":
+    "Batas permintaan pembantu prompt per jam sudah habis. Coba lagi nanti.",
+  "The workspace for this task could not be found.": "Workspace untuk tugas ini tidak ditemukan.",
+  "The provider or model for the prompt helper is not available on this host.":
+    "Provider atau model untuk pembantu prompt tidak tersedia di host ini.",
+  "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
+    "Pembantu prompt tidak dimulai: batas alatnya tidak dapat dipastikan pada agen.",
+  "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.":
+    "Pembantu prompt tidak dimulai: provider ini punya perintah sendiri, atau argumen tambahan seperti berkas pengaturan atau mode izin, yang dapat membatalkan batasnya.",
+  "The prompt helper could not be started.": "Pembantu prompt tidak dapat dimulai.",
+  "The prompt helper used a tool it should not have, so it was stopped and closed.":
+    "Pembantu prompt memakai alat yang tidak seharusnya, jadi dihentikan dan ditutup.",
+  "The prompt helper left its read-only mode, so it was stopped and closed.":
+    "Pembantu prompt keluar dari mode hanya-baca, jadi dihentikan dan ditutup.",
+  "The provider chosen for the prompt helper cannot run it, so the task's own was used.":
+    "Provider yang dipilih untuk pembantu prompt tidak bisa menjalankannya, jadi provider tugas dipakai.",
+  "The prompt helper stopped with an error.": "Pembantu prompt berhenti karena kesalahan.",
+  "The prompt helper's session is gone.": "Sesi pembantu prompt sudah hilang.",
+  "The prompt helper was stopped.": "Pembantu prompt dihentikan.",
+  "That prompt helper is not known. It may have been closed.":
+    "Pembantu prompt itu tidak dikenal. Mungkin sudah ditutup.",
+  "The prompt helper cannot take that request now.":
+    "Pembantu prompt tidak dapat menerima permintaan itu sekarang.",
+  "The request could not be sent to the prompt helper.":
+    "Permintaan tidak dapat dikirim ke pembantu prompt.",
   "The branch could not be started": "Cabang tidak dapat dimulai",
   "By agent": "Per agen",
   "By provider": "Per penyedia",
@@ -1185,4 +1216,71 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Delete task": "Hapus tugas",
   "Delete note": "Hapus catatan",
   "Start task": "Mulai tugas",
+  "Prompt helper": "Pembantu prompt",
+  "Writing the prompt...": "Menulis prompt...",
+  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
+    "Pembantu menunggu persetujuan Anda. Jawab di tempat persetujuan muncul, di tab Sesi atau di sesinya: kartu ini tidak menjawabnya.",
+  "The prompt is ready.": "Prompt sudah siap.",
+  "Your draft": "Draf Anda",
+  Proposal: "Usulan",
+  Sources: "Sumber",
+  "Nothing was read, so this proposal is a guess from your draft alone.":
+    "Tidak ada yang dibaca, jadi usulan ini hanya tebakan dari draf Anda.",
+  "Streamer mode is on, so only the kinds of what was read are shown, not their names.":
+    "Mode streamer aktif, jadi hanya jenis yang dibaca yang ditampilkan, bukan namanya.",
+  "Streamer mode is on, so the helper's notes are hidden. Turn it off in the office's settings to read them.":
+    "Mode streamer aktif, jadi catatan pembantu disembunyikan. Matikan di pengaturan kantor untuk membacanya.",
+  "The helper's notes": "Catatan pembantu",
+  "The helper's answer": "Jawaban pembantu",
+  "The helper did not write a prompt.": "Pembantu tidak menulis prompt.",
+  "The proposal was longer than 8,000 characters and is cut.":
+    "Usulan lebih dari 8.000 karakter dan dipotong.",
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:":
+    "Pembantu menulis sebutan berkas ini; sudah dinetralkan, jadi tidak ada yang akan dilampirkan:",
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.":
+    "Prompt ini diawali karakter yang akan dibaca agen sebagai perintah, jadi tidak dapat dipakai. Ubah karakter pertamanya dulu.",
+  "sent with a query": "dikirim dengan query",
+  "Waiting on": "Menunggu",
+  "Your draft has changed since the helper started, so Use will not replace it.":
+    "Draf Anda berubah sejak pembantu mulai, jadi Pakai tidak akan menggantinya.",
+  "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":
+    "Draf Anda berubah saat pembantu bekerja, jadi usulan tidak dimasukkan ke kotak tulis. Salin dari sini.",
+  "What should change?": "Apa yang perlu diubah?",
+  "For example: shorter, or name the test file":
+    "Misalnya: lebih singkat, atau sebut berkas ujinya",
+  "Open the helper's session": "Buka sesi pembantu",
+  Copy: "Salin",
+  "Cancelling...": "Membatalkan...",
+  Use: "Pakai",
+  "Using...": "Memakai...",
+  "Ask for changes": "Minta perubahan",
+  Discard: "Buang",
+  "Discarding...": "Membuang...",
+  "Show the prompt helper's card": "Tampilkan kartu pembantu prompt",
+  "Showing...": "Menampilkan...",
+  "Help me write this": "Bantu saya menulis ini",
+  "Tool server": "Server alat",
+  File: "Berkas",
+  Search: "Pencarian",
+  "Web page": "Halaman web",
+  "The draft is longer than 4,000 characters. Shorten it to ask for help.":
+    "Draf lebih dari 4.000 karakter. Persingkat untuk meminta bantuan.",
+  "Prompt helper runs on": "Pembantu prompt berjalan di",
+  "Model for the prompt helper": "Model untuk pembantu prompt",
+  "The workspace's provider, smallest model": "Penyedia ruang kerja, model terkecil",
+  "Smallest model": "Model terkecil",
+  "The draft and what the helper reads go to that provider and count against its plan.":
+    "Draf dan apa yang dibaca pembantu dikirim ke penyedia itu dan dihitung pada paketnya.",
+  "The prompt helper needs Claude on this host.": "Pembantu prompt membutuhkan Claude di host ini.",
+  "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
+    "Prompt ini diawali dengan /, yang akan dijalankan agen sebagai perintah, bukan dibaca sebagai tugas, jadi Pakai dimatikan. Tambahkan satu baris di atasnya.",
+  "Add a line above it": "Tambahkan satu baris di atasnya",
+  "This will attach a file when an agent gets it:":
+    "Ini akan melampirkan file saat agen menerimanya:",
+  "file mentions": "sebutan file",
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.":
+    "Blok prompt pembantu tidak ditutup, jadi usulan ini mungkin belum lengkap. Periksa bagian akhirnya.",
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
+    "Pembantu prompt ini dimulai untuk workspace lain, jadi Pakai dimatikan di sini. Salin usulannya atau buang pembantunya.",
+  "The helper tried to read a protected file": "Pembantu mencoba membaca file yang dilindungi",
 };

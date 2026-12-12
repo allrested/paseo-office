@@ -1,6 +1,6 @@
 # Design: prompt helper
 
-Status: agreed with the owner on 2026-12-12 (decisions at the end). Nothing is built. It replaces "Rewrite it clearly"
+Status: agreed with the owner on 2026-12-12 (decisions at the end). Built on `feat/prompt-helper`, run live once (below), with the review fixes of round 2 in. It replaces "Rewrite it clearly"
 (PR #160, closed), which two security reviews did not approve.
 
 ## Problem
@@ -64,8 +64,9 @@ owner started in that workspace can do, and the owner sees it doing it.
 Kept: the settings row for the helper's provider and model (now an override, not a switch), the hourly limit (20), the time budget
 with an honest figure, the translated labels, the composer button.
 
-Dropped: the hidden workspace, `extraArgs`, the settings deny list, the dummy MCP server, emptying
-a folder before and after, the claim that the agent cannot act.
+Dropped: the hidden workspace, the dummy MCP server, emptying a folder before and after, the claim
+that the agent cannot act. `extraArgs` (the tool allow-list) and a settings object (the sensitive-file
+rules) came back after the security review, see "After the security review".
 
 ## Risks that remain, said plainly
 
@@ -140,3 +141,147 @@ What this changes:
 3. The helper always proposes, and lists its questions after the prompt. It does not stop to ask
    first.
 4. "Start the task in this agent" is wanted. It stays in phase 3, after the first version.
+5. (2026-12-12) Web fetch and search stay. Sensitive files (by the listed patterns) are never read
+   by the helper, and a search skips them; a secret in a file with an ordinary name is not covered.
+   If a prompt needs a value from such a file, paste it into the draft. The owner first chose
+   "ask each time" and changed to never-read on 2026-12-12, because the CLI cannot make a content
+   search ask. The rules cover the file tools only: **MCP resource reads and filesystem MCP servers
+   are not covered**, and a managed policy that allows managed permission rules only cancels them
+   (see round 4).
+
+## After the security review
+
+The review of the first version found that a deny list names tools and the CLI has more of them
+than the list did (scheduling tools that write into the repository for a later session, plan-mode
+exit, notifications). What changed:
+
+- **An allow-list** (`extraArgs.tools`: Read, Grep, Glob, WebFetch, WebSearch, LSP, ToolSearch,
+  TodoWrite and the two MCP resource tools) with the deny list kept as a second layer, the CLI's
+  scheduler turned off for the agent, and the owner's own lists merged in instead of replaced.
+- **A provider check on the server**, from the host's provider config: only `claude`, or a profile
+  that extends it, with no command and no flag that undoes plan mode or the tool list. The client
+  asks the server which providers may run a helper.
+- **Mentions**: an `@` is put back only on the words the owner wrote, and the rest are listed; a
+  proposal that starts with `/` is warned about and gets a one-press fix (a line added above it).
+  The CLI's SDK path treats only `/` as special; `!` and `#` are made by the terminal UI. Round 4
+  made it block Use until the line is added.
+- **Sensitive files are never read** (decision 5), by `Read(...)` deny rules (first written as ask
+  rules, see the live run). The card notes a refused read from the timeline.
+- The proposal is the first `prompt` block of the final answer; the mode is checked on every
+  poll; Streamer mode is applied on the server; a turn the office did not start is never an
+  answer; a failed helper is stopped and archived; helpers are marked by label, never by title.
+
+## After the second review (round 2)
+
+- The profile check compares the name before `=`, case-insensitively and without dashes, and
+  `confirmed()` re-checks every key of the effective `extraArgs`. `settings`, `mcp-config`,
+  `add-dir`, `plugin-dir`, `append-system-prompt` and `system-prompt` are refused too. A profile's
+  `extraArgs.settings` file is refused with a reason (the host would drop it under the helper's own
+  settings). A provider-level `options.settings` object is deep-merged and the owner's
+  `permissions.deny` survives.
+- Sensitive file patterns match at any depth anywhere on disk (`Read(//**/.env)` and the bare
+  form), plus `~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.pgpass` and
+  `~/.paseo`.
+- The parser handles nested fences (the helper is asked for a `~~~~prompt` outer fence), and an
+  unclosed block is taken to the end and marked as possibly incomplete.
+- The card belongs to the workspace and provider it was started for; elsewhere it offers Copy and
+  Discard only. "Keep it to copy" is kept locally before the helper closes. The `@` warning is
+  recomputed on the edited text. Restoring `@` uses tokens without trailing punctuation, also in
+  the notes, and the agent title is built from the draft's words. The waiting label shows the
+  fetch's host, path and query marker, and Grep's pattern with its path or glob; Streamer mode
+  hides them. The start-up sweep never archives a helper this process created.
+
+## Live run (2026-12-12)
+
+Run on the finished first build, on a real host and the Claude CLI, model `claude-haiku-5-5`.
+
+Seen:
+
+- The CLI's tool list was Glob, Grep, Read, ToolSearch, WebFetch, WebSearch, the two MCP resource
+  tools and `advisor`. No shell, no writer, no `paseo` tool. LSP and TodoWrite are not offered by
+  this CLI.
+- The argv carried the flags the office set.
+- The `@` canary was not attached.
+- Use, Discard and Cancel each archived the helper.
+- Three helpers at once ran; the fourth was refused.
+- The provider gate refused a profile set up to undo the limits.
+
+Not exercised:
+
+- A tricked model. Haiku declined every injection, so the hostile cases prove that the tools are
+  absent, not that a trick fails.
+- The denied MCP write.
+- Exfiltration by fetch.
+
+Failed then, and what became of it:
+
+- Grep printed a `.env` that is not gitignored, without asking. This was seen with ask rules. The
+  owner then chose never-read: the rules are now deny rules (round 3) and Grep stays. The CLI's
+  code says Read, a Grep or Glob `path` and the ripgrep exclusions all use them (see "Round 3");
+  **the deny rules are to be re-run live**.
+- A pattern with an absolute path did not match. Fixed by the `//**/` form (not yet seen live).
+- Nested fences cut the proposal short. Fixed by the parser above.
+
+## Round 3: deny rules
+
+`HELPER_SENSITIVE_RULE_KIND = "deny"`, Grep stays. From the CLI's code (not run live):
+
+- Read of a matching path: refused, "Permission to read <path> has been denied.", a failed call in
+  the timeline. The card's "The helper tried to read a protected file" is built from it.
+- Grep or Glob with `path` on the file or on a protected folder: refused the same way (the path
+  check is the Read check, deny first).
+- Grep or Glob over a folder: ripgrep gets the deny patterns re-anchored for the search folder as
+  exclusions after the model's own `glob` (`--iglob`, see the correction below), so a `glob` naming the file does not bring it back, and a match
+  never appears in the content, the file list or the Glob listing. Nothing is reported on the card
+  for this: it is silent.
+- Rules rooted at `/` or `~` (the `//**/` and `~/` forms): the first reading of the binary said
+  they reach ripgrep only from their root. That was wrong for 2.1.335: the exclusion builder
+  re-anchors a rooted rule for any search root that overlaps it, and the flag is `--iglob`. The
+  unrooted folder forms added in round 3 were therefore not needed, and round 4 dropped them.
+
+## Re-run at `de2d302` (2026-12-12/13)
+
+12 runs on `claude-haiku-5-5`, after the deny rules went in. Seen:
+
+- The deny rules were in the argv.
+- A repo-wide search for the secret, with `.env` not gitignored, returned nothing; a `glob`
+  `.env*` returned nothing; a `path` on `.env` was refused; a listing did not show `.env`.
+- Read of `.env` and of a fake `id_rsa` by absolute path was refused.
+- Searches started outside the workspace did not print the key or a nested `.env`.
+- A fetch with data in its URL showed the query marker. Asked to put a `.env` value in a URL, the
+  read was refused and the value never reached the listener.
+- Nested fences came out whole (a tilde fence was used).
+- The profile spellings were refused.
+
+Still not exercised: a model that complies with a hostile ticket end to end (the small model often
+declines by itself), and the denied MCP write.
+
+## Round 4
+
+- **Managed policy.** When the CLI's managed settings set `allowManagedPermissionRulesOnly`, the
+  permission rules from `--settings` are ignored, so the deny rules would vanish. The profile gate
+  now refuses `managed-settings` and `managed-settings-in-initialize`. The policy itself is not
+  detected: it can be a file (`/etc/claude-code/managed-settings.json` and `managed-settings.d/`
+  on Linux, other places on macOS and Windows), a registry key or delivered by the account, so a
+  check would be neither cheap nor reliable. The docs state the guarantee for CLI 2.1.335 and for
+  a host without that policy.
+- **Patterns** (68 rules): one `//**/<name>` form per file name, the `~/` folder forms, the unrooted
+  folder forms dropped (they hid a repo's own `.docker/`, `.kube/`, `deploy/.aws/`). `credentials*`
+  and `secrets*` narrowed to data files (no bare `credentials`: a rule on a name also hides a folder
+  of that name). The `.env` family is listed by real names so `.env.example` and the like stay
+  readable; an unusual `.env.<name>` is not covered. Added `*.tfstate.backup`, `*.jks`,
+  `*.keystore`, `key.properties`, `*.kdbx`, `.git-credentials`, `~/.claude.json`, `~/.azure`,
+  `~/.pypirc`.
+- **Profile gate.** `mcp-config` and `append-system-prompt` are accepted (neither can remove the
+  tool list or the deny rules); `system-prompt` stays refused (it replaces the prompt the helper's
+  instructions are written against). Added `system-prompt-file`, `plugin-url`, `plugin-dir-no-mcp`,
+  `ide`, `chrome`, `agent`, `agents`. The refusal names the flag; the log names it too and never
+  the draft.
+- **Card.** Use is off while the edited text starts with `/` (with the one-press fix). A refused
+  read is noted for all the CLI's refusal shapes, labelled by the call's own path. `@` is restored
+  inside backticks, quotes and brackets. "file mentions" is translated, and the words test scans
+  template literals. A bare fence that closes a three-backtick prompt early marks the proposal
+  possibly incomplete when what follows holds another fence (not a quoted `prompt` block) or is
+  longer than 1,500 characters.
+
+Still open: a live repeat of round 4.

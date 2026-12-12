@@ -43,3 +43,12 @@ export function writerMode(provider: ProviderModes, wanted: string): WriterMode 
   const modeId = acceptsEdits ? ACCEPT_EDITS_MODE : (provider.defaultModeId ?? undefined);
   return { ...(modeId ? { modeId } : {}), fellBack: asked !== "" };
 }
+
+/**
+ * The mode the prompt helper starts in: the provider's read-only one, null where it lists none
+ * (the helper is then not offered). Claude's is plan mode; the helper also starts without its
+ * shell and file tools, because plan mode alone does not stop a command the owner's rules allow.
+ */
+export function readOnlyMode(provider: ProviderModes): string | null {
+  return (provider.modes ?? []).some((mode) => mode.id === PLAN_MODE) ? PLAN_MODE : null;
+}

@@ -295,6 +295,7 @@ export function SessionsPanel(props: ColumnPanelProps) {
         change={change}
         onBack={back}
         onCreated={created}
+        onOpenSession={link.openSession}
         styles={styles}
       />
     );

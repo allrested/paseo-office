@@ -35,6 +35,8 @@ import { SegmentPill } from "./segment-pill.js";
 import { LabeledSwitch } from "./labeled-switch.js";
 import { NOTES_DAYS_LABEL, NotesDays } from "./notes-days.js";
 import { AGENT_MODELS_LABEL, AgentModelsRow } from "./agent-models-row.js";
+import { HELPER_ROW_LABEL, HelperRow, type HelperChoice } from "./helper-row.js";
+import { useHelperProviders } from "./helper-providers.js";
 import { useProviderOptions } from "./use-new-agent.js";
 import { NOTES_MODE_LABEL, NotesModeRow } from "./notes-mode-row.js";
 import { TeamsSettings } from "./teams-settings.js";
@@ -75,6 +77,7 @@ type HostSetting =
   | typeof NOTES_DAYS_LABEL
   | typeof NOTES_MODE_LABEL
   | typeof AGENT_MODELS_LABEL
+  | typeof HELPER_ROW_LABEL
   | typeof FLOOR_PLAN_LABEL
   | "Jira projects"
   | "Jira issue types"
@@ -342,6 +345,7 @@ export function HostSwitches({
             styles={styles}
           />
           <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <PromptHelper values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <ArchiveSetting
             values={stored}
             change={change}
@@ -736,6 +740,42 @@ function AgentModels({
       providersProblem={providersProblem}
       onSave={save}
       problem={saveProblem(AGENT_MODELS_LABEL)}
+      styles={styles}
+    />
+  );
+}
+
+/** The provider and model the prompt helper runs on, over the providers the host has ready. */
+function PromptHelper({
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents">) {
+  const { providers, problem: providersProblem } = useProviderOptions();
+  const save = useCallback(
+    (next: HelperChoice) =>
+      change(HELPER_ROW_LABEL, { helperProvider: next.provider, helperModel: next.model }),
+    [change],
+  );
+  const allowed = useHelperProviders();
+  const helperProvider = stored?.helperProvider;
+  const helperModel = stored?.helperModel;
+  const value = useMemo(
+    () =>
+      helperProvider === undefined || helperModel === undefined
+        ? null
+        : { provider: helperProvider, model: helperModel },
+    [helperProvider, helperModel],
+  );
+  return (
+    <HelperRow
+      value={value}
+      providers={providers}
+      providersProblem={providersProblem}
+      allowed={allowed}
+      onSave={save}
+      problem={saveProblem(HELPER_ROW_LABEL)}
       styles={styles}
     />
   );

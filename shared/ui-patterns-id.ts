@@ -466,6 +466,11 @@ export const RULES: readonly Rule[] = [
     },
   ],
   [/^Offline: (.+)$/, (names) => `Luring: ${names}`],
+  [
+    /^The prompt helper was not started: this provider's extra argument "([a-z0-9_-]+)" could undo its limits\.$/,
+    (flag) =>
+      `Pembantu prompt tidak dimulai: argumen tambahan "${flag}" pada provider ini dapat membatalkan batasannya.`,
+  ],
 ];
 
 /**

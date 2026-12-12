@@ -714,3 +714,12 @@ test("what is stored under the facts' keys and is no fact is not read", () => {
   expect(read({ [ASKED_KEY]: { r1: "soon" } })).toBeUndefined();
   expect("facts" in (projectAgent(agentInput({})) ?? {})).toBe(false);
 });
+
+test("an agent with the helper's label is marked as a helper, and one with only its title is not", () => {
+  expect(projectAgent(agentInput({ labels: { "office.helper": "1" } }))).toMatchObject({
+    helper: true,
+  });
+  const titled = projectAgent(agentInput({ title: "Prompt helper: x" }));
+  expect(titled).not.toBeNull();
+  expect(titled).not.toHaveProperty("helper");
+});

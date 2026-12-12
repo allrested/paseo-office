@@ -160,6 +160,7 @@ import { tidyAgent } from "./server/janitor.js";
 import {
   liveAgentPorts,
   liveBranchPorts,
+  liveHelperPorts,
   liveChatPorts,
   liveForgottenPorts,
   liveHubPorts,
@@ -222,6 +223,7 @@ import {
 import { readScriptLog } from "./server/script-log.js";
 import { readSkills } from "./server/skills.js";
 import { createBranch, createBranchLedger } from "./server/branch.js";
+import { createHelper } from "./server/helper.js";
 import { nodeClock, type Clock } from "./server/timers.js";
 import {
   chatRpc,
@@ -237,6 +239,12 @@ import {
   hermesTestRpc,
   agentStopRpc,
   branchRpc,
+  helperCancelRpc,
+  helperCloseRpc,
+  helperFollowUpRpc,
+  helperProvidersRpc,
+  helperStartRpc,
+  helperSubscription,
   notesModesRpc,
   settingsKeptDismissRpc,
   settingsKeptRestoreRpc,
@@ -394,6 +402,9 @@ export function createOfficePlugin(
   let hermesTarget = "";
   // The model per provider for the agents the office starts; empty while the settings are unread.
   let agentModels: Readonly<Record<string, string>> = {};
+  // The provider and model the owner chose for the prompt helper; empty until the settings are read.
+  let helperProvider = "";
+  let helperModel = "";
   // The webhook's signing secret, empty for none. A message raised before its file is read
   // waits for it: unsigned, a receiver that checks would refuse it.
   let signingSecret = "";
@@ -1054,6 +1065,18 @@ export function createOfficePlugin(
   const chatPorts = liveChatPorts(holder, uploadsDir);
   const branchLedger = createBranchLedger(() => deps.clock.now());
   const branchPorts = liveBranchPorts(holder, uploadsDir, branchLedger, log, () => agentModels);
+  // A visible agent in the task's workspace, in the provider's read-only mode and without its
+  // shell and file tools; its answer reaches the client by `helperSubscription`.
+  const helper = createHelper(
+    liveHelperPorts(
+      holder,
+      () => ({ provider: helperProvider, model: helperModel }),
+      (agentId) => agentStop.stopped(agentId),
+      () => stepsNamed,
+      deps.clock,
+      log,
+    ),
+  );
   async function startChat(): Promise<void> {
     const service = await createChatService({
       store: deps.chatStore,
@@ -1090,6 +1113,11 @@ export function createOfficePlugin(
   };
   void holder.wait().then(followWatching);
   void holder.wait().then(() => office.setPickupEnabled(agentToolsOn));
+  // Prompt helpers a restart left behind have nobody to read their answer: they are archived.
+  void holder
+    .wait()
+    .then(() => helper.sweep())
+    .catch((error: unknown) => log(`[office] helper sweep failed: ${errorMessage(error)}`));
   // Neither schedule can follow settings it cannot read: both cards say why until a save is read.
   function settingsUnreadable(reason: string): void {
     agentToolsOn = false;
@@ -1099,6 +1127,8 @@ export function createOfficePlugin(
     notifyUrl = "";
     hermesTarget = "";
     agentModels = {};
+    helperProvider = "";
+    helperModel = "";
     keepWatching = false;
     if (macCleanupOn) {
       macCleanupOn = false;
@@ -1144,6 +1174,8 @@ export function createOfficePlugin(
     notifyLevel = state.values.notifyLevel;
     hermesTarget = state.values.hermesTarget.trim();
     agentModels = state.values.agentModels;
+    helperProvider = state.values.helperProvider.trim();
+    helperModel = state.values.helperModel.trim();
     roster = rosterOf(state.values);
     hub.setRoster(roster);
     agentToolsOn = state.values.agentTools;
@@ -1425,6 +1457,43 @@ export function createOfficePlugin(
   server.handle(branchRpc, async (input, context) => {
     holder.remember(context.paseo);
     return createBranch(branchPorts, input);
+  });
+  server.handle(helperProvidersRpc, async (_input, context) => {
+    holder.remember(context.paseo);
+    return { providers: await helper.providers() };
+  });
+  server.handle(helperStartRpc, (input, context) => {
+    holder.remember(context.paseo);
+    return helper.start(input);
+  });
+  server.handle(helperFollowUpRpc, (input, context) => {
+    holder.remember(context.paseo);
+    return helper.followUp(input);
+  });
+  server.handle(helperCancelRpc, (input, context) => {
+    holder.remember(context.paseo);
+    return helper.cancel(input.helperId);
+  });
+  server.handle(helperCloseRpc, (input, context) => {
+    holder.remember(context.paseo);
+    return helper.close(input.helperId, input.action);
+  });
+  server.handle(helperSubscription, (_input, context) => {
+    holder.remember(context.paseo);
+    if (context.signal.aborted) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const stop = helper.subscribe((event) => {
+        void context
+          .push(event)
+          .catch((error) => log("[office] helper push failed: " + errorMessage(error)));
+      });
+      const close = () => {
+        stop();
+        context.signal.removeEventListener("abort", close);
+        resolve();
+      };
+      context.signal.addEventListener("abort", close, { once: true });
+    });
   });
   server.handle(incidentsDismissRpc, ({ ids }) =>
     guarded("incidents dismiss", async () => ({ dismissed: await incidents.dismiss(ids) })),
@@ -1781,6 +1850,7 @@ export function createOfficePlugin(
       // Not waited for: a second snapshot takes as long as the first, and nothing here needs it.
       // Called whatever the setting, so the agent's undo is no longer held as "working".
       branchLedger.ended(agent.id);
+      helper.turnEnded(agent.id);
       undo
         .end(agent.id, turnId)
         .catch((error: unknown) => log(`[office] undo read failed: ${errorMessage(error)}`));
@@ -1833,9 +1903,12 @@ export function createOfficePlugin(
     server.addHook("agent.permission.before", async ({ agent, request }, context) => {
       try {
         holder.remember(context.paseo);
-        const reason =
-          (loopGuard ? watchers.repeats(agent.id, request) : null) ??
-          (warnFirst ? watchers.warns(agent.id, request) : null);
+        // A prompt helper's request (a sensitive file it asks to read) is the owner's to answer:
+        // the loop guard never denies it for them.
+        const reason = helper.isHelper(agent.id)
+          ? null
+          : ((loopGuard ? watchers.repeats(agent.id, request) : null) ??
+            (warnFirst ? watchers.warns(agent.id, request) : null));
         if (reason === null) {
           // The request goes to its user: the wait is timed from here.
           hub.permissionAsked(agent.id, request.id, deps.clock.now());
@@ -1908,6 +1981,7 @@ export function createOfficePlugin(
     intake?.stop();
     deps.schedules.stop();
     for (const remove of removeHooks) remove();
+    helper.dispose();
     stopStreet();
     streets.stop();
     await lifeReady;

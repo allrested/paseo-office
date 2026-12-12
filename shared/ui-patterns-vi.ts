@@ -450,6 +450,11 @@ export const RULES: readonly Rule[] = [
     },
   ],
   [/^Offline: (.+)$/, (names) => `Ngoại tuyến: ${names}`],
+  [
+    /^The prompt helper was not started: this provider's extra argument "([a-z0-9_-]+)" could undo its limits\.$/,
+    (flag) =>
+      `Trợ lý prompt chưa được bắt đầu: đối số bổ sung "${flag}" của nhà cung cấp này có thể gỡ bỏ các giới hạn của nó.`,
+  ],
 ];
 
 /**

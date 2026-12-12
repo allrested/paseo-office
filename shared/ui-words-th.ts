@@ -1061,6 +1061,33 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The conversation could not be read": "ไม่สามารถอ่านการสนทนาได้",
   "A lobby agent has no workspace to branch in.": "agent ในล็อบบี้ไม่มี workspace สำหรับแตกแขนง",
   "That agent is not known to Paseo.": "Paseo ไม่รู้จัก agent นั้น",
+  "A prompt helper cannot be branched.": "ไม่สามารถแตกแขนงจากตัวช่วย prompt ได้",
+  "There is nothing to help with.": "ไม่มีอะไรให้ช่วย",
+  "The prompt helper cannot run on this provider.": "ตัวช่วย prompt ไม่สามารถทำงานบนผู้ให้บริการนี้ได้",
+  "Prompt helpers are already at work. Wait for one to finish or cancel it.":
+    "ตัวช่วย prompt กำลังทำงานอยู่ รอให้ตัวใดตัวหนึ่งเสร็จหรือยกเลิกก่อน",
+  "The hourly limit of prompt helper requests is used up. Try again later.":
+    "ใช้โควตาคำขอตัวช่วย prompt ต่อชั่วโมงหมดแล้ว ลองใหม่ภายหลัง",
+  "The workspace for this task could not be found.": "ไม่พบ workspace ของงานนี้",
+  "The provider or model for the prompt helper is not available on this host.":
+    "ผู้ให้บริการหรือโมเดลของตัวช่วย prompt ไม่พร้อมใช้งานบนโฮสต์นี้",
+  "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
+    "ไม่ได้เริ่มตัวช่วย prompt: ยืนยันไม่ได้ว่าข้อจำกัดเครื่องมือมีผลกับเอเจนต์",
+  "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.":
+    "ไม่ได้เริ่มตัวช่วย prompt: ผู้ให้บริการนี้มีคำสั่งของตัวเอง หรืออาร์กิวเมนต์เพิ่มเติม เช่นไฟล์การตั้งค่าหรือโหมดสิทธิ์ ที่อาจยกเลิกข้อจำกัดของมัน",
+  "The prompt helper could not be started.": "ไม่สามารถเริ่มตัวช่วย prompt ได้",
+  "The prompt helper used a tool it should not have, so it was stopped and closed.":
+    "ตัวช่วย prompt ใช้เครื่องมือที่ไม่ควรใช้ จึงถูกหยุดและปิด",
+  "The prompt helper left its read-only mode, so it was stopped and closed.":
+    "ตัวช่วย prompt ออกจากโหมดอ่านอย่างเดียว จึงถูกหยุดและปิด",
+  "The provider chosen for the prompt helper cannot run it, so the task's own was used.":
+    "ผู้ให้บริการที่เลือกไว้สำหรับตัวช่วย prompt รันไม่ได้ จึงใช้ผู้ให้บริการของงานแทน",
+  "The prompt helper stopped with an error.": "ตัวช่วย prompt หยุดทำงานเพราะเกิดข้อผิดพลาด",
+  "The prompt helper's session is gone.": "เซสชันของตัวช่วย prompt หายไปแล้ว",
+  "The prompt helper was stopped.": "ตัวช่วย prompt ถูกหยุดแล้ว",
+  "That prompt helper is not known. It may have been closed.": "ไม่รู้จักตัวช่วย prompt นั้น อาจถูกปิดไปแล้ว",
+  "The prompt helper cannot take that request now.": "ตัวช่วย prompt ยังรับคำขอนั้นไม่ได้ในตอนนี้",
+  "The request could not be sent to the prompt helper.": "ไม่สามารถส่งคำขอไปยังตัวช่วย prompt ได้",
   "The branch could not be started": "ไม่สามารถเริ่มแขนงได้",
   "By agent": "ตาม agent",
   "By provider": "ตาม provider",
@@ -1142,4 +1169,68 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Delete task": "ลบงาน",
   "Delete note": "ลบบันทึก",
   "Start task": "เริ่มงาน",
+  "Prompt helper": "ผู้ช่วยเขียนพรอมต์",
+  "Writing the prompt...": "กำลังเขียนพรอมต์...",
+  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
+    "ผู้ช่วยกำลังรอการอนุมัติจากคุณ ตอบได้ในที่ที่คำขออนุมัติแสดง คือแท็บเซสชันหรือในเซสชันของมัน: การ์ดนี้ไม่ตอบให้",
+  "The prompt is ready.": "พรอมต์พร้อมแล้ว",
+  "Your draft": "ฉบับร่างของคุณ",
+  Proposal: "ข้อเสนอ",
+  Sources: "แหล่งที่มา",
+  "Nothing was read, so this proposal is a guess from your draft alone.":
+    "ไม่ได้อ่านอะไรเลย ข้อเสนอนี้จึงเป็นเพียงการเดาจากฉบับร่างของคุณ",
+  "Streamer mode is on, so only the kinds of what was read are shown, not their names.":
+    "โหมดสตรีมเมอร์เปิดอยู่ จึงแสดงเฉพาะประเภทของสิ่งที่อ่าน ไม่แสดงชื่อ",
+  "Streamer mode is on, so the helper's notes are hidden. Turn it off in the office's settings to read them.":
+    "โหมดสตรีมเมอร์เปิดอยู่ จึงซ่อนบันทึกของผู้ช่วย ปิดได้ในการตั้งค่าออฟฟิศเพื่ออ่าน",
+  "The helper's notes": "บันทึกของผู้ช่วย",
+  "The helper's answer": "คำตอบของผู้ช่วย",
+  "The helper did not write a prompt.": "ผู้ช่วยไม่ได้เขียนพรอมต์",
+  "The proposal was longer than 8,000 characters and is cut.": "ข้อเสนอยาวกว่า 8,000 ตัวอักษรและถูกตัด",
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:":
+    "ผู้ช่วยเขียนการอ้างถึงไฟล์เหล่านี้ ซึ่งถูกทำให้ใช้ไม่ได้แล้ว จึงจะไม่มีอะไรถูกแนบ:",
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.":
+    "พรอมต์นี้ขึ้นต้นด้วยอักขระที่ agent จะอ่านเป็นคำสั่ง จึงใช้ไม่ได้ เปลี่ยนอักขระตัวแรกก่อน",
+  "sent with a query": "ส่งพร้อมคิวรี",
+  "Waiting on": "กำลังรอ",
+  "Your draft has changed since the helper started, so Use will not replace it.":
+    "ฉบับร่างของคุณเปลี่ยนไปตั้งแต่ผู้ช่วยเริ่มงาน การกดใช้จึงจะไม่แทนที่มัน",
+  "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":
+    "ฉบับร่างของคุณเปลี่ยนไประหว่างที่ผู้ช่วยทำงาน จึงไม่ได้ใส่ข้อเสนอลงในช่องเขียน คัดลอกจากที่นี่ได้",
+  "What should change?": "ควรเปลี่ยนอะไร",
+  "For example: shorter, or name the test file": "เช่น สั้นลง หรือระบุชื่อไฟล์ทดสอบ",
+  "Open the helper's session": "เปิดเซสชันของผู้ช่วย",
+  Copy: "คัดลอก",
+  "Cancelling...": "กำลังยกเลิก...",
+  Use: "ใช้",
+  "Using...": "กำลังใช้...",
+  "Ask for changes": "ขอให้แก้ไข",
+  Discard: "ทิ้ง",
+  "Discarding...": "กำลังทิ้ง...",
+  "Show the prompt helper's card": "แสดงการ์ดผู้ช่วยเขียนพรอมต์",
+  "Showing...": "กำลังแสดง...",
+  "Help me write this": "ช่วยฉันเขียนสิ่งนี้",
+  "Tool server": "เซิร์ฟเวอร์เครื่องมือ",
+  File: "ไฟล์",
+  Search: "ค้นหา",
+  "Web page": "หน้าเว็บ",
+  "The draft is longer than 4,000 characters. Shorten it to ask for help.":
+    "ฉบับร่างยาวกว่า 4,000 ตัวอักษร ย่อให้สั้นลงก่อนขอความช่วยเหลือ",
+  "Prompt helper runs on": "ผู้ช่วยเขียนพรอมต์ทำงานบน",
+  "Model for the prompt helper": "โมเดลสำหรับผู้ช่วยเขียนพรอมต์",
+  "The workspace's provider, smallest model": "ผู้ให้บริการของพื้นที่ทำงาน โมเดลที่เล็กที่สุด",
+  "Smallest model": "โมเดลที่เล็กที่สุด",
+  "The draft and what the helper reads go to that provider and count against its plan.":
+    "ฉบับร่างและสิ่งที่ผู้ช่วยอ่านจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
+  "The prompt helper needs Claude on this host.": "ผู้ช่วยเขียนพรอมต์ต้องใช้ Claude บนโฮสต์นี้",
+  "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
+    "พรอมต์นี้ขึ้นต้นด้วย / ซึ่งเอเจนต์จะรันเป็นคำสั่ง ไม่ได้อ่านเป็นงาน จึงปิดปุ่มใช้ เพิ่มหนึ่งบรรทัดไว้ด้านบน",
+  "Add a line above it": "เพิ่มหนึ่งบรรทัดไว้ด้านบน",
+  "This will attach a file when an agent gets it:": "สิ่งนี้จะแนบไฟล์เมื่อเอเจนต์ได้รับ:",
+  "file mentions": "การกล่าวถึงไฟล์",
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.":
+    "บล็อกพรอมต์ของผู้ช่วยไม่ได้ปิด ข้อเสนอนี้จึงอาจไม่ครบ โปรดตรวจดูตอนท้าย",
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
+    "ผู้ช่วยพรอมต์นี้เริ่มไว้สำหรับเวิร์กสเปซอื่น จึงปิดปุ่มใช้ที่นี่ คัดลอกข้อเสนอหรือทิ้งผู้ช่วย",
+  "The helper tried to read a protected file": "ผู้ช่วยพยายามอ่านไฟล์ที่ได้รับการป้องกัน",
 };

@@ -17,6 +17,8 @@ import { useOfficeStyles } from "./styles.js";
 let draws: number;
 
 // Undo last turn asks the host over an RPC these tests do not have; its own test mounts it.
+// The prompt helper has its own mounted test: here it is not drawn.
+vi.mock("./help-me-write.js", () => ({ HelpMeWrite: () => null }));
 vi.mock("./undo-turn.js", () => ({ UndoTurn: () => null }));
 
 vi.mock("./use-ui-cards.js", () => ({ useUiCards: () => false }));

@@ -1,5 +1,7 @@
 import { AppearanceEditor } from "./agent-appearance.js";
 import { BranchForm } from "./branch-form.js";
+import { HelpMeWrite } from "./help-me-write.js";
+import { isHelperAgent } from "../shared/helper-text.js";
 import {
   useCallback,
   useContext,
@@ -7,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
   type SetStateAction,
 } from "react";
@@ -441,6 +444,8 @@ interface ComposerProps {
   draft: ReplyDraft;
   actions: AgentActions;
   touchScreen: boolean;
+  /** Shows another session: the helper's own. */
+  onOpenAgent: ((id: string) => void) | undefined;
   /** Where the image and file pickers work: the team chat offers images on the web only. */
   web: boolean;
   styles: OfficeStyles;
@@ -453,6 +458,7 @@ function Composer({
   draft,
   actions,
   touchScreen,
+  onOpenAgent,
   web,
   styles,
   focused,
@@ -465,6 +471,8 @@ function Composer({
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
   const focus = useCallback(() => setFocused(true), [setFocused]);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const focusInput = useCallback(() => input.current?.focus(), []);
   const blur = useCallback(() => setFocused(false), [setFocused]);
   const shell = useMemo(
     () => [styles.sessions.replyShell, focused && styles.sessions.replyFocused],
@@ -535,8 +543,21 @@ function Composer({
       />
       {images.length > 0 && <ImageDrafts draft={draft} styles={styles} />}
       {files.length > 0 && <FileDrafts draft={draft} styles={styles} />}
+      {isHelperAgent(agent) ? null : (
+        <HelpMeWrite
+          composerKey={`session:${agentId}`}
+          text={text}
+          setText={setText}
+          workspaceId={agent.workspaceId}
+          provider={agent.provider}
+          focusComposer={focusInput}
+          onOpenSession={onOpenAgent}
+          styles={styles}
+        />
+      )}
       <View style={shell}>
         <TextInput
+          ref={input}
           accessibilityLabel="Message"
           placeholder={composerPlaceholder(agent)}
           placeholderTextColor={styles.placeholderColor}
@@ -681,6 +702,7 @@ export function SessionPanel({
             draft={draft}
             actions={actions}
             touchScreen={touchScreen}
+            onOpenAgent={onOpenAgent}
             web={layout.platform === "web"}
             styles={styles}
           />

@@ -71,6 +71,8 @@ vi.mock("@getpaseo/plugin/client", () => ({
   useRpc: (contract: { name: string }) => async (input: unknown) => {
     // The mode row asks as it shows; only the tracker calls are recorded.
     if (contract.name === "office.notes.modes.request") return modesAnswer;
+    // The prompt helper row asks which providers may run it, as it shows.
+    if (contract.name === "office.helper.providers.request") return { providers: ["claude"] };
     calls.push({ name: contract.name, input });
     return rpcAnswer;
   },
@@ -206,6 +208,8 @@ beforeEach(() => {
     telegramLands: "backlog",
     handOverWhenOut: false,
     macCleanup: false,
+    helperProvider: "",
+    helperModel: "",
     notifyUrl: "",
     notifyLevel: "danger",
     hermesTarget: "",
@@ -303,6 +307,8 @@ test("the notes folder saves once it loses focus, trimmed, and keeps the other s
         telegramLands: "backlog",
         handOverWhenOut: false,
         macCleanup: false,
+        helperProvider: "",
+        helperModel: "",
         notifyUrl: "",
         notifyLevel: "danger",
         hermesTarget: "",
@@ -399,6 +405,8 @@ test("the switch keeps the notes settings when it saves", async () => {
       telegramLands: "backlog",
       handOverWhenOut: false,
       macCleanup: false,
+      helperProvider: "",
+      helperModel: "",
       notifyUrl: "",
       notifyLevel: "danger",
       hermesTarget: "",
@@ -982,6 +990,30 @@ test("Model for agents the office starts lists each ready provider, the provider
 
   await act(async () => modelPill("Claude", "Sonnet").click());
   expect(saved.map((save) => save.values.agentModels)).toEqual([{ claude: "sonnet" }]);
+});
+
+test("Prompt helper runs on offers Claude only and saves the provider and model together, and the default clears both", async () => {
+  await mount();
+  expect(container.textContent).toContain("Prompt helper runs on");
+  const group = container.querySelector('[role="group"][aria-label="Prompt helper runs on"]')!;
+  expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+    "The workspace's provider, smallest model",
+    "Claude",
+  ]);
+  await act(async () => group.querySelector<HTMLElement>('[aria-label="Claude"]')!.click());
+  expect(saved.map((save) => [save.values.helperProvider, save.values.helperModel])).toEqual([
+    ["claude", ""],
+  ]);
+  stored = { ...stored, helperProvider: "claude", helperModel: "sonnet" };
+  await mount();
+  const again = container.querySelector('[role="group"][aria-label="Prompt helper runs on"]')!;
+  await act(async () =>
+    again
+      .querySelector<HTMLElement>('[aria-label="The workspace\'s provider, smallest model"]')!
+      .click(),
+  );
+  const last = saved.at(-1)!.values;
+  expect([last.helperProvider, last.helperModel]).toEqual(["", ""]);
 });
 
 test("a stored model shows as pressed, another provider's entry stays, and the default removes the entry", async () => {

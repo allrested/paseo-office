@@ -8,6 +8,8 @@ import {
   liveAgentPorts,
   liveBranchPorts,
   liveChatPorts,
+  liveForgottenPorts,
+  liveHelperPorts,
   liveNotesPorts,
   liveVaultSession,
   sentWith,
@@ -111,6 +113,7 @@ test("lobby pickup reads every page of idle agents, oldest idle first, then thos
     { providerUnavailable: true },
     { labels: { "paseo.parent-agent-id": "parent" } },
     { title: "Stand-up notes" },
+    { title: "Renamed by the owner", labels: { "office.helper": "1" } },
   ].map((fields, i) => Object.assign({}, waiting, fields, { id: String(i) }));
   const next = { ...waiting, id: "second", requiresAttention: false, attentionReason: null };
   const list = vi
@@ -119,7 +122,14 @@ test("lobby pickup reads every page of idle agents, oldest idle first, then thos
       entries: [waiting, ...unavailable].map((entry) => ({ agent: entry })),
       pageInfo: { nextCursor: "next" },
     })
-    .mockResolvedValueOnce({ entries: [{ agent: next }], pageInfo: { nextCursor: null } })
+    .mockResolvedValueOnce({
+      entries: [
+        { agent: next },
+        // Only the label marks a helper: any agent can give itself that title.
+        { agent: { ...next, id: "renamed", title: "Prompt helper: sneaky" } },
+      ],
+      pageInfo: { nextCursor: null },
+    })
     // Those at home, asked for after the idle: one that can be called back, one archived.
     .mockResolvedValueOnce({
       entries: [
@@ -138,7 +148,7 @@ test("lobby pickup reads every page of idle agents, oldest idle first, then thos
     require: () => ({ agents: { list, ref: () => ({ refresh }) } }),
   } as unknown as PaseoHolder;
   const ports = liveAgentPorts(holder);
-  expect(await ports.lobbyCandidates()).toEqual(["waiting", "second", "home"]);
+  expect(await ports.lobbyCandidates()).toEqual(["waiting", "second", "renamed", "home"]);
   const options = {
     filter: { statuses: ["idle"] },
     sort: [{ key: "updated_at", direction: "asc" }],
@@ -829,6 +839,7 @@ test("a branch reads the source's text back through older pages, oldest first, w
     model: "opus-5",
     workspaceId: "w1",
     folder: "/work/app",
+    helper: false,
   });
   expect(await ports.turns("a")).toEqual([
     { role: "user", text: "older" },
@@ -989,4 +1000,340 @@ test("a branch uses the setting only where the source reports no model, and the 
   expect(log).toEqual([
     "[office] model retired is no longer offered by Claude: starting on its default",
   ]);
+});
+
+test("an archived prompt helper is not counted as an agent in a worktree, a live one and any other agent are", async () => {
+  const list = vi.fn().mockResolvedValue({
+    entries: [
+      { agent: { id: "a", cwd: "/w/one", title: "Fix it" } },
+      {
+        agent: {
+          id: "c",
+          cwd: "/w/three",
+          title: "Renamed",
+          labels: { "office.helper": "1" },
+          archivedAt: "2026-12-01T00:00:00Z",
+        },
+      },
+      {
+        agent: {
+          id: "d",
+          cwd: "/w/four",
+          title: "Prompt helper: y",
+          labels: { "office.helper": "1" },
+        },
+      },
+      {
+        // Titled like a helper, archived, no label: any agent can be renamed, so it counts.
+        agent: {
+          id: "e",
+          cwd: "/w/five",
+          title: "Prompt helper: z",
+          archivedAt: "2026-12-01T00:00:00Z",
+          labels: {},
+        },
+      },
+    ],
+    pageInfo: { hasMore: false, nextCursor: null },
+  });
+  const holder = { require: () => ({ agents: { list } }) } as unknown as PaseoHolder;
+  expect(await liveForgottenPorts(holder).agentFolders()).toEqual(["/w/one", "/w/four", "/w/five"]);
+});
+
+function helperHolder(
+  over: {
+    page?: object;
+    refreshed?: object | null;
+    workspace?: object | null;
+    stopped?: boolean;
+    workspaces?: object[];
+    providers?: object;
+    agents?: object[];
+  } = {},
+) {
+  const create = vi.fn().mockResolvedValue({ id: "h1" });
+  const open = vi.fn().mockResolvedValue({ agents: { create }, id: "w9" });
+  const refetch = vi.fn().mockResolvedValue(over.page ?? { entries: [], error: null });
+  const send = vi.fn().mockResolvedValue(undefined);
+  const archive = vi.fn().mockResolvedValue({ archivedAt: "now" });
+  const refresh = vi.fn().mockResolvedValue(over.refreshed === undefined ? null : over.refreshed);
+  const workspaceRefresh = vi
+    .fn()
+    .mockResolvedValue(
+      over.workspace === undefined ? { workspaceDirectory: "/work/shop" } : over.workspace,
+    );
+  const waitForReady = vi.fn().mockResolvedValue({
+    entries: [
+      {
+        provider: "claude",
+        label: "Claude",
+        enabled: true,
+        status: "ready",
+        models: [],
+        modes: [],
+      },
+    ],
+  });
+  const workspaceList = vi.fn().mockResolvedValue({
+    entries: over.workspaces ?? [{ id: "w1", workspaceDirectory: "/work/shop" }],
+    pageInfo: { hasMore: false, nextCursor: null },
+  });
+  const agentList = vi.fn().mockResolvedValue({
+    entries: (over.agents ?? []).map((entry) => ({ agent: entry })),
+    pageInfo: { hasMore: false, nextCursor: null },
+  });
+  const configGet = vi.fn().mockResolvedValue({
+    requestId: "r",
+    config: { providers: over.providers ?? { claude: { enabled: true } } },
+  });
+  const holder = {
+    require: () => ({
+      agents: {
+        ref: () => ({ refresh, send, archive, timeline: { refetch } }),
+        list: agentList,
+      },
+      workspaces: {
+        ref: () => ({ refresh: workspaceRefresh, agents: { create } }),
+        list: workspaceList,
+        open,
+      },
+      providers: { waitForReady },
+      config: { get: configGet },
+    }),
+  } as unknown as PaseoHolder;
+  const stop = vi.fn().mockResolvedValue(over.stopped ?? true);
+  let named = true;
+  const ports = liveHelperPorts(
+    holder,
+    () => ({ provider: "", model: "" }),
+    stop,
+    () => named,
+    { now: () => 0, setTimeout: () => () => undefined },
+  );
+  return {
+    ports,
+    create,
+    open,
+    refetch,
+    send,
+    archive,
+    refresh,
+    waitForReady,
+    stop,
+    workspaceList,
+    agentList,
+    configGet,
+    setNamed: (value: boolean) => {
+      named = value;
+    },
+  };
+}
+
+test("the helper's workspace is found by id, or by the folder of a workspace the host has", async () => {
+  const { ports, open } = helperHolder();
+  expect(await ports.target({ workspaceId: "w1" })).toEqual({
+    workspaceId: "w1",
+    folder: "/work/shop",
+  });
+  expect(await ports.target({ folder: "/work/shop" })).toEqual({
+    workspaceId: "w1",
+    folder: "/work/shop",
+  });
+  expect(open).not.toHaveBeenCalled();
+  const missing = helperHolder({ workspace: null });
+  expect(await missing.ports.target({ workspaceId: "w1" })).toBeNull();
+  expect(await missing.ports.target({})).toBeNull();
+});
+
+test("a folder that is no workspace's is never opened as one, whatever it is", async () => {
+  const { ports, open } = helperHolder({
+    workspaces: [{ id: "w1", workspaceDirectory: "/work/shop", projectRootPath: "/work/shop" }],
+  });
+  for (const folder of ["~", "/", "/home/me", "/work", "/work/shop/../other"]) {
+    expect(await ports.target({ folder })).toBeNull();
+  }
+  expect(open).not.toHaveBeenCalled();
+});
+
+test("a project's root folder is a workspace's folder too", async () => {
+  const { ports } = helperHolder({
+    workspaces: [{ id: "w2", workspaceDirectory: "/work/shop-wt", projectRootPath: "/work/shop" }],
+  });
+  expect(await ports.target({ folder: "/work/shop" })).toEqual({
+    workspaceId: "w2",
+    folder: "/work/shop",
+  });
+});
+
+test("the helper's agent is created visible, with no prompt, in the plan mode, with its options, env and label", async () => {
+  const { ports, create } = helperHolder();
+  const options = {
+    disallowedTools: ["Bash", "Write"],
+    extraArgs: { tools: "Read,Grep" },
+    settings: { permissions: { deny: ["Read(.env)"] } },
+  };
+  expect(
+    await ports.create({
+      target: { workspaceId: "w1", folder: "/work/shop" },
+      provider: "claude/haiku",
+      modeId: "plan",
+      options,
+      env: { CLAUDE_CODE_DISABLE_CRON: "1" },
+      title: "Prompt helper: x",
+      labels: { "office.helper": "1" },
+    }),
+  ).toBe("h1");
+  expect(create).toHaveBeenLastCalledWith({
+    config: { provider: "claude/haiku", modeId: "plan", options },
+    env: { CLAUDE_CODE_DISABLE_CRON: "1" },
+    title: "Prompt helper: x",
+    labels: { "office.helper": "1" },
+  });
+  expect(create.mock.calls[0]?.[0]).not.toHaveProperty("prompt");
+  expect(create.mock.calls[0]?.[0]).not.toHaveProperty("background");
+});
+
+test("the host's provider config is the providers of its config", async () => {
+  const { ports, configGet } = helperHolder({ providers: { "claude-x": { extends: "claude" } } });
+  expect(await ports.providerConfig()).toEqual({ "claude-x": { extends: "claude" } });
+  expect(configGet).toHaveBeenCalled();
+});
+
+test("the helper's port says whether names are shown by the Streamer mode it is given", () => {
+  const { ports, setNamed } = helperHolder();
+  expect(ports.named()).toBe(true);
+  setNamed(false);
+  expect(ports.named()).toBe(false);
+});
+
+test("the agents a restart left behind are the labelled ones that are not archived", async () => {
+  const { ports, agentList } = helperHolder({
+    agents: [
+      { id: "a", title: "Prompt helper: x", labels: { "office.helper": "1" } },
+      { id: "b", title: "Prompt helper: y" },
+      { id: "c", labels: { "office.helper": "1" }, archivedAt: "2026-12-12T00:00:00Z" },
+      { id: "d", title: "Fix it" },
+    ],
+  });
+  expect(await ports.orphans()).toEqual(["a"]);
+  expect(agentList.mock.calls[0]?.[0]).toMatchObject({ filter: { includeArchived: false } });
+});
+
+test("the helper's provider is the host's listing for its folder", async () => {
+  const { ports, waitForReady } = helperHolder();
+  expect(await ports.provider("claude", "/work/shop")).toMatchObject({
+    provider: "claude",
+    status: "ready",
+  });
+  expect(await ports.provider("codex", "/work/shop")).toBeNull();
+  expect(waitForReady).toHaveBeenCalledWith({ cwd: "/work/shop" });
+});
+
+test("what the daemon says of the helper's agent: its mode, the first request waiting and the effective options", async () => {
+  const snapshot = {
+    status: "running",
+    archivedAt: null,
+    pendingPermissions: [
+      { id: "p", name: "Read", detail: { type: "read", filePath: "/w/.env" } },
+      { id: "q", name: "WebFetch" },
+    ],
+    currentModeId: "plan",
+    provider: "claude",
+    options: {
+      disallowedTools: ["Bash", 3, "Write"],
+      extraArgs: { tools: "Read,Grep", "max-turns": "3" },
+      settings: { permissions: { deny: ["Read(.env)", 4] } },
+    },
+  };
+  const { ports } = helperHolder({ refreshed: { agent: snapshot } });
+  expect(await ports.snapshot("h1")).toEqual({
+    status: "running",
+    archived: false,
+    pending: {
+      tool: "Read",
+      detail: { type: "read", filePath: "/w/.env" },
+      input: undefined,
+    },
+    modeId: "plan",
+    provider: "claude",
+    disallowed: ["Bash", "Write"],
+    extraArgs: { tools: "Read,Grep", "max-turns": "3" },
+    rules: ["Read(.env)"],
+  });
+  const none = helperHolder({
+    refreshed: {
+      agent: {
+        ...snapshot,
+        pendingPermissions: [],
+        archivedAt: "2026-12-12T00:00:00Z",
+        options: {},
+        currentModeId: null,
+      },
+    },
+  });
+  expect(await none.ports.snapshot("h1")).toMatchObject({
+    archived: true,
+    pending: null,
+    disallowed: null,
+    extraArgs: null,
+    rules: null,
+    modeId: null,
+  });
+  expect(await helperHolder().ports.snapshot("h1")).toBeNull();
+});
+
+test("the helper's newest turn is read from its tail: only the turn of the last entry, with its id", async () => {
+  const page = {
+    entries: [
+      { turnId: "t1", item: { type: "user_message", text: "old" } },
+      { turnId: "t1", item: { type: "assistant_message", text: "old answer" } },
+      { turnId: "t2", item: { type: "user_message", text: "new" } },
+      { turnId: "t2", item: { type: "assistant_message", text: "new answer" } },
+    ],
+    error: null,
+  };
+  const { ports, refetch } = helperHolder({ page });
+  expect(await ports.turn("h1")).toEqual({
+    turnId: "t2",
+    items: [
+      { type: "user_message", text: "new" },
+      { type: "assistant_message", text: "new answer" },
+    ],
+  });
+  expect(refetch).toHaveBeenCalledWith({ direction: "tail", limit: 400, wholeTurns: true });
+  const bare = helperHolder({
+    page: {
+      entries: [
+        { item: { type: "user_message", text: "old" } },
+        { item: { type: "user_message", text: "new" } },
+        { item: { type: "assistant_message", text: "yes" } },
+      ],
+      error: null,
+    },
+  });
+  expect(await bare.ports.turn("h1")).toEqual({
+    turnId: null,
+    items: [
+      { type: "user_message", text: "new" },
+      { type: "assistant_message", text: "yes" },
+    ],
+  });
+  const broken = helperHolder({ page: { entries: [], error: "gone" } });
+  await expect(broken.ports.turn("h1")).rejects.toThrow("gone");
+});
+
+test("stopping a helper uses the host's way, and says plainly when the host has none", async () => {
+  const { ports, stop } = helperHolder();
+  await ports.stop("h1");
+  expect(stop).toHaveBeenCalledWith("h1");
+  const cannot = helperHolder({ stopped: false });
+  await expect(cannot.ports.stop("h1")).rejects.toThrow("cannot stop");
+});
+
+test("a message goes to the helper by its agent, and archiving by its agent", async () => {
+  const { ports, send, archive } = helperHolder();
+  await ports.send("h1", "hello");
+  expect(send).toHaveBeenCalledWith("hello");
+  await ports.archive("h1");
+  expect(archive).toHaveBeenCalled();
 });

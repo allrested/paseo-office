@@ -25,3 +25,12 @@ test("every language has the same shapes, one for one, in the same order", () =>
     expect(sources(rules), `${language}'s shapes`).toEqual(sources(RULES_ID));
   }
 });
+
+test("a refusal that names the extra argument is translated in every language, keeping the name", () => {
+  const text = `The prompt helper was not started: this provider's extra argument "managed-settings" could undo its limits.`;
+  for (const rules of [RULES_ID, RULES_VI, RULES_TH]) {
+    const hit = rules.find(([shape]) => shape.test(text));
+    expect(hit).toBeDefined();
+    expect(hit?.[1]("managed-settings")).toContain('"managed-settings"');
+  }
+});

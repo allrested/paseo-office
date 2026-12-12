@@ -1,3 +1,4 @@
+import { isHelperAgent } from "./helper-text.js";
 import type { Post, WorkspacePullRequest, WorkspaceTicket } from "./contracts.js";
 import type { HostNote } from "./machine-text.js";
 import {
@@ -144,7 +145,9 @@ function blockersOf(room: OfficeRoom): string[] {
 
 /** The stand-up: every room with an agent in it, in the office's order. */
 export function standupTeams(model: Pick<OfficeModel, "rooms">, now: number): StandupTeam[] {
+  // A prompt helper is the owner's tool, not a worker: it is not listed, asked or counted.
   return model.rooms
+    .map((room) => ({ ...room, rows: room.rows.filter((row) => !isHelperAgent(row.agent)) }))
     .filter((room) => room.rows.length > 0)
     .map((room) => {
       const request = room.workspace?.pullRequest ?? null;

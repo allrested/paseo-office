@@ -16,6 +16,10 @@ import { stockSave } from "./stock-save.test.js";
 import { useOfficeStyles } from "./styles.js";
 import type { OfficeState } from "./use-office.js";
 
+// The prompt helper has its own mounted test: here it is not drawn.
+vi.mock("./help-me-write.js", () => ({
+  HelpMeWrite: ({ composerKey }: { composerKey: string }) => <i data-helper={composerKey} />,
+}));
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput, View } = await import("react-native");
   const ScrollView = (props: { children: ReactNode }) =>
@@ -263,6 +267,11 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+test("the form offers Help me write this under the first prompt", async () => {
+  await openForm();
+  expect(container.querySelector('[data-helper="new-agent"]')).not.toBeNull();
 });
 
 test("the form is read when it opens, not when the office does", async () => {

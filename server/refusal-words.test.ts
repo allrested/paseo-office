@@ -21,6 +21,8 @@ import {
   UNKNOWN_AGENT,
   UNVERIFIED_CLOSE,
 } from "./machine/cleanup.js";
+import { BRANCH_HELPER_PROBLEM } from "./branch.js";
+import { HELPER_NOTE_TEXTS, HELPER_PROBLEM_TEXTS, unsafeFlagProblem } from "./helper.js";
 import {
   MAC_CHAIN_UNPROVED,
   MAC_CLEANUP_OFF,
@@ -99,6 +101,10 @@ const texts: [string, string][] = [
     MAC_CHAIN_UNPROVED,
     MAC_CLEANUP_OFF,
   }).map(([name, text]): [string, string] => [name, text]),
+  ["a prompt helper is never branched", BRANCH_HELPER_PROBLEM],
+  ...HELPER_PROBLEM_TEXTS.map((text): [string, string] => [text, text]),
+  ["the refusal that names a flag", unsafeFlagProblem("managed-settings")],
+  ...HELPER_NOTE_TEXTS.map((text): [string, string] => [text, text]),
 ];
 
 describe("server refusals are translated", () => {

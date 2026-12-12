@@ -12,6 +12,7 @@ import {
   type WorkspaceScript,
   type WorkspaceTicket,
 } from "./contracts.js";
+import { isHelperAgent } from "./helper-text.js";
 import { askedSince, storedFacts } from "./agent-facts.js";
 import { ROSTER_MEMBER_KEY, storedRosterMark } from "./roster.js";
 import { APPEARANCE_KEY, AppearanceSchema } from "./appearance.js";
@@ -310,6 +311,11 @@ function factsFields(agent: DirectoryAgentInput): Pick<OfficeAgent, "facts" | "p
   return asked === undefined ? { facts } : { facts, permissionSince: asked };
 }
 
+/** `helper: true` for a prompt helper, and nothing for any other agent. */
+function helperMark(agent: DirectoryAgentInput): { helper?: true } {
+  return isHelperAgent(agent) ? { helper: true } : {};
+}
+
 /** The office's view of an agent, or null when the office does not show it. */
 export function projectAgent(agent: DirectoryAgentInput): OfficeAgent | null {
   if (agent.internal === true || agent.background === true || agent.archivedAt) return null;
@@ -329,6 +335,7 @@ export function projectAgent(agent: DirectoryAgentInput): OfficeAgent | null {
     status: status.data,
     workspaceId: agent.workspaceId ?? null,
     parentAgentId: parent === "" ? null : parent,
+    ...helperMark(agent),
     permissions: agent.pendingPermissions.map((request) => {
       const title = request.title ?? request.name;
       const detail = permissionDetail(request, title);
