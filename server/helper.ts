@@ -2,19 +2,32 @@ import { basename, dirname, isAbsolute, relative, sep } from "node:path";
 import {
   HELPER_DISALLOWED_TOOLS,
   HELPER_DRAFT_MAX,
+  HELPER_ENV,
+  HELPER_FOLLOW_UP_MAX,
   HELPER_LABEL,
   HELPER_SOURCES_MAX,
   HELPER_SOURCE_LABEL_MAX,
   HELPER_PROPOSAL_MAX,
+  HELPER_TITLE_PREFIX,
+  HELPER_TOOLS_ARG,
   cleanedText,
   helperCapable,
   helperFirstMessage,
   helperFollowUp,
   helperTitle,
+  leadingOf,
+  neutraliseAt,
   readAnswer,
-  restoreAt,
+  restoreMentions,
   type HelperLanguage,
+  type HelperLeading,
 } from "../shared/helper-text.js";
+import {
+  acceptedHelperProviders,
+  checkHelperProvider,
+  helperOptions,
+  type OwnerOptions,
+} from "./helper-provider.js";
 import type {
   HelperCode,
   HelperEvent,
@@ -40,7 +53,7 @@ export const HELPER_SLOT_MAX_MS = 2 * HOUR_MS;
 export const HELPER_POLL_MS = 2_000;
 /** Polls in a row that may fail before the helper is called failed. */
 const POLL_FAILURES_MAX = 10;
-/** A finished, failed or closed helper is forgotten this long after it ended. */
+/** A helper that ended and whose agent is archived is forgotten this long after it ended. */
 const KEEP_ENDED_MS = 30 * 60_000;
 /** After a failed archive: wait, try again, wait longer, try a last time. */
 const ARCHIVE_RETRY_MS = [2_000, 4_000];
@@ -55,9 +68,12 @@ export const HELPER_PROBLEMS = {
   noWorkspace: "The workspace for this task could not be found.",
   unavailable: "The provider or model for the prompt helper is not available on this host.",
   toolsNotRemoved:
-    "The prompt helper was not started: its shell and file tools could not be confirmed removed.",
+    "The prompt helper was not started: its tool limits could not be confirmed on the agent.",
+  unsafeProfile:
+    "The prompt helper was not started: this provider is set up in a way that could undo its limits.",
   startFailed: "The prompt helper could not be started.",
   usedForbidden: "The prompt helper used a tool it should not have, so it was stopped and closed.",
+  leftReadOnly: "The prompt helper left its read-only mode, so it was stopped and closed.",
   failed: "The prompt helper stopped with an error.",
   gone: "The prompt helper's session is gone.",
   cancelled: "The prompt helper was stopped.",
@@ -66,6 +82,16 @@ export const HELPER_PROBLEMS = {
   followUpFailed: "The request could not be sent to the prompt helper.",
 } as const;
 export const HELPER_PROBLEM_TEXTS: readonly string[] = Object.values(HELPER_PROBLEMS);
+
+/** Fixed notes a helper's view can carry. Each has its words in the three languages. */
+export const HELPER_NOTES = {
+  fellBack: "The provider chosen for the prompt helper cannot run it, so the task's own was used.",
+} as const;
+export const HELPER_NOTE_TEXTS: readonly string[] = Object.values(HELPER_NOTES);
+
+/** What a helper's turn carries so the office knows the turn is its own message's. */
+export const turnMarker = (helperId: string, turn: number): string =>
+  `office-helper turn ${helperId}#${turn}`;
 
 /** What the daemon lists of a provider. */
 export interface HelperProviderEntry {
@@ -84,20 +110,24 @@ export interface HelperProviderEntry {
 }
 
 export interface HelperTarget {
-  /** Null where only a folder was given and the workspace is opened by it. */
-  workspaceId: string | null;
+  workspaceId: string;
   folder: string;
 }
 
-/** What the daemon says of an agent. `disallowed` is its effective options' `disallowedTools`. */
+/**
+ * What the daemon says of an agent. `disallowed`, `tools` and `ask` are its effective options'
+ * `disallowedTools`, `extraArgs.tools` and `settings.permissions.ask`: null where it shows none.
+ */
 export interface HelperSnapshot {
   status: string;
   archived: boolean;
-  /** Permission requests waiting. */
-  pending: number;
+  /** The first permission request waiting, with its tool and what the daemon says it asks. */
+  pending: { tool: string; detail: unknown } | null;
   modeId: string | null;
   provider: string;
   disallowed: readonly string[] | null;
+  tools: string | null;
+  ask: readonly string[] | null;
 }
 
 /** An item of an agent's timeline, as far as the helper reads it. */
@@ -112,10 +142,19 @@ export interface HelperTimelineItem {
 export interface HelperPorts {
   /** The settings now: empty strings for none. */
   settings(): { provider: string; model: string };
-  /** The workspace a task is in, by id or by folder; null when neither is found. */
+  /**
+   * The workspace a task is in, by id or by the folder of a workspace the host already has; null
+   * when neither is found. A folder that is no workspace's is never opened as one.
+   */
   target(input: { workspaceId?: string; folder?: string }): Promise<HelperTarget | null>;
   /** The provider as the host lists it for that folder; null when it has none by that id. */
   provider(provider: string, folder: string): Promise<HelperProviderEntry | null>;
+  /** The host's provider config (`providers` of `config.get()`); throws when it cannot be read. */
+  providerConfig(): Promise<Record<string, unknown> | undefined>;
+  /** Whether names may be sent: the host's Streamer mode is off. */
+  named(): boolean;
+  /** The agents that carry the helper's label and are not archived. */
+  orphans(): Promise<string[]>;
   /**
    * Creates a visible agent with no prompt, in the target's workspace, in the mode and with the
    * options named, and answers its id. The prompt follows with `send`, once the agent is checked.
@@ -125,7 +164,9 @@ export interface HelperPorts {
     /** `provider/model`. */
     provider: string;
     modeId: string;
-    disallowedTools: string[];
+    options: ReturnType<typeof helperOptions>;
+    /** Environment overrides for the agent's process. */
+    env: Record<string, string>;
     title: string;
     labels: Record<string, string>;
   }): Promise<string>;
@@ -231,12 +272,10 @@ export function chooseHelperModel(
 const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
-/** A label from outside: control characters out, cut to the limit. */
-function label(text: string): string {
+/** A label from outside: control characters out, cut to the limit (`max` characters at most). */
+function label(text: string, max = HELPER_SOURCE_LABEL_MAX): string {
   const clean = cleanedText(text).replace(/\s+/g, " ").trim();
-  return clean.length > HELPER_SOURCE_LABEL_MAX
-    ? `${clean.slice(0, HELPER_SOURCE_LABEL_MAX - 1)}…`
-    : clean;
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
 /** A path as the owner knows it: inside the workspace, relative to it; outside, its last two parts. */
@@ -251,16 +290,19 @@ function pathLabel(filePath: string, folder: string): string {
   return filePath;
 }
 
-/** A page as host and path: no user, no query, no fragment. */
-function pageLabel(url: string): string | null {
+/** A page as host and path: no user, no query, no fragment; and whether it had a query. */
+function pageLabel(url: string): { label: string; query: boolean } | null {
   try {
     const page = new URL(url);
     const path = page.pathname === "/" ? "" : page.pathname;
-    return `${page.host}${path}`;
+    return { label: `${page.host}${path}`, query: page.search.length > 1 };
   } catch {
     return null;
   }
 }
+
+/** Above this many characters a search's query is not a label. */
+const SEARCH_LABEL_MAX = 80;
 
 function sourceOf(item: HelperTimelineItem, folder: string): HelperSource | null {
   if (item.type !== "tool_call" || item.status !== "completed") return null;
@@ -283,18 +325,43 @@ function sourceOf(item: HelperTimelineItem, folder: string): HelperSource | null
   if (type === "search") {
     const query = field(detail, "query");
     if (typeof query !== "string" || query.trim() === "") return null;
+    const web = field(detail, "toolName") === "web_search";
     return {
-      kind: field(detail, "toolName") === "web_search" ? "web" : "search",
-      label: label(query),
+      kind: web ? "web" : "search",
+      label: label(query, web ? SEARCH_LABEL_MAX : undefined),
     };
   }
   if (type === "fetch") {
     const url = field(detail, "url");
     const page = typeof url === "string" ? pageLabel(url) : null;
-    return page === null ? null : { kind: "web", label: label(page) };
+    return page === null
+      ? null
+      : { kind: "web", label: label(page.label), ...(page.query ? { query: true } : {}) };
   }
   return null;
 }
+
+/** The tool and what it asks, as a person would read it: a path, a page or a query. */
+function askedLabel(request: { tool: string; detail: unknown }, folder: string): string {
+  const { detail } = request;
+  const type = field(detail, "type");
+  if (type === "read" || type === "edit" || type === "write") {
+    const filePath = field(detail, "filePath");
+    return typeof filePath === "string" ? label(pathLabel(filePath, folder)) : "";
+  }
+  if (type === "fetch") {
+    const url = field(detail, "url");
+    return typeof url === "string" ? label(pageLabel(url)?.label ?? "") : "";
+  }
+  if (type === "search") {
+    const query = field(detail, "query");
+    return typeof query === "string" ? label(query, SEARCH_LABEL_MAX) : "";
+  }
+  return "";
+}
+
+const sourceKey = (source: HelperSource): string =>
+  `${source.kind}\u0000${source.label}\u0000${source.query === true ? "q" : ""}`;
 
 /**
  * What the helper read, from its tool calls only: for each finished read-type call a kind and a
@@ -306,7 +373,7 @@ export function sourcesOf(items: readonly HelperTimelineItem[], folder: string):
   for (const item of items) {
     const source = sourceOf(item, folder);
     if (source === null || source.label === "") continue;
-    const key = `${source.kind}\u0000${source.label}`;
+    const key = sourceKey(source);
     if (seen.has(key)) continue;
     seen.add(key);
     sources.push(source);
@@ -372,20 +439,30 @@ interface Run {
   provider: string;
   folder: string;
   language: HelperLanguage;
+  /** The read-only mode the agent was confirmed in: any other mode seen later ends the helper. */
+  mode: string;
+  /** A fixed note, e.g. that the stored provider could not run it. */
+  note: string | null;
   state: HelperState;
   turn: number;
   startedAt: number;
   endedAt: number | null;
-  /** Everything the owner wrote, for putting `@` back. */
+  /** Everything the owner wrote, as they wrote it: the only words that get an `@` back. */
   said: string;
   proposal: string | null;
+  attachments: string[];
+  leading: HelperLeading | null;
   cut: boolean;
   notes: string | null;
   text: string | null;
   /** The sources of each turn, so a follow-up adds to them. */
   sources: HelperSource[][];
-  pending: number;
+  pending: { tool: string; label: string } | null;
   problem: string | null;
+  /** The agent is archived (or gone): only then is the run forgotten. */
+  archived: boolean;
+  /** The turn whose first message carried this turn's marker. */
+  ownTurn: string | null;
   slot: HelperSlot | null;
   /** The agent was seen in a turn, or a turn's end was heard of, since the last message was sent. */
   busySeen: boolean;
@@ -420,8 +497,31 @@ export interface Helper {
   /** An agent's turn ended: a helper's answer is read now, not at the next poll. */
   turnEnded(agentId: string): void;
   isHelper(agentId: string): boolean;
+  /** The provider ids the host's config lets run a helper; none where the config cannot be read. */
+  providers(): Promise<string[]>;
+  /**
+   * At the plugin's start: stops and archives the agents that carry the helper's label and are not
+   * tracked, which a restart left behind with nobody to read their answer.
+   */
+  sweep(): Promise<void>;
   /** Stops reading. The helpers' agents are visible in Sessions and are left as they are. */
   dispose(): void;
+}
+
+/** A source with its name taken out: the kind, and whether a page had a query, remain. */
+function unnamed(source: HelperSource): HelperSource {
+  return source.query === true
+    ? { kind: source.kind, label: "", query: true }
+    : { kind: source.kind, label: "" };
+}
+
+/** The request waiting as the client may see it: no path or tool server's name where names are hidden. */
+function shownPending(
+  pending: { tool: string; label: string } | null,
+  named: boolean,
+): { tool: string; label: string } | null {
+  if (pending === null || named) return pending;
+  return { tool: pending.tool.startsWith("mcp__") ? "mcp" : pending.tool, label: "" };
 }
 
 const no = (code: HelperCode, problem: string): Extract<HelperResult, { ok: false }> => ({
@@ -447,6 +547,7 @@ export function createHelper(ports: HelperPorts): Helper {
   const sentAs = new Map<string, string>();
 
   function viewOf(run: Run): HelperView {
+    const named = ports.named();
     return {
       helperId: run.id,
       state: run.state,
@@ -456,10 +557,14 @@ export function createHelper(ports: HelperPorts): Helper {
       now: ports.clock.now(),
       proposal: run.proposal,
       cut: run.cut,
-      notes: run.notes,
-      text: run.text,
-      sources: dedupe(run.sources.flat()),
-      pending: run.pending,
+      // Where names are hidden the texts that quote what was read stay on the host.
+      notes: named ? run.notes : null,
+      text: named ? run.text : null,
+      sources: dedupe(run.sources.flat()).map((source) => (named ? source : unnamed(source))),
+      pending: shownPending(run.pending, named),
+      attachments: named ? run.attachments : run.attachments.map(() => "…"),
+      leading: run.leading,
+      note: run.note,
       problem: run.problem,
     };
   }
@@ -467,7 +572,7 @@ export function createHelper(ports: HelperPorts): Helper {
     const seen = new Set<string>();
     return sources
       .filter((source) => {
-        const key = `${source.kind}\u0000${source.label}`;
+        const key = sourceKey(source);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -485,7 +590,8 @@ export function createHelper(ports: HelperPorts): Helper {
   function prune(): void {
     const now = ports.clock.now();
     for (const [id, run] of runs) {
-      if (run.endedAt !== null && run.endedAt + KEEP_ENDED_MS <= now) {
+      // A helper whose agent is still alive (at rest, or not archived yet) is never forgotten.
+      if (run.archived && run.endedAt !== null && run.endedAt + KEEP_ENDED_MS <= now) {
         runs.delete(id);
         sentAs.delete(id);
       }
@@ -500,18 +606,25 @@ export function createHelper(ports: HelperPorts): Helper {
     stopPolling(run);
     run.state = state;
     run.problem = problem;
-    run.pending = 0;
+    run.pending = null;
     run.slot?.release();
     run.slot = null;
     if (ENDED.has(state)) run.endedAt = ports.clock.now();
     emit(run);
   }
 
-  /** Archives, and on a failure tries again a little later; the first try's result is returned. */
-  async function archiveWithRetry(agentId: string): Promise<boolean> {
+  /**
+   * Archives, and on a failure tries again a little later; the first try's result is returned.
+   * `done` is told when an archive went through, whichever try it was.
+   */
+  async function archiveWithRetry(
+    agentId: string,
+    done: () => void = () => undefined,
+  ): Promise<boolean> {
     async function attempt(): Promise<boolean> {
       try {
         await ports.archive(agentId);
+        done();
         return true;
       } catch (error) {
         log(`[office] prompt helper ${agentId} could not archive: ${errorMessage(error)}`);
@@ -527,11 +640,20 @@ export function createHelper(ports: HelperPorts): Helper {
         return;
       }
       ports.clock.setTimeout(() => {
-        void attempt().then((done) => (done ? undefined : retry(index + 1)));
+        void attempt().then((ok) => (ok ? undefined : retry(index + 1)));
       }, wait);
     }
     retry(0);
     return false;
+  }
+  const archiveRun = (run: Run): Promise<boolean> =>
+    archiveWithRetry(run.id, () => {
+      run.archived = true;
+    });
+  async function stopQuietly(agentId: string): Promise<void> {
+    await ports.stop(agentId).catch((error: unknown) => {
+      log(`[office] prompt helper ${agentId} could not be stopped: ${errorMessage(error)}`);
+    });
   }
 
   function schedule(run: Run, wait = HELPER_POLL_MS): void {
@@ -543,39 +665,106 @@ export function createHelper(ports: HelperPorts): Helper {
     }, wait);
   }
 
-  async function violate(run: Run): Promise<void> {
-    log(`[office] prompt helper ${run.id} used a tool it starts without: stopping it`);
-    await ports.stop(run.id).catch((error: unknown) => {
-      log(`[office] prompt helper ${run.id} could not be stopped: ${errorMessage(error)}`);
-    });
-    await archiveWithRetry(run.id);
-    run.proposal = null;
-    run.notes = null;
-    run.text = null;
-    settle(run, "refused", HELPER_PROBLEMS.usedForbidden);
+  /** Stops the agent, archives it and ends the run in `state` with a fixed text. */
+  async function end(
+    run: Run,
+    state: "refused" | "failed",
+    problem: string,
+    why: string,
+  ): Promise<void> {
+    log(`[office] prompt helper ${run.id} ${why}: stopping it`);
+    stopPolling(run);
+    await stopQuietly(run.id);
+    await archiveRun(run);
+    if (state === "refused") {
+      run.proposal = null;
+      run.attachments = [];
+      run.leading = null;
+      run.notes = null;
+      run.text = null;
+    }
+    settle(run, state, problem);
   }
 
   function answerOf(run: Run, items: readonly HelperTimelineItem[]): void {
-    const texts = answers(items);
-    for (let index = texts.length - 1; index >= 0; index -= 1) {
-      const answer = readAnswer(texts[index] ?? "");
-      if (answer.proposal === null) continue;
-      run.proposal = restoreAt(answer.proposal, run.said);
-      run.notes = answer.notes === null ? null : restoreAt(answer.notes, run.said);
+    // The final answer only: what the helper said before a tool call is thinking aloud, and a
+    // block in it may have been quoted from a page it read.
+    const last = answers(items).at(-1);
+    const answer = last === undefined ? null : readAnswer(last);
+    if (answer?.proposal != null) {
+      const restored = restoreMentions(answer.proposal, run.said);
+      run.proposal = restored.text;
+      run.attachments = restored.attachments;
+      run.leading = leadingOf(restored.text);
+      // The notes never go into a composer: no `@` comes back in them.
+      run.notes = answer.notes === null ? null : neutraliseAt(answer.notes);
       run.cut = answer.cut === true;
       run.text = null;
       settle(run, "proposal");
       return;
     }
-    const last = texts.at(-1);
     run.proposal = null;
+    run.attachments = [];
+    run.leading = null;
     run.notes = null;
     run.cut = false;
     run.text =
       last === undefined
         ? null
-        : restoreAt(cleanedText(last).trim().slice(0, HELPER_PROPOSAL_MAX), run.said);
+        : neutraliseAt(cleanedText(last).trim().slice(0, HELPER_PROPOSAL_MAX));
     settle(run, "no_proposal");
+  }
+
+  /** Whether the newest turn is the one this office's last message began. */
+  function isOwnTurn(
+    run: Run,
+    turnId: string | null,
+    items: readonly HelperTimelineItem[],
+  ): boolean {
+    if (turnId !== null && turnId === run.ownTurn) return true;
+    const marker = turnMarker(run.id, run.turn);
+    const own = items.some(
+      (item) =>
+        item.type === "user_message" && typeof item.text === "string" && item.text.includes(marker),
+    );
+    if (own && turnId !== null) run.ownTurn = turnId;
+    return own;
+  }
+
+  /** Ends the run where the snapshot shows it gone, archived or out of its mode; true when it did. */
+  async function endedBySnapshot(run: Run, snapshot: HelperSnapshot | null): Promise<boolean> {
+    if (snapshot === null) {
+      run.archived = true;
+      settle(run, "failed", HELPER_PROBLEMS.gone);
+    } else if (snapshot.archived) {
+      run.archived = true;
+      settle(run, "closed");
+    } else if (snapshot.modeId !== run.mode) {
+      // The mode is part of what makes the helper read-only; the CLI's flags can change it.
+      await end(run, "refused", HELPER_PROBLEMS.leftReadOnly, "left its read-only mode");
+    } else return false;
+    return true;
+  }
+
+  /**
+   * Whether the newest turn is the office's own and has ended with an answer to read. Text read
+   * right after a follow-up is sent can still be the last turn's: only a turn the office has not
+   * read an answer from is an answer. Where the host gives no turn id, only a turn seen at work
+   * (or ended by the hook) is.
+   */
+  function answerReady(
+    run: Run,
+    status: string,
+    turn: { turnId: string | null; items: readonly HelperTimelineItem[] },
+    own: boolean,
+  ): boolean {
+    const fresh = turn.turnId === null || turn.turnId !== run.answeredTurn;
+    return (
+      own &&
+      status === "idle" &&
+      fresh &&
+      (run.busySeen || (turn.turnId !== null && answers(turn.items).length > 0))
+    );
   }
 
   async function check(run: Run): Promise<void> {
@@ -584,58 +773,85 @@ export function createHelper(ports: HelperPorts): Helper {
     try {
       const snapshot = await ports.snapshot(run.id);
       if (!ACTIVE.has(run.state)) return;
-      if (snapshot === null) {
-        settle(run, "failed", HELPER_PROBLEMS.gone);
-        return;
-      }
-      if (snapshot.archived) {
-        settle(run, "closed");
-        return;
-      }
-      const { turnId, items } = await ports.turn(run.id);
+      if (await endedBySnapshot(run, snapshot)) return;
+      if (snapshot === null) return;
+      const turn = await ports.turn(run.id);
       if (!ACTIVE.has(run.state)) return;
       run.failures = 0;
-      if (usedForbidden(items)) {
-        await violate(run);
+      if (usedForbidden(turn.items)) {
+        await end(run, "refused", HELPER_PROBLEMS.usedForbidden, "used a tool it starts without");
         return;
       }
-      run.sources[run.turn - 1] = sourcesOf(items, run.folder);
-      if (BUSY.has(snapshot.status)) run.busySeen = true;
       if (snapshot.status === "error" || snapshot.status === "closed") {
-        settle(run, "failed", HELPER_PROBLEMS.failed);
+        await end(run, "failed", HELPER_PROBLEMS.failed, `ended in ${snapshot.status}`);
         return;
       }
-      // Text read right after a follow-up is sent can still be the last turn's: only a turn the
-      // office has not read an answer from is an answer. Where the host gives no turn id, only a
-      // turn seen at work (or ended by the hook) is.
-      const fresh = turnId === null || turnId !== run.answeredTurn;
-      if (
-        snapshot.status === "idle" &&
-        fresh &&
-        (run.busySeen || (turnId !== null && answers(items).length > 0))
-      ) {
-        run.answeredTurn = turnId;
-        answerOf(run, items);
+      if (BUSY.has(snapshot.status)) run.busySeen = true;
+      // A turn the owner started by typing into the visible session is not an answer.
+      const own = isOwnTurn(run, turn.turnId, turn.items);
+      if (own) run.sources[run.turn - 1] = sourcesOf(turn.items, run.folder);
+      if (answerReady(run, snapshot.status, turn, own)) {
+        run.answeredTurn = turn.turnId;
+        answerOf(run, turn.items);
         return;
       }
-      run.pending = snapshot.pending;
-      run.state = snapshot.pending > 0 ? "needs_approval" : "working";
+      run.pending =
+        snapshot.pending === null
+          ? null
+          : { tool: snapshot.pending.tool, label: askedLabel(snapshot.pending, run.folder) };
+      run.state = run.pending === null ? "working" : "needs_approval";
       emit(run);
       schedule(run);
     } catch (error) {
       run.failures += 1;
       log(`[office] prompt helper ${run.id} could not be read: ${errorMessage(error)}`);
-      if (run.failures >= POLL_FAILURES_MAX) settle(run, "failed", HELPER_PROBLEMS.failed);
-      else schedule(run);
+      if (run.failures >= POLL_FAILURES_MAX) {
+        await end(run, "failed", HELPER_PROBLEMS.failed, "could not be read");
+      } else schedule(run);
     } finally {
       run.checking = false;
     }
   }
 
-  function confirmed(snapshot: HelperSnapshot | null, mode: string): boolean {
+  /** What the agent shows of its own start, against what was asked: nothing is sent before it matches. */
+  function confirmed(
+    snapshot: HelperSnapshot | null,
+    mode: string,
+    options: ReturnType<typeof helperOptions>,
+  ): boolean {
     if (snapshot === null || snapshot.modeId !== mode) return false;
     const held = new Set(snapshot.disallowed ?? []);
-    return HELPER_DISALLOWED_TOOLS.every((name) => held.has(name));
+    const asks = new Set(snapshot.ask ?? []);
+    return (
+      options.disallowedTools.every((name) => held.has(name)) &&
+      options.settings.permissions.ask.every((rule) => asks.has(rule)) &&
+      snapshot.tools === HELPER_TOOLS_ARG
+    );
+  }
+
+  /**
+   * The provider the helper runs on: the settings' where the helper can run on it, else the task's,
+   * with a note that the stored one could not. `refused` is set where a provider that could pass
+   * by its id was turned down by the host's config.
+   */
+  async function chooseProvider(
+    stored: string,
+    task: string,
+  ): Promise<
+    | { ok: true; id: string; owner: OwnerOptions; fellBack: boolean }
+    | { ok: false; code: "notCapable" | "unsafeProfile" }
+  > {
+    const providers = await ports.providerConfig();
+    let refused = false;
+    const candidates = [...new Set([stored, task].filter((id) => id !== ""))];
+    for (const id of candidates) {
+      if (!helperCapable(id)) continue;
+      const verdict = checkHelperProvider(id, providers);
+      if (verdict.ok)
+        return { ok: true, id, owner: verdict.owner, fellBack: id !== stored && stored !== "" };
+      refused = true;
+    }
+    return { ok: false, code: refused ? "unsafeProfile" : "notCapable" };
   }
 
   return {
@@ -652,8 +868,22 @@ export function createHelper(ports: HelperPorts): Helper {
       }
       if (target === null) return no("noWorkspace", HELPER_PROBLEMS.noWorkspace);
       const settings = ports.settings();
-      const providerId = settings.provider.trim() || input.provider;
-      if (!helperCapable(providerId)) return no("notCapable", HELPER_PROBLEMS.notCapable);
+      let chosen: Awaited<ReturnType<typeof chooseProvider>>;
+      try {
+        chosen = await chooseProvider(settings.provider.trim(), input.provider);
+      } catch (error) {
+        log(`[office] prompt helper could not read the provider config: ${errorMessage(error)}`);
+        return no("unavailable", HELPER_PROBLEMS.unavailable);
+      }
+      if (!chosen.ok) {
+        return no(
+          chosen.code,
+          chosen.code === "unsafeProfile"
+            ? HELPER_PROBLEMS.unsafeProfile
+            : HELPER_PROBLEMS.notCapable,
+        );
+      }
+      const providerId = chosen.id;
       let provider: string;
       let mode: string;
       try {
@@ -664,11 +894,14 @@ export function createHelper(ports: HelperPorts): Helper {
         const readOnly = readOnlyMode(entry);
         if (readOnly === null) return no("notCapable", HELPER_PROBLEMS.notCapable);
         mode = readOnly;
-        provider = `${providerId}/${chooseHelperModel(entry, settings.model, log)}`;
+        // The stored model belongs to the stored provider.
+        const wanted = chosen.fellBack ? "" : settings.model;
+        provider = `${providerId}/${chooseHelperModel(entry, wanted, log)}`;
       } catch (error) {
         log(`[office] prompt helper could not choose a model: ${errorMessage(error)}`);
         return no("unavailable", HELPER_PROBLEMS.unavailable);
       }
+      const options = helperOptions(chosen.owner);
       const reserved = ledger.reserve();
       if (!reserved.ok) return no(reserved.code, reserved.problem);
       const { slot } = reserved;
@@ -678,18 +911,23 @@ export function createHelper(ports: HelperPorts): Helper {
           target,
           provider,
           modeId: mode,
-          disallowedTools: [...HELPER_DISALLOWED_TOOLS],
-          title: helperTitle(draft),
+          options,
+          env: { ...HELPER_ENV },
+          // Where names are hidden the draft's words are not in the title either.
+          title: ports.named() ? helperTitle(draft) : HELPER_TITLE_PREFIX,
           labels: { [HELPER_LABEL]: "1" },
         });
         // Nothing has been sent: the agent is looked at before it can run a tool.
-        if (!confirmed(await ports.snapshot(id), mode)) {
-          log(`[office] prompt helper ${id} did not show the read-only mode and the removed tools`);
+        if (!confirmed(await ports.snapshot(id), mode, options)) {
+          log(`[office] prompt helper ${id} did not show the read-only mode and the tool limits`);
           await archiveWithRetry(id);
           slot.fail();
           return no("toolsNotRemoved", HELPER_PROBLEMS.toolsNotRemoved);
         }
-        await ports.send(id, helperFirstMessage(draft, input.language));
+        await ports.send(
+          id,
+          `${helperFirstMessage(draft, input.language)}\n\n${turnMarker(id, 1)}`,
+        );
       } catch (error) {
         log(`[office] prompt helper could not be started: ${errorMessage(error)}`);
         if (id !== null) await archiveWithRetry(id);
@@ -701,18 +939,24 @@ export function createHelper(ports: HelperPorts): Helper {
         provider,
         folder: target.folder,
         language: input.language,
+        mode,
+        note: chosen.fellBack ? HELPER_NOTES.fellBack : null,
         state: "working",
         turn: 1,
         startedAt: ports.clock.now(),
         endedAt: null,
         said: draft,
         proposal: null,
+        attachments: [],
+        leading: null,
         cut: false,
         notes: null,
         text: null,
         sources: [],
-        pending: 0,
+        pending: null,
         problem: null,
+        archived: false,
+        ownTurn: null,
         slot,
         busySeen: false,
         answeredTurn: null,
@@ -732,12 +976,15 @@ export function createHelper(ports: HelperPorts): Helper {
       if (run.state !== "proposal" && run.state !== "no_proposal") {
         return no("notReady", HELPER_PROBLEMS.notReady);
       }
-      const request = cleanedText(input.text);
+      const request = cleanedText(input.text).slice(0, HELPER_FOLLOW_UP_MAX);
       if (request.trim() === "") return no("empty", HELPER_PROBLEMS.empty);
       const reserved = ledger.reserve();
       if (!reserved.ok) return no(reserved.code, reserved.problem);
       try {
-        await ports.send(run.id, helperFollowUp(request, input.language));
+        await ports.send(
+          run.id,
+          `${helperFollowUp(request, input.language)}\n\n${turnMarker(run.id, run.turn + 1)}`,
+        );
       } catch (error) {
         log(`[office] prompt helper ${run.id} could not take a request: ${errorMessage(error)}`);
         reserved.slot.fail();
@@ -761,10 +1008,8 @@ export function createHelper(ports: HelperPorts): Helper {
       if (run === undefined || ENDED.has(run.state)) return no("unknown", HELPER_PROBLEMS.unknown);
       if (!ACTIVE.has(run.state)) return no("notReady", HELPER_PROBLEMS.notReady);
       stopPolling(run);
-      await ports.stop(run.id).catch((error: unknown) => {
-        log(`[office] prompt helper ${run.id} could not be stopped: ${errorMessage(error)}`);
-      });
-      await archiveWithRetry(run.id);
+      await stopQuietly(run.id);
+      await archiveRun(run);
       settle(run, "cancelled", HELPER_PROBLEMS.cancelled);
       return { ok: true, helper: viewOf(run) };
     },
@@ -774,12 +1019,8 @@ export function createHelper(ports: HelperPorts): Helper {
       if (run === undefined) return no("unknown", HELPER_PROBLEMS.unknown);
       if (run.state === "closed") return { ok: true, archived: true };
       stopPolling(run);
-      if (ACTIVE.has(run.state)) {
-        await ports.stop(run.id).catch((error: unknown) => {
-          log(`[office] prompt helper ${run.id} could not be stopped: ${errorMessage(error)}`);
-        });
-      }
-      const archived = await archiveWithRetry(run.id);
+      if (ACTIVE.has(run.state)) await stopQuietly(run.id);
+      const archived = await archiveRun(run);
       settle(run, "closed");
       return { ok: true, archived };
     },
@@ -807,6 +1048,31 @@ export function createHelper(ports: HelperPorts): Helper {
     },
 
     isHelper: (agentId) => runs.has(agentId),
+
+    async providers() {
+      try {
+        return acceptedHelperProviders(await ports.providerConfig());
+      } catch (error) {
+        log(`[office] prompt helper could not read the provider config: ${errorMessage(error)}`);
+        return [];
+      }
+    },
+
+    async sweep() {
+      let ids: string[];
+      try {
+        ids = await ports.orphans();
+      } catch (error) {
+        log(`[office] prompt helpers left behind could not be listed: ${errorMessage(error)}`);
+        return;
+      }
+      for (const id of ids) {
+        if (runs.has(id)) continue;
+        log(`[office] prompt helper ${id} was left behind by a restart: archiving it`);
+        await stopQuietly(id);
+        await archiveWithRetry(id);
+      }
+    },
 
     dispose() {
       for (const run of runs.values()) stopPolling(run);

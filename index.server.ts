@@ -242,6 +242,7 @@ import {
   helperCancelRpc,
   helperCloseRpc,
   helperFollowUpRpc,
+  helperProvidersRpc,
   helperStartRpc,
   helperSubscription,
   notesModesRpc,
@@ -1071,6 +1072,7 @@ export function createOfficePlugin(
       holder,
       () => ({ provider: helperProvider, model: helperModel }),
       (agentId) => agentStop.stopped(agentId),
+      () => stepsNamed,
       deps.clock,
       log,
     ),
@@ -1111,6 +1113,11 @@ export function createOfficePlugin(
   };
   void holder.wait().then(followWatching);
   void holder.wait().then(() => office.setPickupEnabled(agentToolsOn));
+  // Prompt helpers a restart left behind have nobody to read their answer: they are archived.
+  void holder
+    .wait()
+    .then(() => helper.sweep())
+    .catch((error: unknown) => log(`[office] helper sweep failed: ${errorMessage(error)}`));
   // Neither schedule can follow settings it cannot read: both cards say why until a save is read.
   function settingsUnreadable(reason: string): void {
     agentToolsOn = false;
@@ -1450,6 +1457,10 @@ export function createOfficePlugin(
   server.handle(branchRpc, async (input, context) => {
     holder.remember(context.paseo);
     return createBranch(branchPorts, input);
+  });
+  server.handle(helperProvidersRpc, async (_input, context) => {
+    holder.remember(context.paseo);
+    return { providers: await helper.providers() };
   });
   server.handle(helperStartRpc, (input, context) => {
     holder.remember(context.paseo);
@@ -1892,9 +1903,12 @@ export function createOfficePlugin(
     server.addHook("agent.permission.before", async ({ agent, request }, context) => {
       try {
         holder.remember(context.paseo);
-        const reason =
-          (loopGuard ? watchers.repeats(agent.id, request) : null) ??
-          (warnFirst ? watchers.warns(agent.id, request) : null);
+        // A prompt helper's request (a sensitive file it asks to read) is the owner's to answer:
+        // the loop guard never denies it for them.
+        const reason = helper.isHelper(agent.id)
+          ? null
+          : ((loopGuard ? watchers.repeats(agent.id, request) : null) ??
+            (warnFirst ? watchers.warns(agent.id, request) : null));
         if (reason === null) {
           // The request goes to its user: the wait is timed from here.
           hub.permissionAsked(agent.id, request.id, deps.clock.now());

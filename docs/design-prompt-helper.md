@@ -140,3 +140,28 @@ What this changes:
 3. The helper always proposes, and lists its questions after the prompt. It does not stop to ask
    first.
 4. "Start the task in this agent" is wanted. It stays in phase 3, after the first version.
+5. (2026-12-12) Web fetch and search stay; reading a sensitive file asks the owner each time.
+
+## After the security review
+
+The review of the first version found that a deny list names tools and the CLI has more of them
+than the list did (scheduling tools that write into the repository for a later session, plan-mode
+exit, notifications). What changed:
+
+- **An allow-list** (`extraArgs.tools`: Read, Grep, Glob, WebFetch, WebSearch, LSP, ToolSearch,
+  TodoWrite and the two MCP resource tools) with the deny list kept as a second layer, the CLI's
+  scheduler turned off for the agent, and the owner's own lists merged in instead of replaced.
+- **A provider check on the server**, from the host's provider config: only `claude`, or a profile
+  that extends it, with no command and no flag that undoes plan mode or the tool list. The client
+  asks the server which providers may run a helper.
+- **Mentions**: an `@` is put back only on the words the owner wrote, and the rest are listed; a
+  proposal that starts with `/`, `!` or `#` cannot be used until edited.
+- **Sensitive files ask** (decision 5), by `Read(...)` ask rules, shown on the card as what the
+  helper is waiting on.
+- The proposal is the first `prompt` block of the final answer; the mode is checked on every
+  poll; Streamer mode is applied on the server; a turn the office did not start is never an
+  answer; a failed helper is stopped and archived; helpers are marked by label, never by title.
+
+Still open: the live run against the CLI that the spike did (the allow-list, the ask rules and the
+mode have been shown only from the host's and the CLI's source), and a content search that starts
+in a folder no rule names.

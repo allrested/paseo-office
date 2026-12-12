@@ -1113,11 +1113,17 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "The workspace for this task could not be found.": "Workspace untuk tugas ini tidak ditemukan.",
   "The provider or model for the prompt helper is not available on this host.":
     "Provider atau model untuk pembantu prompt tidak tersedia di host ini.",
-  "The prompt helper was not started: its shell and file tools could not be confirmed removed.":
-    "Pembantu prompt tidak dimulai: tidak dapat dipastikan alat shell dan filenya sudah dihapus.",
+  "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
+    "Pembantu prompt tidak dimulai: batas alatnya tidak dapat dipastikan pada agen.",
+  "The prompt helper was not started: this provider is set up in a way that could undo its limits.":
+    "Pembantu prompt tidak dimulai: provider ini diatur dengan cara yang dapat membatalkan batasnya.",
   "The prompt helper could not be started.": "Pembantu prompt tidak dapat dimulai.",
   "The prompt helper used a tool it should not have, so it was stopped and closed.":
     "Pembantu prompt memakai alat yang tidak seharusnya, jadi dihentikan dan ditutup.",
+  "The prompt helper left its read-only mode, so it was stopped and closed.":
+    "Pembantu prompt keluar dari mode hanya-baca, jadi dihentikan dan ditutup.",
+  "The provider chosen for the prompt helper cannot run it, so the task's own was used.":
+    "Provider yang dipilih untuk pembantu prompt tidak bisa menjalankannya, jadi provider tugas dipakai.",
   "The prompt helper stopped with an error.": "Pembantu prompt berhenti karena kesalahan.",
   "The prompt helper's session is gone.": "Sesi pembantu prompt sudah hilang.",
   "The prompt helper was stopped.": "Pembantu prompt dihentikan.",
@@ -1229,10 +1235,12 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "The helper did not write a prompt.": "Pembantu tidak menulis prompt.",
   "The proposal was longer than 8,000 characters and is cut.":
     "Usulan lebih dari 8.000 karakter dan dipotong.",
-  "This prompt mentions a file with @; an agent will attach it.":
-    "Prompt ini menyebut berkas dengan @; agen akan melampirkannya.",
-  "This prompt mentions a file with @, so it cannot be used. Remove the @ first.":
-    "Prompt ini menyebut berkas dengan @, jadi tidak dapat dipakai. Hapus @ dulu.",
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:":
+    "Pembantu menulis sebutan berkas ini; sudah dinetralkan, jadi tidak ada yang akan dilampirkan:",
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.":
+    "Prompt ini diawali karakter yang akan dibaca agen sebagai perintah, jadi tidak dapat dipakai. Ubah karakter pertamanya dulu.",
+  "sent with a query": "dikirim dengan query",
+  "Waiting on": "Menunggu",
   "Your draft has changed since the helper started, so Use will not replace it.":
     "Draf Anda berubah sejak pembantu mulai, jadi Pakai tidak akan menggantinya.",
   "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":

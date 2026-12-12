@@ -65,6 +65,10 @@ test("wake targets: idle, error or at home wake, running or asking wait, archive
   expect(wakeTargetOf({ status: "error", pendingPermissions: [] })).toBe("wakeable");
   expect(wakeTargetOf({ status: "idle", pendingPermissions: [{}] })).toBe("busy");
   expect(wakeTargetOf({ status: "running", pendingPermissions: [] })).toBe("busy");
+  // A prompt helper is the owner's tool: a post addressed to it is never delivered.
+  expect(
+    wakeTargetOf({ status: "idle", pendingPermissions: [], labels: { "office.helper": "1" } }),
+  ).toBe("gone");
   expect(wakeTargetOf({ status: "initializing", pendingPermissions: [] })).toBe("busy");
   // Closed and not archived is at home: a post that names it starts its runtime again.
   expect(wakeTargetOf({ status: "closed", pendingPermissions: [] })).toBe("wakeable");

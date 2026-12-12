@@ -113,8 +113,6 @@ test("lobby pickup reads every page of idle agents, oldest idle first, then thos
     { providerUnavailable: true },
     { labels: { "paseo.parent-agent-id": "parent" } },
     { title: "Stand-up notes" },
-    { title: "Prompt helper: do BWLT-3525" },
-    { title: "Prompt helper" },
     { title: "Renamed by the owner", labels: { "office.helper": "1" } },
   ].map((fields, i) => Object.assign({}, waiting, fields, { id: String(i) }));
   const next = { ...waiting, id: "second", requiresAttention: false, attentionReason: null };
@@ -124,7 +122,14 @@ test("lobby pickup reads every page of idle agents, oldest idle first, then thos
       entries: [waiting, ...unavailable].map((entry) => ({ agent: entry })),
       pageInfo: { nextCursor: "next" },
     })
-    .mockResolvedValueOnce({ entries: [{ agent: next }], pageInfo: { nextCursor: null } })
+    .mockResolvedValueOnce({
+      entries: [
+        { agent: next },
+        // Only the label marks a helper: any agent can give itself that title.
+        { agent: { ...next, id: "renamed", title: "Prompt helper: sneaky" } },
+      ],
+      pageInfo: { nextCursor: null },
+    })
     // Those at home, asked for after the idle: one that can be called back, one archived.
     .mockResolvedValueOnce({
       entries: [
@@ -143,7 +148,7 @@ test("lobby pickup reads every page of idle agents, oldest idle first, then thos
     require: () => ({ agents: { list, ref: () => ({ refresh }) } }),
   } as unknown as PaseoHolder;
   const ports = liveAgentPorts(holder);
-  expect(await ports.lobbyCandidates()).toEqual(["waiting", "second", "home"]);
+  expect(await ports.lobbyCandidates()).toEqual(["waiting", "second", "renamed", "home"]);
   const options = {
     filter: { statuses: ["idle"] },
     sort: [{ key: "updated_at", direction: "asc" }],
@@ -1003,14 +1008,6 @@ test("an archived prompt helper is not counted as an agent in a worktree, a live
       { agent: { id: "a", cwd: "/w/one", title: "Fix it" } },
       {
         agent: {
-          id: "b",
-          cwd: "/w/two",
-          title: "Prompt helper: x",
-          archivedAt: "2026-12-01T00:00:00Z",
-        },
-      },
-      {
-        agent: {
           id: "c",
           cwd: "/w/three",
           title: "Renamed",
@@ -1018,9 +1015,23 @@ test("an archived prompt helper is not counted as an agent in a worktree, a live
           archivedAt: "2026-12-01T00:00:00Z",
         },
       },
-      { agent: { id: "d", cwd: "/w/four", title: "Prompt helper: y" } },
       {
-        agent: { id: "e", cwd: "/w/five", title: "Prompt helper: z", archivedAt: null, labels: {} },
+        agent: {
+          id: "d",
+          cwd: "/w/four",
+          title: "Prompt helper: y",
+          labels: { "office.helper": "1" },
+        },
+      },
+      {
+        // Titled like a helper, archived, no label: any agent can be renamed, so it counts.
+        agent: {
+          id: "e",
+          cwd: "/w/five",
+          title: "Prompt helper: z",
+          archivedAt: "2026-12-01T00:00:00Z",
+          labels: {},
+        },
       },
     ],
     pageInfo: { hasMore: false, nextCursor: null },
@@ -1035,6 +1046,9 @@ function helperHolder(
     refreshed?: object | null;
     workspace?: object | null;
     stopped?: boolean;
+    workspaces?: object[];
+    providers?: object;
+    agents?: object[];
   } = {},
 ) {
   const create = vi.fn().mockResolvedValue({ id: "h1" });
@@ -1060,32 +1074,69 @@ function helperHolder(
       },
     ],
   });
+  const workspaceList = vi.fn().mockResolvedValue({
+    entries: over.workspaces ?? [{ id: "w1", workspaceDirectory: "/work/shop" }],
+    pageInfo: { hasMore: false, nextCursor: null },
+  });
+  const agentList = vi.fn().mockResolvedValue({
+    entries: (over.agents ?? []).map((entry) => ({ agent: entry })),
+    pageInfo: { hasMore: false, nextCursor: null },
+  });
+  const configGet = vi.fn().mockResolvedValue({
+    requestId: "r",
+    config: { providers: over.providers ?? { claude: { enabled: true } } },
+  });
   const holder = {
     require: () => ({
-      agents: { ref: () => ({ refresh, send, archive, timeline: { refetch } }) },
+      agents: {
+        ref: () => ({ refresh, send, archive, timeline: { refetch } }),
+        list: agentList,
+      },
       workspaces: {
         ref: () => ({ refresh: workspaceRefresh, agents: { create } }),
+        list: workspaceList,
         open,
       },
       providers: { waitForReady },
+      config: { get: configGet },
     }),
   } as unknown as PaseoHolder;
   const stop = vi.fn().mockResolvedValue(over.stopped ?? true);
-  const ports = liveHelperPorts(holder, () => ({ provider: "", model: "" }), stop, {
-    now: () => 0,
-    setTimeout: () => () => undefined,
-  });
-  return { ports, create, open, refetch, send, archive, refresh, waitForReady, stop };
+  let named = true;
+  const ports = liveHelperPorts(
+    holder,
+    () => ({ provider: "", model: "" }),
+    stop,
+    () => named,
+    { now: () => 0, setTimeout: () => () => undefined },
+  );
+  return {
+    ports,
+    create,
+    open,
+    refetch,
+    send,
+    archive,
+    refresh,
+    waitForReady,
+    stop,
+    workspaceList,
+    agentList,
+    configGet,
+    setNamed: (value: boolean) => {
+      named = value;
+    },
+  };
 }
 
-test("the helper's workspace is found by id, or opened by its folder", async () => {
+test("the helper's workspace is found by id, or by the folder of a workspace the host has", async () => {
   const { ports, open } = helperHolder();
   expect(await ports.target({ workspaceId: "w1" })).toEqual({
     workspaceId: "w1",
     folder: "/work/shop",
   });
   expect(await ports.target({ folder: "/work/shop" })).toEqual({
-    workspaceId: null,
+    workspaceId: "w1",
     folder: "/work/shop",
   });
   expect(open).not.toHaveBeenCalled();
@@ -1094,31 +1145,78 @@ test("the helper's workspace is found by id, or opened by its folder", async () 
   expect(await missing.ports.target({})).toBeNull();
 });
 
-test("the helper's agent is created visible, with no prompt, in the plan mode, with the removed tools as options and its label", async () => {
-  const { ports, create, open } = helperHolder();
-  const input = {
-    provider: "claude/haiku",
-    modeId: "plan",
+test("a folder that is no workspace's is never opened as one, whatever it is", async () => {
+  const { ports, open } = helperHolder({
+    workspaces: [{ id: "w1", workspaceDirectory: "/work/shop", projectRootPath: "/work/shop" }],
+  });
+  for (const folder of ["~", "/", "/home/me", "/work", "/work/shop/../other"]) {
+    expect(await ports.target({ folder })).toBeNull();
+  }
+  expect(open).not.toHaveBeenCalled();
+});
+
+test("a project's root folder is a workspace's folder too", async () => {
+  const { ports } = helperHolder({
+    workspaces: [{ id: "w2", workspaceDirectory: "/work/shop-wt", projectRootPath: "/work/shop" }],
+  });
+  expect(await ports.target({ folder: "/work/shop" })).toEqual({
+    workspaceId: "w2",
+    folder: "/work/shop",
+  });
+});
+
+test("the helper's agent is created visible, with no prompt, in the plan mode, with its options, env and label", async () => {
+  const { ports, create } = helperHolder();
+  const options = {
     disallowedTools: ["Bash", "Write"],
-    title: "Prompt helper: x",
-    labels: { "office.helper": "1" },
+    extraArgs: { tools: "Read,Grep" },
+    settings: { permissions: { ask: ["Read(.env)"] } },
   };
   expect(
-    await ports.create({ ...input, target: { workspaceId: "w1", folder: "/work/shop" } }),
-  ).toBe("h1");
-  expect(create).toHaveBeenLastCalledWith({
-    config: {
+    await ports.create({
+      target: { workspaceId: "w1", folder: "/work/shop" },
       provider: "claude/haiku",
       modeId: "plan",
-      options: { disallowedTools: ["Bash", "Write"] },
-    },
+      options,
+      env: { CLAUDE_CODE_DISABLE_CRON: "1" },
+      title: "Prompt helper: x",
+      labels: { "office.helper": "1" },
+    }),
+  ).toBe("h1");
+  expect(create).toHaveBeenLastCalledWith({
+    config: { provider: "claude/haiku", modeId: "plan", options },
+    env: { CLAUDE_CODE_DISABLE_CRON: "1" },
     title: "Prompt helper: x",
     labels: { "office.helper": "1" },
   });
   expect(create.mock.calls[0]?.[0]).not.toHaveProperty("prompt");
   expect(create.mock.calls[0]?.[0]).not.toHaveProperty("background");
-  await ports.create({ ...input, target: { workspaceId: null, folder: "/work/shop" } });
-  expect(open).toHaveBeenCalledWith("/work/shop");
+});
+
+test("the host's provider config is the providers of its config", async () => {
+  const { ports, configGet } = helperHolder({ providers: { "claude-x": { extends: "claude" } } });
+  expect(await ports.providerConfig()).toEqual({ "claude-x": { extends: "claude" } });
+  expect(configGet).toHaveBeenCalled();
+});
+
+test("the helper's port says whether names are shown by the Streamer mode it is given", () => {
+  const { ports, setNamed } = helperHolder();
+  expect(ports.named()).toBe(true);
+  setNamed(false);
+  expect(ports.named()).toBe(false);
+});
+
+test("the agents a restart left behind are the labelled ones that are not archived", async () => {
+  const { ports, agentList } = helperHolder({
+    agents: [
+      { id: "a", title: "Prompt helper: x", labels: { "office.helper": "1" } },
+      { id: "b", title: "Prompt helper: y" },
+      { id: "c", labels: { "office.helper": "1" }, archivedAt: "2026-12-12T00:00:00Z" },
+      { id: "d", title: "Fix it" },
+    ],
+  });
+  expect(await ports.orphans()).toEqual(["a"]);
+  expect(agentList.mock.calls[0]?.[0]).toMatchObject({ filter: { includeArchived: false } });
 });
 
 test("the helper's provider is the host's listing for its folder", async () => {
@@ -1131,32 +1229,50 @@ test("the helper's provider is the host's listing for its folder", async () => {
   expect(waitForReady).toHaveBeenCalledWith({ cwd: "/work/shop" });
 });
 
-test("what the daemon says of the helper's agent: its mode, pending requests and effective disallowed tools", async () => {
+test("what the daemon says of the helper's agent: its mode, the first request waiting and the effective options", async () => {
   const snapshot = {
     status: "running",
     archivedAt: null,
-    pendingPermissions: [{ id: "p" }],
+    pendingPermissions: [
+      { id: "p", name: "Read", detail: { type: "read", filePath: "/w/.env" } },
+      { id: "q", name: "WebFetch" },
+    ],
     currentModeId: "plan",
     provider: "claude",
-    options: { disallowedTools: ["Bash", 3, "Write"] },
+    options: {
+      disallowedTools: ["Bash", 3, "Write"],
+      extraArgs: { tools: "Read,Grep" },
+      settings: { permissions: { ask: ["Read(.env)", 4] } },
+    },
   };
   const { ports } = helperHolder({ refreshed: { agent: snapshot } });
   expect(await ports.snapshot("h1")).toEqual({
     status: "running",
     archived: false,
-    pending: 1,
+    pending: { tool: "Read", detail: { type: "read", filePath: "/w/.env" } },
     modeId: "plan",
     provider: "claude",
     disallowed: ["Bash", "Write"],
+    tools: "Read,Grep",
+    ask: ["Read(.env)"],
   });
   const none = helperHolder({
     refreshed: {
-      agent: { ...snapshot, archivedAt: "2026-12-12T00:00:00Z", options: {}, currentModeId: null },
+      agent: {
+        ...snapshot,
+        pendingPermissions: [],
+        archivedAt: "2026-12-12T00:00:00Z",
+        options: {},
+        currentModeId: null,
+      },
     },
   });
   expect(await none.ports.snapshot("h1")).toMatchObject({
     archived: true,
+    pending: null,
     disallowed: null,
+    tools: null,
+    ask: null,
     modeId: null,
   });
   expect(await helperHolder().ports.snapshot("h1")).toBeNull();

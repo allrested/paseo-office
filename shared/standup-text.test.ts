@@ -306,8 +306,16 @@ test("the line under the buttons says why nobody is asked, or what asking does",
 
 test("a prompt helper is not a person of the stand-up: it is not listed and not asked for an update", () => {
   const model = buildOfficeModel(
-    office([agent("Spare"), agent("helper", { title: "Prompt helper: do BWLT-3525" })], [SHOP]),
+    office(
+      [
+        agent("Spare"),
+        agent("helper", { title: "Prompt helper: do BWLT-3525", helper: true }),
+        // A title alone does not make a helper: any agent can be renamed.
+        agent("renamed", { title: "Prompt helper: sneaky" }),
+      ],
+      [SHOP],
+    ),
   );
   const [team] = standupTeams(model, NOW);
-  expect(team?.people.map((person) => person.title)).toEqual(["Spare"]);
+  expect(team?.people.map((person) => person.title)).toEqual(["Spare", "Prompt helper: sneaky"]);
 });

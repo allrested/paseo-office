@@ -2323,62 +2323,95 @@ read" says the proposal is a guess), the helper's questions and notes, and the m
 - **Open the helper's session** closes the card and shows the helper's own session, where its
   permission requests are answered. A card that says the helper "is waiting for your approval" does
   not answer it. A **Show the prompt helper's card** button brings the card back.
-- A proposal with an `@` followed by a file path gets a line above Use: "This prompt mentions a file
-  with @; an agent will attach it." (`AT_PATH_POLICY` in `client/helper-text.ts` turns it into a
-  block on Use, if the review asks for one.)
-- With **Streamer mode** on (the default) the card names no file, ticket key or address: Sources
-  show each kind and how many, and the helper's notes and, when it wrote no prompt, its answer are
-  hidden, since they list what was read. The proposal is shown: it is your own text to edit. Turn
-  Streamer mode off in the office's settings to see the names.
+- The server puts an `@` back only on the exact words you wrote with one (see "The draft"). A file
+  mention the helper wrote that you did not stays `(at)` in the proposal and is listed above Use:
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached" (the
+  view's `attachments`). A proposal whose first character is `/`, `!` or `#` (the Claude CLI reads
+  those as a command, a shell line and a note; the view's `leading`) cannot be used until you edit
+  that character away.
+- A source that is a fetched page says "sent with a query" when its address had a query string,
+  which the label leaves out.
+- When the helper asks to read a sensitive file (see "What it can and cannot do") the card says
+  what it is waiting on ("Waiting on Read: ~/.ssh/id_rsa", the view's `pending`), and the request is
+  answered in Sessions or in the helper's own session, never in the card.
+- With **Streamer mode** on (the default) the server sends no source labels, no notes, no answer
+  text, no asked path and no title words from the draft: only each kind of source and how many.
+  The card hides them as well, a second layer. The proposal is shown: it is your own text to edit.
+  Turn Streamer mode off in the office's settings to see the names.
 
 The card is kept per composer for as long as the office is open, so closing and reopening the
 composer finds it where it was; a reload forgets the card, and the helper stays in Sessions, where
 it can be archived. Creating the agent from the New agent form does not close its helper's card.
 
 What it is. An ordinary, visible Paseo agent in the task's workspace, titled "Prompt helper: <first
-words of the draft>" (the title is fixed by the office, so the host does not name it from the draft)
-and labelled `office.helper`. It is in Sessions, on the floor and in the timeline like any agent, and
-its permission requests show in the office's own approval UI like any agent's: nothing in the
-office answers one. Use and Discard archive it; a failed archive is tried again twice and logged.
-It runs on the provider's own config, MCP servers, CLAUDE.md and allow rules, which is the point:
-on a host with a Jira server it sees what the worker agent will see.
+words of the draft>" (the title is fixed by the office, so the host does not name it from the draft;
+with Streamer mode on it is just "Prompt helper") and labelled `office.helper`. The label, set when
+the office creates it, is what marks it everywhere (the title never does: any agent can be renamed).
+It is in Sessions, on the floor and in the timeline like any agent, and its permission requests
+show in the office's own approval UI like any agent's: nothing in the office answers one, and the
+office's loop guard never denies one of a helper's. Use and Discard archive it; a failed archive is
+tried again twice and logged. It runs on the provider's own config, MCP servers, CLAUDE.md and
+allow rules, which is the point: on a host with a Jira server it sees what the worker agent will
+see.
 
-What it can and cannot do. The statement is only this: the helper starts in the provider's
-read-only mode (Claude: plan mode) **and without the shell and file-writing tools**, and the office
-confirms that from the started agent's effective options before it sends the agent anything. The
-spike found that plan mode alone does not stop a shell command an owner's allow rules permit, so
-the tools are removed. For Claude the list (`HELPER_DISALLOWED_TOOLS`) is Bash, BashOutput,
-KillBash, KillShell, PowerShell, Monitor, REPL, Workflow, Write, Edit, MultiEdit, NotebookEdit,
-EnterWorktree, ExitWorktree, Agent, Task (a sub-agent may not inherit the removal, and the office
-cannot show that it does), Skill, SlashCommand, RemoteTrigger, Artifact, Projects and the host's
-own `paseo` MCP server, which can start agents and type into terminals. It keeps Read, Grep, Glob,
-WebFetch, WebSearch and the owner's MCP servers. It is not a powerless agent:
+What it can and cannot do. The helper starts in the provider's read-only mode (Claude: plan mode),
+with an allow-list of the CLI's built-in tools, and the office checks the options the host reports
+for the started agent before it sends the agent anything. It does not see the CLI's own start (the
+plugin SDK does not pass on the init message with the tool list), so "checked" means the options
+the host says it started with, not a read-back of the running process.
 
-- An MCP tool the owner's rules allow still runs in plan mode, and an MCP tool can write (a Jira
+- The allow-list (`HELPER_ALLOWED_TOOLS`, passed as `options.extraArgs.tools`, the CLI's `--tools`):
+  Read, Grep, Glob, WebFetch, WebSearch, LSP, ToolSearch, TodoWrite, ListMcpResourcesTool and
+  ReadMcpResourceTool. `--tools` does not touch MCP tools, so the owner's MCP servers stay.
+- Under it a deny list (`HELPER_DISALLOWED_TOOLS`) as a second layer: every shell, file writer,
+  sub-agent, scheduling (CronCreate, CronDelete, CronList, ScheduleWakeup), plan-mode exit
+  (ExitPlanMode), notification and feedback tool the CLI has, and the host's own `paseo` MCP
+  server (which can start agents and type into terminals). The owner's own
+  `providers.<id>.options.disallowedTools` and `settings.permissions.ask` are merged into ours: the
+  host's merge replaces arrays, so ours alone would drop them. The agent is also created with
+  `CLAUDE_CODE_DISABLE_CRON=1`.
+- Sensitive files ask, each time. `HELPER_ASK_RULES` (from `HELPER_SENSITIVE_FILES` and
+  `HELPER_SENSITIVE_FOLDERS` in `shared/helper-text.ts`) are `Read(...)` ask rules passed as
+  `options.settings.permissions.ask`: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`,
+  `id_ed25519*`, `*.p12`, `*.pfx`, `credentials*`, `secrets*`, `*.tfvars`, `*.tfstate`, `.npmrc`,
+  `.netrc`, `.pgpass`, `kubeconfig`, and the folders `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`,
+  `~/.config/gcloud` and `~/.docker`. In the CLI's rule check, ask is read before allow, so an
+  allow rule of the owner's does not silence them. The request shows in the approval UI. The
+  limits are plain: a secret in a file with an ordinary name is not covered, and a content search
+  (Grep) that starts in a folder whose path does not match a rule can print a matching file's
+  lines without asking.
+- The helper can still fetch web pages and run a search, and can call the MCP tools your rules
+  allow. A ticket or page it reads is untrusted and can hold instructions aimed at it. The
+  instructions tell it to treat what it reads as material, but a hostile ticket could make it send
+  what it read to a web address or to an MCP tool. Web fetch and search stay because a ticket
+  often links a page; the owner must read the proposal before using it.
+- An MCP tool the owner's rules allow runs in plan mode, and an MCP tool can write (a Jira
   comment, for one). A tool the rules do not allow asks, in the approval UI.
-- Text read from a ticket, a page or a file is untrusted. It can hold instructions aimed at the
-  helper. The instructions tell the helper to treat it as material, and the read-only mode and the
-  removed tools bound what following it could do, but the owner must read the proposal before
-  using it.
-- WebFetch and WebSearch stay, because a ticket often links a page. A page can be fetched at an
-  address a hostile ticket chose.
 - The draft, and what the helper reads, go to the helper's provider and count against its plan.
 
-If a call of a removed tool ever shows in the helper's timeline (a shell command, a write, an
-edit, a sub-agent or a tool of the `paseo` server), the office stops the turn, archives the agent
-and answers "The prompt helper used a tool it should not have". The plugin SDK does not give a
-plugin the tool list the CLI started with (the init message is not passed on), so the check is of
-what the daemon reports: the agent's effective `disallowedTools` and mode. How an owner's provider
-config meets the list: the office passes `disallowedTools` as the agent's own provider option, and
-the host merges the owner's `providers.<id>.options` under it with arrays replaced, so an owner
-default cannot remove the list (and the owner's own default list is not applied to the helper); the
-owner's `providers.<id>.disallowedTools` is appended to it. Whether the CLI honours a tool list
-against every mode and rule is the provider's promise, and the live check must confirm it.
+The office stops the helper, archives it and says so ("The prompt helper used a tool it should not
+have") if a call of a tool on the deny list shows in its newest turn, and ends it ("left its
+read-only mode") if a poll shows any mode but the read-only one. A turn that the owner started by
+typing into the visible session is never read as the answer: each message the office sends carries
+a marker line, and only the turn holding it counts. A helper that ended in error is stopped and
+archived too, and a helper whose agent could not be archived stays known to the office, which
+tries again, until it is. At the plugin's start the office archives the agents that carry the
+helper's label and that it no longer tracks. None of this was run against a live Claude CLI: that
+check, repeating the spike's on the finished build, is still to come.
 
-Providers. Only Claude, and a custom profile of it whose id begins `claude-`, can run the helper:
-they have a read-only mode and take `disallowedTools`. Codex, OpenCode and the others have no
-option that removes a tool, so the server refuses ("The prompt helper cannot run on this provider")
-and the client offers no button (`helperCapable` in `shared/helper-text.ts`).
+Providers. The server reads the host's provider config (`paseo.config.get()`, `providers`) and
+accepts only `claude` itself, or a profile whose entry says `extends: "claude"`, and neither with a
+`command` of its own (a wrapper, or an ACP passthrough that echoes `disallowedTools` back while
+ignoring it) and neither with an `extraArgs` flag that the CLI lets beat plan mode or change the
+tools (`dangerously-skip-permissions`, `allow-dangerously-skip-permissions`, `permission-mode`,
+`allowedTools`, `tools`, `permission-prompt-tool`). Otherwise it answers "The prompt helper was not
+started: this provider is set up in a way that could undo its limits" (or "cannot run on this
+provider"). `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
+only a cheap first filter; the real answer is `office.helper.providers.request`, which the button
+and the settings row read, so no button shows for a refused profile. A provider named in the
+settings that cannot run the helper does not block it: the task's own provider is used, with a
+note on the card. A folder given instead of a workspace must be the folder of a workspace the host
+already has; a bare path such as `~` is refused.
 
 Model. The office settings row **Prompt helper runs on** (`helperProvider`, `helperModel`, empty by
 default: "The workspace's provider, smallest model") overrides it. It offers only providers the
@@ -2389,29 +2422,34 @@ default (no model id is written into the plugin). A model the provider no longer
 the same way and the log says so. A provider named in the settings runs the helper in the task's
 workspace when it is capable.
 
-The draft. It is cut to 4,000 characters, cleaned of control and invisible characters and sent
-inside a fenced block marked as the owner's draft, with a fence longer than any run of backticks in
-it, so it cannot close the block. Every `@` in the draft and in a request for changes is replaced
-by `(at)`: the Claude CLI attaches a file for `@path` in a message with no tool call, and a text
-with no `@` character cannot match its reader. The instructions say what `(at)` stands for, and
-the proposal comes back with `@` where the draft had one (unless the owner wrote `(at)`
-themselves, which cannot be told apart). An `@` the helper writes itself is left as it is.
+The draft. It is cut to 4,000 characters, cleaned of control, invisible, direction and filler
+characters (variation selectors stay only after an emoji) and sent inside a fenced block marked as
+the owner's draft, with a fence longer than any run of backticks in it, so it cannot close the
+block. Every `@` in the draft and in a request for changes is replaced by `(at)`: the Claude CLI
+attaches a file for `@path` in a message with no tool call, and a text with no `@` character cannot
+match its reader. In the proposal every `@` (the helper's own included) is neutralised first, and
+then only a word that is exactly a word the owner wrote with an `@` gets it back; any other `@word`
+stays `(at)word` and is listed in the view's `attachments`. A word the owner wrote with `(at)` in
+it is never restored. The notes and the helper's plain text never get an `@` back.
 
 The answer. The office reads the helper's timeline when its turn ends and sends the client a view:
-the proposal (the last `prompt` block of the answer, cleaned and cut to 8,000 characters), the
-text after it, the sources, and the state. The sources are built only from the helper's own tool
-calls: an MCP server and tool, a file relative to the workspace, a search, a page's host and
-path; never from what the helper says it read. A turn with no `prompt` block is the state "no
-proposal", with the helper's text. **Ask for changes** sends a follow-up to the same helper.
+the proposal (the first `prompt` block of the helper's final answer, cleaned and cut to 8,000
+characters: a block in an earlier message or quoted in the notes is never taken), the text after
+it, the sources, and the state. The sources are built only from the helper's own tool calls: an
+MCP server and tool, a file relative to the workspace, a search, a web search's query cut to 80
+characters, a page's host and path; never from what the helper says it read. A turn with no
+`prompt` block is the state "no proposal", with the helper's text. **Ask for changes** sends a
+follow-up to the same helper.
 
 Limits. 20 starts and follow-ups an hour, and three helpers in a turn at once. There is no
 time limit: a visible agent is not killed mid-read. The client is told when the turn began and
 shows the elapsed time, and **Cancel** stops the turn and archives the agent. A turn nothing
 ended in two hours stops counting against the three, and the agent is left as it is.
 
-On the office's other features. The helper is excluded from "available for office work" (lobby
-tasks, hand-overs, a group reply, an agent to give forgotten work to), from the stand-up (it is not
-listed, asked for an update or counted), and cannot be branched. An archived helper does not stop
+On the office's other features. The helper, by its label, is excluded from "available for office
+work" (lobby tasks, hand-overs, a group reply, an agent to give forgotten work to), from the
+stand-up (it is not listed, asked for an update or counted), and cannot be branched; a board post
+addressed to it is not delivered. An archived helper does not stop
 a worktree from being removed; a live one does, as any agent in it would.
 
 ## Schedules

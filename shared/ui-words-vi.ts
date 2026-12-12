@@ -1105,11 +1105,17 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The workspace for this task could not be found.": "Không tìm thấy workspace của nhiệm vụ này.",
   "The provider or model for the prompt helper is not available on this host.":
     "Nhà cung cấp hoặc mô hình cho trợ lý prompt không có trên máy chủ này.",
-  "The prompt helper was not started: its shell and file tools could not be confirmed removed.":
-    "Trợ lý prompt chưa được khởi động: không xác nhận được công cụ shell và tệp đã bị gỡ.",
+  "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
+    "Trợ lý prompt chưa được khởi động: không xác nhận được giới hạn công cụ trên agent.",
+  "The prompt helper was not started: this provider is set up in a way that could undo its limits.":
+    "Trợ lý prompt chưa được khởi động: nhà cung cấp này được cấu hình theo cách có thể gỡ bỏ các giới hạn của nó.",
   "The prompt helper could not be started.": "Không thể khởi động trợ lý prompt.",
   "The prompt helper used a tool it should not have, so it was stopped and closed.":
     "Trợ lý prompt đã dùng một công cụ không được phép nên đã bị dừng và đóng.",
+  "The prompt helper left its read-only mode, so it was stopped and closed.":
+    "Trợ lý prompt đã rời chế độ chỉ đọc nên đã bị dừng và đóng.",
+  "The provider chosen for the prompt helper cannot run it, so the task's own was used.":
+    "Nhà cung cấp đã chọn cho trợ lý prompt không chạy được nó, nên dùng nhà cung cấp của nhiệm vụ.",
   "The prompt helper stopped with an error.": "Trợ lý prompt đã dừng do lỗi.",
   "The prompt helper's session is gone.": "Phiên của trợ lý prompt không còn nữa.",
   "The prompt helper was stopped.": "Trợ lý prompt đã bị dừng.",
@@ -1220,10 +1226,12 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The helper did not write a prompt.": "Trợ lý không viết prompt.",
   "The proposal was longer than 8,000 characters and is cut.":
     "Đề xuất dài hơn 8.000 ký tự và đã bị cắt.",
-  "This prompt mentions a file with @; an agent will attach it.":
-    "Prompt này nhắc đến một tệp bằng @; agent sẽ đính kèm nó.",
-  "This prompt mentions a file with @, so it cannot be used. Remove the @ first.":
-    "Prompt này nhắc đến một tệp bằng @ nên không dùng được. Hãy xóa @ trước.",
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:":
+    "Trợ lý đã viết các nhắc đến tệp này; chúng đã bị vô hiệu hóa nên sẽ không có gì được đính kèm:",
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.":
+    "Prompt này bắt đầu bằng một ký tự mà agent sẽ hiểu là lệnh nên không dùng được. Hãy đổi ký tự đầu tiên trước.",
+  "sent with a query": "gửi kèm truy vấn",
+  "Waiting on": "Đang chờ",
   "Your draft has changed since the helper started, so Use will not replace it.":
     "Bản nháp của bạn đã thay đổi từ khi trợ lý bắt đầu, nên Dùng sẽ không thay thế nó.",
   "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":

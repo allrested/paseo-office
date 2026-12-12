@@ -1,4 +1,5 @@
 import { READ_POST_MAX, USER_AUTHOR, WAKES_PER_HOUR, type WakeState } from "../shared/contracts.js";
+import { isHelperAgent } from "../shared/helper-text.js";
 import { errorMessage } from "./errors.js";
 import { indented, oneLine } from "./prompt-text.js";
 import type { Clock } from "./timers.js";
@@ -13,11 +14,13 @@ export type WakeTarget = "wakeable" | "busy" | "gone";
 export interface WakeSnapshotInput {
   status: string;
   archivedAt?: string | null;
+  labels?: Readonly<Record<string, string>>;
   pendingPermissions: readonly unknown[];
 }
 
 export function wakeTargetOf(agent: WakeSnapshotInput | null): WakeTarget {
-  if (agent === null || agent.archivedAt) return "gone";
+  // A prompt helper is the owner's tool, not a teammate: a post for it has nobody to wake.
+  if (agent === null || agent.archivedAt || isHelperAgent(agent)) return "gone";
   if (agent.pendingPermissions.length > 0) return "busy";
   // Closed and not archived is at home: a prompt starts its runtime again.
   const resting = agent.status === "idle" || agent.status === "error" || agent.status === "closed";

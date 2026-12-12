@@ -543,7 +543,7 @@ function Composer({
       />
       {images.length > 0 && <ImageDrafts draft={draft} styles={styles} />}
       {files.length > 0 && <FileDrafts draft={draft} styles={styles} />}
-      {isHelperAgent({ title: agent.title }) ? null : (
+      {isHelperAgent(agent) ? null : (
         <HelpMeWrite
           composerKey={`session:${agentId}`}
           text={text}

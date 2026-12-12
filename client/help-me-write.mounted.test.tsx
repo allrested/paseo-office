@@ -56,7 +56,10 @@ function view(patch: Partial<HelperView> = {}): HelperView {
     notes: null,
     text: null,
     sources: [],
-    pending: 0,
+    pending: null,
+    attachments: [],
+    leading: null,
+    note: null,
     problem: null,
     ...patch,
   };
@@ -111,6 +114,7 @@ beforeEach(() => {
   focused = 0;
   settings = { helperProvider: "", streamerMode: false };
   answers = {
+    "office.helper.providers.request": () => ({ providers: ["claude", "claude-work"] }),
     "office.helper.start.request": () => ({ ok: true, helper: view() }),
     "office.helper.followup.request": () => ({ ok: true, helper: view({ turn: 2, now: START }) }),
     "office.helper.cancel.request": () => ({
@@ -169,12 +173,37 @@ test("it is not offered on a provider that cannot run it, or for an empty draft"
   expect(maybe("Help me write this")).toBeNull();
 });
 
+test("it is not offered for a profile the server does not list, though its id looks like Claude's", async () => {
+  await draw({ provider: "claude-wrapped" });
+  expect(maybe("Help me write this")).toBeNull();
+  await draw({ provider: "claude-work" });
+  expect(maybe("Help me write this")).not.toBeNull();
+});
+
+test("it is not offered while the server's list is unknown, or when it cannot be read", async () => {
+  answers["office.helper.providers.request"] = () => {
+    throw new Error("no");
+  };
+  await draw({ provider: "claude" });
+  expect(maybe("Help me write this")).toBeNull();
+});
+
+test("a stored provider the server refuses falls back to the task's provider, as the server does", async () => {
+  settings = { helperProvider: "claude-wrapped", streamerMode: false };
+  await draw({ provider: "claude" });
+  expect(maybe("Help me write this")).not.toBeNull();
+});
+
 test("the provider the settings name decides, not the workspace's", async () => {
   settings = { helperProvider: "claude", streamerMode: false };
   await draw({ provider: "codex" });
   expect(maybe("Help me write this")).not.toBeNull();
+  // A stored provider that cannot run it falls back to the task's, which can.
   settings = { helperProvider: "codex", streamerMode: false };
   await draw({ provider: "claude" });
+  expect(maybe("Help me write this")).not.toBeNull();
+  // Neither can: nothing is offered.
+  await draw({ provider: "codex" });
   expect(maybe("Help me write this")).toBeNull();
 });
 
@@ -338,19 +367,53 @@ test("a helper without a prompt shows its answer and offers changes or Discard",
 
 test("a request waiting is said, and the card does not answer it", async () => {
   await started();
-  await at(view({ state: "needs_approval", pending: 1 }));
+  await at(view({ state: "needs_approval", pending: { tool: "Read", label: "~/.ssh/id_rsa" } }));
   expect(text()).toContain("waiting for your approval");
+  expect(text()).toContain("Read: ~/.ssh/id_rsa");
   expect(maybe("Allow")).toBeNull();
   expect(maybe("Approve")).toBeNull();
   expect(maybe("Cancel")).not.toBeNull();
 });
 
-test("a proposal that mentions a file with @ is warned about above Use", async () => {
+test("the file mentions the helper wrote are listed above Use, from the server's list", async () => {
   await started();
-  await at(proposal({ proposal: "Read @src/secret.ts first." }));
-  expect(text()).toContain("This prompt mentions a file with @; an agent will attach it.");
-  await type("Proposal", "Read src/secret.ts first.");
-  expect(text()).not.toContain("mentions a file with @");
+  await at(
+    proposal({
+      proposal: "Read (at)src/secret.ts first.",
+      attachments: ["@src/secret.ts", "@~/.ssh/id_rsa"],
+    }),
+  );
+  expect(text()).toContain("they were neutralised");
+  expect(text()).toContain("@src/secret.ts, @~/.ssh/id_rsa");
+  await at(proposal());
+  expect(text()).not.toContain("they were neutralised");
+});
+
+test("Use is off for a proposal that begins with a command character, until the first character is changed", async () => {
+  await started();
+  await at(proposal({ proposal: "/clear\nGoal: x", leading: "/" }));
+  expect(text()).toContain("begins with a character an agent would read as a command");
+  expect(labelled("Use").getAttribute("aria-disabled")).toBe("true");
+  await type("Proposal", "Goal: x");
+  expect(text()).not.toContain("begins with a character");
+  expect(labelled("Use").getAttribute("aria-disabled")).not.toBe("true");
+});
+
+test("a fetched page with a query is marked, and the mark goes with the names under Streamer mode", async () => {
+  await started();
+  await at(proposal({ sources: [{ kind: "web", label: "a.dev/x", query: true }] }));
+  expect(text()).toContain("a.dev/x");
+  expect(text()).toContain("sent with a query");
+});
+
+test("a note says the stored provider could not run the helper", async () => {
+  await started();
+  await at(
+    view({
+      note: "The provider chosen for the prompt helper cannot run it, so the task's own was used.",
+    }),
+  );
+  expect(text()).toContain("so the task's own was used");
 });
 
 test("a proposal with nothing read says so", async () => {

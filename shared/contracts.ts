@@ -81,6 +81,8 @@ export const OfficeAgentSchema = z.object({
   /** Null for an agent without a workspace; it sits in the lobby. */
   workspaceId: z.string().nullable(),
   parentAgentId: z.string().nullable(),
+  /** Present, and true, only for a prompt helper (its label): the owner's tool, not a worker. */
+  helper: z.literal(true).optional(),
   permissions: z.array(OfficePermissionSchema),
   createdAt: z.string(),
   /** Absent for a provider that reports no context window, and before an agent's first turn. */
@@ -1351,7 +1353,10 @@ export type HelperState = (typeof HELPER_STATES)[number];
 
 export const HelperSourceSchema = z.object({
   kind: z.enum(["mcp", "file", "search", "web"]),
+  /** Empty while the host's Streamer mode hides names: only the kind and the count are sent then. */
   label: z.string(),
+  /** A fetched page's address had a query string, which the label leaves out. */
+  query: z.boolean().optional(),
 });
 export type HelperSource = z.output<typeof HelperSourceSchema>;
 
@@ -1378,8 +1383,20 @@ export const HelperViewSchema = z.object({
   notes: z.string().nullable(),
   text: z.string().nullable(),
   sources: z.array(HelperSourceSchema),
-  /** Permission requests waiting in the office's approval UI. */
-  pending: z.number().int().nonnegative(),
+  /**
+   * The request waiting in the office's approval UI, with the tool and what it asks about (a path
+   * or an address; empty while Streamer mode hides names); null when none waits.
+   */
+  pending: z.object({ tool: z.string(), label: z.string() }).nullable(),
+  /**
+   * The `@words` the helper wrote in the proposal that the owner had not: they are neutralised
+   * as `(at)` there and listed here as written, so the card can say so.
+   */
+  attachments: z.array(z.string()),
+  /** The proposal begins with a character the Claude CLI reads as a command, a shell line or a note. */
+  leading: z.enum(["/", "!", "#"]).nullable(),
+  /** A fixed text that says the helper did not run where the settings put it; null otherwise. */
+  note: z.string().nullable(),
   /** A fixed text, for refused, failed and cancelled; null otherwise. */
   problem: z.string().nullable(),
 });
@@ -1393,6 +1410,7 @@ export const HELPER_CODES = [
   "noWorkspace",
   "unavailable",
   "toolsNotRemoved",
+  "unsafeProfile",
   "failed",
   "unknown",
   "notReady",
@@ -1404,6 +1422,17 @@ const HelperResultSchema = z.union([
   z.object({ ok: z.literal(false), code: z.enum(HELPER_CODES), problem: z.string() }),
 ]);
 export type HelperResult = z.output<typeof HelperResultSchema>;
+
+/**
+ * The provider ids the server lets run a helper: `claude`, and a profile that extends it with no
+ * command or flag of its own that would undo the limits. The settings row and the button offer
+ * these and no other.
+ */
+export const helperProvidersRpc = defineRpc({
+  name: "office.helper.providers.request",
+  input: z.object({}),
+  output: z.object({ providers: z.array(z.string()) }),
+});
 
 /**
  * Starts a prompt helper: a visible agent in the task's workspace, in the provider's read-only mode

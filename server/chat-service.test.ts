@@ -315,7 +315,7 @@ test("only a free top-level session can answer the group, and one waiting for a 
         permissions: [{ id: "permission", kind: "tool", title: "Run" }],
       }),
       agent("writer", "Stand-up notes"),
-      agent("helper", "Prompt helper: do BWLT-3525"),
+      agent("helper", "Prompt helper: do BWLT-3525", { helper: true }),
       agent("a1", "Alice"),
     ),
   );

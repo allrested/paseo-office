@@ -1,26 +1,14 @@
 import type { HelperSource, HelperState, HelperView } from "../shared/contracts.js";
+import { leadingOf } from "../shared/helper-text.js";
 
 // What the prompt helper's card says and decides, apart from drawing it.
 
 /**
- * What an `@` path in a proposal does. "warn" says it above Use; "block" would also keep Use from
- * working until the owner has removed it. One switch, so the security review's answer is a one-word change.
+ * Whether Use is held back: the text begins with a character the Claude CLI would read as a command
+ * (`/`), a shell line (`!`) or a note (`#`). The owner edits it away, or Use stays off.
  */
-export const AT_PATH_POLICY: "warn" | "block" = "warn";
-
-/** An `@` that starts a word and is followed by something a path or a name could be. */
-const AT_PATH = /(?:^|[\s("'`[{<])@[\p{L}\p{N}_.~/\\-][^\s)"'`\]}>]*/gu;
-
-/** The `@path` words of a text, as written, without repeats. */
-export function atPaths(text: string): string[] {
-  const found = new Set<string>();
-  for (const match of text.matchAll(AT_PATH)) found.add(match[0].trim().replace(/^[("'`[{<]/, ""));
-  return [...found];
-}
-
-/** Whether Use is held back for what the text mentions with `@`. */
-export function atBlocksUse(text: string): boolean {
-  return AT_PATH_POLICY === "block" && atPaths(text).length > 0;
+export function leadingBlocksUse(text: string): boolean {
+  return leadingOf(text) !== null;
 }
 
 /** A state the helper is still working in. */
@@ -60,6 +48,8 @@ export interface SourceLine {
   kind: HelperSource["kind"];
   /** Null under Streamer mode: a file path, a ticket key or an address is not shown. */
   label: string | null;
+  /** A fetched page's address had a query string, which is not in the label. */
+  query: boolean;
 }
 
 export interface SourceGroup {
@@ -74,7 +64,12 @@ export function sourceLines(sources: readonly HelperSource[], streamer: boolean)
     const id = `${source.kind}:${source.label}`;
     const count = (seen.get(id) ?? 0) + 1;
     seen.set(id, count);
-    return { key: `${id}#${count}`, kind: source.kind, label: streamer ? null : source.label };
+    return {
+      key: `${id}#${count}`,
+      kind: source.kind,
+      label: streamer ? null : source.label,
+      query: !streamer && source.query === true,
+    };
   });
 }
 

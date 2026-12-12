@@ -382,6 +382,9 @@ export function liveBranchPorts(
 
 const HELPER_TAIL = 400;
 
+const field = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
 /**
  * The prompt helper's ports on the daemon's own API; the holder is set by the handler. The agent
  * is created with no prompt, so it can be looked at before it is sent anything. `stop` is the
@@ -391,6 +394,7 @@ export function liveHelperPorts(
   holder: PaseoHolder,
   settings: () => { provider: string; model: string },
   stop: (agentId: string) => Promise<boolean>,
+  named: () => boolean,
   clock: Clock,
   log: (message: string) => void = () => undefined,
 ): HelperPorts {
@@ -398,26 +402,47 @@ export function liveHelperPorts(
   return {
     settings,
     async target({ workspaceId, folder }) {
+      const paseo = holder.require();
       if (workspaceId !== undefined) {
-        const snapshot = await holder.require().workspaces.ref(workspaceId).refresh();
+        const snapshot = await paseo.workspaces.ref(workspaceId).refresh();
         const where = snapshot?.workspaceDirectory ?? snapshot?.projectRootPath ?? null;
         return where === null ? null : { workspaceId, folder: where };
       }
-      return folder === undefined ? null : { workspaceId: null, folder };
+      if (folder === undefined) return null;
+      // Only the folder of a workspace the host already has: a bare path (`~`, `/`) would be
+      // opened as a workspace of its own, with the helper reading all of it.
+      let cursor: string | undefined;
+      do {
+        const page = await paseo.workspaces.list({ page: { limit: 200, cursor } });
+        for (const entry of page.entries) {
+          if (entry.workspaceDirectory === folder || entry.projectRootPath === folder) {
+            return { workspaceId: entry.id, folder };
+          }
+        }
+        cursor = page.pageInfo.hasMore ? (page.pageInfo.nextCursor ?? undefined) : undefined;
+      } while (cursor);
+      return null;
     },
     async provider(provider, folder) {
       const { entries } = await holder.require().providers.waitForReady({ cwd: folder });
       return entries.find((entry) => entry.provider === provider) ?? null;
     },
-    async create({ target, provider, modeId, disallowedTools, title, labels }) {
-      const paseo = holder.require();
-      const workspace =
-        target.workspaceId === null
-          ? await paseo.workspaces.open(target.folder)
-          : paseo.workspaces.ref(target.workspaceId);
-      // No prompt and no `background`: the agent is visible, and idle until it is sent its message.
-      const agent = await workspace.agents.create({
-        config: { provider, modeId, options: { disallowedTools } },
+    async providerConfig() {
+      const { config } = await holder.require().config.get();
+      return config.providers;
+    },
+    named,
+    async orphans() {
+      const agents = await listAgents(holder.require(), { archived: false });
+      return agents
+        .filter((agent) => isHelperAgent(agent) && !agent.archivedAt)
+        .map((agent) => agent.id);
+    },
+    async create({ target, provider, modeId, options, env, title, labels }) {
+      const agent = await holder.require().workspaces.ref(target.workspaceId).agents.create({
+        // No prompt and no `background`: the agent is visible, and idle until it is sent its message.
+        config: { provider, modeId, options },
+        env,
         title,
         labels,
       });
@@ -427,16 +452,25 @@ export function liveHelperPorts(
       const result = await ref(agentId).refresh();
       if (result === null) return null;
       const { agent } = result;
-      const listed: unknown = agent.options?.["disallowedTools"];
+      const options: unknown = agent.options;
+      const list = (value: unknown): string[] | null =>
+        Array.isArray(value)
+          ? value.filter((name): name is string => typeof name === "string")
+          : null;
+      const extra: unknown = field(options, "extraArgs");
+      const tools: unknown = field(extra, "tools");
+      const permissions: unknown = field(field(options, "settings"), "permissions");
+      const first = agent.pendingPermissions[0];
       return {
         status: agent.status,
         archived: Boolean(agent.archivedAt),
-        pending: agent.pendingPermissions.length,
+        pending:
+          first === undefined ? null : { tool: first.name, detail: first.detail ?? undefined },
         modeId: agent.currentModeId ?? null,
         provider: agent.provider,
-        disallowed: Array.isArray(listed)
-          ? listed.filter((name): name is string => typeof name === "string")
-          : null,
+        disallowed: list(field(options, "disallowedTools")),
+        tools: typeof tools === "string" ? tools : null,
+        ask: list(field(permissions, "ask")),
       };
     },
     send: (agentId, text) => ref(agentId).send(text),

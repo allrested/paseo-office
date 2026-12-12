@@ -1,21 +1,26 @@
 import { expect, test } from "vitest";
 import {
-  atPaths,
   draftUnchanged,
   elapsedText,
   heldFrom,
+  leadingBlocksUse,
   sourceGroups,
   sourceLines,
 } from "./helper-text.js";
 import type { HelperView } from "../shared/contracts.js";
 
-test("an @ that starts a word and names a path or a name is found, an address is not", () => {
-  expect(atPaths("read @src/app.ts and (@./notes.md), mail me@example.com")).toEqual([
-    "@src/app.ts",
-    "@./notes.md",
-  ]);
-  expect(atPaths("see @~/.ssh/id_rsa\n@C:\\x")).toEqual(["@~/.ssh/id_rsa", "@C:\\x"]);
-  expect(atPaths("nothing, an @ alone, or a@b")).toEqual([]);
+test("Use is held back for a text that begins as a command, a shell line or a note, and for nothing else", () => {
+  expect(leadingBlocksUse("/clear then")).toBe(true);
+  expect(leadingBlocksUse("  !ls")).toBe(true);
+  expect(leadingBlocksUse("# note")).toBe(true);
+  expect(leadingBlocksUse("Goal: fix it\n/not first")).toBe(false);
+  expect(leadingBlocksUse("")).toBe(false);
+});
+
+test("a fetched page with a query keeps the mark, and Streamer mode drops it with the label", () => {
+  const sources = [{ kind: "web" as const, label: "a.dev/x", query: true }];
+  expect(sourceLines(sources, false)[0]).toMatchObject({ label: "a.dev/x", query: true });
+  expect(sourceLines(sources, true)[0]).toMatchObject({ label: null, query: false });
 });
 
 test("elapsed time reads m:ss, then h:mm:ss", () => {

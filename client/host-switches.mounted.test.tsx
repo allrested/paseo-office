@@ -71,6 +71,8 @@ vi.mock("@getpaseo/plugin/client", () => ({
   useRpc: (contract: { name: string }) => async (input: unknown) => {
     // The mode row asks as it shows; only the tracker calls are recorded.
     if (contract.name === "office.notes.modes.request") return modesAnswer;
+    // The prompt helper row asks which providers may run it, as it shows.
+    if (contract.name === "office.helper.providers.request") return { providers: ["claude"] };
     calls.push({ name: contract.name, input });
     return rpcAnswer;
   },

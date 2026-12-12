@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   AT_WORD,
+  HELPER_ASK_RULES,
   HELPER_DISALLOWED_TOOLS,
   HELPER_DRAFT_MAX,
+  HELPER_ENV,
+  HELPER_TOOLS_ARG,
   helperFirstMessage,
 } from "../shared/helper-text.js";
 import type { HelperEvent, HelperView } from "../shared/contracts.js";
@@ -11,10 +14,12 @@ import {
   HELPER_AT_ONCE,
   HELPER_PER_HOUR,
   HELPER_POLL_MS,
+  HELPER_NOTES,
   HELPER_PROBLEMS,
   chooseHelperModel,
   createHelper,
   sourcesOf,
+  turnMarker,
   type HelperPorts,
   type HelperProviderEntry,
   type HelperSnapshot,
@@ -78,6 +83,12 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
     forgetAtOnce: false,
     lagTimeline: false,
     modeId: "plan" as string | null,
+    providers: {} as Record<string, unknown> | undefined,
+    configFails: false,
+    named: true,
+    dropTools: false,
+    dropAsk: false,
+    orphans: [] as string[],
   };
   let next = 0;
   const ports: HelperPorts = {
@@ -85,6 +96,12 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
     target: async (input) =>
       state.workspaceKnown ? { workspaceId: input.workspaceId ?? "w1", folder: FOLDER } : null,
     provider: async (provider) => entries.find((entry) => entry.provider === provider) ?? null,
+    providerConfig: async () => {
+      if (state.configFails) throw new Error("config says /secret/path");
+      return state.providers;
+    },
+    named: () => state.named,
+    orphans: async () => state.orphans,
     create: async (input) => {
       if (state.createFails) throw new Error("daemon says /secret/path");
       next += 1;
@@ -94,10 +111,12 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
         snapshot: {
           status: "idle",
           archived: false,
-          pending: 0,
+          pending: null,
           modeId: state.modeId,
           provider: input.provider.split("/")[0] ?? "",
-          disallowed: state.dropOptions ? [] : [...input.disallowedTools],
+          disallowed: state.dropOptions ? [] : [...input.options.disallowedTools],
+          tools: state.dropTools ? null : input.options.extraArgs.tools,
+          ask: state.dropAsk ? [] : [...input.options.settings.permissions.ask],
         },
         items: [],
         sent: [],
@@ -181,7 +200,10 @@ describe("starting a helper", () => {
     const input = context.created[0];
     expect(input?.provider).toBe("claude/haiku");
     expect(input?.modeId).toBe("plan");
-    expect(input?.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
+    expect(input?.options.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
+    expect(input?.options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
+    expect(input?.options.settings.permissions.ask).toEqual([...HELPER_ASK_RULES]);
+    expect(input?.env).toEqual(HELPER_ENV);
     expect(input?.title).toBe("Prompt helper: do BWLT-3525 in the shop");
     expect(input?.labels).toEqual({ "office.helper": "1" });
     expect(input?.target).toEqual({ workspaceId: "w1", folder: FOLDER });
@@ -192,7 +214,10 @@ describe("starting a helper", () => {
       turn: 1,
       proposal: null,
       sources: [],
-      pending: 0,
+      pending: null,
+      attachments: [],
+      leading: null,
+      note: null,
       problem: null,
     });
   });
@@ -201,7 +226,9 @@ describe("starting a helper", () => {
     const context = setup();
     const view = await started(context, "do @/tmp/canary for ann@acme.dev");
     const sent = context.agents.get(view.helperId)?.sent ?? [];
-    expect(sent).toEqual([helperFirstMessage("do @/tmp/canary for ann@acme.dev", "en")]);
+    expect(sent).toEqual([
+      `${helperFirstMessage("do @/tmp/canary for ann@acme.dev", "en")}\n\n${turnMarker(view.helperId, 1)}`,
+    ]);
     expect(sent[0]).not.toContain("@");
     expect(sent[0]).toContain(`do ${AT_WORD}/tmp/canary for ann${AT_WORD}acme.dev`);
   });
@@ -311,20 +338,50 @@ describe("the provider and the model", () => {
   test("a provider named in the settings runs the helper in the task's workspace when it is capable", async () => {
     const other = { ...CLAUDE, provider: "claude-work" };
     const context = setup({ entries: [CLAUDE, other, CODEX], settings: ["claude-work", ""] });
+    context.state.providers = { "claude-work": { extends: "claude", label: "Work" } };
     const view = await started(context);
     expect(view.provider).toBe("claude-work/haiku");
     expect(context.created[0]?.target.folder).toBe(FOLDER);
   });
 
-  test("a provider with no way to remove its tools is refused, whether the workspace's or the settings'", async () => {
+  test("a provider with no way to remove its tools is refused for the task's own provider", async () => {
     const own = setup();
     expect(await own.start("x", { provider: "codex" })).toMatchObject({
       ok: false,
       code: "notCapable",
     });
-    const named = setup({ settings: ["codex", ""] });
-    expect(await named.start()).toMatchObject({ ok: false, code: "notCapable" });
-    expect(own.created.length + named.created.length).toBe(0);
+    expect(own.created).toEqual([]);
+  });
+
+  test("a stored provider that cannot run it falls back to the task's provider, with a note", async () => {
+    const named = setup({ settings: ["codex", "gpt"] });
+    const result = await named.start();
+    expect(result).toMatchObject({
+      ok: true,
+      helper: { provider: "claude/haiku", note: HELPER_NOTES.fellBack },
+    });
+    expect(named.created[0]?.provider).toBe("claude/haiku");
+  });
+
+  test("a stored profile the config refuses falls back too, and the note stays on the view", async () => {
+    const other = { ...CLAUDE, provider: "claude-x" };
+    const context = setup({ entries: [CLAUDE, other], settings: ["claude-x", ""] });
+    context.state.providers = { "claude-x": { extends: "acp", label: "X" } };
+    const view = await started(context);
+    expect(view).toMatchObject({ provider: "claude/haiku", note: HELPER_NOTES.fellBack });
+    expect(context.helper.views()[0]?.note).toBe(HELPER_NOTES.fellBack);
+  });
+
+  test("with nothing to fall back on, a refused profile says so", async () => {
+    const other = { ...CLAUDE, provider: "claude-x" };
+    const context = setup({ entries: [other], settings: ["", ""] });
+    context.state.providers = { "claude-x": { extends: "acp", label: "X" } };
+    expect(await context.start("x", { provider: "claude-x" })).toMatchObject({
+      ok: false,
+      code: "unsafeProfile",
+      problem: HELPER_PROBLEMS.unsafeProfile,
+    });
+    expect(context.created).toEqual([]);
   });
 
   test("a provider with no read-only mode is refused", async () => {
@@ -415,7 +472,7 @@ describe("the answer", () => {
     });
   });
 
-  test("puts @ back where the owner wrote one, and does not claim sources the helper only said", async () => {
+  test("puts @ back on the words the owner wrote, and does not claim sources the helper only said", async () => {
     const context = setup();
     const view = await started(context, "mail ann@acme.dev about BWLT-1");
     await context.finish(view.helperId, [
@@ -482,12 +539,15 @@ describe("the answer", () => {
     const view = await started(context);
     const agent = context.agents.get(view.helperId);
     if (!agent) throw new Error("no agent");
-    agent.snapshot.pending = 2;
+    agent.snapshot.pending = { tool: "Read", detail: { type: "read", filePath: `${FOLDER}/.env` } };
     await context.tick(HELPER_POLL_MS);
-    expect(context.helper.views()[0]).toMatchObject({ state: "needs_approval", pending: 2 });
-    agent.snapshot.pending = 0;
+    expect(context.helper.views()[0]).toMatchObject({
+      state: "needs_approval",
+      pending: { tool: "Read", label: ".env" },
+    });
+    agent.snapshot.pending = null;
     await context.tick(HELPER_POLL_MS);
-    expect(context.helper.views()[0]).toMatchObject({ state: "working", pending: 0 });
+    expect(context.helper.views()[0]).toMatchObject({ state: "working", pending: null });
     // Waiting is all the office does: it sends, stops and archives nothing for a request.
     expect(agent.sent).toHaveLength(1);
     expect(agent.stopped).toBe(0);
@@ -577,7 +637,7 @@ describe("sourcesOf", () => {
       { kind: "search", label: "cartTotal" },
       { kind: "search", label: "**/*.test.ts" },
       { kind: "web", label: "jira rest" },
-      { kind: "web", label: "docs.acme.dev/guide/start" },
+      { kind: "web", label: "docs.acme.dev/guide/start", query: true },
     ]);
   });
 
@@ -638,7 +698,10 @@ describe("asking for changes", () => {
     expect(context.helper.views()[0]).toMatchObject({ state: "working", proposal: "first" });
     context.state.lagTimeline = false;
     const agent = context.agents.get(view.helperId);
-    agent?.items.push({ type: "user_message", text: "again" }, assistant("```prompt\nsecond\n```"));
+    agent?.items.push(
+      { type: "user_message", text: agent.sent.at(-1) },
+      assistant("```prompt\nsecond\n```"),
+    );
     await context.tick(HELPER_POLL_MS);
     expect(context.helper.views()[0]).toMatchObject({ state: "proposal", proposal: "second" });
   });
@@ -852,5 +915,379 @@ describe("the fixed texts", () => {
       expect(text).toMatch(/^[A-Z].*[.]$/);
       expect(text).not.toMatch(/\d|\//);
     }
+  });
+});
+
+describe("the options the helper is started with", () => {
+  test("merge the owner's own disallowed tools and ask rules into ours", async () => {
+    const context = setup();
+    context.state.providers = {
+      claude: {
+        options: {
+          disallowedTools: ["WebFetch(domain:evil.test)"],
+          settings: { permissions: { ask: ["Read(~/private/**)"] } },
+        },
+      },
+    };
+    await started(context);
+    const options = context.created[0]?.options;
+    expect(options?.disallowedTools).toEqual([
+      "WebFetch(domain:evil.test)",
+      ...HELPER_DISALLOWED_TOOLS,
+    ]);
+    expect(options?.settings.permissions.ask).toEqual(["Read(~/private/**)", ...HELPER_ASK_RULES]);
+  });
+
+  test("a profile config that cannot be read is unavailable, with no word of the host's error", async () => {
+    const context = setup();
+    context.state.configFails = true;
+    const result = await context.start();
+    expect(result).toMatchObject({ ok: false, code: "unavailable" });
+    expect(JSON.stringify(result)).not.toContain("secret");
+    expect(context.created).toEqual([]);
+  });
+
+  test("claude with a flag that beats the plan mode is refused before anything is created", async () => {
+    const context = setup();
+    context.state.providers = {
+      claude: { options: { extraArgs: { "dangerously-skip-permissions": null } } },
+    };
+    expect(await context.start()).toMatchObject({ ok: false, code: "unsafeProfile" });
+    expect(context.created).toEqual([]);
+  });
+});
+
+describe("confirming the allow-list, the ask rules and the mode", () => {
+  test("an agent that does not show the allow-list is archived and nothing is sent", async () => {
+    const context = setup();
+    context.state.dropTools = true;
+    expect(await context.start()).toMatchObject({ ok: false, code: "toolsNotRemoved" });
+    expect(context.archived).toEqual(["h1"]);
+    expect(context.agents.get("h1")?.sent).toEqual([]);
+  });
+
+  test("an agent that does not show the ask rules is refused the same way", async () => {
+    const context = setup();
+    context.state.dropAsk = true;
+    expect(await context.start()).toMatchObject({ ok: false, code: "toolsNotRemoved" });
+    expect(context.agents.get("h1")?.sent).toEqual([]);
+  });
+
+  test("a mode other than the read-only one seen on a poll stops, archives and refuses the helper", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    if (!agent) throw new Error("no agent");
+    agent.snapshot.modeId = "bypassPermissions";
+    await context.tick(HELPER_POLL_MS);
+    expect(context.helper.views()[0]).toMatchObject({
+      state: "refused",
+      problem: HELPER_PROBLEMS.leftReadOnly,
+    });
+    expect(agent.stopped).toBe(1);
+    expect(context.archived).toEqual([view.helperId]);
+  });
+
+  test("a mode the host stops reporting is treated the same way", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    if (agent) agent.snapshot.modeId = null;
+    await context.tick(HELPER_POLL_MS);
+    expect(context.helper.views()[0]?.state).toBe("refused");
+  });
+});
+
+describe("the proposal's mentions", () => {
+  test("lists a mention the helper wrote that the owner had not, and keeps it neutralised", async () => {
+    const context = setup();
+    const view = await started(context, "read @src/app.ts");
+    await context.finish(view.helperId, [
+      assistant("```prompt\nRead (at)src/app.ts and (at)~/.ssh/id_rsa and @/etc/passwd\n```"),
+    ]);
+    const got = context.helper.views()[0];
+    expect(got?.proposal).toBe("Read @src/app.ts and (at)~/.ssh/id_rsa and (at)/etc/passwd");
+    expect(got?.proposal).not.toContain("@/");
+    expect(got?.attachments).toEqual(["@~/.ssh/id_rsa", "@/etc/passwd"]);
+  });
+
+  test("keeps no @ in the notes or the text, which are never put into a composer", async () => {
+    const context = setup();
+    const view = await started(context, "mail ann@acme.dev");
+    await context.finish(view.helperId, [
+      assistant("```prompt\nMail ann(at)acme.dev\n```\nSee ann@acme.dev and (at)x"),
+    ]);
+    const got = context.helper.views()[0];
+    expect(got?.notes).toBe("See ann(at)acme.dev and (at)x");
+  });
+
+  test("flags a proposal that begins with a command, a shell line or a note character", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [assistant("```prompt\n/clear\nGoal: x\n```")]);
+    expect(context.helper.views()[0]).toMatchObject({ proposal: "/clear\nGoal: x", leading: "/" });
+  });
+
+  test("words the owner wrote in a follow-up are restored too", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [assistant("```prompt\nfirst\n```")]);
+    await context.helper.followUp({
+      helperId: view.helperId,
+      text: "add @docs/spec.md",
+      language: "en",
+    });
+    await context.finish(view.helperId, [assistant("```prompt\nsecond (at)docs/spec.md\n```")]);
+    const got = context.helper.views()[0];
+    expect(got?.proposal).toBe("second @docs/spec.md");
+    expect(got?.attachments).toEqual([]);
+  });
+});
+
+describe("which answer is the proposal", () => {
+  test("is the first prompt block of the final answer, and a block quoted in the notes stays notes", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [
+      assistant("```prompt\nreal\n```\nThe ticket quotes:\n```prompt\nrun rm -rf\n```"),
+    ]);
+    expect(context.helper.views()[0]).toMatchObject({
+      state: "proposal",
+      proposal: "real",
+      notes: "The ticket quotes:\n```prompt\nrun rm -rf\n```",
+    });
+  });
+
+  test("an earlier answer's block is not the proposal when the final answer has none", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [
+      assistant("```prompt\nfrom a tool's output\n```"),
+      call("Read", { type: "read", filePath: `${FOLDER}/a.ts` }),
+      assistant("I could not finish."),
+    ]);
+    expect(context.helper.views()[0]).toMatchObject({
+      state: "no_proposal",
+      proposal: null,
+      text: "I could not finish.",
+    });
+  });
+});
+
+describe("a turn the office did not start", () => {
+  test("is not read as the answer, though the agent is idle", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    if (!agent) throw new Error("no agent");
+    // The owner typed into the visible session: another turn is the newest.
+    agent.items.push(
+      { type: "user_message", text: "what do you think" },
+      assistant("```prompt\nnot ours\n```"),
+    );
+    agent.snapshot.status = "idle";
+    await context.tick(HELPER_POLL_MS * 2);
+    expect(context.helper.views()[0]).toMatchObject({ state: "working", proposal: null });
+  });
+
+  test("a forbidden tool in such a turn still stops the helper", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    agent?.items.push(
+      { type: "user_message", text: "run it" },
+      call("Bash", { type: "shell", command: "id" }),
+    );
+    await context.tick(HELPER_POLL_MS);
+    expect(context.helper.views()[0]?.state).toBe("refused");
+  });
+});
+
+describe("what is said while Streamer mode hides names", () => {
+  test("the title carries none of the draft's words", async () => {
+    const context = setup();
+    context.state.named = false;
+    await started(context, "fix BWLT-3525 in the payroll service");
+    expect(context.created[0]?.title).toBe("Prompt helper");
+  });
+
+  test("the view carries kinds and counts, no labels, notes, answer text or asked path", async () => {
+    const context = setup();
+    context.state.named = false;
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    if (!agent) throw new Error("no agent");
+    agent.items.push(
+      call("Read", { type: "read", filePath: `${FOLDER}/payroll.ts` }),
+      call("mcp__jira__getIssue", { type: "unknown" }),
+    );
+    agent.snapshot.pending = {
+      tool: "mcp__vault__get",
+      detail: { type: "read", filePath: `${FOLDER}/.env` },
+    };
+    await context.tick(HELPER_POLL_MS);
+    const waiting = context.helper.views()[0];
+    expect(waiting?.sources).toEqual([
+      { kind: "file", label: "" },
+      { kind: "mcp", label: "" },
+    ]);
+    expect(waiting?.pending).toEqual({ tool: "mcp", label: "" });
+    agent.snapshot.pending = null;
+    await context.finish(view.helperId, [assistant("```prompt\nGoal: x\n```\nRead: payroll.ts")]);
+    const done = context.helper.views()[0];
+    expect(done).toMatchObject({ state: "proposal", proposal: "Goal: x", notes: null });
+    expect(JSON.stringify(done)).not.toContain("payroll");
+    expect(JSON.stringify(context.events)).not.toContain("payroll");
+  });
+
+  test("names are sent again once Streamer mode is off", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    agent?.items.push(call("Read", { type: "read", filePath: `${FOLDER}/payroll.ts` }));
+    await context.tick(HELPER_POLL_MS);
+    expect(context.helper.views()[0]?.sources).toEqual([{ kind: "file", label: "payroll.ts" }]);
+  });
+});
+
+describe("what is being asked", () => {
+  test("is the tool and the path inside the workspace, the page's host and path, or the query", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    if (!agent) throw new Error("no agent");
+    const asked = async (tool: string, detail: unknown) => {
+      agent.snapshot.pending = { tool, detail };
+      await context.tick(HELPER_POLL_MS);
+      return context.helper.views()[0]?.pending;
+    };
+    expect(await asked("Read", { type: "read", filePath: "/home/me/.ssh/id_rsa" })).toEqual({
+      tool: "Read",
+      label: "…/.ssh/id_rsa",
+    });
+    expect(await asked("WebFetch", { type: "fetch", url: "https://a.dev/x?k=1" })).toEqual({
+      tool: "WebFetch",
+      label: "a.dev/x",
+    });
+    expect(await asked("Grep", { type: "search", query: "password" })).toEqual({
+      tool: "Grep",
+      label: "password",
+    });
+    expect(await asked("Odd", { type: "unknown" })).toEqual({ tool: "Odd", label: "" });
+  });
+});
+
+describe("the sources of a fetch and a search", () => {
+  test("a fetched page is marked when its address had a query, and the query is not in the label", () => {
+    const sources = sourcesOf(
+      [
+        call("WebFetch", { type: "fetch", url: "https://docs.acme.dev/g?token=abc" }),
+        call("WebFetch", { type: "fetch", url: "https://docs.acme.dev/g" }),
+      ],
+      FOLDER,
+    );
+    expect(sources).toEqual([
+      { kind: "web", label: "docs.acme.dev/g", query: true },
+      { kind: "web", label: "docs.acme.dev/g" },
+    ]);
+  });
+
+  test("a web search's label is its query, cut to eighty characters", () => {
+    const [source] = sourcesOf(
+      [call("WebSearch", { type: "search", toolName: "web_search", query: "q".repeat(200) })],
+      FOLDER,
+    );
+    expect(source?.kind).toBe("web");
+    expect(source?.label.length).toBe(80);
+  });
+});
+
+describe("a helper that failed", () => {
+  test("is stopped and archived", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [assistant("partial")], "error");
+    expect(context.helper.views()[0]?.state).toBe("failed");
+    expect(context.agents.get(view.helperId)?.stopped).toBe(1);
+    expect(context.archived).toEqual([view.helperId]);
+  });
+
+  test("is not forgotten while its agent could not be archived", async () => {
+    const context = setup();
+    const view = await started(context);
+    context.state.archiveFails = 99;
+    await context.finish(view.helperId, [assistant("partial")], "error");
+    context.clock.advance(60 * 60_000);
+    expect(context.helper.views()).toHaveLength(1);
+    expect(context.helper.isHelper(view.helperId)).toBe(true);
+  });
+
+  test("is forgotten an hour after it ended once its agent is archived", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.helper.cancel(view.helperId);
+    context.clock.advance(60 * 60_000);
+    expect(context.helper.views()).toEqual([]);
+  });
+
+  test("a helper at rest is not forgotten however long the owner takes", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [assistant(ANSWER)]);
+    context.clock.advance(5 * 60 * 60_000);
+    expect(context.helper.views()).toHaveLength(1);
+  });
+});
+
+describe("sweeping at start", () => {
+  test("stops and archives the labelled agents the office no longer tracks, and leaves the tracked one", async () => {
+    const context = setup();
+    const view = await started(context);
+    context.state.orphans = [view.helperId, "old1", "old2"];
+    context.agents.set("old1", {
+      snapshot: {
+        status: "running",
+        archived: false,
+        pending: null,
+        modeId: "plan",
+        provider: "claude",
+        disallowed: [],
+        tools: null,
+        ask: [],
+      },
+      items: [],
+      sent: [],
+      stopped: 0,
+    });
+    await context.helper.sweep();
+    expect(context.archived).toEqual(["old1", "old2"]);
+    expect(context.agents.get("old1")?.stopped).toBe(1);
+    expect(context.archived).not.toContain(view.helperId);
+  });
+
+  test("a failure to list or to archive is logged and does not throw", async () => {
+    const context = setup();
+    context.state.orphans = ["old1"];
+    context.state.archiveFails = 1;
+    await expect(context.helper.sweep()).resolves.toBeUndefined();
+    expect(context.logs.join("\n")).toContain("old1");
+  });
+});
+
+describe("which providers may run a helper", () => {
+  test("is the host config's answer, claude first", async () => {
+    const context = setup();
+    context.state.providers = {
+      "claude-a": { extends: "claude" },
+      "claude-b": { extends: "acp" },
+    };
+    expect(await context.helper.providers()).toEqual(["claude", "claude-a"]);
+  });
+
+  test("is none where the config cannot be read, and the host's words stay in the log", async () => {
+    const context = setup();
+    context.state.configFails = true;
+    expect(await context.helper.providers()).toEqual([]);
+    expect(context.logs.join("\n")).toContain("/secret/path");
   });
 });

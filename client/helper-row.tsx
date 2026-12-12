@@ -26,6 +26,11 @@ export interface HelperRowProps {
   /** The ready providers with the models they offer; only one the helper can run on is offered. */
   providers: readonly ProviderOption[];
   providersProblem?: string | null;
+  /**
+   * The ids the server lets run a helper (it reads the host's provider config); null or absent
+   * while unknown, when the id alone decides.
+   */
+  allowed?: readonly string[] | null;
   /** Resolves once the host has answered, and never rejects. */
   onSave(next: HelperChoice): Promise<unknown>;
   problem: string | null;
@@ -42,6 +47,7 @@ export function HelperRow({
   value,
   providers,
   providersProblem = null,
+  allowed = null,
   onSave,
   problem,
   styles,
@@ -71,8 +77,10 @@ export function HelperRow({
     (model: string) => raw && choose({ provider: raw.provider, model }),
     [choose, raw],
   );
-  const offered = providers.filter((item) => helperCapable(item.id));
-  const provider = raw !== null && helperCapable(raw.provider) ? raw.provider : "";
+  const may = (id: string) =>
+    helperCapable(id) && (allowed === null || allowed === undefined || allowed.includes(id));
+  const offered = providers.filter((item) => may(item.id));
+  const provider = raw !== null && may(raw.provider) ? raw.provider : "";
   const chosen = offered.find((item) => item.id === provider);
   const disabled = raw === null || wanted !== null;
   return (

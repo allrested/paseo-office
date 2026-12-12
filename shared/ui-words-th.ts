@@ -1071,11 +1071,17 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The workspace for this task could not be found.": "ไม่พบ workspace ของงานนี้",
   "The provider or model for the prompt helper is not available on this host.":
     "ผู้ให้บริการหรือโมเดลของตัวช่วย prompt ไม่พร้อมใช้งานบนโฮสต์นี้",
-  "The prompt helper was not started: its shell and file tools could not be confirmed removed.":
-    "ไม่ได้เริ่มตัวช่วย prompt: ยืนยันไม่ได้ว่าเครื่องมือ shell และไฟล์ถูกถอดออกแล้ว",
+  "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
+    "ไม่ได้เริ่มตัวช่วย prompt: ยืนยันไม่ได้ว่าข้อจำกัดเครื่องมือมีผลกับเอเจนต์",
+  "The prompt helper was not started: this provider is set up in a way that could undo its limits.":
+    "ไม่ได้เริ่มตัวช่วย prompt: ผู้ให้บริการนี้ตั้งค่าไว้ในแบบที่อาจยกเลิกข้อจำกัดของมัน",
   "The prompt helper could not be started.": "ไม่สามารถเริ่มตัวช่วย prompt ได้",
   "The prompt helper used a tool it should not have, so it was stopped and closed.":
     "ตัวช่วย prompt ใช้เครื่องมือที่ไม่ควรใช้ จึงถูกหยุดและปิด",
+  "The prompt helper left its read-only mode, so it was stopped and closed.":
+    "ตัวช่วย prompt ออกจากโหมดอ่านอย่างเดียว จึงถูกหยุดและปิด",
+  "The provider chosen for the prompt helper cannot run it, so the task's own was used.":
+    "ผู้ให้บริการที่เลือกไว้สำหรับตัวช่วย prompt รันไม่ได้ จึงใช้ผู้ให้บริการของงานแทน",
   "The prompt helper stopped with an error.": "ตัวช่วย prompt หยุดทำงานเพราะเกิดข้อผิดพลาด",
   "The prompt helper's session is gone.": "เซสชันของตัวช่วย prompt หายไปแล้ว",
   "The prompt helper was stopped.": "ตัวช่วย prompt ถูกหยุดแล้ว",
@@ -1181,10 +1187,12 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The helper's answer": "คำตอบของผู้ช่วย",
   "The helper did not write a prompt.": "ผู้ช่วยไม่ได้เขียนพรอมต์",
   "The proposal was longer than 8,000 characters and is cut.": "ข้อเสนอยาวกว่า 8,000 ตัวอักษรและถูกตัด",
-  "This prompt mentions a file with @; an agent will attach it.":
-    "พรอมต์นี้อ้างถึงไฟล์ด้วย @ agent จะแนบไฟล์นั้น",
-  "This prompt mentions a file with @, so it cannot be used. Remove the @ first.":
-    "พรอมต์นี้อ้างถึงไฟล์ด้วย @ จึงใช้ไม่ได้ ลบ @ ออกก่อน",
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:":
+    "ผู้ช่วยเขียนการอ้างถึงไฟล์เหล่านี้ ซึ่งถูกทำให้ใช้ไม่ได้แล้ว จึงจะไม่มีอะไรถูกแนบ:",
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.":
+    "พรอมต์นี้ขึ้นต้นด้วยอักขระที่ agent จะอ่านเป็นคำสั่ง จึงใช้ไม่ได้ เปลี่ยนอักขระตัวแรกก่อน",
+  "sent with a query": "ส่งพร้อมคิวรี",
+  "Waiting on": "กำลังรอ",
   "Your draft has changed since the helper started, so Use will not replace it.":
     "ฉบับร่างของคุณเปลี่ยนไปตั้งแต่ผู้ช่วยเริ่มงาน การกดใช้จึงจะไม่แทนที่มัน",
   "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":

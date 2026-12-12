@@ -34,13 +34,21 @@ let saved: HelperChoice[];
 
 const save = async (next: HelperChoice) => void saved.push(next);
 
-function Row({ value }: { value: HelperChoice | null }) {
+function Row({ value, allowed }: { value: HelperChoice | null; allowed?: readonly string[] }) {
   const styles = useOfficeStyles(THEME, true, false);
   return (
-    <HelperRow value={value} providers={PROVIDERS} onSave={save} problem={null} styles={styles} />
+    <HelperRow
+      value={value}
+      providers={PROVIDERS}
+      allowed={allowed}
+      onSave={save}
+      problem={null}
+      styles={styles}
+    />
   );
 }
-const draw = (value: HelperChoice | null) => act(async () => root.render(<Row value={value} />));
+const draw = (value: HelperChoice | null, allowed?: readonly string[]) =>
+  act(async () => root.render(<Row value={value} allowed={allowed} />));
 const maybe = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 const press = (label: string) =>
   act(async () => {
@@ -90,4 +98,11 @@ test("a stored provider the helper cannot run on shows as the default", async ()
   expect(maybe("The workspace's provider, smallest model")?.getAttribute("aria-pressed")).toBe(
     "true",
   );
+});
+
+test("a provider the server does not list is not offered, though its id looks like Claude's", async () => {
+  await draw({ provider: "", model: "" }, []);
+  expect(maybe("Claude")).toBeNull();
+  await draw({ provider: "", model: "" }, ["claude"]);
+  expect(maybe("Claude")).not.toBeNull();
 });

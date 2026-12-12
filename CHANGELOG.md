@@ -6,11 +6,17 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 - **Prompt helper, server side.** An ordinary, visible agent in the task's workspace turns a draft
   into a prompt that quotes the ticket, names the files and says how to verify, and answers with a
-  proposal the owner reads before using it. It starts in the provider's read-only mode and without
-  the shell and file-writing tools (Claude and its `claude-` profiles only, and the office checks
-  the started agent's options before sending it anything); the MCP tools the owner's rules allow
-  still run, ticket text is untrusted, and the draft goes to the provider and counts against its
-  plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
+  proposal the owner reads before using it. It starts in the provider's read-only mode with an
+  allow-list of the CLI's read tools (Read, Grep, Glob, WebFetch, WebSearch, LSP, ToolSearch,
+  TodoWrite, the MCP resource tools) and a deny list under it, with the CLI's scheduler off, on
+  `claude` or a profile that extends it with no command and no flag that undoes plan mode (the
+  server reads the host's provider config; the office checks the options the host reports for the
+  started agent before sending it anything). It can fetch pages and search the web, and the MCP
+  tools the owner's rules allow still run, so a hostile ticket could make it send what it read to
+  a web address or an MCP tool. A read of `.env`, a key, `~/.ssh`, `~/.aws` and the like asks the
+  owner each time. An `@` is restored only on the owner's own words, other mentions are listed, and
+  a proposal that begins with `/`, `!` or `#` cannot be used until edited. The draft goes to the
+  provider and counts against its plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
   once. **Help me write this** is in the New agent form and in a session's reply box wherever the
   provider can run it: a card with your draft beside the proposal (plain text, editable), what was
   read, the helper's questions, and Use, Ask for changes, Discard and Cancel; a draft changed

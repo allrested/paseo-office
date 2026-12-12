@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
 import { helperStartRpc } from "../shared/contracts.js";
 import { HELPER_DRAFT_MAX, helperCapable } from "../shared/helper-text.js";
+import { useHelperProviders } from "./helper-providers.js";
 import { officeHostSettings } from "../shared/settings.js";
 import { ActionButton } from "./action-button.js";
 import { HelperCard } from "./helper-card.js";
@@ -54,9 +55,13 @@ export function HelpMeWrite({
   const choice = ready ? settings.values.helperProvider.trim() : "";
   // Until the settings are read, Streamer mode is taken as on.
   const streamer = ready ? settings.values.streamerMode : true;
-  const runsOn = choice === "" ? provider : choice;
+  const allowed = useHelperProviders();
+  // The server falls back to the task's provider where the chosen one cannot run a helper.
+  const runsOn = [choice, provider ?? ""].some(
+    (id) => id !== "" && helperCapable(id) && allowed !== null && allowed.includes(id),
+  );
   const placed = workspaceId !== null || folder !== undefined;
-  const capable = ready && placed && runsOn !== null && helperCapable(runsOn);
+  const capable = ready && placed && runsOn;
   const start = useCallback(async () => {
     if (text.length > HELPER_DRAFT_MAX) throw new Error(TOO_LONG);
     const sent = text;

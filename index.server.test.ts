@@ -1331,6 +1331,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.hermes.test.request",
     "office.agent.stop.request",
     "office.branch.request",
+    "office.helper.providers.request",
     "office.helper.start.request",
     "office.helper.followup.request",
     "office.helper.cancel.request",
@@ -3801,7 +3802,7 @@ test("a branch of an agent with no workspace is refused through the entry", asyn
   await stop();
 });
 
-test("the prompt helper is refused for a provider that cannot start without its tools, before any agent is made", async () => {
+test("the prompt helper is refused for a folder that is no workspace, before any agent is made", async () => {
   const { recorded, context, stop } = setup(async () => notesSettings("", "Asia/Riyadh"));
   await settle();
   const start = recorded.handlers.get("office.helper.start.request");
@@ -3812,8 +3813,8 @@ test("the prompt helper is refused for a provider that cannot start without its 
     ),
   ).toEqual({
     ok: false,
-    code: "notCapable",
-    problem: "The prompt helper cannot run on this provider.",
+    code: "noWorkspace",
+    problem: "The workspace for this task could not be found.",
   });
   expect(
     await recorded.handlers.get("office.helper.followup.request")?.(

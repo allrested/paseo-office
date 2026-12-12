@@ -1,7 +1,13 @@
 import { describe, expect, test } from "vitest";
 import {
   AT_WORD,
+  HELPER_ALLOWED_TOOLS,
+  HELPER_ASK_RULES,
   HELPER_DISALLOWED_TOOLS,
+  HELPER_ENV,
+  HELPER_SENSITIVE_FILES,
+  HELPER_SENSITIVE_FOLDERS,
+  HELPER_TOOLS_ARG,
   HELPER_DRAFT_MAX,
   HELPER_PROPOSAL_MAX,
   cleanedText,
@@ -12,8 +18,9 @@ import {
   helperTitle,
   isHelperAgent,
   neutraliseAt,
+  leadingOf,
   readAnswer,
-  restoreAt,
+  restoreMentions,
 } from "./helper-text.js";
 
 describe("helperCapable", () => {
@@ -53,14 +60,95 @@ describe("the tools the helper starts without", () => {
     }
   });
 
-  test("keep the read tools", () => {
-    for (const name of ["Read", "Grep", "Glob", "WebFetch", "WebSearch", "LS", "ToolSearch"]) {
+  test("also hold what schedules work, leaves plan mode or acts outside the session", () => {
+    for (const name of [
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "ScheduleWakeup",
+      "ExitPlanMode",
+      "ClaudeDesign",
+      "PushNotification",
+      "SendFeedback",
+    ]) {
+      expect(HELPER_DISALLOWED_TOOLS).toContain(name);
+    }
+  });
+
+  test("keep the read tools, and the web", () => {
+    for (const name of HELPER_ALLOWED_TOOLS) {
       expect(HELPER_DISALLOWED_TOOLS).not.toContain(name);
     }
   });
 
   test("hold no name twice", () => {
     expect(new Set(HELPER_DISALLOWED_TOOLS).size).toBe(HELPER_DISALLOWED_TOOLS.length);
+  });
+});
+
+describe("the tools the helper starts with", () => {
+  test("are the reads, the web, a language server query and its own list, and no more", () => {
+    expect([...HELPER_ALLOWED_TOOLS]).toEqual([
+      "Read",
+      "Grep",
+      "Glob",
+      "WebFetch",
+      "WebSearch",
+      "LSP",
+      "ToolSearch",
+      "TodoWrite",
+      "ListMcpResourcesTool",
+      "ReadMcpResourceTool",
+    ]);
+    expect(HELPER_TOOLS_ARG).toBe(
+      "Read,Grep,Glob,WebFetch,WebSearch,LSP,ToolSearch,TodoWrite,ListMcpResourcesTool,ReadMcpResourceTool",
+    );
+  });
+
+  test("come with the env that turns the CLI's scheduler off", () => {
+    expect(HELPER_ENV).toEqual({ CLAUDE_CODE_DISABLE_CRON: "1" });
+  });
+});
+
+describe("the files the helper asks about", () => {
+  test("hold every pattern and folder the owner named", () => {
+    for (const name of [
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      "id_rsa*",
+      "id_ed25519*",
+      "*.p12",
+      "*.pfx",
+      "credentials*",
+      "secrets*",
+      "*.tfvars",
+      "*.tfstate",
+      ".npmrc",
+      ".netrc",
+      ".pgpass",
+      "kubeconfig",
+    ]) {
+      expect(HELPER_SENSITIVE_FILES).toContain(name);
+      expect(HELPER_ASK_RULES).toContain(`Read(${name})`);
+    }
+    expect([...HELPER_SENSITIVE_FOLDERS]).toEqual([
+      "~/.ssh",
+      "~/.aws",
+      "~/.gnupg",
+      "~/.kube",
+      "~/.config/gcloud",
+      "~/.docker",
+    ]);
+  });
+
+  test("ask for a folder itself and for everything under it", () => {
+    for (const folder of HELPER_SENSITIVE_FOLDERS) {
+      expect(HELPER_ASK_RULES).toContain(`Read(${folder})`);
+      expect(HELPER_ASK_RULES).toContain(`Read(${folder}/**)`);
+    }
+    expect(new Set(HELPER_ASK_RULES).size).toBe(HELPER_ASK_RULES.length);
   });
 });
 
@@ -93,6 +181,16 @@ describe("cleanedText", () => {
   test("keeps line breaks and tabs and drops control, invisible and direction characters", () => {
     const dirty = "a\u200Bb\u202Ec\u0007d\r\ne\u2028f\tg\u{E0041}h\u00ADi\u2066j";
     expect(cleanedText(dirty)).toBe("abcd\ne\nf\tghij");
+  });
+
+  test("drops variation selectors, fillers and blank look-alikes that hide text", () => {
+    const hidden = "a\uFE00b\u{E0100}c\u3164d\u115Fe\u1160f\uFFA0g\u034Fh\u2800i";
+    expect(cleanedText(hidden)).toBe("abcdefghi");
+  });
+
+  test("keeps the variation selector of an emoji, and drops one after a letter", () => {
+    expect(cleanedText("\u2764\uFE0F ok")).toBe("\u2764\uFE0F ok");
+    expect(cleanedText("x\uFE0F")).toBe("x");
   });
 });
 
@@ -198,13 +296,13 @@ describe("helperTitle", () => {
 });
 
 describe("isHelperAgent", () => {
-  test("is by the label or by the title's prefix", () => {
-    expect(isHelperAgent({ title: "Prompt helper: x" })).toBe(true);
-    expect(isHelperAgent({ title: "Prompt helper" })).toBe(true);
-    expect(isHelperAgent({ title: "Fix it", labels: { "office.helper": "1" } })).toBe(true);
-    expect(isHelperAgent({ title: "Fix it", labels: {} })).toBe(false);
-    expect(isHelperAgent({ title: null })).toBe(false);
+  test("is by the label or the directory's mark, never by the title", () => {
+    expect(isHelperAgent({ labels: { "office.helper": "1" } })).toBe(true);
+    expect(isHelperAgent({ helper: true })).toBe(true);
+    expect(isHelperAgent({ labels: {} })).toBe(false);
+    expect(isHelperAgent({ helper: false })).toBe(false);
     expect(isHelperAgent({})).toBe(false);
+    expect(isHelperAgent({ title: "Prompt helper: x" } as { helper?: boolean })).toBe(false);
   });
 });
 
@@ -219,11 +317,21 @@ describe("readAnswer", () => {
     });
   });
 
-  test("takes the last prompt block, and ignores other fences", () => {
+  test("takes the first prompt block, and ignores other fences", () => {
     const answer = readAnswer(
-      "```prompt\nold\n```\ntext\n```ts\nconst a = 1;\n```\n```prompt\nnew\n```\nafter",
+      "```ts\nconst a = 1;\n```\n```prompt\nfirst\n```\ntext\n```prompt\nquoted from a ticket\n```\nafter",
     );
-    expect(answer).toEqual({ proposal: "new", notes: "after" });
+    expect(answer).toEqual({
+      proposal: "first",
+      notes: "text\n```prompt\nquoted from a ticket\n```\nafter",
+    });
+  });
+
+  test("goes on after an empty block", () => {
+    expect(readAnswer("```prompt\n\n```\n```prompt\nreal\n```")).toEqual({
+      proposal: "real",
+      notes: null,
+    });
   });
 
   test("a longer fence holds a shorter one inside it", () => {
@@ -263,16 +371,56 @@ describe("readAnswer", () => {
   });
 });
 
-describe("restoreAt", () => {
-  test("puts @ back where the draft had one, in the proposal's words", () => {
-    expect(restoreAt("mail ann(at)acme.dev", "mail ann@acme.dev")).toBe("mail ann@acme.dev");
+describe("restoreMentions", () => {
+  test("puts @ back on the words the owner wrote, exactly as they were", () => {
+    const said = "mail ann@acme.dev and read @src/app.ts";
+    expect(restoreMentions("mail ann(at)acme.dev, read (at)src/app.ts now", said)).toEqual({
+      text: "mail ann(at)acme.dev, read @src/app.ts now",
+      attachments: [],
+    });
+    expect(restoreMentions("mail ann(at)acme.dev now", said).text).toBe("mail ann@acme.dev now");
   });
 
-  test("leaves the text alone where the draft had no @", () => {
-    expect(restoreAt("an (at) sign", "no sign here")).toBe("an (at) sign");
+  test("keeps a mention the owner did not write neutralised and lists it", () => {
+    const out = restoreMentions("read (at)~/.ssh/id_rsa and (at)src/app.ts", "read @src/app.ts");
+    expect(out.text).toBe("read (at)~/.ssh/id_rsa and @src/app.ts");
+    expect(out.attachments).toEqual(["@~/.ssh/id_rsa"]);
   });
 
-  test("leaves the text alone where the owner wrote (at) themselves, since it could not be told apart", () => {
-    expect(restoreAt("ann(at)acme and (at)x", "ann(at)acme and @x")).toBe("ann(at)acme and (at)x");
+  test("neutralises an at sign the helper wrote itself", () => {
+    const out = restoreMentions("read @/etc/passwd and \uFF20/x", "nothing here");
+    expect(out.text).not.toContain("@");
+    expect(out.attachments).toEqual(["@/etc/passwd", "@/x"]);
+  });
+
+  test("a word that differs by one character is not the owner's", () => {
+    const out = restoreMentions("(at)src/app.ts.", "see @src/app.ts");
+    expect(out.text).toBe("(at)src/app.ts.");
+    expect(out.attachments).toEqual(["@src/app.ts."]);
+  });
+
+  test("never restores where the owner wrote (at) themselves, and lists each mention once", () => {
+    const out = restoreMentions("(at)x (at)x ann(at)acme", "ann(at)acme and (at)x");
+    expect(out.text).toBe("(at)x (at)x ann(at)acme");
+    expect(out.attachments).toEqual(["@x"]);
+  });
+
+  test("lists no more than twenty", () => {
+    const text = Array.from({ length: 30 }, (_, i) => `(at)f${i}`).join(" ");
+    expect(restoreMentions(text, "").attachments).toHaveLength(20);
+  });
+
+  test("leaves a word with (at) in the middle neutralised and unlisted", () => {
+    expect(restoreMentions("a(at)b", "")).toEqual({ text: "a(at)b", attachments: [] });
+  });
+});
+
+describe("leadingOf", () => {
+  test("names the character the CLI would read as a command, a shell line or a note", () => {
+    expect(leadingOf("/clear everything")).toBe("/");
+    expect(leadingOf("  !rm -rf x")).toBe("!");
+    expect(leadingOf("# remember this")).toBe("#");
+    expect(leadingOf("Goal: fix it")).toBeNull();
+    expect(leadingOf("")).toBeNull();
   });
 });

@@ -15,13 +15,12 @@ import { HELPER_FOLLOW_UP_MAX } from "../shared/helper-text.js";
 import { ActionButton } from "./action-button.js";
 import { applyView, claimOf, dropClaim, patchClaim, type Claim } from "./helper-claims.js";
 import {
-  atBlocksUse,
-  atPaths,
   draftUnchanged,
   elapsedText,
   ended,
   heldFrom,
   inTurn,
+  leadingBlocksUse,
   sourceGroups,
   sourceLines,
   SOURCE_KIND_WORD,
@@ -58,8 +57,12 @@ const NOTES = "The helper's notes";
 const HELPER_SAID = "The helper's answer";
 const NO_PROPOSAL = "The helper did not write a prompt.";
 const CUT_NOTE = "The proposal was longer than 8,000 characters and is cut.";
-const AT_WARNING = "This prompt mentions a file with @; an agent will attach it.";
-const AT_BLOCKED = "This prompt mentions a file with @, so it cannot be used. Remove the @ first.";
+const ATTACHMENTS =
+  "The helper wrote these file mentions; they were neutralised, so nothing will be attached:";
+const LEADING_BLOCKED =
+  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.";
+const QUERY_NOTE = "sent with a query";
+const WAITING_ON = "Waiting on";
 const DRAFT_CHANGED =
   "Your draft has changed since the helper started, so Use will not replace it.";
 const KEPT_NOTE =
@@ -88,7 +91,7 @@ function useHelperEvents(composerKey: string, helperId: string) {
       const claim = claimOf(composerKey);
       if (claim !== null && !ended(claim.view.state)) {
         patchClaim(composerKey, {
-          view: { ...claim.view, state: "failed", pending: 0, problem: UNKNOWN_PROBLEM },
+          view: { ...claim.view, state: "failed", pending: null, problem: UNKNOWN_PROBLEM },
         });
       }
     },
@@ -139,6 +142,7 @@ function Sources({ view, streamer, styles }: StyleProps & { view: HelperView; st
       <View key={line.key} style={layout.line}>
         <Text style={styles.fieldHint}>{SOURCE_KIND_WORD[line.kind]}</Text>
         <Text style={styles.muted}>{line.label ?? ""}</Text>
+        {line.query && <Text style={styles.fieldHint}>{QUERY_NOTE}</Text>}
       </View>
     ));
   }
@@ -359,14 +363,28 @@ function Kept({
   );
 }
 
-/** What is said of an `@` file in the proposal and of a draft that has moved on. */
-function Cautions({ edited, changed, styles }: StyleProps & { edited: string; changed: boolean }) {
-  const mentions = useMemo(() => atPaths(edited), [edited]);
+/** What is said of the mentions the helper made, of a first character that blocks Use, and of a draft that has moved on. */
+function Cautions({
+  view,
+  edited,
+  changed,
+  styles,
+}: StyleProps & { view: HelperView; edited: string; changed: boolean }) {
   return (
     <>
-      {mentions.length > 0 && (
+      {view.attachments.length > 0 && (
+        <View style={layout.column}>
+          <Text accessibilityRole="alert" style={styles.composerWarning}>
+            {ATTACHMENTS}
+          </Text>
+          <Text selectable style={styles.muted}>
+            {view.attachments.join(", ")}
+          </Text>
+        </View>
+      )}
+      {leadingBlocksUse(edited) && (
         <Text accessibilityRole="alert" style={styles.composerWarning}>
-          {atBlocksUse(edited) ? AT_BLOCKED : AT_WARNING}
+          {LEADING_BLOCKED}
         </Text>
       )}
       {changed && <Text style={styles.composerWarning}>{DRAFT_CHANGED}</Text>}
@@ -427,7 +445,7 @@ export function HelperCard(props: CardProps) {
   // While a request for changes is out the old proposal stays in sight, read-only.
   const compare = working ? proposalText !== "" : atRest;
   const proposed = view.state === "proposal";
-  const blocked = atBlocksUse(edited);
+  const blocked = leadingBlocksUse(edited);
   return (
     <View style={styles.card} role="region" aria-label={t(HELPER_TITLE)} aria-busy={working}>
       <View style={layout.card}>
@@ -464,7 +482,12 @@ export function HelperCard(props: CardProps) {
           </View>
         )}
         {proposed && (
-          <Cautions edited={edited} changed={!draftUnchanged(text, claim.draft)} styles={styles} />
+          <Cautions
+            view={view}
+            edited={edited}
+            changed={!draftUnchanged(text, claim.draft)}
+            styles={styles}
+          />
         )}
         {atRest && <AskField request={request} setRequest={setRequest} styles={styles} />}
         <Buttons
@@ -488,7 +511,20 @@ export function HelperCard(props: CardProps) {
 function Status({ view, styles }: StyleProps & { view: HelperView }) {
   return (
     <>
-      {view.pending > 0 && <Text style={styles.composerWarning}>{APPROVAL}</Text>}
+      {view.pending !== null && (
+        <>
+          <Text style={styles.composerWarning}>{APPROVAL}</Text>
+          <View style={layout.line}>
+            <Text style={styles.fieldHint}>{WAITING_ON}</Text>
+            <Text style={styles.muted}>
+              {view.pending.label === ""
+                ? view.pending.tool
+                : `${view.pending.tool}: ${view.pending.label}`}
+            </Text>
+          </View>
+        </>
+      )}
+      {view.note !== null && <Text style={styles.fieldHint}>{view.note}</Text>}
       {ended(view.state) && view.problem !== null && (
         <Text accessibilityRole="alert" style={styles.actionError}>
           {view.problem}
