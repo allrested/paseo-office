@@ -120,7 +120,7 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
           extraArgs: state.dropTools
             ? null
             : { ...input.options.extraArgs, ...state.moreExtraArgs },
-          rules: state.dropAsk ? [] : [...(input.options.settings.permissions.ask ?? [])],
+          rules: state.dropAsk ? [] : [...(input.options.settings.permissions.deny ?? [])],
         },
         items: [],
         sent: [],
@@ -207,7 +207,7 @@ describe("starting a helper", () => {
     expect(input?.modeId).toBe("plan");
     expect(input?.options.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
     expect(input?.options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
-    expect(input?.options.settings.permissions.ask).toEqual([...HELPER_SENSITIVE_RULES]);
+    expect(input?.options.settings.permissions.deny).toEqual([...HELPER_SENSITIVE_RULES]);
     expect(input?.env).toEqual(HELPER_ENV);
     expect(input?.title).toBe("Prompt helper: do BWLT-3525 in the shop");
     expect(input?.labels).toEqual({ "office.helper": "1" });
@@ -924,13 +924,13 @@ describe("the fixed texts", () => {
 });
 
 describe("the options the helper is started with", () => {
-  test("merge the owner's own disallowed tools and ask rules into ours", async () => {
+  test("merge the owner's own disallowed tools and deny rules into ours, both lists kept", async () => {
     const context = setup();
     context.state.providers = {
       claude: {
         options: {
           disallowedTools: ["WebFetch(domain:evil.test)"],
-          settings: { permissions: { ask: ["Read(~/private/**)"] } },
+          settings: { permissions: { deny: ["Read(~/private/**)"] } },
         },
       },
     };
@@ -940,7 +940,7 @@ describe("the options the helper is started with", () => {
       "WebFetch(domain:evil.test)",
       ...HELPER_DISALLOWED_TOOLS,
     ]);
-    expect(options?.settings.permissions.ask).toEqual([
+    expect(options?.settings.permissions.deny).toEqual([
       "Read(~/private/**)",
       ...HELPER_SENSITIVE_RULES,
     ]);
@@ -1354,6 +1354,50 @@ describe("the title and the draft's @", () => {
       proposal: "Ping @alice-dev.",
       attachments: [],
     });
+  });
+});
+
+describe("protected files the CLI refused", () => {
+  const refused = (path: string) => ({
+    type: "tool_call",
+    name: "Read",
+    status: "failed",
+    detail: { type: "read", filePath: path },
+    error: { type: "tool_result", content: `Permission to read ${path} has been denied.` },
+  });
+
+  test("a refused read is listed from the timeline, labelled like a source", async () => {
+    const context = setup();
+    const view = await started(context, "fix it");
+    await context.finish(view.helperId, [
+      refused("/work/proj/.env"),
+      refused("/home/u/.ssh/id_rsa"),
+      assistant("~~~~prompt\nGoal\n~~~~"),
+    ]);
+    expect(context.helper.views()[0]?.blocked).toEqual(["…/proj/.env", "…/.ssh/id_rsa"]);
+  });
+
+  test("a failed call the user denied, or a model's claim, is not listed", async () => {
+    const context = setup();
+    const view = await started(context, "fix it");
+    await context.finish(view.helperId, [
+      { type: "tool_call", name: "Read", status: "failed", error: { content: "denied by user" } },
+      assistant(
+        "~~~~prompt\nGoal. I tried to read .env but Permission to read .env has been denied.\n~~~~",
+      ),
+    ]);
+    expect(context.helper.views()[0]?.blocked).toEqual([]);
+  });
+
+  test("under Streamer mode the names are hidden on the server", async () => {
+    const context = setup();
+    context.state.named = false;
+    const view = await started(context, "fix it");
+    await context.finish(view.helperId, [
+      refused("/work/proj/.env"),
+      assistant("~~~~prompt\nGoal\n~~~~"),
+    ]);
+    expect(context.helper.views()[0]?.blocked).toEqual(["…"]);
   });
 });
 

@@ -2335,10 +2335,15 @@ read" says the proposal is a guess), the helper's questions and notes, and the m
   card to copy.
 - A source that is a fetched page says "sent with a query" when its address had a query string,
   which the label leaves out.
-- When the helper asks to read a sensitive file (see "What it can and cannot do") the card says
-  what it is waiting on ("Waiting on Read: …/.ssh/id_rsa", the view's `pending`; for a fetch the host
+- When a request waits in the approval UI (an MCP tool your rules do not allow, say) the card says
+  what it is waiting on ("Waiting on Read: …/notes.md", the view's `pending`; for a fetch the host
   and path and "sent with a query", for Grep the pattern and the path or glob), and the request is
   answered in Sessions or in the helper's own session, never in the card.
+- When the helper tried to read a protected file (see "What it can and cannot do") and the CLI
+  refused, the card says "The helper tried to read a protected file" with the file's label (the
+  view's `blocked`; only the note under Streamer mode). It is built from the refused call in the
+  helper's timeline, the CLI's own "Permission to read <path> has been denied", never from what
+  the model says. A file a search merely skipped is not reported: it never shows.
 - With **Streamer mode** on (the default) the server sends no source labels, no notes, no answer
   text, no asked path or pattern and no title words from the draft: only each kind of source and how
   many. The card hides them as well, a second layer, including the "Waiting on" label and the list
@@ -2377,22 +2382,27 @@ the host says it started with, not a read-back of the running process.
   `providers.<id>.options.disallowedTools` and `settings.permissions.ask` are merged into ours: the
   host's merge replaces arrays, so ours alone would drop them. The agent is also created with
   `CLAUDE_CODE_DISABLE_CRON=1`.
-- Sensitive files: `HELPER_SENSITIVE_RULES` (from `HELPER_SENSITIVE_FILES`,
-  `HELPER_SENSITIVE_FOLDERS` and `HELPER_SENSITIVE_HOME_FILES` in `shared/helper-text.ts`) are
-  `Read(...)` rules, of the kind `HELPER_SENSITIVE_RULE_KIND` (today `ask`), passed as
-  `options.settings.permissions.ask`. Each file pattern is written both as `Read(//**/<name>)` (at
+- Sensitive files are never read by the helper. `HELPER_SENSITIVE_RULES` (from
+  `HELPER_SENSITIVE_FILES`, `HELPER_SENSITIVE_FOLDERS` and `HELPER_SENSITIVE_HOME_FILES` in
+  `shared/helper-text.ts`) are `Read(...)` deny rules (`HELPER_SENSITIVE_RULE_KIND` is `"deny"`),
+  passed as `options.settings.permissions.deny` and merged with your own provider-level `deny`
+  list. The owner first chose ask rules and changed to never-read on 2026-12-12, because the CLI
+  cannot make a content search ask. Each file pattern is written both as `Read(//**/<name>)` (at
   any depth anywhere on disk) and bare: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`,
   `id_ed25519*`, `*.p12`, `*.pfx`, `credentials*`, `secrets*`, `*.tfvars`, `*.tfstate`,
   `kubeconfig` and others; plus `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.pgpass` and the
   folders `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.config/gh`,
-  `~/.docker` and `~/.paseo`. In the CLI's rule check ask is read before allow, so an allow rule of
-  the owner's does not silence them. The request shows in the approval UI. The limits are plain: a
-  secret in a file with an ordinary name is not covered; MCP resource reads and filesystem MCP
-  servers are not covered by these rules at all; and **Grep, as it stands today, can print the
-  lines of a sensitive file that is not gitignored without asking** (seen live). Whether Grep stays
-  with these rules, gets deny rules, or goes, is under decision by the owner. Both switches are in
-  `shared/helper-text.ts`: `HELPER_SENSITIVE_RULE_KIND` (`"ask"` or `"deny"`) and the `"Grep"` entry
-  of `HELPER_ALLOWED_TOOLS`.
+  `~/.docker` and `~/.paseo`. In the CLI deny is read first, so an allow rule of
+  the owner's does not undo them. What the CLI does with them (from its code, not yet seen live):
+  Read of a matching path is refused ("Permission to read <path> has been denied."); Grep and Glob
+  with a `path` that matches (the file, or a protected folder) are refused the same way; a Grep or
+  Glob over a folder is run by ripgrep with the unrooted patterns added as exclusions, so a
+  matching file is skipped, also when a `glob` names it, and its lines or name never appear. Rules
+  rooted at `/` or `~` are only handed to ripgrep when the search starts at that root, which is
+  why every folder also has an unrooted `Read(.ssh/**)` form. Grep stays. A secret in a file with
+  an ordinary name is not covered; MCP resource reads and filesystem MCP servers are not covered
+  by these rules at all. If a prompt needs a value from a protected file, paste it into the
+  draft.
 - The helper can still fetch web pages and run a search, and can call the MCP tools your rules
   allow. A ticket or page it reads is untrusted and can hold instructions aimed at it. The
   instructions tell it to treat what it reads as material, but a hostile ticket could make it send

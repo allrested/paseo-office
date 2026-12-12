@@ -163,6 +163,7 @@ describe("the files the helper asks about", () => {
     for (const folder of HELPER_SENSITIVE_FOLDERS) {
       expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder})`);
       expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder}/**)`);
+      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder.slice(2)}/**)`);
     }
     for (const file of HELPER_SENSITIVE_HOME_FILES) {
       expect(HELPER_SENSITIVE_RULES).toContain(`Read(${file})`);
@@ -170,8 +171,9 @@ describe("the files the helper asks about", () => {
     expect(new Set(HELPER_SENSITIVE_RULES).size).toBe(HELPER_SENSITIVE_RULES.length);
   });
 
-  test("the rule kind is one constant, ask for now", () => {
-    expect(HELPER_SENSITIVE_RULE_KIND).toBe("ask");
+  test("sensitive files are denied, never asked about: the owner's decision of 2026-12-12", () => {
+    expect(HELPER_SENSITIVE_RULE_KIND).toBe("deny");
+    expect(HELPER_ALLOWED_TOOLS).toContain("Grep");
   });
 });
 

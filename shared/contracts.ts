@@ -1400,6 +1400,11 @@ export const HelperViewSchema = z.object({
    * as `(at)` there and listed here as written, so the card can say so.
    */
   attachments: z.array(z.string()),
+  /**
+   * The protected files the helper tried to read and the CLI refused, from its timeline (labels;
+   * "…" each while Streamer mode hides names). A refused call, not the model's claim.
+   */
+  blocked: z.array(z.string()),
   /** The proposal begins with `/`, which the Claude CLI runs as a slash command. */
   leading: z.literal("/").nullable(),
   /** The helper's prompt block was never closed: the proposal runs to the end and may be incomplete. */

@@ -1272,4 +1272,15 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "Draf dan apa yang dibaca pembantu dikirim ke penyedia itu dan dihitung pada paketnya.",
   "The prompt helper needs Claude on this host.": "Pembantu prompt membutuhkan Claude di host ini.",
+  "This prompt starts with /, which an agent would run as a command, not read as a task.":
+    "Prompt ini diawali dengan /, yang akan dijalankan agen sebagai perintah, bukan dibaca sebagai tugas.",
+  "Add a line above it": "Tambahkan satu baris di atasnya",
+  "This will attach a file when an agent gets it:":
+    "Ini akan melampirkan file saat agen menerimanya:",
+  "file mentions": "sebutan file",
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.":
+    "Blok prompt pembantu tidak ditutup, jadi usulan ini mungkin belum lengkap. Periksa bagian akhirnya.",
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
+    "Pembantu prompt ini dimulai untuk workspace lain, jadi Pakai dimatikan di sini. Salin usulannya atau buang pembantunya.",
+  "The helper tried to read a protected file": "Pembantu mencoba membaca file yang dilindungi",
 };

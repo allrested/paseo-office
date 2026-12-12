@@ -141,7 +141,11 @@ What this changes:
 3. The helper always proposes, and lists its questions after the prompt. It does not stop to ask
    first.
 4. "Start the task in this agent" is wanted. It stays in phase 3, after the first version.
-5. (2026-12-12) Web fetch and search stay; reading a sensitive file asks the owner each time.
+5. (2026-12-12) Web fetch and search stay. Sensitive files (by the listed patterns) are never read
+   by the helper, and a search skips them; a secret in a file with an ordinary name is not covered.
+   If a prompt needs a value from such a file, paste it into the draft. The owner first chose
+   "ask each time" and changed to never-read on 2026-12-12, because the CLI cannot make a content
+   search ask.
 
 ## After the security review
 
@@ -158,8 +162,8 @@ exit, notifications). What changed:
 - **Mentions**: an `@` is put back only on the words the owner wrote, and the rest are listed; a
   proposal that starts with `/` is warned about and gets a one-press fix (a line added above it).
   The CLI's SDK path treats only `/` as special; `!` and `#` are made by the terminal UI.
-- **Sensitive files ask** (decision 5), by `Read(...)` ask rules, shown on the card as what the
-  helper is waiting on.
+- **Sensitive files are never read** (decision 5), by `Read(...)` deny rules (first written as ask
+  rules, see the live run). The card notes a refused read from the timeline.
 - The proposal is the first `prompt` block of the final answer; the mode is checked on every
   poll; Streamer mode is applied on the server; a turn the office did not start is never an
   answer; a failed helper is stopped and archived; helpers are marked by label, never by title.
@@ -208,10 +212,28 @@ Not exercised:
 
 Failed then, and what became of it:
 
-- Grep printed a `.env` that is not gitignored, without asking. Pending the owner's decision
-  (ask rules or deny rules, Grep or not). The switch is `HELPER_SENSITIVE_RULE_KIND` and the
-  `"Grep"` entry of `HELPER_ALLOWED_TOOLS`, both in `shared/helper-text.ts`.
+- Grep printed a `.env` that is not gitignored, without asking. This was seen with ask rules. The
+  owner then chose never-read: the rules are now deny rules (round 3) and Grep stays. The CLI's
+  code says Read, a Grep or Glob `path` and the ripgrep exclusions all use them (see "Round 3");
+  **the deny rules are to be re-run live**.
 - A pattern with an absolute path did not match. Fixed by the `//**/` form (not yet seen live).
 - Nested fences cut the proposal short. Fixed by the parser above.
 
-Still open: a live repeat of round 2, and the Grep decision.
+## Round 3: deny rules
+
+`HELPER_SENSITIVE_RULE_KIND = "deny"`, Grep stays. From the CLI's code (not run live):
+
+- Read of a matching path: refused, "Permission to read <path> has been denied.", a failed call in
+  the timeline. The card's "The helper tried to read a protected file" is built from it.
+- Grep or Glob with `path` on the file or on a protected folder: refused the same way (the path
+  check is the Read check, deny first).
+- Grep or Glob over a folder: ripgrep gets the unrooted deny patterns as `--glob '!**/<pattern>'`
+  after the model's own `glob`, so a `glob` naming the file does not bring it back, and a match
+  never appears in the content, the file list or the Glob listing. Nothing is reported on the card
+  for this: it is silent.
+- Rules rooted at `/` or `~` (the `//**/` and `~/` forms) are given to ripgrep only when the search
+  starts at their root. So the unrooted form of each folder (`Read(.ssh/**)`) is in the list too;
+  whether it covers a search started at `/` or the home folder is for the live re-run.
+
+Still open: a live repeat of rounds 2 and 3 (deny rules, a Grep with `glob` and with `path`
+on a protected file).

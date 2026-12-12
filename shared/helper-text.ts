@@ -123,12 +123,13 @@ export const HELPER_DISALLOWED_TOOLS: readonly string[] = [
 ];
 
 /**
- * How the sensitive-file rules below are enforced: "ask" makes the helper's read wait for the
- * owner in the approval UI; "deny" refuses it outright. This is one of the two lines to change
- * when the owner decides (the other is `"Grep"` in `HELPER_ALLOWED_TOOLS`, which drops the content
- * search that a path rule does not cover); `helperOptions`, the pre-send check and the docs follow it.
+ * How the sensitive-file rules below are enforced: "deny" refuses the read outright and makes the
+ * file-search tools skip the file (the owner's decision of 2026-12-12: the CLI cannot make a content
+ * search ask, so a protected file is never read); "ask" would make a read wait in the approval UI.
+ * `helperOptions` and the pre-send check follow this one line. Dropping Grep is `"Grep"` in
+ * `HELPER_ALLOWED_TOOLS`.
  */
-export const HELPER_SENSITIVE_RULE_KIND: "ask" | "deny" = "ask";
+export const HELPER_SENSITIVE_RULE_KIND: "ask" | "deny" = "deny";
 
 /**
  * File names the helper may not read without the owner's say, in any folder on the disk. A name
@@ -178,6 +179,10 @@ export const HELPER_SENSITIVE_RULES: readonly string[] = [
   ...HELPER_SENSITIVE_FILES.flatMap((pattern) => [`Read(//**/${pattern})`, `Read(${pattern})`]),
   ...HELPER_SENSITIVE_HOME_FILES.map((file) => `Read(${file})`),
   ...HELPER_SENSITIVE_FOLDERS.flatMap((folder) => [`Read(${folder})`, `Read(${folder}/**)`]),
+  // The CLI hands ripgrep only the rules that are not rooted at `/` or `~` (the others are dropped
+  // unless the search starts at their root), so a content search or a file listing started above
+  // a home folder skips it by this unrooted form of each folder.
+  ...HELPER_SENSITIVE_FOLDERS.map((folder) => `Read(${folder.slice(2)}/**)`),
 ];
 
 /**

@@ -1170,7 +1170,7 @@ test("the helper's agent is created visible, with no prompt, in the plan mode, w
   const options = {
     disallowedTools: ["Bash", "Write"],
     extraArgs: { tools: "Read,Grep" },
-    settings: { permissions: { ask: ["Read(.env)"] } },
+    settings: { permissions: { deny: ["Read(.env)"] } },
   };
   expect(
     await ports.create({
@@ -1242,7 +1242,7 @@ test("what the daemon says of the helper's agent: its mode, the first request wa
     options: {
       disallowedTools: ["Bash", 3, "Write"],
       extraArgs: { tools: "Read,Grep", "max-turns": "3" },
-      settings: { permissions: { ask: ["Read(.env)", 4] } },
+      settings: { permissions: { deny: ["Read(.env)", 4] } },
     },
   };
   const { ports } = helperHolder({ refreshed: { agent: snapshot } });

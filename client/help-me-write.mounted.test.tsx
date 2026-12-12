@@ -58,6 +58,7 @@ function view(patch: Partial<HelperView> = {}): HelperView {
     sources: [],
     pending: null,
     attachments: [],
+    blocked: [],
     leading: null,
     truncated: false,
     note: null,
@@ -478,6 +479,17 @@ test("Streamer mode hides what the helper waits on, and the mentions it wrote, i
   await at(proposal({ attachments: ["@src/secret.ts"] }));
   expect(text()).not.toContain("@src/secret.ts");
   expect(text()).toContain("1 file mentions");
+});
+
+test("a protected file the CLI refused is named on the card, and under Streamer mode only the note shows", async () => {
+  await started();
+  await at(view({ blocked: ["…/.ssh/id_rsa"] }));
+  expect(text()).toContain("The helper tried to read a protected file");
+  expect(text()).toContain(".ssh/id_rsa");
+  settings = { helperProvider: "", streamerMode: true };
+  await at(view({ blocked: ["…"] }));
+  expect(text()).toContain("The helper tried to read a protected file");
+  expect(text()).not.toContain(".ssh/id_rsa");
 });
 
 test("what is waited on shows its path and the query mark when names are shown", async () => {

@@ -1263,4 +1263,15 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "Bản nháp và những gì trợ lý đọc được gửi tới nhà cung cấp đó và tính vào gói của họ.",
   "The prompt helper needs Claude on this host.": "Trợ lý viết prompt cần Claude trên máy chủ này.",
+  "This prompt starts with /, which an agent would run as a command, not read as a task.":
+    "Prompt này bắt đầu bằng /, tác nhân sẽ chạy nó như một lệnh chứ không đọc như một nhiệm vụ.",
+  "Add a line above it": "Thêm một dòng phía trên",
+  "This will attach a file when an agent gets it:":
+    "Điều này sẽ đính kèm một tệp khi tác nhân nhận được:",
+  "file mentions": "lượt nhắc tệp",
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.":
+    "Khối prompt của trợ lý chưa được đóng, nên đề xuất này có thể chưa đầy đủ. Hãy kiểm tra phần cuối.",
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
+    "Trợ lý prompt này được bắt đầu cho không gian làm việc khác, nên nút Dùng bị tắt ở đây. Hãy sao chép đề xuất hoặc bỏ trợ lý.",
+  "The helper tried to read a protected file": "Trợ lý đã thử đọc một tệp được bảo vệ",
 };

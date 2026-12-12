@@ -70,6 +70,7 @@ const TRUNCATED_NOTE =
   "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.";
 const MOVED_NOTE =
   "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.";
+const BLOCKED_NOTE = "The helper tried to read a protected file";
 const QUERY_NOTE = "sent with a query";
 const WAITING_ON = "Waiting on";
 const DRAFT_CHANGED =
@@ -571,6 +572,16 @@ function Status({ view, streamer, styles }: StyleProps & { view: HelperView; str
             )}
           </View>
         </>
+      )}
+      {view.blocked.length > 0 && (
+        <View style={layout.column}>
+          <Text style={styles.composerWarning}>{BLOCKED_NOTE}</Text>
+          {!streamer && (
+            <Text selectable style={styles.muted}>
+              {view.blocked.join(", ")}
+            </Text>
+          )}
+        </View>
       )}
       {view.note !== null && <Text style={styles.fieldHint}>{view.note}</Text>}
       {ended(view.state) && view.problem !== null && (

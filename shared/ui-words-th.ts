@@ -1223,4 +1223,14 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "ฉบับร่างและสิ่งที่ผู้ช่วยอ่านจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
   "The prompt helper needs Claude on this host.": "ผู้ช่วยเขียนพรอมต์ต้องใช้ Claude บนโฮสต์นี้",
+  "This prompt starts with /, which an agent would run as a command, not read as a task.":
+    "พรอมต์นี้ขึ้นต้นด้วย / ซึ่งเอเจนต์จะรันเป็นคำสั่ง ไม่ได้อ่านเป็นงาน",
+  "Add a line above it": "เพิ่มหนึ่งบรรทัดไว้ด้านบน",
+  "This will attach a file when an agent gets it:": "สิ่งนี้จะแนบไฟล์เมื่อเอเจนต์ได้รับ:",
+  "file mentions": "การกล่าวถึงไฟล์",
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.":
+    "บล็อกพรอมต์ของผู้ช่วยไม่ได้ปิด ข้อเสนอนี้จึงอาจไม่ครบ โปรดตรวจดูตอนท้าย",
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
+    "ผู้ช่วยพรอมต์นี้เริ่มไว้สำหรับเวิร์กสเปซอื่น จึงปิดปุ่มใช้ที่นี่ คัดลอกข้อเสนอหรือทิ้งผู้ช่วย",
+  "The helper tried to read a protected file": "ผู้ช่วยพยายามอ่านไฟล์ที่ได้รับการป้องกัน",
 };

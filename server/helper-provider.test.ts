@@ -128,7 +128,7 @@ describe("checkHelperProvider", () => {
             permissions: {
               ask: ["Bash(git push:*)"],
               allow: ["Read"],
-              deny: ["Edit"],
+              deny: ["Edit", "Read(./secret)"],
             },
           },
         },
@@ -138,7 +138,7 @@ describe("checkHelperProvider", () => {
       ok: true,
       owner: {
         disallowedTools: ["WebFetch(domain:evil.test)"],
-        rules: ["Bash(git push:*)"],
+        rules: ["Edit", "Read(./secret)"],
       },
     });
   });
@@ -148,7 +148,7 @@ describe("checkHelperProvider", () => {
       claude: {
         options: {
           disallowedTools: ["A", 3, null],
-          settings: { permissions: { ask: "x" } },
+          settings: { permissions: { deny: "x" } },
         },
       },
     });
@@ -160,20 +160,20 @@ describe("checkHelperProvider", () => {
 });
 
 describe("helperOptions", () => {
-  test("is the allow-list, the deny list and the ask rules, with the owner's lists merged in", () => {
+  test("is the allow-list, the deny list and the sensitive-file deny rules, with the owner's lists merged in", () => {
     const options = helperOptions({
       disallowedTools: ["Mine", "Bash"],
-      rules: ["Mine(ask)"],
+      rules: ["Mine(deny)"],
     });
     expect(options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
     expect(options.disallowedTools).toEqual(["Mine", ...HELPER_DISALLOWED_TOOLS]);
-    expect(options.settings.permissions.ask).toEqual(["Mine(ask)", ...HELPER_SENSITIVE_RULES]);
+    expect(options.settings.permissions.deny).toEqual(["Mine(deny)", ...HELPER_SENSITIVE_RULES]);
   });
 
-  test("sets only the rule list under settings.permissions, so the host's merge keeps the owner's deny", () => {
+  test("sets only the rule list under settings.permissions, so the host's merge keeps the owner's allow and ask", () => {
     const options = helperOptions({ disallowedTools: [], rules: [] });
     expect(Object.keys(options.settings)).toEqual(["permissions"]);
-    expect(Object.keys(options.settings.permissions)).toEqual(["ask"]);
+    expect(Object.keys(options.settings.permissions)).toEqual(["deny"]);
     // The host merges plain objects key by key and replaces arrays (provider-options.ts).
     const merge = (base: unknown, over: unknown): unknown => {
       if (Array.isArray(over) || typeof over !== "object" || over === null) return over;
@@ -183,7 +183,7 @@ describe("helperOptions", () => {
     };
     const owner = {
       settings: {
-        permissions: { deny: ["Read(./secret)"], allow: ["Read"] },
+        permissions: { ask: ["Bash(git push:*)"], allow: ["Read"] },
         sandbox: { enabled: true },
       },
       extraArgs: { "max-turns": "3", tools: "Bash" },
@@ -191,9 +191,9 @@ describe("helperOptions", () => {
     expect(merge(owner, options)).toMatchObject({
       settings: {
         permissions: {
-          deny: ["Read(./secret)"],
+          ask: ["Bash(git push:*)"],
           allow: ["Read"],
-          ask: [...HELPER_SENSITIVE_RULES],
+          deny: [...HELPER_SENSITIVE_RULES],
         },
         sandbox: { enabled: true },
       },
@@ -201,10 +201,19 @@ describe("helperOptions", () => {
     });
   });
 
+  test("the owner's own deny rules and ours are both in the list", () => {
+    const options = helperOptions({ disallowedTools: [], rules: ["Read(~/mine/**)", ".env"] });
+    const deny = options.settings.permissions.deny ?? [];
+    expect(deny).toContain("Read(~/mine/**)");
+    for (const rule of HELPER_SENSITIVE_RULES) expect(deny).toContain(rule);
+    expect(deny.filter((rule) => rule === ".env")).toHaveLength(1);
+    expect(options.settings.permissions.ask).toBeUndefined();
+  });
+
   test("without an owner's list is just ours", () => {
     const options = helperOptions({ disallowedTools: [], rules: [] });
     expect(options.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
-    expect(options.settings.permissions.ask).toEqual([...HELPER_SENSITIVE_RULES]);
+    expect(options.settings.permissions.deny).toEqual([...HELPER_SENSITIVE_RULES]);
   });
 });
 

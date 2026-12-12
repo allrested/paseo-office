@@ -16,10 +16,11 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   a web address or an MCP tool. The helper has all the MCP servers your Claude has in that
   workspace, user-level ones included (mail, drive, ssh, a browser). A tool your rules do not
   allow asks; an MCP read tool that does not declare itself read-only asks in plan mode even when
-  allowed; a read outside the workspace may run without asking where your rules allow it. A read
-  of `.env`, a key, `~/.ssh`, `~/.aws` and the like has ask rules at any depth, but MCP resource
-  reads and filesystem MCP servers are not covered, and Grep can currently print a sensitive file
-  that is not gitignored without asking (under the owner's decision). The proposal can carry a
+  allowed; a read outside the workspace may run without asking where your rules allow it.
+  `.env`, a key, `~/.ssh`, `~/.aws` and the like are never read by the helper (deny rules at any
+  depth, which also make its searches skip them; the card says when it tried); MCP resource reads
+  and filesystem MCP servers are not covered, and neither is a secret in a file with an ordinary
+  name. If a prompt needs a value from such a file, paste it into the draft. The proposal can carry a
   hostile instruction (a "how to verify" command) for the worker agent: read it before Use; it is
   shown even under Streamer mode. An `@` is restored only on the owner's own words (also in the
   notes), other mentions are listed, an `@path` added by your edit is warned about, and a proposal

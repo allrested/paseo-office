@@ -140,6 +140,8 @@ export interface HelperTimelineItem {
   name?: unknown;
   status?: unknown;
   detail?: unknown;
+  /** What a failed call came back with. */
+  error?: unknown;
 }
 
 export interface HelperPorts {
@@ -374,6 +376,30 @@ function askedLabel(
   return { label: "", query: false };
 }
 
+/** The CLI's own refusal of a read by a deny rule: "Permission to read <path> has been denied." */
+const DENIED_READ = /^Permission to read (.+) has been denied\.?$/s;
+
+/** The most protected files the card names. */
+const BLOCKED_MAX = 5;
+
+/**
+ * The files the CLI refused to read because a deny rule names them, from the failed tool calls of
+ * the timeline and the CLI's own refusal text, never from what the model says.
+ */
+export function blockedOf(items: readonly HelperTimelineItem[], folder: string): string[] {
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (item.type !== "tool_call" || item.status !== "failed") continue;
+    const content = typeof item.error === "string" ? item.error : field(item.error, "content");
+    if (typeof content !== "string") continue;
+    const path = DENIED_READ.exec(content.trim())?.[1];
+    if (path === undefined) continue;
+    seen.add(label(pathLabel(path, folder)));
+    if (seen.size >= BLOCKED_MAX) break;
+  }
+  return [...seen];
+}
+
 const sourceKey = (source: HelperSource): string =>
   `${source.kind}\u0000${source.label}\u0000${source.query === true ? "q" : ""}`;
 
@@ -471,6 +497,8 @@ interface Run {
   text: string | null;
   /** The sources of each turn, so a follow-up adds to them. */
   sources: HelperSource[][];
+  /** The protected files refused in each turn. */
+  blocked: string[][];
   pending: { tool: string; label: string; query?: true } | null;
   truncated: boolean;
   problem: string | null;
@@ -582,6 +610,9 @@ export function createHelper(ports: HelperPorts): Helper {
       sources: dedupe(run.sources.flat()).map((source) => (named ? source : unnamed(source))),
       pending: shownPending(run.pending, named),
       attachments: named ? run.attachments : run.attachments.map(() => "…"),
+      blocked: [...new Set(run.blocked.flat())]
+        .slice(0, BLOCKED_MAX)
+        .map((path) => (named ? path : "…")),
       leading: run.leading,
       truncated: run.truncated,
       note: run.note,
@@ -812,7 +843,10 @@ export function createHelper(ports: HelperPorts): Helper {
       if (BUSY.has(snapshot.status)) run.busySeen = true;
       // A turn the owner started by typing into the visible session is not an answer.
       const own = isOwnTurn(run, turn.turnId, turn.items);
-      if (own) run.sources[run.turn - 1] = sourcesOf(turn.items, run.folder);
+      if (own) {
+        run.sources[run.turn - 1] = sourcesOf(turn.items, run.folder);
+        run.blocked[run.turn - 1] = blockedOf(turn.items, run.folder);
+      }
       if (answerReady(run, snapshot.status, turn, own)) {
         run.answeredTurn = turn.turnId;
         answerOf(run, turn.items);
@@ -994,6 +1028,7 @@ export function createHelper(ports: HelperPorts): Helper {
         notes: null,
         text: null,
         sources: [],
+        blocked: [],
         pending: null,
         problem: null,
         archived: false,
