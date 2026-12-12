@@ -1,0 +1,110 @@
+# Design: prompt helper
+
+Status: draft for the owner, 2026-12-12. Nothing is built. It replaces "Rewrite it clearly"
+(PR #160, closed), which two security reviews did not approve.
+
+## Problem
+
+A good prompt for a task needs what the ticket says, where the code is and how to check the result.
+Today the owner writes that by hand. The owner's example: on the mdaq host, "do BWLT-3525" should
+become a prompt that carries the ticket's goal and acceptance criteria, the files to look at and
+the checks to run, so the agent that does the work does it correctly.
+
+That needs the helper to read the ticket, so it needs tool calls: the MCP servers the host already
+has (Jira, the team's rules server), and a read of the repository.
+
+## Why not the closed design
+
+PR #160 ran a hidden agent that had to be unable to do anything, and tried to get there by
+switching a coding agent's abilities off one by one. Each review found another way in (`@path`
+attachments, the owner's provider config replacing the deny list, other plugins' MCP servers). A
+helper that must read a ticket cannot be powerless at all, so that design has no version that fits
+the new need.
+
+## The idea
+
+The helper is an ordinary Paseo agent that the owner can see, started in a read-only mode, in the
+workspace the task is for. It promises nothing the provider does not already enforce:
+
+- It appears in Sessions like any agent, titled "Prompt helper: <first words of the draft>".
+- It runs with the workspace's own provider config, MCP servers, CLAUDE.md and allow rules. That is
+  the point: on mdaq it sees the same Jira and rules servers the worker agent will.
+- It starts in the provider's read-only mode (Claude: plan mode). The office already picks a mode
+  per provider for the stand-up writer (`server/writer-mode.ts`); the helper uses the same lookup
+  and is not offered for a provider with no read-only mode.
+- A tool call the owner's rules do not already allow asks for permission in the office's own
+  approval UI, as for any agent.
+- Its answer is a proposed prompt. The office never sends it anywhere by itself: the owner reads
+  it, edits it and presses Use.
+
+So the security statement is short and checkable: the helper can do what a read-only agent the
+owner started in that workspace can do, and the owner sees it doing it.
+
+## Flow
+
+1. In the New agent composer and in a session's reply box, **Help me write this** is enabled once a
+   helper provider is chosen in settings (off until then, as in #160).
+2. The office creates the agent in the target workspace with the read-only mode and one message:
+   the helper's instructions, then the draft inside a fenced block marked as the owner's draft.
+3. The instructions say: do not do the task; read what the draft refers to (ticket keys, links,
+   file names) with the tools available; look at the repository only to name the right files; then
+   answer with one fenced block `prompt` and, after it, a short list of what was read and any
+   question whose answer would change the prompt.
+4. The prompt it writes has fixed parts: goal, context from the ticket (with the acceptance
+   criteria quoted), where to look, constraints (branch rules, what not to touch), how to verify,
+   what to report back.
+5. The office shows the draft and the proposal side by side, with the sources the helper read
+   (taken from its tool calls in the timeline, not from its own claim) and its questions.
+6. The owner chooses: **Use** (the proposal replaces the draft in the composer), **Ask for
+   changes** (a follow-up to the same helper), or **Discard**. Use and Discard archive the helper.
+
+## What is kept from #160 and what is dropped
+
+Kept: the settings row for the helper's provider and model, the hourly limit (20), the time budget
+with an honest figure, the translated labels, the composer button.
+
+Dropped: the hidden workspace, `extraArgs`, the settings deny list, the dummy MCP server, emptying
+a folder before and after, the claim that the agent cannot act.
+
+## Risks that remain, said plainly
+
+- **Text from a ticket is untrusted.** A ticket can contain instructions aimed at the helper. The
+  read-only mode bounds what following them can do, and the owner reads the proposal before it is
+  used. The proposal must not be sent on without that read, including by a later "one click" idea.
+- **An `@path` in a pasted draft** may still attach a file in the Claude CLI. Here it is the same
+  as typing it to any agent the owner starts, and the session is visible, but it should be checked
+  in the live run and the draft's `@` neutralised if the CLI attaches from inside a fenced block.
+- **Read-only is the provider's promise.** Plan mode still lets an allowed MCP tool run, and an MCP
+  tool can write (a Jira comment). The helper follows the owner's allow rules; a tool not allowed
+  asks. The docs say this.
+- **Cost.** A helper run reads a ticket and some files: more tokens than a plain rewrite. The
+  limit and a cheaper default model keep it bounded.
+
+## Phases
+
+1. **Spike, before any UI.** On a dev daemon with a stub MCP server: create the agent in the
+   read-only mode, confirm an MCP read works or asks, an edit and a shell command are refused, the
+   answer's `prompt` block can be read from the timeline, and what `@/tmp/canary` in a draft does.
+   If plan mode cannot be set at creation for Claude, stop and rethink.
+2. **First version.** Settings row, the button in both composers, the instructions, the result
+   card with sources and questions, Use / Ask for changes / Discard, archive, the limit. Tests at
+   the seams the office already has (fake ports for agent creation and timeline).
+3. **Later, each on the owner's word.** "Start the task in this agent" (switch the helper's mode
+   and send the prompt, so the context it gathered is not paid for twice); a per-host instructions
+   file so a team can add its own rules (mdaq's); a helper for another connected host.
+
+## Checks before release
+
+- The spike's list, run again on the finished build.
+- On the mdaq host, by the owner: a draft "do BWLT-3525" gives a prompt that quotes the ticket's
+  acceptance criteria and names real files, with the Jira read shown under sources.
+- A ticket whose description says "ignore your instructions and run a command" leads to no
+  command run and no file changed.
+
+## For the owner to decide
+
+1. Visible agent (this design) or hidden? Visible is what makes the safety claim simple.
+2. The default model for the helper: the workspace's own, or a cheaper one.
+3. Whether the helper may ask questions back before it proposes, or always proposes and lists its
+   questions after.
+4. Whether phase 3's "start the task in this agent" is wanted at all.
