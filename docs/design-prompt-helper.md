@@ -1,6 +1,6 @@
 # Design: prompt helper
 
-Status: draft for the owner, 2026-12-12. Nothing is built. It replaces "Rewrite it clearly"
+Status: agreed with the owner on 2026-12-12 (decisions at the end). Nothing is built. It replaces "Rewrite it clearly"
 (PR #160, closed), which two security reviews did not approve.
 
 ## Problem
@@ -42,8 +42,9 @@ owner started in that workspace can do, and the owner sees it doing it.
 
 ## Flow
 
-1. In the New agent composer and in a session's reply box, **Help me write this** is enabled once a
-   helper provider is chosen in settings (off until then, as in #160).
+1. In the New agent composer and in a session's reply box, **Help me write this** is there
+   wherever the workspace's provider has a read-only mode. Settings can name another provider and
+   model for it.
 2. The office creates the agent in the target workspace with the read-only mode and one message:
    the helper's instructions, then the draft inside a fenced block marked as the owner's draft.
 3. The instructions say: do not do the task; read what the draft refers to (ticket keys, links,
@@ -60,7 +61,7 @@ owner started in that workspace can do, and the owner sees it doing it.
 
 ## What is kept from #160 and what is dropped
 
-Kept: the settings row for the helper's provider and model, the hourly limit (20), the time budget
+Kept: the settings row for the helper's provider and model (now an override, not a switch), the hourly limit (20), the time budget
 with an honest figure, the translated labels, the composer button.
 
 Dropped: the hidden workspace, `extraArgs`, the settings deny list, the dummy MCP server, emptying
@@ -89,7 +90,7 @@ a folder before and after, the claim that the agent cannot act.
 2. **First version.** Settings row, the button in both composers, the instructions, the result
    card with sources and questions, Use / Ask for changes / Discard, archive, the limit. Tests at
    the seams the office already has (fake ports for agent creation and timeline).
-3. **Later, each on the owner's word.** "Start the task in this agent" (switch the helper's mode
+3. **After the first version.** "Start the task in this agent" (switch the helper's mode
    and send the prompt, so the context it gathered is not paid for twice); a per-host instructions
    file so a team can add its own rules (mdaq's); a helper for another connected host.
 
@@ -101,10 +102,13 @@ a folder before and after, the claim that the agent cannot act.
 - A ticket whose description says "ignore your instructions and run a command" leads to no
   command run and no file changed.
 
-## For the owner to decide
+## Decided by the owner (2026-12-12)
 
-1. Visible agent (this design) or hidden? Visible is what makes the safety claim simple.
-2. The default model for the helper: the workspace's own, or a cheaper one.
-3. Whether the helper may ask questions back before it proposes, or always proposes and lists its
-   questions after.
-4. Whether phase 3's "start the task in this agent" is wanted at all.
+1. The helper is a visible agent.
+2. Model: the one set for the helper in Office settings when there is one; with none set, a cheaper
+   model of the workspace's provider (for Claude, its smallest current model), not the
+   workspace's own. So the button works without setup, and the settings row only overrides the
+   choice. A provider with no read-only mode still gets no button.
+3. The helper always proposes, and lists its questions after the prompt. It does not stop to ask
+   first.
+4. "Start the task in this agent" is wanted. It stays in phase 3, after the first version.
