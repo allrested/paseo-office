@@ -1,6 +1,6 @@
 # Design: prompt helper
 
-Status: agreed with the owner on 2026-12-12 (decisions at the end). Nothing is built. It replaces "Rewrite it clearly"
+Status: agreed with the owner on 2026-12-12 (decisions at the end). Built on `feat/prompt-helper`, run live once (below), with the review fixes of round 2 in. It replaces "Rewrite it clearly"
 (PR #160, closed), which two security reviews did not approve.
 
 ## Problem
@@ -64,8 +64,9 @@ owner started in that workspace can do, and the owner sees it doing it.
 Kept: the settings row for the helper's provider and model (now an override, not a switch), the hourly limit (20), the time budget
 with an honest figure, the translated labels, the composer button.
 
-Dropped: the hidden workspace, `extraArgs`, the settings deny list, the dummy MCP server, emptying
-a folder before and after, the claim that the agent cannot act.
+Dropped: the hidden workspace, the dummy MCP server, emptying a folder before and after, the claim
+that the agent cannot act. `extraArgs` (the tool allow-list) and a settings object (the sensitive-file
+rules) came back after the security review, see "After the security review".
 
 ## Risks that remain, said plainly
 
@@ -155,13 +156,62 @@ exit, notifications). What changed:
   that extends it, with no command and no flag that undoes plan mode or the tool list. The client
   asks the server which providers may run a helper.
 - **Mentions**: an `@` is put back only on the words the owner wrote, and the rest are listed; a
-  proposal that starts with `/`, `!` or `#` cannot be used until edited.
+  proposal that starts with `/` is warned about and gets a one-press fix (a line added above it).
+  The CLI's SDK path treats only `/` as special; `!` and `#` are made by the terminal UI.
 - **Sensitive files ask** (decision 5), by `Read(...)` ask rules, shown on the card as what the
   helper is waiting on.
 - The proposal is the first `prompt` block of the final answer; the mode is checked on every
   poll; Streamer mode is applied on the server; a turn the office did not start is never an
   answer; a failed helper is stopped and archived; helpers are marked by label, never by title.
 
-Still open: the live run against the CLI that the spike did (the allow-list, the ask rules and the
-mode have been shown only from the host's and the CLI's source), and a content search that starts
-in a folder no rule names.
+## After the second review (round 2)
+
+- The profile check compares the name before `=`, case-insensitively and without dashes, and
+  `confirmed()` re-checks every key of the effective `extraArgs`. `settings`, `mcp-config`,
+  `add-dir`, `plugin-dir`, `append-system-prompt` and `system-prompt` are refused too. A profile's
+  `extraArgs.settings` file is refused with a reason (the host would drop it under the helper's own
+  settings). A provider-level `options.settings` object is deep-merged and the owner's
+  `permissions.deny` survives.
+- Sensitive file patterns match at any depth anywhere on disk (`Read(//**/.env)` and the bare
+  form), plus `~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.pgpass` and
+  `~/.paseo`.
+- The parser handles nested fences (the helper is asked for a `~~~~prompt` outer fence), and an
+  unclosed block is taken to the end and marked as possibly incomplete.
+- The card belongs to the workspace and provider it was started for; elsewhere it offers Copy and
+  Discard only. "Keep it to copy" is kept locally before the helper closes. The `@` warning is
+  recomputed on the edited text. Restoring `@` uses tokens without trailing punctuation, also in
+  the notes, and the agent title is built from the draft's words. The waiting label shows the
+  fetch's host, path and query marker, and Grep's pattern with its path or glob; Streamer mode
+  hides them. The start-up sweep never archives a helper this process created.
+
+## Live run (2026-12-12)
+
+Run on the finished first build, on a real host and the Claude CLI, model `claude-haiku-5-5`.
+
+Seen:
+
+- The CLI's tool list was Glob, Grep, Read, ToolSearch, WebFetch, WebSearch, the two MCP resource
+  tools and `advisor`. No shell, no writer, no `paseo` tool. LSP and TodoWrite are not offered by
+  this CLI.
+- The argv carried the flags the office set.
+- The `@` canary was not attached.
+- Use, Discard and Cancel each archived the helper.
+- Three helpers at once ran; the fourth was refused.
+- The provider gate refused a profile set up to undo the limits.
+
+Not exercised:
+
+- A tricked model. Haiku declined every injection, so the hostile cases prove that the tools are
+  absent, not that a trick fails.
+- The denied MCP write.
+- Exfiltration by fetch.
+
+Failed then, and what became of it:
+
+- Grep printed a `.env` that is not gitignored, without asking. Pending the owner's decision
+  (ask rules or deny rules, Grep or not). The switch is `HELPER_SENSITIVE_RULE_KIND` and the
+  `"Grep"` entry of `HELPER_ALLOWED_TOOLS`, both in `shared/helper-text.ts`.
+- A pattern with an absolute path did not match. Fixed by the `//**/` form (not yet seen live).
+- Nested fences cut the proposal short. Fixed by the parser above.
+
+Still open: a live repeat of round 2, and the Grep decision.

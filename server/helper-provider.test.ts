@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { acceptedHelperProviders, checkHelperProvider, helperOptions } from "./helper-provider.js";
 import {
-  HELPER_ASK_RULES,
+  acceptedHelperProviders,
+  checkHelperProvider,
+  forbiddenFlags,
+  helperOptions,
+} from "./helper-provider.js";
+import {
+  HELPER_SENSITIVE_RULES,
   HELPER_DISALLOWED_TOOLS,
   HELPER_TOOLS_ARG,
 } from "../shared/helper-text.js";
@@ -57,6 +62,17 @@ describe("checkHelperProvider", () => {
     "tools",
     "--tools",
     "permission-prompt-tool",
+    "settings",
+    "mcp-config",
+    "add-dir",
+    "plugin-dir",
+    "append-system-prompt",
+    "system-prompt",
+    // The spellings that must not slip past: `name=value`, other case, dashes.
+    "permission-mode=bypassPermissions",
+    "--Permission-Mode=bypassPermissions",
+    "TOOLS=Bash",
+    "--settings=/tmp/x.json",
   ])("refuses a profile whose extraArgs hold %s", (flag) => {
     const providers = {
       "claude-x": {
@@ -122,7 +138,7 @@ describe("checkHelperProvider", () => {
       ok: true,
       owner: {
         disallowedTools: ["WebFetch(domain:evil.test)"],
-        ask: ["Bash(git push:*)"],
+        rules: ["Bash(git push:*)"],
       },
     });
   });
@@ -138,7 +154,7 @@ describe("checkHelperProvider", () => {
     });
     expect(check).toEqual({
       ok: true,
-      owner: { disallowedTools: ["A"], ask: [] },
+      owner: { disallowedTools: ["A"], rules: [] },
     });
   });
 });
@@ -147,17 +163,59 @@ describe("helperOptions", () => {
   test("is the allow-list, the deny list and the ask rules, with the owner's lists merged in", () => {
     const options = helperOptions({
       disallowedTools: ["Mine", "Bash"],
-      ask: ["Mine(ask)"],
+      rules: ["Mine(ask)"],
     });
     expect(options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
     expect(options.disallowedTools).toEqual(["Mine", ...HELPER_DISALLOWED_TOOLS]);
-    expect(options.settings.permissions.ask).toEqual(["Mine(ask)", ...HELPER_ASK_RULES]);
+    expect(options.settings.permissions.ask).toEqual(["Mine(ask)", ...HELPER_SENSITIVE_RULES]);
+  });
+
+  test("sets only the rule list under settings.permissions, so the host's merge keeps the owner's deny", () => {
+    const options = helperOptions({ disallowedTools: [], rules: [] });
+    expect(Object.keys(options.settings)).toEqual(["permissions"]);
+    expect(Object.keys(options.settings.permissions)).toEqual(["ask"]);
+    // The host merges plain objects key by key and replaces arrays (provider-options.ts).
+    const merge = (base: unknown, over: unknown): unknown => {
+      if (Array.isArray(over) || typeof over !== "object" || over === null) return over;
+      const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+      for (const [key, value] of Object.entries(over)) out[key] = merge(out[key], value);
+      return out;
+    };
+    const owner = {
+      settings: {
+        permissions: { deny: ["Read(./secret)"], allow: ["Read"] },
+        sandbox: { enabled: true },
+      },
+      extraArgs: { "max-turns": "3", tools: "Bash" },
+    };
+    expect(merge(owner, options)).toMatchObject({
+      settings: {
+        permissions: {
+          deny: ["Read(./secret)"],
+          allow: ["Read"],
+          ask: [...HELPER_SENSITIVE_RULES],
+        },
+        sandbox: { enabled: true },
+      },
+      extraArgs: { "max-turns": "3", tools: HELPER_TOOLS_ARG },
+    });
   });
 
   test("without an owner's list is just ours", () => {
-    const options = helperOptions({ disallowedTools: [], ask: [] });
+    const options = helperOptions({ disallowedTools: [], rules: [] });
     expect(options.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
-    expect(options.settings.permissions.ask).toEqual([...HELPER_ASK_RULES]);
+    expect(options.settings.permissions.ask).toEqual([...HELPER_SENSITIVE_RULES]);
+  });
+});
+
+describe("forbiddenFlags", () => {
+  test("names every key that is unsafe, by its name before an =", () => {
+    expect(forbiddenFlags({ "permission-mode=x": null, "max-turns": "3", Tools: "Read" })).toEqual([
+      "permission-mode=x",
+      "Tools",
+    ]);
+    expect(forbiddenFlags(undefined)).toEqual([]);
+    expect(forbiddenFlags(["tools"])).toEqual([]);
   });
 });
 

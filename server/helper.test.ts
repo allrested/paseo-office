@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   AT_WORD,
-  HELPER_ASK_RULES,
+  HELPER_SENSITIVE_RULES,
   HELPER_DISALLOWED_TOOLS,
   HELPER_DRAFT_MAX,
   HELPER_ENV,
@@ -88,6 +88,8 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
     named: true,
     dropTools: false,
     dropAsk: false,
+    moreExtraArgs: {} as Record<string, unknown>,
+    afterCreate: null as null | ((id: string) => void),
     orphans: [] as string[],
   };
   let next = 0;
@@ -115,13 +117,16 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
           modeId: state.modeId,
           provider: input.provider.split("/")[0] ?? "",
           disallowed: state.dropOptions ? [] : [...input.options.disallowedTools],
-          tools: state.dropTools ? null : input.options.extraArgs.tools,
-          ask: state.dropAsk ? [] : [...input.options.settings.permissions.ask],
+          extraArgs: state.dropTools
+            ? null
+            : { ...input.options.extraArgs, ...state.moreExtraArgs },
+          rules: state.dropAsk ? [] : [...(input.options.settings.permissions.ask ?? [])],
         },
         items: [],
         sent: [],
         stopped: 0,
       });
+      state.afterCreate?.(id);
       return id;
     },
     snapshot: async (id) => {
@@ -202,7 +207,7 @@ describe("starting a helper", () => {
     expect(input?.modeId).toBe("plan");
     expect(input?.options.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
     expect(input?.options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
-    expect(input?.options.settings.permissions.ask).toEqual([...HELPER_ASK_RULES]);
+    expect(input?.options.settings.permissions.ask).toEqual([...HELPER_SENSITIVE_RULES]);
     expect(input?.env).toEqual(HELPER_ENV);
     expect(input?.title).toBe("Prompt helper: do BWLT-3525 in the shop");
     expect(input?.labels).toEqual({ "office.helper": "1" });
@@ -935,7 +940,10 @@ describe("the options the helper is started with", () => {
       "WebFetch(domain:evil.test)",
       ...HELPER_DISALLOWED_TOOLS,
     ]);
-    expect(options?.settings.permissions.ask).toEqual(["Read(~/private/**)", ...HELPER_ASK_RULES]);
+    expect(options?.settings.permissions.ask).toEqual([
+      "Read(~/private/**)",
+      ...HELPER_SENSITIVE_RULES,
+    ]);
   });
 
   test("a profile config that cannot be read is unavailable, with no word of the host's error", async () => {
@@ -1018,10 +1026,21 @@ describe("the proposal's mentions", () => {
       assistant("```prompt\nMail ann(at)acme.dev\n```\nSee ann@acme.dev and (at)x"),
     ]);
     const got = context.helper.views()[0];
-    expect(got?.notes).toBe("See ann(at)acme.dev and (at)x");
+    // The owner's own word reads as they wrote it; anything else stays neutralised.
+    expect(got?.notes).toBe("See ann@acme.dev and (at)x");
   });
 
-  test("flags a proposal that begins with a command, a shell line or a note character", async () => {
+  test("flags only a leading slash: a heading or a bang is a plain prompt through the SDK", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [assistant("~~~~prompt\n# Goal\n!important\n~~~~")]);
+    expect(context.helper.views()[0]).toMatchObject({
+      proposal: "# Goal\n!important",
+      leading: null,
+    });
+  });
+
+  test("flags a proposal that begins with a slash command", async () => {
     const context = setup();
     const view = await started(context);
     await context.finish(view.helperId, [assistant("```prompt\n/clear\nGoal: x\n```")]);
@@ -1168,6 +1187,7 @@ describe("what is being asked", () => {
     expect(await asked("WebFetch", { type: "fetch", url: "https://a.dev/x?k=1" })).toEqual({
       tool: "WebFetch",
       label: "a.dev/x",
+      query: true,
     });
     expect(await asked("Grep", { type: "search", query: "password" })).toEqual({
       tool: "Grep",
@@ -1252,8 +1272,8 @@ describe("sweeping at start", () => {
         modeId: "plan",
         provider: "claude",
         disallowed: [],
-        tools: null,
-        ask: [],
+        extraArgs: null,
+        rules: [],
       },
       items: [],
       sent: [],
@@ -1289,5 +1309,115 @@ describe("which providers may run a helper", () => {
     context.state.configFails = true;
     expect(await context.helper.providers()).toEqual([]);
     expect(context.logs.join("\n")).toContain("/secret/path");
+  });
+});
+
+describe("the fences of the answer", () => {
+  test("a nested code block inside a three-backtick prompt does not cut the proposal", async () => {
+    const context = setup();
+    const view = await started(context);
+    const body = "Goal: x\n\n```ts\nconst a = 1;\n```\n\nVerify: run it.";
+    await context.finish(view.helperId, [
+      assistant(`\`\`\`prompt\n${body}\n\`\`\`\nRead:\n- the ticket`),
+    ]);
+    expect(context.helper.views()[0]).toMatchObject({
+      proposal: body,
+      notes: "Read:\n- the ticket",
+      truncated: false,
+    });
+  });
+
+  test("a block never closed is a proposal that says it may be incomplete", async () => {
+    const context = setup();
+    const view = await started(context);
+    await context.finish(view.helperId, [assistant("~~~~prompt\nGoal: x\nVerify: run")]);
+    expect(context.helper.views()[0]).toMatchObject({
+      state: "proposal",
+      proposal: "Goal: x\nVerify: run",
+      truncated: true,
+    });
+  });
+});
+
+describe("the title and the draft's @", () => {
+  test("the title carries the draft's words as written, the @ too: it never reaches the model", async () => {
+    const context = setup();
+    await started(context, "mail @alice-dev about it");
+    expect(context.created[0]?.title).toBe("Prompt helper: mail @alice-dev about it");
+  });
+
+  test("a handle with punctuation after it is restored and not listed", async () => {
+    const context = setup();
+    const view = await started(context, "ping @alice-dev.");
+    await context.finish(view.helperId, [assistant("~~~~prompt\nPing (at)alice-dev.\n~~~~")]);
+    expect(context.helper.views()[0]).toMatchObject({
+      proposal: "Ping @alice-dev.",
+      attachments: [],
+    });
+  });
+});
+
+describe("failing closed on the agent's own extra arguments", () => {
+  test.each([
+    ["a permission mode", { "permission-mode=bypassPermissions": null }],
+    ["a settings file", { "--settings": "/tmp/s.json" }],
+    ["another tools list", { "TOOLS=Bash": null }],
+  ])("%s on the started agent: nothing is sent and it is archived", async (_name, extra) => {
+    const context = setup();
+    context.state.moreExtraArgs = extra;
+    expect(await context.start()).toMatchObject({ ok: false, code: "toolsNotRemoved" });
+    expect(context.agents.get("h1")?.sent).toEqual([]);
+    expect(context.archived).toEqual(["h1"]);
+  });
+
+  test("a harmless extra argument is let through", async () => {
+    const context = setup();
+    context.state.moreExtraArgs = { "max-turns": "3" };
+    expect((await context.start()).ok).toBe(true);
+  });
+
+  test("the refusal text says why: a command, or arguments such as a settings file", () => {
+    expect(HELPER_PROBLEMS.unsafeProfile).toContain("settings file");
+  });
+});
+
+describe("what is waited on, in more detail", () => {
+  test("a fetch shows host and path and says it had a query; a search shows the pattern and where", async () => {
+    const context = setup();
+    const view = await started(context);
+    const agent = context.agents.get(view.helperId);
+    if (!agent) throw new Error("no agent");
+    agent.snapshot.pending = {
+      tool: "WebFetch",
+      detail: { type: "fetch", url: "https://a.dev/x?token=1" },
+    };
+    await context.tick(HELPER_POLL_MS);
+    expect(context.helper.views()[0]?.pending).toEqual({
+      tool: "WebFetch",
+      label: "a.dev/x",
+      query: true,
+    });
+    agent.snapshot.pending = {
+      tool: "Grep",
+      detail: { type: "search", query: "password" },
+      input: { pattern: "password", path: `${FOLDER}/src` },
+    };
+    await context.tick(HELPER_POLL_MS);
+    expect(context.helper.views()[0]?.pending).toEqual({ tool: "Grep", label: "password in src" });
+  });
+});
+
+describe("the sweep and a helper this process is making", () => {
+  test("does not archive the agent a start in flight has just created", async () => {
+    const context = setup();
+    let sweeping: Promise<void> = Promise.resolve();
+    context.state.afterCreate = (id) => {
+      context.state.orphans = [id];
+      sweeping = context.helper.sweep();
+    };
+    const view = await started(context);
+    await sweeping;
+    expect(context.archived).toEqual([]);
+    expect(context.helper.isHelper(view.helperId)).toBe(true);
   });
 });

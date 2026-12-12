@@ -6,7 +6,7 @@ import { HELPER_DRAFT_MAX, helperCapable } from "../shared/helper-text.js";
 import { useHelperProviders } from "./helper-providers.js";
 import { officeHostSettings } from "../shared/settings.js";
 import { ActionButton } from "./action-button.js";
-import { HelperCard } from "./helper-card.js";
+import { HelperCard, MovedNote } from "./helper-card.js";
 import { patchClaim, setClaim, useClaim } from "./helper-claims.js";
 import { heldFrom } from "./helper-text.js";
 import type { OfficeStyles } from "./styles.js";
@@ -62,6 +62,8 @@ export function HelpMeWrite({
   );
   const placed = workspaceId !== null || folder !== undefined;
   const capable = ready && placed && runsOn;
+  // The card follows its composer, but a helper is for one workspace: Use fits only there.
+  const placeKey = workspaceId !== null ? `workspace:${workspaceId}` : `folder:${folder ?? ""}`;
   const start = useCallback(async () => {
     if (text.length > HELPER_DRAFT_MAX) throw new Error(TOO_LONG);
     const sent = text;
@@ -76,15 +78,20 @@ export function HelpMeWrite({
     if (!result.ok) throw new Error(result.problem);
     setClaim(composerKey, {
       helperId: result.helper.helperId,
+      place: placeKey,
+      provider,
       draft: sent,
       view: result.helper,
       held: heldFrom(result.helper, null),
       hidden: false,
       kept: null,
     });
-  }, [text, startHelper, workspaceId, folder, provider, choice, language, composerKey]);
+  }, [text, startHelper, workspaceId, folder, provider, choice, language, composerKey, placeKey]);
   const show = useCallback(() => patchClaim(composerKey, { hidden: false }), [composerKey]);
   const setPlain = useCallback((next: string) => setText(next), [setText]);
+  if (claim !== null && (claim.place !== placeKey || claim.provider !== provider)) {
+    return <MovedNote composerKey={composerKey} claim={claim} styles={styles} />;
+  }
   if (claim !== null && !claim.hidden) {
     return (
       <HelperCard

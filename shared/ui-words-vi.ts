@@ -1107,8 +1107,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Nhà cung cấp hoặc mô hình cho trợ lý prompt không có trên máy chủ này.",
   "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
     "Trợ lý prompt chưa được khởi động: không xác nhận được giới hạn công cụ trên agent.",
-  "The prompt helper was not started: this provider is set up in a way that could undo its limits.":
-    "Trợ lý prompt chưa được khởi động: nhà cung cấp này được cấu hình theo cách có thể gỡ bỏ các giới hạn của nó.",
+  "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.":
+    "Trợ lý prompt chưa được khởi động: nhà cung cấp này có lệnh riêng, hoặc đối số thêm như tệp cài đặt hay chế độ quyền, có thể gỡ bỏ các giới hạn của nó.",
   "The prompt helper could not be started.": "Không thể khởi động trợ lý prompt.",
   "The prompt helper used a tool it should not have, so it was stopped and closed.":
     "Trợ lý prompt đã dùng một công cụ không được phép nên đã bị dừng và đóng.",

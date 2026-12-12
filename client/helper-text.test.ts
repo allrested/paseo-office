@@ -3,18 +3,27 @@ import {
   draftUnchanged,
   elapsedText,
   heldFrom,
-  leadingBlocksUse,
+  newMentions,
+  startsAsCommand,
+  withLineAbove,
   sourceGroups,
   sourceLines,
 } from "./helper-text.js";
 import type { HelperView } from "../shared/contracts.js";
 
-test("Use is held back for a text that begins as a command, a shell line or a note, and for nothing else", () => {
-  expect(leadingBlocksUse("/clear then")).toBe(true);
-  expect(leadingBlocksUse("  !ls")).toBe(true);
-  expect(leadingBlocksUse("# note")).toBe(true);
-  expect(leadingBlocksUse("Goal: fix it\n/not first")).toBe(false);
-  expect(leadingBlocksUse("")).toBe(false);
+test("only a leading slash is a command: a heading or a bang is plain text", () => {
+  expect(startsAsCommand("/clear then")).toBe(true);
+  expect(startsAsCommand("  /compact")).toBe(true);
+  expect(startsAsCommand("# note")).toBe(false);
+  expect(startsAsCommand("!ls")).toBe(false);
+  expect(startsAsCommand("Goal\n/not first")).toBe(false);
+  expect(withLineAbove("/x")).toBe("Task:\n/x");
+});
+
+test("the mentions an edit adds are the @words the draft did not hold", () => {
+  expect(newMentions("read @a/b.ts and @c", "see @c")).toEqual(["@a/b.ts"]);
+  expect(newMentions("mail me@x.dev, a lone @ too", "")).toEqual([]);
+  expect(newMentions("@a @a", "")).toEqual(["@a"]);
 });
 
 test("a fetched page with a query keeps the mark, and Streamer mode drops it with the label", () => {

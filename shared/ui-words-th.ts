@@ -1073,8 +1073,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ผู้ให้บริการหรือโมเดลของตัวช่วย prompt ไม่พร้อมใช้งานบนโฮสต์นี้",
   "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
     "ไม่ได้เริ่มตัวช่วย prompt: ยืนยันไม่ได้ว่าข้อจำกัดเครื่องมือมีผลกับเอเจนต์",
-  "The prompt helper was not started: this provider is set up in a way that could undo its limits.":
-    "ไม่ได้เริ่มตัวช่วย prompt: ผู้ให้บริการนี้ตั้งค่าไว้ในแบบที่อาจยกเลิกข้อจำกัดของมัน",
+  "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.":
+    "ไม่ได้เริ่มตัวช่วย prompt: ผู้ให้บริการนี้มีคำสั่งของตัวเอง หรืออาร์กิวเมนต์เพิ่มเติม เช่นไฟล์การตั้งค่าหรือโหมดสิทธิ์ ที่อาจยกเลิกข้อจำกัดของมัน",
   "The prompt helper could not be started.": "ไม่สามารถเริ่มตัวช่วย prompt ได้",
   "The prompt helper used a tool it should not have, so it was stopped and closed.":
     "ตัวช่วย prompt ใช้เครื่องมือที่ไม่ควรใช้ จึงถูกหยุดและปิด",

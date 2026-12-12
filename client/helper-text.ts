@@ -3,12 +3,32 @@ import { leadingOf } from "../shared/helper-text.js";
 
 // What the prompt helper's card says and decides, apart from drawing it.
 
-/**
- * Whether Use is held back: the text begins with a character the Claude CLI would read as a command
- * (`/`), a shell line (`!`) or a note (`#`). The owner edits it away, or Use stays off.
- */
-export function leadingBlocksUse(text: string): boolean {
+/** The line that goes above a prompt that begins with `/`, so the CLI does not run it as a command. */
+export const LINE_ABOVE = "Task:";
+
+/** Whether the text begins as a slash command would. */
+export function startsAsCommand(text: string): boolean {
   return leadingOf(text) !== null;
+}
+
+/** The text with one line above it. */
+export function withLineAbove(text: string): string {
+  return `${LINE_ABOVE}\n${text}`;
+}
+
+/** The `@words` of a text that start a word, as written: what the Claude CLI would attach. */
+function atWords(text: string): string[] {
+  return text.split(/\s+/).filter((word) => word.length > 1 && word.startsWith("@"));
+}
+
+/**
+ * The `@word`s in the text now in the box that the owner's draft did not hold: an agent given this
+ * text would attach those files. The owner's own are not listed. The words are as written, so a
+ * mention with punctuation after it is a different word from the draft's.
+ */
+export function newMentions(edited: string, draft: string): string[] {
+  const owned = new Set(atWords(draft));
+  return [...new Set(atWords(edited).filter((word) => !owned.has(word)))];
 }
 
 /** A state the helper is still working in. */

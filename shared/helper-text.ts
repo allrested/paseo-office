@@ -123,9 +123,18 @@ export const HELPER_DISALLOWED_TOOLS: readonly string[] = [
 ];
 
 /**
- * Files and folders the helper may read only when the owner says so, each time. A bare pattern
- * matches in any folder; `~/` is the home folder. The matcher is the CLI's (gitignore syntax).
- * A secret in a file with an ordinary name is not covered.
+ * How the sensitive-file rules below are enforced: "ask" makes the helper's read wait for the
+ * owner in the approval UI; "deny" refuses it outright. This is one of the two lines to change
+ * when the owner decides (the other is `"Grep"` in `HELPER_ALLOWED_TOOLS`, which drops the content
+ * search that a path rule does not cover); `helperOptions`, the pre-send check and the docs follow it.
+ */
+export const HELPER_SENSITIVE_RULE_KIND: "ask" | "deny" = "ask";
+
+/**
+ * File names the helper may not read without the owner's say, in any folder on the disk. A name
+ * alone is matched by the CLI only against paths inside the session's folder (a path outside it is
+ * not compared), so each is also written as `//**` + `/name`: `//` is a path from the filesystem
+ * root, and `**` + `/` stands for any depth. A secret in a file with an ordinary name is not covered.
  */
 export const HELPER_SENSITIVE_FILES: readonly string[] = [
   ".env",
@@ -145,22 +154,29 @@ export const HELPER_SENSITIVE_FILES: readonly string[] = [
   ".pgpass",
   "kubeconfig",
 ];
+/** Folders under the home folder (`~/`), and the Paseo home: the folder and everything in it. */
 export const HELPER_SENSITIVE_FOLDERS: readonly string[] = [
   "~/.ssh",
   "~/.aws",
   "~/.gnupg",
   "~/.kube",
   "~/.config/gcloud",
+  "~/.config/gh",
   "~/.docker",
+  "~/.paseo",
+];
+/** Single files in the home folder. */
+export const HELPER_SENSITIVE_HOME_FILES: readonly string[] = [
+  "~/.git-credentials",
+  "~/.netrc",
+  "~/.npmrc",
+  "~/.pgpass",
 ];
 
-/**
- * The permission rules that make a read of those ask: `Read(...)` rules govern every built-in tool
- * that has a path (the CLI checks ask before allow). A folder is listed twice: itself, for a
- * search that starts in it, and everything under it.
- */
-export const HELPER_ASK_RULES: readonly string[] = [
-  ...HELPER_SENSITIVE_FILES.map((pattern) => `Read(${pattern})`),
+/** The permission rules for the list above, of the kind `HELPER_SENSITIVE_RULE_KIND` says. */
+export const HELPER_SENSITIVE_RULES: readonly string[] = [
+  ...HELPER_SENSITIVE_FILES.flatMap((pattern) => [`Read(//**/${pattern})`, `Read(${pattern})`]),
+  ...HELPER_SENSITIVE_HOME_FILES.map((file) => `Read(${file})`),
   ...HELPER_SENSITIVE_FOLDERS.flatMap((folder) => [`Read(${folder})`, `Read(${folder}/**)`]),
 ];
 
@@ -190,13 +206,17 @@ export function cleanedText(text: string): string {
     .replace(/(?<!\p{Extended_Pictographic})[\uFE00-\uFE0F]/gu, "");
 }
 
-/** What can come first in a message that the Claude CLI reads as something other than a prompt. */
-export type HelperLeading = "/" | "!" | "#";
+/**
+ * What can come first in a message that the Claude CLI reads as something other than a prompt.
+ * Only `/`: the CLI's SDK input path runs a message whose trimmed text starts with `/` as a slash
+ * command, and reads no `!` (shell mode) or `#` (memory note) there: those are made by the
+ * terminal UI, which marks the input as bash before it is sent.
+ */
+export type HelperLeading = "/";
 
-/** The character a text begins with, where the CLI would take it for a command, shell line or note. */
+/** `/` where the text begins as a slash command would, else null. */
 export function leadingOf(text: string): HelperLeading | null {
-  const first = text.trimStart().charAt(0);
-  return first === "/" || first === "!" || first === "#" ? first : null;
+  return text.trimStart().charAt(0) === "/" ? "/" : null;
 }
 
 export interface RestoredMentions {
@@ -209,28 +229,43 @@ export interface RestoredMentions {
 const ATTACHMENTS_MAX = 20;
 const ATTACHMENT_LABEL_MAX = 200;
 
+/** A word split into the punctuation before it, the word, and the punctuation after it. */
+function splitWord(word: string): { lead: string; core: string; trail: string } {
+  let lead = "";
+  let rest = word;
+  while (rest !== "" && !rest.startsWith(AT_WORD) && /^["'[{<(]/.test(rest)) {
+    lead += rest.charAt(0);
+    rest = rest.slice(1);
+  }
+  const trail = /[.,;:!?)\]}>"']*$/.exec(rest)?.[0] ?? "";
+  const core = rest.slice(0, rest.length - trail.length);
+  // A word that is only `(at)` keeps its parenthesis.
+  return core.includes(AT_WORD) ? { lead, core, trail } : { lead: "", core: word, trail: "" };
+}
+
 /**
- * A proposal as it may be used. Every `@` in it is neutralised first, the helper's own included,
- * then only a word that is exactly a word of the owner's own words (the draft and the requests,
- * `said`) gets its `@` back. A mention the helper made up stays `(at)` and is listed, so using the
- * proposal never attaches a file the owner did not name. A word the owner wrote with `(at)` in it
- * is never restored: it could not be told apart.
+ * A proposal (or notes) as it may be used. Every `@` in it is neutralised first, the helper's own
+ * included, then only a word that is exactly a word of the owner's own words (the draft and the
+ * requests, `said`) gets its `@` back, whatever punctuation stands around it. A mention the helper
+ * made up stays `(at)` and is listed, so using the proposal never attaches a file the owner did
+ * not name. A word the owner wrote with `(at)` in it is never restored: it could not be told apart.
  */
 export function restoreMentions(proposal: string, said: string): RestoredMentions {
   const owned = new Set(
     said
       .split(/\s+/)
       .filter((word) => /[@\uFF20\uFE6B]/.test(word) && !word.includes(AT_WORD))
-      .map(neutraliseAt),
+      .map((word) => splitWord(neutraliseAt(word)).core),
   );
   const attachments: string[] = [];
   const text = neutraliseAt(proposal)
     .split(/(\s+)/)
     .map((part) => {
       if (!part.includes(AT_WORD)) return part;
-      if (owned.has(part)) return part.replaceAll(AT_WORD, "@");
-      if (part.startsWith(AT_WORD) && part.length > AT_WORD.length) {
-        const mention = `@${part.slice(AT_WORD.length)}`.slice(0, ATTACHMENT_LABEL_MAX);
+      const { lead, core, trail } = splitWord(part);
+      if (owned.has(core)) return `${lead}${core.replaceAll(AT_WORD, "@")}${trail}`;
+      if (core.startsWith(AT_WORD) && core.length > AT_WORD.length) {
+        const mention = `@${core.slice(AT_WORD.length)}`.slice(0, ATTACHMENT_LABEL_MAX);
         if (!attachments.includes(mention) && attachments.length < ATTACHMENTS_MAX) {
           attachments.push(mention);
         }
@@ -246,7 +281,8 @@ const TITLE_DRAFT_MAX = 60;
 
 /** The title of a helper's agent, fixed here so the host does not derive one from the prompt. */
 export function helperTitle(draft: string): string {
-  const words = neutraliseAt(cleanedText(draft))
+  // The title never reaches the model, so the owner's own words stay as they wrote them.
+  const words = cleanedText(draft)
     .split(/\s+/)
     .filter((word) => word !== "")
     .slice(0, TITLE_WORDS)
@@ -282,7 +318,7 @@ export function helperInstructions(language: HelperLanguage): string {
     `- In the draft and in the owner's requests the characters ${AT_WORD} stand for the at sign, which was replaced. Where you repeat one of the owner's words that held it, copy the word exactly as it is, with ${AT_WORD}: the office puts the at sign back in the owner's own words and nowhere else. Never write the at sign yourself.`,
     "",
     "Answer in exactly this shape, with nothing before the block:",
-    "1. One fenced block tagged `prompt`, holding the prompt for the agent that will do the task. If the prompt contains a code block, fence the whole prompt with four backticks.",
+    "1. One fenced block tagged `prompt`, holding the prompt for the agent that will do the task. Fence it with four tildes: a line `~~~~prompt`, the prompt, and a line `~~~~`. Code blocks inside the prompt use backticks as usual.",
     "2. Then a short list of what you read.",
     "3. Then questions, only those whose answers would change the prompt. Leave this out when there are none.",
     "",
@@ -322,39 +358,68 @@ export interface HelperAnswer {
   notes: string | null;
   /** The proposal was longer than the limit and is cut. */
   cut?: true;
+  /** The block was never closed: the proposal runs to the end of the answer and may be incomplete. */
+  truncated?: true;
 }
 
 const OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*prompt[ \t]*$/i;
-const closeOf = (fence: string) => new RegExp(`^ {0,3}\\${fence[0]}{${fence.length},}[ \\t]*$`);
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 /**
- * The first fenced block tagged `prompt` in one answer, and what comes after it. A block closes
- * with a fence of the same character at least as long as the one that opened it, so a prompt that
- * holds a code block is fenced with more backticks. A block that is never closed, or holds
- * nothing, is none; the search goes on after an empty block. The caller gives the final answer
- * only: a block quoted from a ticket in the notes comes after the real one and is never taken.
+ * Where a block opened by `open` closes: the first bare fence of the same character at least as
+ * long, outside any block nested in it. A fence line with text after it (an info string such as
+ * `ts`) opens a nested block, and the next bare fence of its kind closes that one, so a prompt
+ * fenced with three backticks that holds a code block ends at the right fence. -1 if none.
+ */
+function closeIndex(lines: readonly string[], from: number, open: string): number {
+  let nested: { char: string; length: number } | null = null;
+  for (let index = from; index < lines.length; index += 1) {
+    const fence = FENCE.exec(lines[index] ?? "");
+    if (fence === null) continue;
+    const run = fence[1] ?? "";
+    const bare = (fence[2] ?? "").trim() === "";
+    if (nested !== null) {
+      if (bare && run.startsWith(nested.char) && run.length >= nested.length) nested = null;
+      continue;
+    }
+    if (bare && run.startsWith(open.charAt(0)) && run.length >= open.length) return index;
+    if (!bare) nested = { char: run.charAt(0), length: run.length };
+  }
+  return -1;
+}
+
+/**
+ * The first fenced block tagged `prompt` in one answer, and what comes after it. The caller gives
+ * the final answer only: a block quoted from a ticket in the notes comes after the real one and is
+ * never taken. A block that holds nothing is skipped; one that is never closed runs to the end and
+ * is marked `truncated`.
  */
 export function readAnswer(text: string): HelperAnswer {
   const lines = cleanedText(text).split("\n");
   for (let index = 0; index < lines.length; index += 1) {
     const open = OPEN.exec(lines[index] ?? "");
     if (open === null) continue;
-    const close = closeOf(open[1] ?? "```");
-    const end = lines.findIndex((line, at) => at > index && close.test(line));
-    if (end < 0) break;
-    const body = lines.slice(index + 1, end);
-    index = end;
-    if (body.join("\n").trim() === "") continue;
-    const proposal = body.join("\n").trim();
+    const found = closeIndex(lines, index + 1, open[1] ?? "```");
+    const end = found < 0 ? lines.length : found;
+    const body = lines
+      .slice(index + 1, end)
+      .join("\n")
+      .trim();
+    if (body === "") {
+      if (found < 0) break;
+      index = end;
+      continue;
+    }
     const notes = lines
       .slice(end + 1)
       .join("\n")
       .trim();
-    const cut = proposal.length > HELPER_PROPOSAL_MAX;
+    const cut = body.length > HELPER_PROPOSAL_MAX;
     return {
-      proposal: cut ? proposal.slice(0, HELPER_PROPOSAL_MAX) : proposal,
+      proposal: cut ? body.slice(0, HELPER_PROPOSAL_MAX) : body,
       notes: notes === "" ? null : notes.slice(0, HELPER_NOTES_MAX),
       ...(cut ? { cut: true as const } : {}),
+      ...(found < 0 ? { truncated: true as const } : {}),
     };
   }
   return { proposal: null, notes: null };

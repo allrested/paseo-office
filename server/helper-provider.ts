@@ -1,5 +1,6 @@
 import {
-  HELPER_ASK_RULES,
+  HELPER_SENSITIVE_RULES,
+  HELPER_SENSITIVE_RULE_KIND,
   HELPER_DISALLOWED_TOOLS,
   HELPER_TOOLS_ARG,
   helperCapable,
@@ -21,14 +22,34 @@ const FORBIDDEN_FLAGS: ReadonlySet<string> = new Set([
   "allowed-tools",
   "tools",
   "permission-prompt-tool",
+  // A settings file replaces the helper's own settings (the host folds it in under them and the
+  // helper's `options.settings` wins), so the owner's file would be dropped without a word.
+  "settings",
+  // These add servers, folders, plugins or a system prompt the helper's limits do not account for.
+  "mcp-config",
+  "add-dir",
+  "plugin-dir",
+  "append-system-prompt",
+  "system-prompt",
 ]);
+
+/** The name of a flag as written in `extraArgs`: no dashes, no `=value`, any case. */
+const flagName = (flag: string): string =>
+  (flag.replace(/^-+/, "").split("=")[0] ?? "").toLowerCase();
+
+/** The keys of an `extraArgs` record the helper may not run under. */
+export function forbiddenFlags(extraArgs: unknown): string[] {
+  return isRecord(extraArgs)
+    ? Object.keys(extraArgs).filter((key) => FORBIDDEN_FLAGS.has(flagName(key)))
+    : [];
+}
 
 /** What the owner configured for a provider that the helper's options must carry on. */
 export interface OwnerOptions {
   /** `options.disallowedTools`: an array replaces in the host's merge, so ours would drop it. */
   disallowedTools: string[];
-  /** `options.settings.permissions.ask`, for the same reason. */
-  ask: string[];
+  /** `options.settings.permissions[kind]` (see `HELPER_SENSITIVE_RULE_KIND`), for the same reason. */
+  rules: string[];
 }
 
 export type HelperProviderCheck = { ok: true; owner: OwnerOptions } | { ok: false };
@@ -45,8 +66,6 @@ function configuredOptions(entry: unknown): Record<string, unknown> | undefined 
   const options = entry["options"] ?? entry["params"];
   return isRecord(options) ? options : undefined;
 }
-
-const flagName = (flag: string) => flag.replace(/^-+/, "").toLowerCase();
 
 /**
  * Whether a provider may run a helper, and what the owner set for it that the helper keeps. Only
@@ -74,9 +93,7 @@ export function checkHelperProvider(
 
 function hasForbiddenFlag(options: Record<string, unknown> | undefined): boolean {
   const extraArgs = options?.["extraArgs"];
-  return (
-    isRecord(extraArgs) && Object.keys(extraArgs).some((key) => FORBIDDEN_FLAGS.has(flagName(key)))
-  );
+  return forbiddenFlags(extraArgs).length > 0;
 }
 
 function ownerOptions(options: Record<string, unknown> | undefined): OwnerOptions {
@@ -84,22 +101,35 @@ function ownerOptions(options: Record<string, unknown> | undefined): OwnerOption
   const permissions = isRecord(settings) ? settings["permissions"] : undefined;
   return {
     disallowedTools: strings(options?.["disallowedTools"]),
-    ask: strings(isRecord(permissions) ? permissions["ask"] : undefined),
+    rules: strings(isRecord(permissions) ? permissions[HELPER_SENSITIVE_RULE_KIND] : undefined),
   };
 }
 
 const union = (...lists: readonly (readonly string[])[]): string[] => [...new Set(lists.flat())];
+
+/** What `helperOptions` builds: the three keys the host merges over the owner's defaults. */
+// An alias, not an interface: an interface is not assignable to the `Record<string, unknown>` the host takes.
+// oxlint-disable-next-line typescript-eslint/consistent-type-definitions
+export type HelperOptions = {
+  disallowedTools: string[];
+  extraArgs: { tools: string };
+  settings: { permissions: Partial<Record<"ask" | "deny", string[]>> };
+};
 
 /**
  * The provider options the helper's agent is created with. The host merges them over the owner's
  * (objects merge key by key, arrays replace), so each list is the owner's plus ours, and
  * `extraArgs.tools` is the allow-list: our key wins over any the owner had.
  */
-export function helperOptions(owner: OwnerOptions) {
+export function helperOptions(owner: OwnerOptions): HelperOptions {
   return {
     disallowedTools: union(owner.disallowedTools, HELPER_DISALLOWED_TOOLS),
     extraArgs: { tools: HELPER_TOOLS_ARG },
-    settings: { permissions: { ask: union(owner.ask, HELPER_ASK_RULES) } },
+    // Only this one key: the host merges objects key by key, so the owner's `allow` and `deny`
+    // under `settings.permissions` (and their other `settings`) stay as they are.
+    settings: {
+      permissions: { [HELPER_SENSITIVE_RULE_KIND]: union(owner.rules, HELPER_SENSITIVE_RULES) },
+    },
   };
 }
 

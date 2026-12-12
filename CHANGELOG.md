@@ -13,16 +13,25 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   server reads the host's provider config; the office checks the options the host reports for the
   started agent before sending it anything). It can fetch pages and search the web, and the MCP
   tools the owner's rules allow still run, so a hostile ticket could make it send what it read to
-  a web address or an MCP tool. A read of `.env`, a key, `~/.ssh`, `~/.aws` and the like asks the
-  owner each time. An `@` is restored only on the owner's own words, other mentions are listed, and
-  a proposal that begins with `/`, `!` or `#` cannot be used until edited. The draft goes to the
+  a web address or an MCP tool. The helper has all the MCP servers your Claude has in that
+  workspace, user-level ones included (mail, drive, ssh, a browser). A tool your rules do not
+  allow asks; an MCP read tool that does not declare itself read-only asks in plan mode even when
+  allowed; a read outside the workspace may run without asking where your rules allow it. A read
+  of `.env`, a key, `~/.ssh`, `~/.aws` and the like has ask rules at any depth, but MCP resource
+  reads and filesystem MCP servers are not covered, and Grep can currently print a sensitive file
+  that is not gitignored without asking (under the owner's decision). The proposal can carry a
+  hostile instruction (a "how to verify" command) for the worker agent: read it before Use; it is
+  shown even under Streamer mode. An `@` is restored only on the owner's own words (also in the
+  notes), other mentions are listed, an `@path` added by your edit is warned about, and a proposal
+  that begins with `/` is warned about with an "add a line above it" fix. Profiles with
+  `name=value`, `settings`, `mcp-config` and similar flags are refused. The card follows its own
+  workspace only, keeps the proposal to copy when the helper closes, and handles nested code fences. The draft goes to the
   provider and counts against its plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
   once. **Help me write this** is in the New agent form and in a session's reply box wherever the
   provider can run it: a card with your draft beside the proposal (plain text, editable), what was
   read, the helper's questions, and Use, Ask for changes, Discard and Cancel; a draft changed
   meanwhile is never overwritten. A "Prompt helper runs on" row in the office settings picks
-  another provider and model. Streamer mode shows only the kinds of what was read. Not yet run on
-  a live host.
+  another provider and model. Streamer mode shows only the kinds of what was read. Run once on a live host before the second round of fixes.
 
 ## 0.7.2 (2026-12-12)
 

@@ -59,6 +59,7 @@ function view(patch: Partial<HelperView> = {}): HelperView {
     pending: null,
     attachments: [],
     leading: null,
+    truncated: false,
     note: null,
     problem: null,
     ...patch,
@@ -286,6 +287,46 @@ test("a draft that changed is not replaced: the proposal is kept to copy, and th
   expect(copied).toEqual(["Goal: fix BWLT-3525.\nVerify: run the tests."]);
 });
 
+test("the proposal for a changed draft is kept to copy even when the office's closed arrives before the call returns", async () => {
+  await started();
+  await at(proposal());
+  await act(async () => setComposer("do BWLT-3525 and more"));
+  answers["office.helper.close.request"] = () => {
+    emit({ type: "helper", helper: proposal({ state: "closed" }) });
+    return { ok: true, archived: true };
+  };
+  await press("Use");
+  expect(text()).toContain("not put into the composer");
+  expect(field("Proposal").value).toContain("Goal: fix BWLT-3525.");
+});
+
+test("the card follows the form only to its own workspace: elsewhere it offers Copy and Discard, not Use", async () => {
+  await started();
+  await at(proposal());
+  await draw({ workspaceId: "w2" });
+  expect(text()).toContain("started for another workspace");
+  expect(maybe("Use")).toBeNull();
+  await press("Copy");
+  expect(copied).toEqual(["Goal: fix BWLT-3525.\nVerify: run the tests."]);
+  await press("Discard");
+  expect(callsTo("office.helper.close.request")[0]?.input).toEqual({
+    helperId: "h1",
+    action: "discard",
+  });
+  expect(text()).not.toContain("another workspace");
+  // Back in the first workspace nothing is left of it.
+  await draw({ workspaceId: "w1" });
+  expect(maybe("Use")).toBeNull();
+});
+
+test("the card is whole again when the form returns to its workspace", async () => {
+  await started();
+  await at(proposal());
+  await draw({ workspaceId: "w2" });
+  await draw({ workspaceId: "w1" });
+  expect(maybe("Use")).not.toBeNull();
+});
+
 test("Ask for changes sends a follow-up, keeps the old proposal in sight, and takes the new one", async () => {
   await started();
   await at(proposal());
@@ -389,14 +430,66 @@ test("the file mentions the helper wrote are listed above Use, from the server's
   expect(text()).not.toContain("they were neutralised");
 });
 
-test("Use is off for a proposal that begins with a command character, until the first character is changed", async () => {
+test("a proposal that begins with a slash gets a warning and a one-press fix, and Use is not blocked", async () => {
   await started();
   await at(proposal({ proposal: "/clear\nGoal: x", leading: "/" }));
-  expect(text()).toContain("begins with a character an agent would read as a command");
-  expect(labelled("Use").getAttribute("aria-disabled")).toBe("true");
-  await type("Proposal", "Goal: x");
-  expect(text()).not.toContain("begins with a character");
+  expect(text()).toContain("starts with /");
   expect(labelled("Use").getAttribute("aria-disabled")).not.toBe("true");
+  await press("Add a line above it");
+  expect(field("Proposal").value).toBe("Task:\n/clear\nGoal: x");
+  expect(text()).not.toContain("starts with /");
+});
+
+test("a heading or a bang at the start is not warned about", async () => {
+  await started();
+  await at(proposal({ proposal: "# Goal\n!x", leading: null }));
+  expect(text()).not.toContain("starts with /");
+});
+
+test("a mention the owner's own edit adds is warned about, and one from the draft is not", async () => {
+  await started();
+  await at(proposal());
+  await type("Proposal", "Goal: read @secrets/prod.env first");
+  expect(text()).toContain("This will attach a file");
+  expect(text()).toContain("@secrets/prod.env");
+  expect(labelled("Use").getAttribute("aria-disabled")).not.toBe("true");
+  await type("Proposal", "Goal: nothing to attach");
+  expect(text()).not.toContain("This will attach a file");
+});
+
+test("a block that was not closed is said to be possibly incomplete", async () => {
+  await started();
+  await at(proposal({ truncated: true }));
+  expect(text()).toContain("may be incomplete");
+});
+
+test("Streamer mode hides what the helper waits on, and the mentions it wrote, in the card too", async () => {
+  settings = { helperProvider: "", streamerMode: true };
+  await started();
+  await at(
+    view({
+      state: "needs_approval",
+      pending: { tool: "Read", label: "…/.ssh/id_rsa", query: true },
+    }),
+  );
+  expect(text()).toContain("Read");
+  expect(text()).not.toContain(".ssh/id_rsa");
+  expect(text()).not.toContain("with a query");
+  await at(proposal({ attachments: ["@src/secret.ts"] }));
+  expect(text()).not.toContain("@src/secret.ts");
+  expect(text()).toContain("1 file mentions");
+});
+
+test("what is waited on shows its path and the query mark when names are shown", async () => {
+  await started();
+  await at(
+    view({
+      state: "needs_approval",
+      pending: { tool: "WebFetch", label: "a.dev/x", query: true },
+    }),
+  );
+  expect(text()).toContain("WebFetch: a.dev/x");
+  expect(text()).toContain("sent with a query");
 });
 
 test("a fetched page with a query is marked, and the mark goes with the names under Streamer mode", async () => {

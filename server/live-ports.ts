@@ -15,7 +15,7 @@ import { BRANCH_TEXT_MAX } from "../shared/branch-text.js";
 import { branchTurnsOf, type BranchLedger, type BranchPorts } from "./branch.js";
 import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
-import { isHelperAgent } from "../shared/helper-text.js";
+import { HELPER_SENSITIVE_RULE_KIND, isHelperAgent } from "../shared/helper-text.js";
 import type { HelperPorts } from "./helper.js";
 import type { Clock, Timers } from "./timers.js";
 import type { ForgottenActPorts } from "./forgotten-work.js";
@@ -458,19 +458,23 @@ export function liveHelperPorts(
           ? value.filter((name): name is string => typeof name === "string")
           : null;
       const extra: unknown = field(options, "extraArgs");
-      const tools: unknown = field(extra, "tools");
       const permissions: unknown = field(field(options, "settings"), "permissions");
       const first = agent.pendingPermissions[0];
       return {
         status: agent.status,
         archived: Boolean(agent.archivedAt),
         pending:
-          first === undefined ? null : { tool: first.name, detail: first.detail ?? undefined },
+          first === undefined
+            ? null
+            : { tool: first.name, detail: first.detail ?? undefined, input: first.input },
         modeId: agent.currentModeId ?? null,
         provider: agent.provider,
         disallowed: list(field(options, "disallowedTools")),
-        tools: typeof tools === "string" ? tools : null,
-        ask: list(field(permissions, "ask")),
+        extraArgs:
+          typeof extra === "object" && extra !== null && !Array.isArray(extra)
+            ? Object.fromEntries(Object.entries(extra))
+            : null,
+        rules: list(field(permissions, HELPER_SENSITIVE_RULE_KIND)),
       };
     },
     send: (agentId, text) => ref(agentId).send(text),

@@ -20,7 +20,9 @@ import {
   ended,
   heldFrom,
   inTurn,
-  leadingBlocksUse,
+  newMentions,
+  startsAsCommand,
+  withLineAbove,
   sourceGroups,
   sourceLines,
   SOURCE_KIND_WORD,
@@ -59,8 +61,15 @@ const NO_PROPOSAL = "The helper did not write a prompt.";
 const CUT_NOTE = "The proposal was longer than 8,000 characters and is cut.";
 const ATTACHMENTS =
   "The helper wrote these file mentions; they were neutralised, so nothing will be attached:";
-const LEADING_BLOCKED =
-  "This prompt begins with a character an agent would read as a command, so it cannot be used. Change its first character first.";
+const LEADING_COMMAND =
+  "This prompt starts with /, which an agent would run as a command, not read as a task.";
+const ADD_LINE = "Add a line above it";
+const WILL_ATTACH = "This will attach a file when an agent gets it:";
+const STREAMER_MENTIONS = "file mentions";
+const TRUNCATED_NOTE =
+  "The helper's prompt block was not closed, so this proposal may be incomplete. Check its end.";
+const MOVED_NOTE =
+  "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.";
 const QUERY_NOTE = "sent with a query";
 const WAITING_ON = "Waiting on";
 const DRAFT_CHANGED =
@@ -285,11 +294,14 @@ function useHelperActions({
   );
   const use = useCallback(async () => {
     const unchanged = draftUnchanged(text, claim.draft);
+    // Kept before the helper is closed: the office's "closed" arrives while the call is out, and
+    // a card with nothing kept would drop itself with the proposal.
+    if (!unchanged) patchClaim(composerKey, { kept: edited });
     await archive("use");
     if (unchanged) {
       setText(edited);
       finish();
-    } else patchClaim(composerKey, { kept: edited });
+    }
   }, [text, claim.draft, archive, setText, edited, finish, composerKey]);
   const discard = useCallback(async () => {
     await archive("discard");
@@ -363,29 +375,60 @@ function Kept({
   );
 }
 
-/** What is said of the mentions the helper made, of a first character that blocks Use, and of a draft that has moved on. */
+/**
+ * What is said of the mentions the helper made, of the ones the owner's own edit adds, of a start
+ * with `/` (with a one-press fix), of a prompt that may be cut short, and of a draft that has moved on.
+ */
 function Cautions({
   view,
   edited,
+  draft,
   changed,
+  streamer,
+  setEdited,
   styles,
-}: StyleProps & { view: HelperView; edited: string; changed: boolean }) {
+}: StyleProps & {
+  view: HelperView;
+  edited: string;
+  draft: string;
+  changed: boolean;
+  streamer: boolean;
+  setEdited(next: string): void;
+}) {
+  const added = useMemo(() => newMentions(edited, draft), [edited, draft]);
+  const fix = useCallback(async () => setEdited(withLineAbove(edited)), [setEdited, edited]);
   return (
     <>
+      {view.truncated && <Text style={styles.composerWarning}>{TRUNCATED_NOTE}</Text>}
       {view.attachments.length > 0 && (
         <View style={layout.column}>
           <Text accessibilityRole="alert" style={styles.composerWarning}>
             {ATTACHMENTS}
           </Text>
           <Text selectable style={styles.muted}>
-            {view.attachments.join(", ")}
+            {streamer
+              ? `${view.attachments.length} ${STREAMER_MENTIONS}`
+              : view.attachments.join(", ")}
           </Text>
         </View>
       )}
-      {leadingBlocksUse(edited) && (
-        <Text accessibilityRole="alert" style={styles.composerWarning}>
-          {LEADING_BLOCKED}
-        </Text>
+      {added.length > 0 && (
+        <View style={layout.column}>
+          <Text accessibilityRole="alert" style={styles.composerWarning}>
+            {WILL_ATTACH}
+          </Text>
+          <Text selectable style={styles.muted}>
+            {streamer ? `${added.length} ${STREAMER_MENTIONS}` : added.join(", ")}
+          </Text>
+        </View>
+      )}
+      {startsAsCommand(edited) && (
+        <View style={layout.column}>
+          <Text accessibilityRole="alert" style={styles.composerWarning}>
+            {LEADING_COMMAND}
+          </Text>
+          <ActionButton label={ADD_LINE} pendingLabel={ADD_LINE} onPress={fix} styles={styles} />
+        </View>
       )}
       {changed && <Text style={styles.composerWarning}>{DRAFT_CHANGED}</Text>}
     </>
@@ -433,8 +476,8 @@ export function HelperCard(props: CardProps) {
   const { top, announce } = useArrival(view.state);
   // Archived somewhere else: there is nothing left to show.
   useEffect(() => {
-    if (view.state === "closed") dropClaim(composerKey);
-  }, [view.state, composerKey]);
+    if (view.state === "closed" && claim.kept === null) dropClaim(composerKey);
+  }, [view.state, composerKey, claim.kept]);
   const run = useHelperActions({ ...props, edited, request, setRequest });
 
   if (claim.kept !== null) {
@@ -445,7 +488,6 @@ export function HelperCard(props: CardProps) {
   // While a request for changes is out the old proposal stays in sight, read-only.
   const compare = working ? proposalText !== "" : atRest;
   const proposed = view.state === "proposal";
-  const blocked = leadingBlocksUse(edited);
   return (
     <View style={styles.card} role="region" aria-label={t(HELPER_TITLE)} aria-busy={working}>
       <View style={layout.card}>
@@ -460,7 +502,7 @@ export function HelperCard(props: CardProps) {
           {announce}
         </Text>
         {working && <Working view={view} onCancel={run.stop} styles={styles} />}
-        <Status view={view} styles={styles} />
+        <Status view={view} streamer={streamer} styles={styles} />
         {compare && (
           <Compare
             view={view}
@@ -485,6 +527,9 @@ export function HelperCard(props: CardProps) {
           <Cautions
             view={view}
             edited={edited}
+            draft={claim.draft}
+            streamer={streamer}
+            setEdited={setEdited}
             changed={!draftUnchanged(text, claim.draft)}
             styles={styles}
           />
@@ -492,7 +537,7 @@ export function HelperCard(props: CardProps) {
         {atRest && <AskField request={request} setRequest={setRequest} styles={styles} />}
         <Buttons
           state={view.state}
-          useDisabled={edited.trim() === "" || blocked}
+          useDisabled={edited.trim() === ""}
           askDisabled={request.trim() === ""}
           run={run}
           canOpen={props.onOpenSession !== undefined}
@@ -508,7 +553,7 @@ export function HelperCard(props: CardProps) {
 }
 
 /** A request waiting in the approval UI, or why the helper ended. */
-function Status({ view, styles }: StyleProps & { view: HelperView }) {
+function Status({ view, streamer, styles }: StyleProps & { view: HelperView; streamer: boolean }) {
   return (
     <>
       {view.pending !== null && (
@@ -517,10 +562,13 @@ function Status({ view, styles }: StyleProps & { view: HelperView }) {
           <View style={layout.line}>
             <Text style={styles.fieldHint}>{WAITING_ON}</Text>
             <Text style={styles.muted}>
-              {view.pending.label === ""
+              {streamer || view.pending.label === ""
                 ? view.pending.tool
                 : `${view.pending.tool}: ${view.pending.label}`}
             </Text>
+            {!streamer && view.pending.query === true && (
+              <Text style={styles.fieldHint}>{QUERY_NOTE}</Text>
+            )}
           </View>
         </>
       )}
@@ -611,6 +659,48 @@ function Buttons({ state, useDisabled, askDisabled, run, canOpen, styles }: Butt
           styles={styles}
         />
       )}
+    </View>
+  );
+}
+
+/**
+ * The card of a helper started for another workspace than the form shows now: one line, the
+ * proposal to copy, and Discard. Use is not offered, so a prompt written for one workspace never
+ * lands in another.
+ */
+export function MovedNote({
+  composerKey,
+  claim,
+  styles,
+}: StyleProps & { composerKey: string; claim: Claim }) {
+  const close = useRpc(helperCloseRpc);
+  const toast = useToast();
+  const t = useT();
+  const proposal = claim.view.proposal ?? claim.held?.proposal ?? "";
+  const copy = useCallback(async () => {
+    await copyText(proposal);
+    toast.show(t(COPIED));
+  }, [proposal, toast, t]);
+  const discard = useCallback(async () => {
+    await close({ helperId: claim.helperId, action: "discard" }).catch(() => undefined);
+    dropClaim(composerKey);
+  }, [close, claim.helperId, composerKey]);
+  return (
+    <View style={styles.card} role="region" aria-label={t(HELPER_TITLE)}>
+      <View style={layout.card}>
+        <Text style={styles.composerWarning}>{MOVED_NOTE}</Text>
+        <View style={styles.actions}>
+          {proposal !== "" && (
+            <ActionButton label="Copy" pendingLabel="Copying..." onPress={copy} styles={styles} />
+          )}
+          <ActionButton
+            label="Discard"
+            pendingLabel="Discarding..."
+            onPress={discard}
+            styles={styles}
+          />
+        </View>
+      </View>
     </View>
   );
 }

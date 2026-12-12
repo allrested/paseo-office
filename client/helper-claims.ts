@@ -9,6 +9,9 @@ import type { Held } from "./helper-text.js";
  */
 export interface Claim {
   helperId: string;
+  /** The workspace (or folder) and provider the helper was started for: Use only fits there. */
+  place: string;
+  provider: string | null;
   /** The text that was sent: Use puts the proposal back only over exactly this. */
   draft: string;
   view: HelperView;

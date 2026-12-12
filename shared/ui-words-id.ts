@@ -1115,8 +1115,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Provider atau model untuk pembantu prompt tidak tersedia di host ini.",
   "The prompt helper was not started: its tool limits could not be confirmed on the agent.":
     "Pembantu prompt tidak dimulai: batas alatnya tidak dapat dipastikan pada agen.",
-  "The prompt helper was not started: this provider is set up in a way that could undo its limits.":
-    "Pembantu prompt tidak dimulai: provider ini diatur dengan cara yang dapat membatalkan batasnya.",
+  "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.":
+    "Pembantu prompt tidak dimulai: provider ini punya perintah sendiri, atau argumen tambahan seperti berkas pengaturan atau mode izin, yang dapat membatalkan batasnya.",
   "The prompt helper could not be started.": "Pembantu prompt tidak dapat dimulai.",
   "The prompt helper used a tool it should not have, so it was stopped and closed.":
     "Pembantu prompt memakai alat yang tidak seharusnya, jadi dihentikan dan ditutup.",

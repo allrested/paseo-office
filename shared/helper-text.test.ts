@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import {
   AT_WORD,
   HELPER_ALLOWED_TOOLS,
-  HELPER_ASK_RULES,
+  HELPER_SENSITIVE_RULES,
   HELPER_DISALLOWED_TOOLS,
   HELPER_ENV,
   HELPER_SENSITIVE_FILES,
   HELPER_SENSITIVE_FOLDERS,
+  HELPER_SENSITIVE_HOME_FILES,
+  HELPER_SENSITIVE_RULE_KIND,
   HELPER_TOOLS_ARG,
   HELPER_DRAFT_MAX,
   HELPER_PROPOSAL_MAX,
@@ -131,7 +133,6 @@ describe("the files the helper asks about", () => {
       "kubeconfig",
     ]) {
       expect(HELPER_SENSITIVE_FILES).toContain(name);
-      expect(HELPER_ASK_RULES).toContain(`Read(${name})`);
     }
     expect([...HELPER_SENSITIVE_FOLDERS]).toEqual([
       "~/.ssh",
@@ -139,16 +140,38 @@ describe("the files the helper asks about", () => {
       "~/.gnupg",
       "~/.kube",
       "~/.config/gcloud",
+      "~/.config/gh",
       "~/.docker",
+      "~/.paseo",
+    ]);
+    expect([...HELPER_SENSITIVE_HOME_FILES]).toEqual([
+      "~/.git-credentials",
+      "~/.netrc",
+      "~/.npmrc",
+      "~/.pgpass",
     ]);
   });
 
-  test("ask for a folder itself and for everything under it", () => {
-    for (const folder of HELPER_SENSITIVE_FOLDERS) {
-      expect(HELPER_ASK_RULES).toContain(`Read(${folder})`);
-      expect(HELPER_ASK_RULES).toContain(`Read(${folder}/**)`);
+  test("every file name is matched anywhere on the disk, and inside the session's folder", () => {
+    for (const name of HELPER_SENSITIVE_FILES) {
+      expect(HELPER_SENSITIVE_RULES).toContain(`Read(//**/${name})`);
+      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${name})`);
     }
-    expect(new Set(HELPER_ASK_RULES).size).toBe(HELPER_ASK_RULES.length);
+  });
+
+  test("a folder is ruled for itself and for everything under it, a home file for itself", () => {
+    for (const folder of HELPER_SENSITIVE_FOLDERS) {
+      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder})`);
+      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${folder}/**)`);
+    }
+    for (const file of HELPER_SENSITIVE_HOME_FILES) {
+      expect(HELPER_SENSITIVE_RULES).toContain(`Read(${file})`);
+    }
+    expect(new Set(HELPER_SENSITIVE_RULES).size).toBe(HELPER_SENSITIVE_RULES.length);
+  });
+
+  test("the rule kind is one constant, ask for now", () => {
+    expect(HELPER_SENSITIVE_RULE_KIND).toBe("ask");
   });
 });
 
@@ -282,9 +305,10 @@ describe("helperTitle", () => {
     );
   });
 
-  test("never carries a control character, a line break or an @, and is short", () => {
+  test("never carries a control character or a line break, keeps the owner's own @, and is short", () => {
     const title = helperTitle(`\u200Bfix\n@/tmp/canary\u0007 ${"w".repeat(200)}`);
-    expect(/[\n@]/.test(title)).toBe(false);
+    expect(title.includes("\n")).toBe(false);
+    expect(title).toContain("@/tmp/canary");
     expect([...title].some((char) => char === "\u0007" || char === "\u200B")).toBe(false);
     expect(title.length).toBeLessThanOrEqual(80);
     expect(title.startsWith("Prompt helper: fix")).toBe(true);
@@ -346,8 +370,16 @@ describe("readAnswer", () => {
     expect(readAnswer("~~~Prompt\nhi\n~~~")).toEqual({ proposal: "hi", notes: null });
   });
 
-  test("finds none where the block is never closed, empty, or tagged otherwise", () => {
-    expect(readAnswer("```prompt\nno end")).toEqual({ proposal: null, notes: null });
+  test("a block never closed runs to the end and is marked truncated", () => {
+    expect(readAnswer("```prompt\nno end\nmore")).toEqual({
+      proposal: "no end\nmore",
+      notes: null,
+      truncated: true,
+    });
+  });
+
+  test("finds none where the block is empty, unclosed and empty, or tagged otherwise", () => {
+    expect(readAnswer("```prompt\n\n")).toEqual({ proposal: null, notes: null });
     expect(readAnswer("```prompt\n  \n```")).toEqual({ proposal: null, notes: null });
     expect(readAnswer("```text\nhi\n```")).toEqual({ proposal: null, notes: null });
     expect(readAnswer("a prompt: ```prompt hi```")).toEqual({ proposal: null, notes: null });
@@ -375,7 +407,7 @@ describe("restoreMentions", () => {
   test("puts @ back on the words the owner wrote, exactly as they were", () => {
     const said = "mail ann@acme.dev and read @src/app.ts";
     expect(restoreMentions("mail ann(at)acme.dev, read (at)src/app.ts now", said)).toEqual({
-      text: "mail ann(at)acme.dev, read @src/app.ts now",
+      text: "mail ann@acme.dev, read @src/app.ts now",
       attachments: [],
     });
     expect(restoreMentions("mail ann(at)acme.dev now", said).text).toBe("mail ann@acme.dev now");
@@ -394,15 +426,27 @@ describe("restoreMentions", () => {
   });
 
   test("a word that differs by one character is not the owner's", () => {
-    const out = restoreMentions("(at)src/app.ts.", "see @src/app.ts");
-    expect(out.text).toBe("(at)src/app.ts.");
-    expect(out.attachments).toEqual(["@src/app.ts."]);
+    const out = restoreMentions("(at)src/app.tsx.", "see @src/app.ts");
+    expect(out.text).toBe("(at)src/app.tsx.");
+    expect(out.attachments).toEqual(["@src/app.tsx"]);
   });
 
   test("never restores where the owner wrote (at) themselves, and lists each mention once", () => {
     const out = restoreMentions("(at)x (at)x ann(at)acme", "ann(at)acme and (at)x");
     expect(out.text).toBe("(at)x (at)x ann(at)acme");
     expect(out.attachments).toEqual(["@x"]);
+  });
+
+  test("restores the owner's handle with punctuation around it, and lists nothing for it", () => {
+    const said = "ping @alice-dev. and (@bob), see @docs/a.md:";
+    const out = restoreMentions("ping (at)alice-dev. and ((at)bob), see (at)docs/a.md:", said);
+    expect(out.text).toBe("ping @alice-dev. and (@bob), see @docs/a.md:");
+    expect(out.attachments).toEqual([]);
+  });
+
+  test("lists a made-up mention without its trailing punctuation", () => {
+    const out = restoreMentions("see (at)other/file.ts,", "nothing");
+    expect(out.attachments).toEqual(["@other/file.ts"]);
   });
 
   test("lists no more than twenty", () => {
@@ -416,11 +460,46 @@ describe("restoreMentions", () => {
 });
 
 describe("leadingOf", () => {
-  test("names the character the CLI would read as a command, a shell line or a note", () => {
+  test("names only the character the CLI's input path runs as a command", () => {
     expect(leadingOf("/clear everything")).toBe("/");
-    expect(leadingOf("  !rm -rf x")).toBe("!");
-    expect(leadingOf("# remember this")).toBe("#");
+    expect(leadingOf("  /compact")).toBe("/");
+    // `!` and `#` are made by the terminal UI, not read from a message sent through the SDK.
+    expect(leadingOf("!rm -rf x")).toBeNull();
+    expect(leadingOf("# Goal")).toBeNull();
     expect(leadingOf("Goal: fix it")).toBeNull();
     expect(leadingOf("")).toBeNull();
+  });
+});
+
+describe("a prompt fenced with nested code blocks", () => {
+  const inner = "Goal: x\n\n```ts\nconst a = 1;\n```\n\nVerify:\n```sh\nnpm test\n```\nDone.";
+
+  test("a three-backtick outer fence pairs the inner fences and closes at the right one", () => {
+    const answer = readAnswer(`\`\`\`prompt\n${inner}\n\`\`\`\nRead:\n- the ticket`);
+    expect(answer.proposal).toBe(inner);
+    expect(answer.notes).toBe("Read:\n- the ticket");
+    expect(answer.truncated).toBeUndefined();
+  });
+
+  test("a four-tilde outer fence holds backtick blocks of any kind, bare ones too", () => {
+    const body = "Goal: x\n```\nbare block\n```\n```ts\ncode\n```";
+    const answer = readAnswer(`~~~~prompt\n${body}\n~~~~\nQuestions:\n- which?`);
+    expect(answer.proposal).toBe(body);
+    expect(answer.notes).toBe("Questions:\n- which?");
+  });
+
+  test("a tilde fence closes only at a tilde fence at least as long", () => {
+    const answer = readAnswer("~~~~prompt\nA\n~~~\nB\n~~~~\nafter");
+    expect(answer.proposal).toBe("A\n~~~\nB");
+  });
+
+  test("an inner block left open keeps the outer from closing and marks it truncated", () => {
+    const answer = readAnswer("```prompt\nGoal\n```ts\ncode never closed");
+    expect(answer.proposal).toBe("Goal\n```ts\ncode never closed");
+    expect(answer.truncated).toBe(true);
+  });
+
+  test("the instructions ask for four tildes", () => {
+    expect(helperInstructions("en")).toContain("~~~~prompt");
   });
 });

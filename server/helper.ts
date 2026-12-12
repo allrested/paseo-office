@@ -4,12 +4,12 @@ import {
   HELPER_DRAFT_MAX,
   HELPER_ENV,
   HELPER_FOLLOW_UP_MAX,
+  HELPER_SENSITIVE_RULE_KIND,
   HELPER_LABEL,
   HELPER_SOURCES_MAX,
   HELPER_SOURCE_LABEL_MAX,
   HELPER_PROPOSAL_MAX,
   HELPER_TITLE_PREFIX,
-  HELPER_TOOLS_ARG,
   cleanedText,
   helperCapable,
   helperFirstMessage,
@@ -25,7 +25,9 @@ import {
 import {
   acceptedHelperProviders,
   checkHelperProvider,
+  forbiddenFlags,
   helperOptions,
+  type HelperOptions,
   type OwnerOptions,
 } from "./helper-provider.js";
 import type {
@@ -70,7 +72,7 @@ export const HELPER_PROBLEMS = {
   toolsNotRemoved:
     "The prompt helper was not started: its tool limits could not be confirmed on the agent.",
   unsafeProfile:
-    "The prompt helper was not started: this provider is set up in a way that could undo its limits.",
+    "The prompt helper was not started: this provider has a command of its own, or extra arguments such as a settings file or a permission mode, that could undo its limits.",
   startFailed: "The prompt helper could not be started.",
   usedForbidden: "The prompt helper used a tool it should not have, so it was stopped and closed.",
   leftReadOnly: "The prompt helper left its read-only mode, so it was stopped and closed.",
@@ -115,19 +117,20 @@ export interface HelperTarget {
 }
 
 /**
- * What the daemon says of an agent. `disallowed`, `tools` and `ask` are its effective options'
- * `disallowedTools`, `extraArgs.tools` and `settings.permissions.ask`: null where it shows none.
+ * What the daemon says of an agent. `disallowed`, `extraArgs` and `rules` are its effective
+ * options' `disallowedTools`, `extraArgs` and `settings.permissions[kind]` (see
+ * `HELPER_SENSITIVE_RULE_KIND`): null where it shows none.
  */
 export interface HelperSnapshot {
   status: string;
   archived: boolean;
-  /** The first permission request waiting, with its tool and what the daemon says it asks. */
-  pending: { tool: string; detail: unknown } | null;
+  /** The first permission request waiting: its tool, what the daemon says it asks, its input. */
+  pending: { tool: string; detail: unknown; input?: unknown } | null;
   modeId: string | null;
   provider: string;
   disallowed: readonly string[] | null;
-  tools: string | null;
-  ask: readonly string[] | null;
+  extraArgs: Readonly<Record<string, unknown>> | null;
+  rules: readonly string[] | null;
 }
 
 /** An item of an agent's timeline, as far as the helper reads it. */
@@ -164,7 +167,7 @@ export interface HelperPorts {
     /** `provider/model`. */
     provider: string;
     modeId: string;
-    options: ReturnType<typeof helperOptions>;
+    options: HelperOptions;
     /** Environment overrides for the agent's process. */
     env: Record<string, string>;
     title: string;
@@ -342,22 +345,33 @@ function sourceOf(item: HelperTimelineItem, folder: string): HelperSource | null
 }
 
 /** The tool and what it asks, as a person would read it: a path, a page or a query. */
-function askedLabel(request: { tool: string; detail: unknown }, folder: string): string {
+function askedLabel(
+  request: { tool: string; detail: unknown; input?: unknown },
+  folder: string,
+): { label: string; query: boolean } {
   const { detail } = request;
   const type = field(detail, "type");
   if (type === "read" || type === "edit" || type === "write") {
     const filePath = field(detail, "filePath");
-    return typeof filePath === "string" ? label(pathLabel(filePath, folder)) : "";
+    return {
+      label: typeof filePath === "string" ? label(pathLabel(filePath, folder)) : "",
+      query: false,
+    };
   }
   if (type === "fetch") {
     const url = field(detail, "url");
-    return typeof url === "string" ? label(pageLabel(url)?.label ?? "") : "";
+    const page = typeof url === "string" ? pageLabel(url) : null;
+    return { label: page === null ? "" : label(page.label), query: page?.query === true };
   }
   if (type === "search") {
-    const query = field(detail, "query");
-    return typeof query === "string" ? label(query, SEARCH_LABEL_MAX) : "";
+    const query = field(detail, "query") ?? field(request.input, "pattern");
+    const where = field(request.input, "path") ?? field(request.input, "glob");
+    const text = typeof query === "string" ? query : "";
+    const place =
+      typeof where === "string" && where !== "" ? ` in ${pathLabel(where, folder)}` : "";
+    return { label: label(`${text}${place}`, SEARCH_LABEL_MAX * 2), query: false };
   }
-  return "";
+  return { label: "", query: false };
 }
 
 const sourceKey = (source: HelperSource): string =>
@@ -457,7 +471,8 @@ interface Run {
   text: string | null;
   /** The sources of each turn, so a follow-up adds to them. */
   sources: HelperSource[][];
-  pending: { tool: string; label: string } | null;
+  pending: { tool: string; label: string; query?: true } | null;
+  truncated: boolean;
   problem: string | null;
   /** The agent is archived (or gone): only then is the run forgotten. */
   archived: boolean;
@@ -517,9 +532,9 @@ function unnamed(source: HelperSource): HelperSource {
 
 /** The request waiting as the client may see it: no path or tool server's name where names are hidden. */
 function shownPending(
-  pending: { tool: string; label: string } | null,
+  pending: { tool: string; label: string; query?: true } | null,
   named: boolean,
-): { tool: string; label: string } | null {
+): { tool: string; label: string; query?: true } | null {
   if (pending === null || named) return pending;
   return { tool: pending.tool.startsWith("mcp__") ? "mcp" : pending.tool, label: "" };
 }
@@ -542,6 +557,10 @@ export function createHelper(ports: HelperPorts): Helper {
   const log = (message: string) => ports.log?.(message);
   const ledger = createLedger(() => ports.clock.now());
   const runs = new Map<string, Run>();
+  // Agents this process made, from the moment the host answered, and starts still in flight: a
+  // sweep at start must not archive what it is about to track.
+  const mine = new Set<string>();
+  let creating = 0;
   const listeners = new Set<(event: HelperEvent) => void>();
   // What each listener last got of a helper, without the clock: a poll that changed nothing says nothing.
   const sentAs = new Map<string, string>();
@@ -564,6 +583,7 @@ export function createHelper(ports: HelperPorts): Helper {
       pending: shownPending(run.pending, named),
       attachments: named ? run.attachments : run.attachments.map(() => "…"),
       leading: run.leading,
+      truncated: run.truncated,
       note: run.note,
       problem: run.problem,
     };
@@ -680,6 +700,7 @@ export function createHelper(ports: HelperPorts): Helper {
       run.proposal = null;
       run.attachments = [];
       run.leading = null;
+      run.truncated = false;
       run.notes = null;
       run.text = null;
     }
@@ -696,9 +717,10 @@ export function createHelper(ports: HelperPorts): Helper {
       run.proposal = restored.text;
       run.attachments = restored.attachments;
       run.leading = leadingOf(restored.text);
-      // The notes never go into a composer: no `@` comes back in them.
-      run.notes = answer.notes === null ? null : neutraliseAt(answer.notes);
+      // The notes never go into a composer, but the owner's own words read as they wrote them.
+      run.notes = answer.notes === null ? null : restoreMentions(answer.notes, run.said).text;
       run.cut = answer.cut === true;
+      run.truncated = answer.truncated === true;
       run.text = null;
       settle(run, "proposal");
       return;
@@ -706,6 +728,7 @@ export function createHelper(ports: HelperPorts): Helper {
     run.proposal = null;
     run.attachments = [];
     run.leading = null;
+    run.truncated = false;
     run.notes = null;
     run.cut = false;
     run.text =
@@ -795,10 +818,15 @@ export function createHelper(ports: HelperPorts): Helper {
         answerOf(run, turn.items);
         return;
       }
-      run.pending =
-        snapshot.pending === null
-          ? null
-          : { tool: snapshot.pending.tool, label: askedLabel(snapshot.pending, run.folder) };
+      if (snapshot.pending === null) run.pending = null;
+      else {
+        const asked = askedLabel(snapshot.pending, run.folder);
+        run.pending = {
+          tool: snapshot.pending.tool,
+          label: asked.label,
+          ...(asked.query ? { query: true as const } : {}),
+        };
+      }
       run.state = run.pending === null ? "working" : "needs_approval";
       emit(run);
       schedule(run);
@@ -813,19 +841,27 @@ export function createHelper(ports: HelperPorts): Helper {
     }
   }
 
-  /** What the agent shows of its own start, against what was asked: nothing is sent before it matches. */
+  /**
+   * What the agent shows of its own start, against what was asked: nothing is sent before it
+   * matches. Every key of its `extraArgs` is looked at, not only ours, so it fails closed whatever
+   * the provider config said: `tools` is the allow-list, and no other key may be an unsafe flag.
+   */
   function confirmed(
     snapshot: HelperSnapshot | null,
     mode: string,
-    options: ReturnType<typeof helperOptions>,
+    options: HelperOptions,
   ): boolean {
-    if (snapshot === null || snapshot.modeId !== mode) return false;
+    if (snapshot === null || snapshot.modeId !== mode || snapshot.extraArgs === null) return false;
+    const { tools, ...others } = snapshot.extraArgs;
     const held = new Set(snapshot.disallowed ?? []);
-    const asks = new Set(snapshot.ask ?? []);
+    const ruled = new Set(snapshot.rules ?? []);
     return (
+      tools === options.extraArgs.tools &&
+      forbiddenFlags(others).length === 0 &&
       options.disallowedTools.every((name) => held.has(name)) &&
-      options.settings.permissions.ask.every((rule) => asks.has(rule)) &&
-      snapshot.tools === HELPER_TOOLS_ARG
+      (options.settings.permissions[HELPER_SENSITIVE_RULE_KIND] ?? []).every((rule) =>
+        ruled.has(rule),
+      )
     );
   }
 
@@ -906,6 +942,7 @@ export function createHelper(ports: HelperPorts): Helper {
       if (!reserved.ok) return no(reserved.code, reserved.problem);
       const { slot } = reserved;
       let id: string | null = null;
+      creating += 1;
       try {
         id = await ports.create({
           target,
@@ -917,6 +954,7 @@ export function createHelper(ports: HelperPorts): Helper {
           title: ports.named() ? helperTitle(draft) : HELPER_TITLE_PREFIX,
           labels: { [HELPER_LABEL]: "1" },
         });
+        mine.add(id);
         // Nothing has been sent: the agent is looked at before it can run a tool.
         if (!confirmed(await ports.snapshot(id), mode, options)) {
           log(`[office] prompt helper ${id} did not show the read-only mode and the tool limits`);
@@ -933,6 +971,8 @@ export function createHelper(ports: HelperPorts): Helper {
         if (id !== null) await archiveWithRetry(id);
         slot.fail();
         return no("failed", HELPER_PROBLEMS.startFailed);
+      } finally {
+        creating -= 1;
       }
       const run: Run = {
         id,
@@ -949,6 +989,7 @@ export function createHelper(ports: HelperPorts): Helper {
         proposal: null,
         attachments: [],
         leading: null,
+        truncated: false,
         cut: false,
         notes: null,
         text: null,
@@ -1067,7 +1108,7 @@ export function createHelper(ports: HelperPorts): Helper {
         return;
       }
       for (const id of ids) {
-        if (runs.has(id)) continue;
+        if (runs.has(id) || mine.has(id) || creating > 0) continue;
         log(`[office] prompt helper ${id} was left behind by a restart: archiving it`);
         await stopQuietly(id);
         await archiveWithRetry(id);

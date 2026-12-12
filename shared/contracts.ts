@@ -1387,14 +1387,23 @@ export const HelperViewSchema = z.object({
    * The request waiting in the office's approval UI, with the tool and what it asks about (a path
    * or an address; empty while Streamer mode hides names); null when none waits.
    */
-  pending: z.object({ tool: z.string(), label: z.string() }).nullable(),
+  pending: z
+    .object({
+      tool: z.string(),
+      label: z.string(),
+      /** The page asked about had a query string, which the label leaves out. */
+      query: z.literal(true).optional(),
+    })
+    .nullable(),
   /**
    * The `@words` the helper wrote in the proposal that the owner had not: they are neutralised
    * as `(at)` there and listed here as written, so the card can say so.
    */
   attachments: z.array(z.string()),
-  /** The proposal begins with a character the Claude CLI reads as a command, a shell line or a note. */
-  leading: z.enum(["/", "!", "#"]).nullable(),
+  /** The proposal begins with `/`, which the Claude CLI runs as a slash command. */
+  leading: z.literal("/").nullable(),
+  /** The helper's prompt block was never closed: the proposal runs to the end and may be incomplete. */
+  truncated: z.boolean(),
   /** A fixed text that says the helper did not run where the settings put it; null otherwise. */
   note: z.string().nullable(),
   /** A fixed text, for refused, failed and cancelled; null otherwise. */

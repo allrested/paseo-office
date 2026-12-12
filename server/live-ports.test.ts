@@ -1241,7 +1241,7 @@ test("what the daemon says of the helper's agent: its mode, the first request wa
     provider: "claude",
     options: {
       disallowedTools: ["Bash", 3, "Write"],
-      extraArgs: { tools: "Read,Grep" },
+      extraArgs: { tools: "Read,Grep", "max-turns": "3" },
       settings: { permissions: { ask: ["Read(.env)", 4] } },
     },
   };
@@ -1249,12 +1249,16 @@ test("what the daemon says of the helper's agent: its mode, the first request wa
   expect(await ports.snapshot("h1")).toEqual({
     status: "running",
     archived: false,
-    pending: { tool: "Read", detail: { type: "read", filePath: "/w/.env" } },
+    pending: {
+      tool: "Read",
+      detail: { type: "read", filePath: "/w/.env" },
+      input: undefined,
+    },
     modeId: "plan",
     provider: "claude",
     disallowed: ["Bash", "Write"],
-    tools: "Read,Grep",
-    ask: ["Read(.env)"],
+    extraArgs: { tools: "Read,Grep", "max-turns": "3" },
+    rules: ["Read(.env)"],
   });
   const none = helperHolder({
     refreshed: {
@@ -1271,8 +1275,8 @@ test("what the daemon says of the helper's agent: its mode, the first request wa
     archived: true,
     pending: null,
     disallowed: null,
-    tools: null,
-    ask: null,
+    extraArgs: null,
+    rules: null,
     modeId: null,
   });
   expect(await helperHolder().ports.snapshot("h1")).toBeNull();
