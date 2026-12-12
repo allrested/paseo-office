@@ -1210,4 +1210,58 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Delete task": "Hapus tugas",
   "Delete note": "Hapus catatan",
   "Start task": "Mulai tugas",
+  "Prompt helper": "Pembantu prompt",
+  "Writing the prompt...": "Menulis prompt...",
+  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
+    "Pembantu menunggu persetujuan Anda. Jawab di tempat persetujuan muncul, di tab Sesi atau di sesinya: kartu ini tidak menjawabnya.",
+  "The prompt is ready.": "Prompt sudah siap.",
+  "Your draft": "Draf Anda",
+  Proposal: "Usulan",
+  Sources: "Sumber",
+  "Nothing was read, so this proposal is a guess from your draft alone.":
+    "Tidak ada yang dibaca, jadi usulan ini hanya tebakan dari draf Anda.",
+  "Streamer mode is on, so only the kinds of what was read are shown, not their names.":
+    "Mode streamer aktif, jadi hanya jenis yang dibaca yang ditampilkan, bukan namanya.",
+  "Streamer mode is on, so the helper's notes are hidden. Turn it off in the office's settings to read them.":
+    "Mode streamer aktif, jadi catatan pembantu disembunyikan. Matikan di pengaturan kantor untuk membacanya.",
+  "The helper's notes": "Catatan pembantu",
+  "The helper's answer": "Jawaban pembantu",
+  "The helper did not write a prompt.": "Pembantu tidak menulis prompt.",
+  "The proposal was longer than 8,000 characters and is cut.":
+    "Usulan lebih dari 8.000 karakter dan dipotong.",
+  "This prompt mentions a file with @; an agent will attach it.":
+    "Prompt ini menyebut berkas dengan @; agen akan melampirkannya.",
+  "This prompt mentions a file with @, so it cannot be used. Remove the @ first.":
+    "Prompt ini menyebut berkas dengan @, jadi tidak dapat dipakai. Hapus @ dulu.",
+  "Your draft has changed since the helper started, so Use will not replace it.":
+    "Draf Anda berubah sejak pembantu mulai, jadi Pakai tidak akan menggantinya.",
+  "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":
+    "Draf Anda berubah saat pembantu bekerja, jadi usulan tidak dimasukkan ke kotak tulis. Salin dari sini.",
+  "What should change?": "Apa yang perlu diubah?",
+  "For example: shorter, or name the test file":
+    "Misalnya: lebih singkat, atau sebut berkas ujinya",
+  "Open the helper's session": "Buka sesi pembantu",
+  Copy: "Salin",
+  "Cancelling...": "Membatalkan...",
+  Use: "Pakai",
+  "Using...": "Memakai...",
+  "Ask for changes": "Minta perubahan",
+  Discard: "Buang",
+  "Discarding...": "Membuang...",
+  "Show the prompt helper's card": "Tampilkan kartu pembantu prompt",
+  "Showing...": "Menampilkan...",
+  "Help me write this": "Bantu saya menulis ini",
+  "Tool server": "Server alat",
+  File: "Berkas",
+  Search: "Pencarian",
+  "Web page": "Halaman web",
+  "The draft is longer than 4,000 characters. Shorten it to ask for help.":
+    "Draf lebih dari 4.000 karakter. Persingkat untuk meminta bantuan.",
+  "Prompt helper runs on": "Pembantu prompt berjalan di",
+  "Model for the prompt helper": "Model untuk pembantu prompt",
+  "The workspace's provider, smallest model": "Penyedia ruang kerja, model terkecil",
+  "Smallest model": "Model terkecil",
+  "The draft and what the helper reads go to that provider and count against its plan.":
+    "Draf dan apa yang dibaca pembantu dikirim ke penyedia itu dan dihitung pada paketnya.",
+  "The prompt helper needs Claude on this host.": "Pembantu prompt membutuhkan Claude di host ini.",
 };

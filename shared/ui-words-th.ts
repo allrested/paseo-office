@@ -1163,4 +1163,56 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Delete task": "ลบงาน",
   "Delete note": "ลบบันทึก",
   "Start task": "เริ่มงาน",
+  "Prompt helper": "ผู้ช่วยเขียนพรอมต์",
+  "Writing the prompt...": "กำลังเขียนพรอมต์...",
+  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
+    "ผู้ช่วยกำลังรอการอนุมัติจากคุณ ตอบได้ในที่ที่คำขออนุมัติแสดง คือแท็บเซสชันหรือในเซสชันของมัน: การ์ดนี้ไม่ตอบให้",
+  "The prompt is ready.": "พรอมต์พร้อมแล้ว",
+  "Your draft": "ฉบับร่างของคุณ",
+  Proposal: "ข้อเสนอ",
+  Sources: "แหล่งที่มา",
+  "Nothing was read, so this proposal is a guess from your draft alone.":
+    "ไม่ได้อ่านอะไรเลย ข้อเสนอนี้จึงเป็นเพียงการเดาจากฉบับร่างของคุณ",
+  "Streamer mode is on, so only the kinds of what was read are shown, not their names.":
+    "โหมดสตรีมเมอร์เปิดอยู่ จึงแสดงเฉพาะประเภทของสิ่งที่อ่าน ไม่แสดงชื่อ",
+  "Streamer mode is on, so the helper's notes are hidden. Turn it off in the office's settings to read them.":
+    "โหมดสตรีมเมอร์เปิดอยู่ จึงซ่อนบันทึกของผู้ช่วย ปิดได้ในการตั้งค่าออฟฟิศเพื่ออ่าน",
+  "The helper's notes": "บันทึกของผู้ช่วย",
+  "The helper's answer": "คำตอบของผู้ช่วย",
+  "The helper did not write a prompt.": "ผู้ช่วยไม่ได้เขียนพรอมต์",
+  "The proposal was longer than 8,000 characters and is cut.": "ข้อเสนอยาวกว่า 8,000 ตัวอักษรและถูกตัด",
+  "This prompt mentions a file with @; an agent will attach it.":
+    "พรอมต์นี้อ้างถึงไฟล์ด้วย @ agent จะแนบไฟล์นั้น",
+  "This prompt mentions a file with @, so it cannot be used. Remove the @ first.":
+    "พรอมต์นี้อ้างถึงไฟล์ด้วย @ จึงใช้ไม่ได้ ลบ @ ออกก่อน",
+  "Your draft has changed since the helper started, so Use will not replace it.":
+    "ฉบับร่างของคุณเปลี่ยนไปตั้งแต่ผู้ช่วยเริ่มงาน การกดใช้จึงจะไม่แทนที่มัน",
+  "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":
+    "ฉบับร่างของคุณเปลี่ยนไประหว่างที่ผู้ช่วยทำงาน จึงไม่ได้ใส่ข้อเสนอลงในช่องเขียน คัดลอกจากที่นี่ได้",
+  "What should change?": "ควรเปลี่ยนอะไร",
+  "For example: shorter, or name the test file": "เช่น สั้นลง หรือระบุชื่อไฟล์ทดสอบ",
+  "Open the helper's session": "เปิดเซสชันของผู้ช่วย",
+  Copy: "คัดลอก",
+  "Cancelling...": "กำลังยกเลิก...",
+  Use: "ใช้",
+  "Using...": "กำลังใช้...",
+  "Ask for changes": "ขอให้แก้ไข",
+  Discard: "ทิ้ง",
+  "Discarding...": "กำลังทิ้ง...",
+  "Show the prompt helper's card": "แสดงการ์ดผู้ช่วยเขียนพรอมต์",
+  "Showing...": "กำลังแสดง...",
+  "Help me write this": "ช่วยฉันเขียนสิ่งนี้",
+  "Tool server": "เซิร์ฟเวอร์เครื่องมือ",
+  File: "ไฟล์",
+  Search: "ค้นหา",
+  "Web page": "หน้าเว็บ",
+  "The draft is longer than 4,000 characters. Shorten it to ask for help.":
+    "ฉบับร่างยาวกว่า 4,000 ตัวอักษร ย่อให้สั้นลงก่อนขอความช่วยเหลือ",
+  "Prompt helper runs on": "ผู้ช่วยเขียนพรอมต์ทำงานบน",
+  "Model for the prompt helper": "โมเดลสำหรับผู้ช่วยเขียนพรอมต์",
+  "The workspace's provider, smallest model": "ผู้ให้บริการของพื้นที่ทำงาน โมเดลที่เล็กที่สุด",
+  "Smallest model": "โมเดลที่เล็กที่สุด",
+  "The draft and what the helper reads go to that provider and count against its plan.":
+    "ฉบับร่างและสิ่งที่ผู้ช่วยอ่านจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
+  "The prompt helper needs Claude on this host.": "ผู้ช่วยเขียนพรอมต์ต้องใช้ Claude บนโฮสต์นี้",
 };

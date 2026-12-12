@@ -1,6 +1,7 @@
 import type { Appearance } from "../shared/appearance.js";
 import { AppearanceFields } from "./agent-appearance.js";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { HelpMeWrite } from "./help-me-write.js";
 import { Pressable, View } from "react-native";
 import { Text } from "./text.js";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
@@ -24,6 +25,8 @@ export interface NewAgentFormProps {
   onBack(): void;
   /** The agent exists: the tab closes the form and opens its session. */
   onCreated(agentId: string): void;
+  /** Shows a session: the prompt helper's. Absent where the surface cannot. */
+  onOpenSession?: ((agentId: string) => void) | undefined;
   styles: OfficeStyles;
 }
 
@@ -127,6 +130,7 @@ interface ReadyBodyProps {
   choice: NewAgentChoice;
   change(patch: Partial<NewAgentChoice>): void;
   onCreated(agentId: string): void;
+  onOpenSession: ((agentId: string) => void) | undefined;
   styles: OfficeStyles;
 }
 
@@ -173,7 +177,9 @@ function OptionGroup({
   );
 }
 
-function ReadyBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps) {
+function ReadyBody({ agent, choice, change, onCreated, onOpenSession, styles }: ReadyBodyProps) {
+  const promptInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const focusPrompt = useCallback(() => promptInput.current?.focus(), []);
   const { create, chooseProvider } = agent;
   const customize = useCallback((appearance: Appearance) => change({ appearance }), [change]);
   const chooseWorkspace = useCallback((workspaceId: string) => change({ workspaceId }), [change]);
@@ -283,6 +289,7 @@ function ReadyBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps)
         <View style={styles.sheetField}>
           <Text style={styles.sheetLabel}>First prompt</Text>
           <TextInput
+            ref={promptInput}
             accessibilityLabel="First prompt"
             placeholder="What should the agent do?"
             placeholderTextColor={styles.placeholderColor}
@@ -292,6 +299,16 @@ function ReadyBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps)
             style={styles.input}
           />
         </View>
+        <HelpMeWrite
+          composerKey="new-agent"
+          text={choice.prompt}
+          setText={setPrompt}
+          workspaceId={choice.workspaceId}
+          provider={choice.provider}
+          focusComposer={focusPrompt}
+          onOpenSession={onOpenSession}
+          styles={styles}
+        />
       </ScrollView>
       <View style={styles.newAgentFooter}>
         {note === null ? null : <Text style={styles.muted}>{note}</Text>}
@@ -319,7 +336,7 @@ function ReadyBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps)
 }
 
 /** The form's body for what has been read: loading, the reason it failed, or the fields. */
-function FormBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps) {
+function FormBody({ agent, choice, change, onCreated, onOpenSession, styles }: ReadyBodyProps) {
   if (agent.status === "loading") return <Text style={styles.sceneStatus}>Loading...</Text>;
   if (agent.status === "error") {
     return <ErrorBody message={agent.error} onRetry={agent.retry} styles={styles} />;
@@ -334,13 +351,21 @@ function FormBody({ agent, choice, change, onCreated, styles }: ReadyBodyProps) 
       choice={choice}
       change={change}
       onCreated={onCreated}
+      onOpenSession={onOpenSession}
       styles={styles}
     />
   );
 }
 
 /** The Sessions tab's form for a new agent: workspace, provider, model and the first prompt. */
-export function NewAgentForm({ choice, change, onBack, onCreated, styles }: NewAgentFormProps) {
+export function NewAgentForm({
+  choice,
+  change,
+  onBack,
+  onCreated,
+  onOpenSession,
+  styles,
+}: NewAgentFormProps) {
   const agent = useNewAgent({ choice, change });
   return (
     <View style={styles.screen}>
@@ -355,6 +380,7 @@ export function NewAgentForm({ choice, change, onBack, onCreated, styles }: NewA
         choice={choice}
         change={change}
         onCreated={onCreated}
+        onOpenSession={onOpenSession}
         styles={styles}
       />
     </View>

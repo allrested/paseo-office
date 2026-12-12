@@ -11,7 +11,12 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   the started agent's options before sending it anything); the MCP tools the owner's rules allow
   still run, ticket text is untrusted, and the draft goes to the provider and counts against its
   plan. New host settings `helperProvider` and `helperModel`; limits of 20 an hour and three at
-  once. Not yet run on a live host; the buttons come in the next change.
+  once. **Help me write this** is in the New agent form and in a session's reply box wherever the
+  provider can run it: a card with your draft beside the proposal (plain text, editable), what was
+  read, the helper's questions, and Use, Ask for changes, Discard and Cancel; a draft changed
+  meanwhile is never overwritten. A "Prompt helper runs on" row in the office settings picks
+  another provider and model. Streamer mode shows only the kinds of what was read. Not yet run on
+  a live host.
 
 ## 0.7.2 (2026-12-12)
 

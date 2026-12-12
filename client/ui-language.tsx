@@ -37,3 +37,8 @@ export function useT(): (text: string) => string {
   const language = useContext(UiLanguageContext);
   return useCallback((text: string) => translate(language, text), [language]);
 }
+
+/** The language the interface speaks, for what the host writes in it (the prompt helper's answer). */
+export function useLanguage(): SceneLanguage {
+  return useContext(UiLanguageContext);
+}

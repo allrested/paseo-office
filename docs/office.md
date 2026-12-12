@@ -2303,6 +2303,38 @@ composer. The server half is `server/helper.ts` and `shared/helper-text.ts`; the
 subscription `office.helper.events` (`shared/contracts.ts`). It has not been run on a live host yet:
 the spike's checks (design-prompt-helper.md) are to be repeated on the finished build.
 
+Using it. Type a draft in the New agent form's first prompt or in a session's reply box and press
+**Help me write this**. The button is there only when the draft has text and the provider the helper
+would run on can run it (the "Prompt helper runs on" setting, else the task's workspace's provider);
+otherwise nothing is drawn, no disabled button. The card shows the time the helper has worked and a
+**Cancel**. When the answer arrives, focus moves to the card and a screen reader is told "The prompt
+is ready". The card has your draft and the proposal side by side (stacked on a narrow screen). The
+proposal is plain text in an editable box: it is never drawn as markdown or HTML and is never sent
+by itself. Under them are **Sources** (what the helper read, by its own tool calls; "Nothing was
+read" says the proposal is a guess), the helper's questions and notes, and the model it ran on.
+
+- **Use** puts the edited proposal into the composer it came from, if that composer's text is still
+  the draft that was sent, then archives the helper and returns focus to the composer. If the draft
+  changed meanwhile it does not replace it: the card keeps the proposal with **Copy** and says so,
+  and the helper is archived.
+- **Ask for changes** sends what you typed to the same helper. The card goes back to its working
+  state and keeps the old proposal in sight, read-only, until the new one arrives.
+- **Discard** archives the helper and drops the card.
+- **Open the helper's session** closes the card and shows the helper's own session, where its
+  permission requests are answered. A card that says the helper "is waiting for your approval" does
+  not answer it. A **Show the prompt helper's card** button brings the card back.
+- A proposal with an `@` followed by a file path gets a line above Use: "This prompt mentions a file
+  with @; an agent will attach it." (`AT_PATH_POLICY` in `client/helper-text.ts` turns it into a
+  block on Use, if the review asks for one.)
+- With **Streamer mode** on (the default) the card names no file, ticket key or address: Sources
+  show each kind and how many, and the helper's notes and, when it wrote no prompt, its answer are
+  hidden, since they list what was read. The proposal is shown: it is your own text to edit. Turn
+  Streamer mode off in the office's settings to see the names.
+
+The card is kept per composer for as long as the office is open, so closing and reopening the
+composer finds it where it was; a reload forgets the card, and the helper stays in Sessions, where
+it can be archived. Creating the agent from the New agent form does not close its helper's card.
+
 What it is. An ordinary, visible Paseo agent in the task's workspace, titled "Prompt helper: <first
 words of the draft>" (the title is fixed by the office, so the host does not name it from the draft)
 and labelled `office.helper`. It is in Sessions, on the floor and in the timeline like any agent, and
@@ -2348,8 +2380,10 @@ they have a read-only mode and take `disallowedTools`. Codex, OpenCode and the o
 option that removes a tool, so the server refuses ("The prompt helper cannot run on this provider")
 and the client offers no button (`helperCapable` in `shared/helper-text.ts`).
 
-Model. The settings **Prompt helper provider** and **model** (`helperProvider`, `helperModel`,
-empty by default) override it. With none set, the helper runs on a cheaper model of the task's own
+Model. The office settings row **Prompt helper runs on** (`helperProvider`, `helperModel`, empty by
+default: "The workspace's provider, smallest model") overrides it. It offers only providers the
+helper can run on, then that provider's models; the hint says the draft and what the helper reads
+go to that provider and count against its plan. With none set, the helper runs on a cheaper model of the task's own
 provider: the first model the provider lists whose id or label names Haiku, else the provider's
 default (no model id is written into the plugin). A model the provider no longer lists falls back
 the same way and the log says so. A provider named in the settings runs the helper in the task's

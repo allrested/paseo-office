@@ -1201,4 +1201,58 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Delete task": "Xoá việc",
   "Delete note": "Xoá ghi chú",
   "Start task": "Bắt đầu việc",
+  "Prompt helper": "Trợ lý viết prompt",
+  "Writing the prompt...": "Đang viết prompt...",
+  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
+    "Trợ lý đang chờ bạn duyệt. Hãy trả lời ở nơi các yêu cầu duyệt hiện ra, trong tab Phiên hoặc trong phiên của nó: thẻ này không trả lời thay bạn.",
+  "The prompt is ready.": "Prompt đã sẵn sàng.",
+  "Your draft": "Bản nháp của bạn",
+  Proposal: "Đề xuất",
+  Sources: "Nguồn",
+  "Nothing was read, so this proposal is a guess from your draft alone.":
+    "Không đọc gì cả, nên đề xuất này chỉ là phỏng đoán từ bản nháp của bạn.",
+  "Streamer mode is on, so only the kinds of what was read are shown, not their names.":
+    "Chế độ streamer đang bật, nên chỉ hiện loại của những gì đã đọc, không hiện tên.",
+  "Streamer mode is on, so the helper's notes are hidden. Turn it off in the office's settings to read them.":
+    "Chế độ streamer đang bật, nên ghi chú của trợ lý bị ẩn. Hãy tắt nó trong cài đặt văn phòng để đọc.",
+  "The helper's notes": "Ghi chú của trợ lý",
+  "The helper's answer": "Câu trả lời của trợ lý",
+  "The helper did not write a prompt.": "Trợ lý không viết prompt.",
+  "The proposal was longer than 8,000 characters and is cut.":
+    "Đề xuất dài hơn 8.000 ký tự và đã bị cắt.",
+  "This prompt mentions a file with @; an agent will attach it.":
+    "Prompt này nhắc đến một tệp bằng @; agent sẽ đính kèm nó.",
+  "This prompt mentions a file with @, so it cannot be used. Remove the @ first.":
+    "Prompt này nhắc đến một tệp bằng @ nên không dùng được. Hãy xóa @ trước.",
+  "Your draft has changed since the helper started, so Use will not replace it.":
+    "Bản nháp của bạn đã thay đổi từ khi trợ lý bắt đầu, nên Dùng sẽ không thay thế nó.",
+  "Your draft changed while the helper worked, so the proposal was not put into the composer. Copy it from here.":
+    "Bản nháp của bạn đã đổi khi trợ lý làm việc, nên đề xuất chưa được đưa vào ô soạn. Hãy sao chép từ đây.",
+  "What should change?": "Cần thay đổi gì?",
+  "For example: shorter, or name the test file": "Ví dụ: ngắn hơn, hoặc nêu tên tệp kiểm thử",
+  "Open the helper's session": "Mở phiên của trợ lý",
+  Copy: "Sao chép",
+  "Cancelling...": "Đang hủy...",
+  Use: "Dùng",
+  "Using...": "Đang dùng...",
+  "Ask for changes": "Yêu cầu thay đổi",
+  Discard: "Bỏ",
+  "Discarding...": "Đang bỏ...",
+  "Show the prompt helper's card": "Hiện thẻ trợ lý viết prompt",
+  "Showing...": "Đang hiện...",
+  "Help me write this": "Giúp tôi viết cái này",
+  "Tool server": "Máy chủ công cụ",
+  File: "Tệp",
+  Search: "Tìm kiếm",
+  "Web page": "Trang web",
+  "The draft is longer than 4,000 characters. Shorten it to ask for help.":
+    "Bản nháp dài hơn 4.000 ký tự. Hãy rút ngắn để nhờ giúp.",
+  "Prompt helper runs on": "Trợ lý viết prompt chạy trên",
+  "Model for the prompt helper": "Mô hình cho trợ lý viết prompt",
+  "The workspace's provider, smallest model":
+    "Nhà cung cấp của không gian làm việc, mô hình nhỏ nhất",
+  "Smallest model": "Mô hình nhỏ nhất",
+  "The draft and what the helper reads go to that provider and count against its plan.":
+    "Bản nháp và những gì trợ lý đọc được gửi tới nhà cung cấp đó và tính vào gói của họ.",
+  "The prompt helper needs Claude on this host.": "Trợ lý viết prompt cần Claude trên máy chủ này.",
 };

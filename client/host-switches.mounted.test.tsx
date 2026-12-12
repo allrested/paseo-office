@@ -990,6 +990,30 @@ test("Model for agents the office starts lists each ready provider, the provider
   expect(saved.map((save) => save.values.agentModels)).toEqual([{ claude: "sonnet" }]);
 });
 
+test("Prompt helper runs on offers Claude only and saves the provider and model together, and the default clears both", async () => {
+  await mount();
+  expect(container.textContent).toContain("Prompt helper runs on");
+  const group = container.querySelector('[role="group"][aria-label="Prompt helper runs on"]')!;
+  expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+    "The workspace's provider, smallest model",
+    "Claude",
+  ]);
+  await act(async () => group.querySelector<HTMLElement>('[aria-label="Claude"]')!.click());
+  expect(saved.map((save) => [save.values.helperProvider, save.values.helperModel])).toEqual([
+    ["claude", ""],
+  ]);
+  stored = { ...stored, helperProvider: "claude", helperModel: "sonnet" };
+  await mount();
+  const again = container.querySelector('[role="group"][aria-label="Prompt helper runs on"]')!;
+  await act(async () =>
+    again
+      .querySelector<HTMLElement>('[aria-label="The workspace\'s provider, smallest model"]')!
+      .click(),
+  );
+  const last = saved.at(-1)!.values;
+  expect([last.helperProvider, last.helperModel]).toEqual(["", ""]);
+});
+
 test("a stored model shows as pressed, another provider's entry stays, and the default removes the entry", async () => {
   stored = { ...stored, agentModels: { claude: "opus", codex: "gpt" } };
   await mount();
