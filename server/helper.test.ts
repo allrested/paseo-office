@@ -9,6 +9,7 @@ import {
   helperFirstMessage,
 } from "../shared/helper-text.js";
 import type { HelperEvent, HelperView } from "../shared/contracts.js";
+import type { LauncherInspection } from "./helper-launcher.js";
 import { createFakeClock } from "./fake-clock.js";
 import {
   HELPER_AT_ONCE,
@@ -64,6 +65,7 @@ const call = (
   detail: unknown,
   status: "completed" | "failed" = "completed",
 ): HelperTimelineItem => ({ type: "tool_call", name, status, detail });
+const LAUNCHER = "/home/paseo/.paseo/account-switcher/bin/claude-launcher";
 const ANSWER = "```prompt\nGoal: fix BWLT-3525\n```\nRead:\n- the ticket\nQuestions:\n- which env?";
 
 function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, string] } = {}) {
@@ -86,6 +88,8 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
     modeId: "plan" as string | null,
     providers: {} as Record<string, unknown> | undefined,
     configFails: false,
+    launcher: { trusted: false, reason: "missing", path: LAUNCHER } as LauncherInspection,
+    launcherCalls: 0,
     named: true,
     dropTools: false,
     dropAsk: false,
@@ -102,6 +106,10 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
     providerConfig: async () => {
       if (state.configFails) throw new Error("config says /secret/path");
       return state.providers;
+    },
+    launcher: async () => {
+      state.launcherCalls += 1;
+      return state.launcher;
     },
     named: () => state.named,
     orphans: async () => state.orphans,
@@ -956,6 +964,24 @@ describe("the options the helper is started with", () => {
     expect(context.created).toEqual([]);
   });
 
+  test("starts through the trusted launcher, and checks it afresh at each start", async () => {
+    const context = setup();
+    context.state.providers = { claude: { command: [LAUNCHER] } };
+    context.state.launcher = { trusted: true, path: LAUNCHER };
+    await started(context);
+    expect(context.created).toHaveLength(1);
+    context.state.launcher = { trusted: false, reason: "unsafe", path: LAUNCHER };
+    expect(await context.start()).toMatchObject({ ok: false, code: "unsafeProfile" });
+    expect(context.state.launcherCalls).toBe(2);
+  });
+
+  test("a launcher that is not trusted refuses the start before anything is created", async () => {
+    const context = setup();
+    context.state.providers = { claude: { command: [LAUNCHER] } };
+    expect(await context.start()).toMatchObject({ ok: false, code: "unsafeProfile" });
+    expect(context.created).toEqual([]);
+  });
+
   test("claude with a flag that beats the plan mode is refused before anything is created", async () => {
     const context = setup();
     context.state.providers = {
@@ -1318,13 +1344,55 @@ describe("which providers may run a helper", () => {
       "claude-a": { extends: "claude" },
       "claude-b": { extends: "acp" },
     };
-    expect(await context.helper.providers()).toEqual(["claude", "claude-a"]);
+    expect(await context.helper.providers()).toEqual({ providers: ["claude", "claude-a"] });
+  });
+
+  test("says why claude is off: a command of its own", async () => {
+    const context = setup();
+    context.state.providers = { claude: { command: ["/opt/wrap"] } };
+    expect(await context.helper.providers()).toEqual({
+      providers: [],
+      reason: { code: "command" },
+    });
+  });
+
+  test("says why claude is off: a forbidden flag, named", async () => {
+    const context = setup();
+    context.state.providers = { claude: { options: { extraArgs: { "--Permission-Mode": "x" } } } };
+    expect(await context.helper.providers()).toEqual({
+      providers: [],
+      reason: { code: "flag", flag: "permission-mode" },
+    });
+  });
+
+  test("says why claude is off: the launcher could not be checked, or runs another command", async () => {
+    const context = setup();
+    context.state.providers = { claude: { command: [LAUNCHER] } };
+    context.state.launcher = { trusted: false, reason: "unsafe", path: LAUNCHER };
+    expect(await context.helper.providers()).toEqual({
+      providers: [],
+      reason: { code: "unsafe" },
+    });
+    context.state.launcher = { trusted: false, reason: "original-command", path: LAUNCHER };
+    expect(await context.helper.providers()).toMatchObject({
+      reason: { code: "original-command" },
+    });
+  });
+
+  test("accepts the trusted launcher, and inspects it again at every call", async () => {
+    const context = setup();
+    context.state.providers = { claude: { command: [LAUNCHER] } };
+    context.state.launcher = { trusted: true, path: LAUNCHER };
+    expect(await context.helper.providers()).toEqual({ providers: ["claude"] });
+    context.state.launcher = { trusted: false, reason: "unsafe", path: LAUNCHER };
+    expect(await context.helper.providers()).toMatchObject({ providers: [] });
+    expect(context.state.launcherCalls).toBe(2);
   });
 
   test("is none where the config cannot be read, and the host's words stay in the log", async () => {
     const context = setup();
     context.state.configFails = true;
-    expect(await context.helper.providers()).toEqual([]);
+    expect(await context.helper.providers()).toEqual({ providers: [] });
     expect(context.logs.join("\n")).toContain("/secret/path");
   });
 });

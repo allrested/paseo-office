@@ -1437,15 +1437,36 @@ const HelperResultSchema = z.union([
 ]);
 export type HelperResult = z.output<typeof HelperResultSchema>;
 
+/** Why the helper is off on a host, as the settings say it. `notClaude` is no Claude provider at all. */
+export const HELPER_OFF_CODES = [
+  "notClaude",
+  "command",
+  "flag",
+  "missing",
+  "unsafe",
+  "original-command",
+] as const;
+
+/** `flag` is a forbidden `extraArgs` name (a config key, cut to the characters one can hold). */
+export const HelperOffSchema = z.object({
+  code: z.enum(HELPER_OFF_CODES),
+  flag: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,40}$/)
+    .optional(),
+});
+export type HelperOff = z.output<typeof HelperOffSchema>;
+
 /**
  * The provider ids the server lets run a helper: `claude`, and a profile that extends it with no
- * command or flag of its own that would undo the limits. The settings row and the button offer
- * these and no other.
+ * command of its own (but for the account switcher's launcher, once it is checked) and no flag
+ * that would undo the limits. The settings row and the button offer these and no other. `reason`
+ * is why `claude` is not one of them, and is absent when it is, or when the config cannot be read.
  */
 export const helperProvidersRpc = defineRpc({
   name: "office.helper.providers.request",
   input: z.object({}),
-  output: z.object({ providers: z.array(z.string()) }),
+  output: z.object({ providers: z.array(z.string()), reason: HelperOffSchema.optional() }),
 });
 
 /**

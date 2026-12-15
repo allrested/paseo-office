@@ -10,11 +10,21 @@ import {
   HELPER_DISALLOWED_TOOLS,
   HELPER_TOOLS_ARG,
 } from "../shared/helper-text.js";
+import type { LauncherInspection, LauncherReason } from "./helper-launcher.js";
 
-const accepted = (id: string, providers: Record<string, unknown> | undefined) => {
-  const check = checkHelperProvider(id, providers);
-  return check.ok;
-};
+const LAUNCHER = "/home/paseo/.paseo/account-switcher/bin/claude-launcher";
+const TRUSTED: LauncherInspection = { trusted: true, path: LAUNCHER };
+const UNTRUSTED = (reason: LauncherReason): LauncherInspection => ({
+  trusted: false,
+  reason,
+  path: LAUNCHER,
+});
+
+const accepted = (
+  id: string,
+  providers: Record<string, unknown> | undefined,
+  launcher: LauncherInspection = UNTRUSTED("missing"),
+) => checkHelperProvider(id, providers, launcher).ok;
 
 describe("checkHelperProvider", () => {
   test("accepts claude with no entry, or an entry that only enables or names models", () => {
@@ -113,8 +123,9 @@ describe("checkHelperProvider", () => {
         options: { extraArgs: { "max-turns": "3", "--Managed-Settings=/x": null } },
       },
     };
-    expect(checkHelperProvider("claude-x", providers)).toEqual({
+    expect(checkHelperProvider("claude-x", providers, TRUSTED)).toEqual({
       ok: false,
+      reason: "flag",
       flag: "managed-settings",
     });
   });
@@ -155,21 +166,25 @@ describe("checkHelperProvider", () => {
   });
 
   test("hands back what the owner configured that the helper must keep", () => {
-    const check = checkHelperProvider("claude-x", {
-      "claude-x": {
-        extends: "claude",
-        options: {
-          disallowedTools: ["WebFetch(domain:evil.test)"],
-          settings: {
-            permissions: {
-              ask: ["Bash(git push:*)"],
-              allow: ["Read"],
-              deny: ["Edit", "Read(./secret)"],
+    const check = checkHelperProvider(
+      "claude-x",
+      {
+        "claude-x": {
+          extends: "claude",
+          options: {
+            disallowedTools: ["WebFetch(domain:evil.test)"],
+            settings: {
+              permissions: {
+                ask: ["Bash(git push:*)"],
+                allow: ["Read"],
+                deny: ["Edit", "Read(./secret)"],
+              },
             },
           },
         },
       },
-    });
+      TRUSTED,
+    );
     expect(check).toEqual({
       ok: true,
       owner: {
@@ -180,18 +195,98 @@ describe("checkHelperProvider", () => {
   });
 
   test("ignores a list that holds anything but strings", () => {
-    const check = checkHelperProvider("claude", {
-      claude: {
-        options: {
-          disallowedTools: ["A", 3, null],
-          settings: { permissions: { deny: "x" } },
+    const check = checkHelperProvider(
+      "claude",
+      {
+        claude: {
+          options: {
+            disallowedTools: ["A", 3, null],
+            settings: { permissions: { deny: "x" } },
+          },
         },
       },
-    });
+      TRUSTED,
+    );
     expect(check).toEqual({
       ok: true,
       owner: { disallowedTools: ["A"], rules: [] },
     });
+  });
+});
+
+describe("the account switcher's launcher as a command", () => {
+  const check = (providers: Record<string, unknown>, launcher: LauncherInspection, id = "claude") =>
+    checkHelperProvider(id, providers, launcher);
+
+  test("is accepted on claude when it is the trusted launcher's path alone", () => {
+    expect(check({ claude: { command: [LAUNCHER] } }, TRUSTED).ok).toBe(true);
+  });
+
+  test("is accepted on a profile that extends claude, by its own command or the claude entry's", () => {
+    const own = { "claude-w": { extends: "claude", command: [LAUNCHER] } };
+    expect(check(own, TRUSTED, "claude-w").ok).toBe(true);
+    const inherited = { claude: { command: [LAUNCHER] }, "claude-w": { extends: "claude" } };
+    expect(check(inherited, TRUSTED, "claude-w").ok).toBe(true);
+  });
+
+  test("keeps the owner's options when it is accepted", () => {
+    const verdict = check(
+      { claude: { command: [LAUNCHER], options: { disallowedTools: ["A"] } } },
+      TRUSTED,
+    );
+    expect(verdict).toEqual({ ok: true, owner: { disallowedTools: ["A"], rules: [] } });
+  });
+
+  test.each(["missing", "unsafe", "original-command"] as const)(
+    "is refused with the launcher's reason %s when the launcher is not trusted",
+    (reason) => {
+      expect(check({ claude: { command: [LAUNCHER] } }, UNTRUSTED(reason))).toEqual({
+        ok: false,
+        reason,
+      });
+    },
+  );
+
+  test("is refused as a command when it is any other command, even with the launcher trusted", () => {
+    expect(check({ claude: { command: ["/usr/bin/claude"] } }, TRUSTED)).toEqual({
+      ok: false,
+      reason: "command",
+    });
+    expect(check({ claude: { command: ["/x/../" + LAUNCHER.slice(1)] } }, TRUSTED).ok).toBe(false);
+  });
+
+  test("is refused with an argument after it, or before it", () => {
+    expect(check({ claude: { command: [LAUNCHER, "--x"] } }, TRUSTED).ok).toBe(false);
+    expect(check({ claude: { command: ["sh", LAUNCHER] } }, TRUSTED).ok).toBe(false);
+  });
+
+  test("is refused as a string and as an empty or non-string array", () => {
+    expect(check({ claude: { command: LAUNCHER } }, TRUSTED).ok).toBe(false);
+    expect(check({ claude: { command: [] } }, TRUSTED).ok).toBe(false);
+    expect(check({ claude: { command: [3] } }, TRUSTED).ok).toBe(false);
+  });
+
+  test("does not make a profile's own different command acceptable", () => {
+    const providers = {
+      claude: { command: [LAUNCHER] },
+      "claude-w": { extends: "claude", command: ["/opt/wrap"] },
+    };
+    expect(check(providers, TRUSTED, "claude-w")).toEqual({ ok: false, reason: "command" });
+  });
+
+  test("still refuses a forbidden flag", () => {
+    const providers = {
+      claude: { command: [LAUNCHER], options: { extraArgs: { "permission-mode": "x" } } },
+    };
+    expect(check(providers, TRUSTED)).toEqual({
+      ok: false,
+      reason: "flag",
+      flag: "permission-mode",
+    });
+  });
+
+  test("says notClaude for a provider that is not claude", () => {
+    expect(check({ codex: {} }, TRUSTED, "codex")).toEqual({ ok: false, reason: "notClaude" });
   });
 });
 
@@ -267,20 +362,23 @@ describe("forbiddenFlags", () => {
 describe("acceptedHelperProviders", () => {
   test("lists claude and each accepted profile, not a refused one", () => {
     expect(
-      acceptedHelperProviders({
-        "claude-a": { extends: "claude" },
-        "claude-b": { extends: "acp" },
-        "claude-c": { extends: "claude", command: ["x"] },
-        codex: {},
-      }),
+      acceptedHelperProviders(
+        {
+          "claude-a": { extends: "claude" },
+          "claude-b": { extends: "acp" },
+          "claude-c": { extends: "claude", command: ["x"] },
+          codex: {},
+        },
+        TRUSTED,
+      ),
     ).toEqual(["claude", "claude-a"]);
   });
 
   test("lists nothing where claude itself is refused and no profile is", () => {
-    expect(acceptedHelperProviders({ claude: { command: ["x"] } })).toEqual([]);
+    expect(acceptedHelperProviders({ claude: { command: ["x"] } }, TRUSTED)).toEqual([]);
   });
 
   test("lists claude where the config has no providers at all", () => {
-    expect(acceptedHelperProviders(undefined)).toEqual(["claude"]);
+    expect(acceptedHelperProviders(undefined, TRUSTED)).toEqual(["claude"]);
   });
 });

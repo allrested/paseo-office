@@ -5,6 +5,7 @@ import {
   HELPER_TOOLS_ARG,
   helperCapable,
 } from "../shared/helper-text.js";
+import type { LauncherInspection, LauncherReason } from "./helper-launcher.js";
 
 // Which providers may run the prompt helper, from the host's own provider config
 // (`paseo.config.get()` -> `providers[id]`), and the options the helper's agent is started with.
@@ -76,10 +77,16 @@ export interface OwnerOptions {
   rules: string[];
 }
 
+/**
+ * Why a provider may not run a helper: not a Claude provider, a command of its own, one of the
+ * account switcher launcher's reasons, or a forbidden `extraArgs` flag.
+ */
+export type HelperRefusal = "notClaude" | "command" | "flag" | LauncherReason;
+
 export type HelperProviderCheck =
   | { ok: true; owner: OwnerOptions }
-  /** `flag`: the forbidden `extraArgs` name that caused it (not set for a command or a wrong provider). */
-  | { ok: false; flag?: string };
+  /** `flag`: the forbidden `extraArgs` name that caused it (set only for the reason `flag`). */
+  | { ok: false; reason: HelperRefusal; flag?: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -95,27 +102,47 @@ function configuredOptions(entry: unknown): Record<string, unknown> | undefined 
 }
 
 /**
+ * Whether a configured `command` is the account switcher's launcher: an array of exactly one
+ * string, equal to the launcher's path as the inspector spells it (nothing is normalised, so any
+ * other spelling of the same file is refused). `null` when it is not that path at all.
+ */
+function launcherVerdict(command: unknown, launcher: LauncherInspection): HelperRefusal | null {
+  if (!Array.isArray(command) || command.length !== 1 || command[0] !== launcher.path) {
+    return "command";
+  }
+  return launcher.trusted ? null : launcher.reason;
+}
+
+/**
  * Whether a provider may run a helper, and what the owner set for it that the helper keeps. Only
  * `claude` itself, or a profile whose config says `extends: "claude"`, and neither with a command
- * of its own (a wrapper or an ACP passthrough can ignore every option the helper relies on), and
- * neither with an `extraArgs` flag in the list above. A profile with no options of its own
- * inherits the claude entry's, as the host does.
+ * of its own (a wrapper or an ACP passthrough can ignore every option the helper relies on) and
+ * neither with an `extraArgs` flag in the list above. One command is accepted: the account
+ * switcher's `claude-launcher`, which passes the arguments and environment through, and only when
+ * `launcher` (the inspection the caller just made of it) trusts it; the command must be that path
+ * as the only element of the array. A profile with no options of its own inherits the claude
+ * entry's, as the host does.
  */
 export function checkHelperProvider(
   providerId: string,
   providers: Record<string, unknown> | undefined,
+  launcher: LauncherInspection,
 ): HelperProviderCheck {
-  if (!helperCapable(providerId)) return { ok: false };
+  if (!helperCapable(providerId)) return { ok: false, reason: "notClaude" };
   const entry = providers?.[providerId];
   const own = isRecord(entry) ? entry : undefined;
-  if (providerId !== "claude" && own?.["extends"] !== "claude") return { ok: false };
+  if (providerId !== "claude" && own?.["extends"] !== "claude") {
+    return { ok: false, reason: "notClaude" };
+  }
   const base = providerId === "claude" ? undefined : providers?.["claude"];
   for (const config of [own, isRecord(base) ? base : undefined]) {
-    if (config !== undefined && config["command"] !== undefined) return { ok: false };
+    if (config === undefined || config["command"] === undefined) continue;
+    const reason = launcherVerdict(config["command"], launcher);
+    if (reason !== null) return { ok: false, reason };
   }
   const options = configuredOptions(own) ?? configuredOptions(base);
   const flag = firstForbiddenFlag(options?.["extraArgs"]);
-  if (flag !== null) return { ok: false, flag };
+  if (flag !== null) return { ok: false, reason: "flag", flag };
   return { ok: true, owner: ownerOptions(options) };
 }
 
@@ -157,7 +184,10 @@ export function helperOptions(owner: OwnerOptions): HelperOptions {
 }
 
 /** Every provider id of the config that may run a helper, `claude` first. */
-export function acceptedHelperProviders(providers: Record<string, unknown> | undefined): string[] {
+export function acceptedHelperProviders(
+  providers: Record<string, unknown> | undefined,
+  launcher: LauncherInspection,
+): string[] {
   const ids = union(["claude"], Object.keys(providers ?? {}));
-  return ids.filter((id) => checkHelperProvider(id, providers).ok);
+  return ids.filter((id) => checkHelperProvider(id, providers, launcher).ok);
 }

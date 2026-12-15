@@ -224,6 +224,7 @@ import { readScriptLog } from "./server/script-log.js";
 import { readSkills } from "./server/skills.js";
 import { createBranch, createBranchLedger } from "./server/branch.js";
 import { createHelper } from "./server/helper.js";
+import { inspectHelperLauncher } from "./server/helper-launcher.js";
 import { nodeClock, type Clock } from "./server/timers.js";
 import {
   chatRpc,
@@ -1075,6 +1076,8 @@ export function createOfficePlugin(
       () => stepsNamed,
       deps.clock,
       log,
+      // Read at every check: the account switcher rewrites its launcher at each of its starts.
+      () => inspectHelperLauncher(paseoHome(deps.env, homedir())),
     ),
   );
   async function startChat(): Promise<void> {
@@ -1460,7 +1463,7 @@ export function createOfficePlugin(
   });
   server.handle(helperProvidersRpc, async (_input, context) => {
     holder.remember(context.paseo);
-    return { providers: await helper.providers() };
+    return helper.providers();
   });
   server.handle(helperStartRpc, (input, context) => {
     holder.remember(context.paseo);

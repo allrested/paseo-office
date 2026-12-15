@@ -25,6 +25,7 @@ import {
 import {
   acceptedHelperProviders,
   checkHelperProvider,
+  type HelperRefusal,
   forbiddenFlags,
   helperOptions,
   type HelperOptions,
@@ -33,12 +34,14 @@ import {
 import type {
   HelperCode,
   HelperEvent,
+  HelperOff,
   HelperResult,
   HelperSource,
   HelperState,
   HelperView,
 } from "../shared/contracts.js";
 import { errorMessage } from "./errors.js";
+import type { LauncherInspection } from "./helper-launcher.js";
 import type { Clock } from "./timers.js";
 import { readOnlyMode } from "./writer-mode.js";
 
@@ -160,6 +163,11 @@ export interface HelperPorts {
   provider(provider: string, folder: string): Promise<HelperProviderEntry | null>;
   /** The host's provider config (`providers` of `config.get()`); throws when it cannot be read. */
   providerConfig(): Promise<Record<string, unknown> | undefined>;
+  /**
+   * Inspects the account switcher's launcher now. Called at every check and never cached: the
+   * switcher rewrites the file at each of its starts.
+   */
+  launcher(): Promise<LauncherInspection>;
   /** Whether names may be sent: the host's Streamer mode is off. */
   named(): boolean;
   /** The agents that carry the helper's label and are not archived. */
@@ -564,8 +572,11 @@ export interface Helper {
   /** An agent's turn ended: a helper's answer is read now, not at the next poll. */
   turnEnded(agentId: string): void;
   isHelper(agentId: string): boolean;
-  /** The provider ids the host's config lets run a helper; none where the config cannot be read. */
-  providers(): Promise<string[]>;
+  /**
+   * The provider ids the host's config lets run a helper; none where the config cannot be read.
+   * `reason` says why `claude` is not one of them, when that is known.
+   */
+  providers(): Promise<{ providers: string[]; reason?: HelperOff }>;
   /**
    * At the plugin's start: stops and archives the agents that carry the helper's label and are not
    * tracked, which a restart left behind with nobody to read their answer.
@@ -590,6 +601,12 @@ function shownPending(
   if (pending === null || named) return pending;
   return { tool: pending.tool.startsWith("mcp__") ? "mcp" : pending.tool, label: "" };
 }
+
+/** A refusal as the settings are told it: the code, and the flag only for `flag`. */
+const offReason = (verdict: { reason: HelperRefusal; flag?: string }): HelperOff => ({
+  code: verdict.reason,
+  ...(verdict.reason === "flag" && verdict.flag !== undefined ? { flag: verdict.flag } : {}),
+});
 
 const no = (code: HelperCode, problem: string): Extract<HelperResult, { ok: false }> => ({
   ok: false,
@@ -936,12 +953,13 @@ export function createHelper(ports: HelperPorts): Helper {
     | { ok: false; code: "notCapable" | "unsafeProfile"; flag?: string }
   > {
     const providers = await ports.providerConfig();
+    const launcher = await ports.launcher();
     let refused = false;
     let flag: string | undefined;
     const candidates = [...new Set([stored, task].filter((id) => id !== ""))];
     for (const id of candidates) {
       if (!helperCapable(id)) continue;
-      const verdict = checkHelperProvider(id, providers);
+      const verdict = checkHelperProvider(id, providers, launcher);
       if (verdict.ok)
         return { ok: true, id, owner: verdict.owner, fellBack: id !== stored && stored !== "" };
       refused = true;
@@ -1159,10 +1177,16 @@ export function createHelper(ports: HelperPorts): Helper {
 
     async providers() {
       try {
-        return acceptedHelperProviders(await ports.providerConfig());
+        const config = await ports.providerConfig();
+        const launcher = await ports.launcher();
+        const providers = acceptedHelperProviders(config, launcher);
+        if (providers.includes("claude")) return { providers };
+        const verdict = checkHelperProvider("claude", config, launcher);
+        if (verdict.ok) return { providers };
+        return { providers, reason: offReason(verdict) };
       } catch (error) {
         log(`[office] prompt helper could not read the provider config: ${errorMessage(error)}`);
-        return [];
+        return { providers: [] };
       }
     },
 

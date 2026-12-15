@@ -17,6 +17,7 @@ import { PARENT_AGENT_ID_LABEL } from "./directory.js";
 import { writerMode, writerModeChoices } from "./writer-mode.js";
 import { HELPER_SENSITIVE_RULE_KIND, isHelperAgent } from "../shared/helper-text.js";
 import type { HelperPorts } from "./helper.js";
+import type { LauncherInspection } from "./helper-launcher.js";
 import type { Clock, Timers } from "./timers.js";
 import type { ForgottenActPorts } from "./forgotten-work.js";
 import type { ChatImage, SentUpload, WriterModes } from "../shared/contracts.js";
@@ -396,7 +397,8 @@ export function liveHelperPorts(
   stop: (agentId: string) => Promise<boolean>,
   named: () => boolean,
   clock: Clock,
-  log: (message: string) => void = () => undefined,
+  log: (message: string) => void,
+  launcher: () => Promise<LauncherInspection>,
 ): HelperPorts {
   const ref = (agentId: string) => holder.require().agents.ref(agentId);
   return {
@@ -427,6 +429,7 @@ export function liveHelperPorts(
       const { entries } = await holder.require().providers.waitForReady({ cwd: folder });
       return entries.find((entry) => entry.provider === provider) ?? null;
     },
+    launcher,
     async providerConfig() {
       const { config } = await holder.require().config.get();
       return config.providers;
