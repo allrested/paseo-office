@@ -2451,7 +2451,7 @@ denied MCP write.
 
 Providers. The server reads the host's provider config (`paseo.config.get()`, `providers`) and
 accepts only `claude` itself, or a profile whose entry says `extends: "claude"`, and neither with a
-`command` of its own (a wrapper, or an ACP passthrough that echoes `disallowedTools` back while
+`command` of its own, but for the launcher below (a wrapper, or an ACP passthrough that echoes `disallowedTools` back while
 ignoring it) and neither with an `extraArgs` flag that the CLI lets beat plan mode or change the
 tools, settings or prompt (`dangerously-skip-permissions`, `allow-dangerously-skip-permissions`,
 `permission-mode`, `allowedTools`, `allowed-tools`, `tools`, `permission-prompt-tool`, `settings`,
@@ -2466,7 +2466,22 @@ file is refused because the helper's own settings would drop it; a provider-leve
 "The prompt helper was not started: this provider's extra argument "<name>" could undo its
 limits" (naming the flag, which the server log names too, and never the draft), or, for a
 `command` of its own, "this provider has a command of its own, or extra arguments such as a
-settings file or a permission mode, that could undo its limits", or "cannot run on this provider". `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
+settings file or a permission mode, that could undo its limits", or "cannot run on this provider".
+The one command accepted is the account switcher's launcher: `command` must be an array of
+exactly one string, `<Paseo home>/account-switcher/bin/claude-launcher`, spelled exactly so, and
+the office must have checked the launcher at that very start (`server/helper-launcher.ts`, never
+cached, since the switcher rewrites it at each start). Trusted means: the switcher's folder, its
+`bin` folder, the launcher and `launcher.js` are real (no symlinks), ours and not writable by
+group or others; the launcher is, byte for byte, the switcher's template (a shebang, a comment, an
+optional Electron line, and `exec '<node>' '<launcher.js>' claude "$@"`, at most 4 KB); and the
+switcher's `registry.json` (ours, mode 600, at most 5 MB; only `commands.claude` is read, and
+nothing of it is logged or sent) records the original command as exactly one absolute path whose
+name is `claude`. Anything else, including an extra argument on that original command (it would
+be put before the helper's own), keeps the helper off. A profile with a command of its own other
+than that launcher is still refused. In Settings, beside "Prompt helper runs on", a line says why
+the helper is off when no provider can run it: a command of its own, the launcher could not be
+checked, the switcher starts a command other than `claude`, or the flag the Claude provider sets
+(`office.helper.providers.request` answers `reason: { code, flag? }`). `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
 only a cheap first filter; the real answer is `office.helper.providers.request`, which the button
 and the settings row read, so no button shows for a refused profile. A provider named in the
 settings that cannot run the helper does not block it: the task's own provider is used, with a

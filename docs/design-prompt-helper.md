@@ -285,3 +285,19 @@ declines by itself), and the denied MCP write.
   longer than 1,500 characters.
 
 Still open: a live repeat of round 4.
+
+## The account switcher's launcher (2026-12-15)
+
+The provider gate refused every `command`, which switched the helper off on each host running the
+account-switcher plugin: it sets `providers.claude.command` to
+`["<Paseo home>/account-switcher/bin/claude-launcher"]`. That launcher passes the CLI's arguments
+and environment through (for a gateway account it rewrites `--settings` to a file with the same
+settings and an endpoint), and puts the extra arguments of the original command, recorded in
+`<home>/account-switcher/registry.json` under `commands.claude`, before them. So exactly that
+command is now accepted, and nothing else: `server/helper-launcher.ts` inspects it afresh at every
+start and every providers request (it is rewritten at each switcher start) and fails closed. The
+command must be the one-element array holding the launcher's path as the inspector spells it;
+the folders and files must be ours, real and not group or other writable; the launcher must be the
+switcher's exact template; and the registry (mode 600, only `commands.claude` read) must name one
+absolute path called `claude` and no arguments. A forbidden `extraArgs` flag is still refused with
+the launcher in place. The providers answer also carries a `reason`, and Settings says it.
