@@ -220,6 +220,7 @@ describe("starting a helper", () => {
     expect(input?.options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
     expect(input?.options.settings.permissions.deny).toEqual([
       ...HELPER_SENSITIVE_RULES,
+      "Read(//home/paseo/.paseo)",
       "Read(//home/paseo/.paseo/**)",
     ]);
     expect(input?.env).toEqual(HELPER_ENV);
@@ -957,6 +958,7 @@ describe("the options the helper is started with", () => {
     expect(options?.settings.permissions.deny).toEqual([
       "Read(~/private/**)",
       ...HELPER_SENSITIVE_RULES,
+      "Read(//home/paseo/.paseo)",
       "Read(//home/paseo/.paseo/**)",
     ]);
   });
@@ -1006,15 +1008,24 @@ describe("the options the helper is started with", () => {
     const context = setup();
     context.state.home = "/srv/my paseo";
     await started(context);
-    expect(context.created[0]?.options.settings.permissions.deny).toContain(
-      "Read(//srv/my paseo/**)",
+    expect(context.created[0]?.options.settings.permissions.deny).toEqual(
+      expect.arrayContaining(["Read(//srv/my paseo)", "Read(//srv/my paseo/**)"]),
     );
-    for (const home of ["/srv/a(b)", "/srv/a\nb", "/srv/*", "relative", "/"]) {
+    for (const home of ["/srv/a(b)", "/srv/a\nb", "/srv/*", "/srv/a\\b", "/"]) {
       const bad = setup();
       bad.state.home = home;
       expect(await bad.start()).toMatchObject({ ok: false, code: "toolsNotRemoved" });
       expect(bad.created).toEqual([]);
     }
+  });
+
+  test("a home that is not a POSIX path starts the helper with the fixed rules only", async () => {
+    const context = setup();
+    context.state.home = "C:\\Users\\me\\.paseo";
+    await started(context);
+    expect(context.created[0]?.options.settings.permissions.deny).toEqual([
+      ...HELPER_SENSITIVE_RULES,
+    ]);
   });
 
   test("a launcher that is not trusted refuses the start before anything is created", async () => {

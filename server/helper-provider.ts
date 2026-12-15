@@ -119,8 +119,8 @@ function launcherVerdict(command: unknown, launcher: LauncherInspection): Helper
  * `claude` itself, or a profile whose config says `extends: "claude"`, and neither with a command
  * of its own (a wrapper or an ACP passthrough can ignore every option the helper relies on) and
  * neither with an `extraArgs` flag in the list above. One command is accepted: the account
- * switcher's `claude-launcher`, which leaves the arguments alone (it does set the account's own
- * environment), and only when `launcher` (the inspection the caller just made of it) trusts it; the command must be that path
+ * switcher's `claude-launcher`, which leaves the arguments alone but for a gateway account's `--settings`, which it rewrites to a file
+ * with the same settings plus the gateway address (it also sets the account's own environment), and only when `launcher` (the inspection the caller just made of it) trusts it; the command must be that path
  * as the only element of the array. A profile with no options of its own inherits the claude
  * entry's, as the host does.
  */
@@ -190,15 +190,18 @@ export function helperOptions(
 }
 
 /**
- * The deny rule for the Paseo home and all under it (the switcher's account folders hold
- * `.credentials.json`, `gateway.json` and `registry.json`; the fixed `~/.paseo` rule covers only
- * the default home). `//` is a path from the filesystem root. Null where the path cannot be put in
- * a rule safely (not absolute, the root itself, a parenthesis, a glob character or a line break),
- * in which case the helper is not started rather than run without it.
+ * The deny rules for the Paseo home, the folder and all under it (the switcher's account folders
+ * hold `.credentials.json`, `gateway.json` and `registry.json`; the fixed `~/.paseo` rules cover
+ * only the default home). `//` is a path from the filesystem root. A home that is not a POSIX
+ * absolute path (a Windows drive path, say) gets no rule and is not refused: that is how it ran
+ * before, with the fixed rules only. Null for a POSIX absolute home that cannot be written as a
+ * rule (the root itself, a backslash, a parenthesis, a glob character or a line break), in which
+ * case the helper is not started rather than run without it.
  */
-export function helperHomeRule(home: string): string | null {
-  if (!home.startsWith("/") || home.length < 2 || /[()\r\n*?[\]{}]/.test(home)) return null;
-  return `Read(/${home}/**)`;
+export function helperHomeRules(home: string): string[] | null {
+  if (!home.startsWith("/")) return [];
+  if (home.length < 2 || /[()\\\r\n*?[\]{}]/.test(home)) return null;
+  return [`Read(/${home})`, `Read(/${home}/**)`];
 }
 
 /**

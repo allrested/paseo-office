@@ -3,7 +3,7 @@ import {
   acceptedHelperProviders,
   checkHelperProvider,
   commandNamesLauncher,
-  helperHomeRule,
+  helperHomeRules,
   forbiddenFlags,
   helperOptions,
 } from "./helper-provider.js";
@@ -292,14 +292,22 @@ describe("the account switcher's launcher as a command", () => {
   });
 });
 
-describe("helperHomeRule", () => {
-  test("denies the home and all under it, from the filesystem root", () => {
-    expect(helperHomeRule("/home/paseo/.paseo")).toBe("Read(//home/paseo/.paseo/**)");
+describe("helperHomeRules", () => {
+  test("denies the home and all under it, from the filesystem root, as the fixed folders are", () => {
+    expect(helperHomeRules("/home/paseo/.paseo")).toEqual([
+      "Read(//home/paseo/.paseo)",
+      "Read(//home/paseo/.paseo/**)",
+    ]);
   });
 
-  test.each(["relative/x", "/", "/a(b", "/a)b", "/a\nb", "/a*b", "/a[b]"])(
-    "gives no rule for %j",
-    (home) => expect(helperHomeRule(home)).toBeNull(),
+  test.each(["C:\\Users\\me\\.paseo", "relative/x", ""])(
+    "adds no rule and does not refuse for a home that is not a POSIX path: %j",
+    (home) => expect(helperHomeRules(home)).toEqual([]),
+  );
+
+  test.each(["/", "/a(b", "/a)b", "/a\nb", "/a\rb", "/a*b", "/a?b", "/a[b]", "/a{b}", "/a\\b"])(
+    "refuses a POSIX home that cannot be written as a rule: %j",
+    (home) => expect(helperHomeRules(home)).toBeNull(),
   );
 });
 

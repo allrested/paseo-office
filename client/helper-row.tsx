@@ -35,9 +35,7 @@ export function helperOffLine(off: HelperOff): string {
     case "original-command":
       return OFF_SWITCHER_COMMAND;
     case "flag":
-      return off.flag === undefined
-        ? OFF_COMMAND
-        : 'Help me write this is off: the Claude provider sets the flag "--' + off.flag + '".';
+      return 'Help me write this is off: the Claude provider sets the flag "--' + off.flag + '".';
   }
 }
 

@@ -28,7 +28,7 @@ import {
   type HelperProviderCheck,
   forbiddenFlags,
   helperOptions,
-  helperHomeRule,
+  helperHomeRules,
   commandNamesLauncher,
   type HelperOptions,
   type OwnerOptions,
@@ -965,8 +965,8 @@ export function createHelper(ports: HelperPorts): Helper {
    * there is no helper without its deny rule: null where the home cannot be written as one.
    */
   function optionsFor(owner: OwnerOptions): HelperOptions | null {
-    const rule = helperHomeRule(ports.home());
-    if (rule !== null) return helperOptions(owner, [rule]);
+    const rules = helperHomeRules(ports.home());
+    if (rules !== null) return helperOptions(owner, rules);
     log("[office] prompt helper not started: the Paseo home cannot be written as a deny rule");
     return null;
   }
