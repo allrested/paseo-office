@@ -2,6 +2,21 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **Help me write this works with the account switcher.** The account-switcher plugin points
+  `providers.claude.command` at its `claude-launcher`, which switched the button off on every host
+  using it. That one command is now accepted, but only when the office has just inspected the
+  launcher: its folders and files are yours, real and not writable by others, it has the shape of
+  the switcher's script (the interpreter and `launcher.js` are not verified), and the original
+  command the switcher recorded is a single path that is the same file as the first `claude` on the
+  office's `PATH`. Any other command, or any extra argument, still keeps the helper off. The
+  launcher does change the agent's environment (authentication variables removed, the account's
+  profile folder as `CLAUDE_CONFIG_DIR`, a gateway address and token for gateway accounts); someone
+  who can already write your files can change it after the check, and a later restart of the same
+  agent is not inspected again. The helper may not read the Paseo home (where it is a POSIX path) or any `.credentials.json`.
+  Settings now say why the helper is off, beside "Prompt helper runs on".
+
 ## 0.8.0 (2026-12-13)
 
 - **Prompt helper: Help me write this.** In the New agent form and a session's reply box, on a

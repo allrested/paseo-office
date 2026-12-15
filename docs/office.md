@@ -2393,9 +2393,9 @@ the host says it started with, not a read-back of the running process.
   list. The owner first chose ask rules and changed to never-read on 2026-12-12, because the CLI
   cannot make a content search ask. The list, which a test checks against the constants:
   The file names (each written `Read(//**/<name>)`, so at any depth anywhere on disk):
-  `.env`, `.env.local`, `.env.*.local`, `.env.development`, `.env.dev`, `.env.test`, `.env.staging`, `.env.stage`, `.env.production`, `.env.prod`, `.env.docker`, `.envrc`, `*.env`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `key.properties`, `*.kdbx`, `credentials.json`, `credentials.yml`, `credentials.yaml`, `credentials.xml`, `credentials.csv`, `credentials.ini`, `credentials.toml`, `credentials.properties`, `secrets.json`, `secrets.yml`, `secrets.yaml`, `secrets.env`, `secrets.toml`, `secrets.properties`, `*.secrets`, `config/credentials.yml.enc`, `config/credentials/*.yml.enc`, `*.tfvars`, `*.tfstate`, `*.tfstate.backup`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `kubeconfig`.
+  `.env`, `.env.local`, `.env.*.local`, `.env.development`, `.env.dev`, `.env.test`, `.env.staging`, `.env.stage`, `.env.production`, `.env.prod`, `.env.docker`, `.envrc`, `*.env`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `key.properties`, `*.kdbx`, `credentials.json`, `.credentials.json`, `credentials.yml`, `credentials.yaml`, `credentials.xml`, `credentials.csv`, `credentials.ini`, `credentials.toml`, `credentials.properties`, `secrets.json`, `secrets.yml`, `secrets.yaml`, `secrets.env`, `secrets.toml`, `secrets.properties`, `*.secrets`, `config/credentials.yml.enc`, `config/credentials/*.yml.enc`, `*.tfvars`, `*.tfstate`, `*.tfstate.backup`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `kubeconfig`.
   The home folders (each as the folder and `<folder>/**`): `~/.ssh`, `~/.aws`, `~/.azure`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.config/gh`, `~/.docker`, `~/.paseo`.
-  The home files: `~/.claude.json`, `~/.pypirc`. That is 68 rules.
+  The home files: `~/.claude.json`, `~/.pypirc`. That is 69 rules. Two more are added at every start, for the Paseo home the office runs under: `Read(//<home without its leading slash>)` and `Read(//<home without its leading slash>/**)` (the folder and all in it, as for the folders above). The account switcher keeps `.credentials.json`, `gateway.json` and `registry.json` in folders under that home, and `~/.paseo` covers only the default home. Two cases: a home that is a POSIX absolute path which cannot be written as a rule (the root itself, or a backslash, parenthesis, glob character or line break in it) stops the helper from starting ("its tool limits could not be confirmed"); a home that is not a POSIX path (a Windows drive path, say) gets no home rule and the helper still starts, as in 0.8.0, so on such a host a non-default Paseo home is not covered by a rule and only the fixed `~/.paseo` rules apply.
   A deny rule cannot have an exception, so the `.env` family is listed by its real names:
   `.env.example`, `.env.sample`, `.env.template` and `.env.dist` stay readable, and **an unusual
   `.env.<name>` is not covered**. `credentials` and `secrets` are the data files only, so
@@ -2451,7 +2451,7 @@ denied MCP write.
 
 Providers. The server reads the host's provider config (`paseo.config.get()`, `providers`) and
 accepts only `claude` itself, or a profile whose entry says `extends: "claude"`, and neither with a
-`command` of its own (a wrapper, or an ACP passthrough that echoes `disallowedTools` back while
+`command` of its own, but for the launcher below (a wrapper, or an ACP passthrough that echoes `disallowedTools` back while
 ignoring it) and neither with an `extraArgs` flag that the CLI lets beat plan mode or change the
 tools, settings or prompt (`dangerously-skip-permissions`, `allow-dangerously-skip-permissions`,
 `permission-mode`, `allowedTools`, `allowed-tools`, `tools`, `permission-prompt-tool`, `settings`,
@@ -2466,7 +2466,35 @@ file is refused because the helper's own settings would drop it; a provider-leve
 "The prompt helper was not started: this provider's extra argument "<name>" could undo its
 limits" (naming the flag, which the server log names too, and never the draft), or, for a
 `command` of its own, "this provider has a command of its own, or extra arguments such as a
-settings file or a permission mode, that could undo its limits", or "cannot run on this provider". `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
+settings file or a permission mode, that could undo its limits", or "cannot run on this provider".
+The one command accepted is the account switcher's launcher: `command` must be an array of
+exactly one string, `<Paseo home>/account-switcher/bin/claude-launcher`, spelled exactly so, and
+the office must have inspected the launcher at that very start (`server/helper-launcher.ts`, never
+cached, since the switcher rewrites it at each start, and only where a provider's command names
+it: with no such command the switcher's folder is never opened). What is checked: the switcher's
+folder, its `bin` folder, the launcher and `launcher.js` are real (no symlinks), ours and not
+writable by group or others; the launcher has the shape of the switcher's template, that is a
+shebang, one comment line, optionally the Electron line, and one
+`exec '<absolute interpreter>' '<the switcher's launcher.js>' claude "$@"`, at most 4 KB; and the
+switcher's `registry.json` (ours, mode 600, at most 5 MB) is read and parsed, keeping only
+`commands.claude` (the file holds account tokens: nothing else leaves the check, and none of it is
+logged or sent). That entry must be exactly one absolute path named `claude`, whose real path is
+the real path of the first executable `claude` on the office process's `PATH`: the binary the host
+runs when no command is set, so a wrapper script that only carries the name is refused. An extra
+argument on that original command (it would be put before the helper's own) keeps the helper off.
+A registry that is missing, unreadable or not JSON is "could not be checked". Not checked: the
+interpreter's path and the content of `launcher.js`. What the launcher does is not "pass everything
+through": the arguments are unchanged except that a gateway account's `--settings` is rewritten (below), and for added, linked and gateway accounts it removes
+authentication variables and a few CLI markers and points `CLAUDE_CONFIG_DIR` at the account's
+profile folder (a copy of your settings without the auth keys); gateway accounts get the gateway
+address and token, and their `--settings` is rewritten to a file with the same settings plus the
+address. Limits that remain: someone who can already write your files can change the launcher
+after the check, and a later restart of the same agent is not inspected again. A profile with a
+command of its own other than that launcher is still refused. In Settings, beside "Prompt helper
+runs on", a line says why the helper is off when no provider can run it: a command of its own, the
+launcher could not be checked, the switcher starts a command other than the host's `claude`, or
+the flag the Claude provider sets (`office.helper.providers.request` answers
+`reason: { code, flag? }`, with `flag` only for the code `flag`). `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
 only a cheap first filter; the real answer is `office.helper.providers.request`, which the button
 and the settings row read, so no button shows for a refused profile. A provider named in the
 settings that cannot run the helper does not block it: the task's own provider is used, with a

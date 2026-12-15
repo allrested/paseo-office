@@ -1438,14 +1438,28 @@ const HelperResultSchema = z.union([
 export type HelperResult = z.output<typeof HelperResultSchema>;
 
 /**
+ * Why the helper is off on a host, as the settings say it. A `flag` always names the forbidden
+ * `extraArgs` key (a config key, cut to the characters one can hold); no other code has one.
+ */
+export const HelperOffSchema = z.discriminatedUnion("code", [
+  z.object({ code: z.enum(["command", "missing", "unsafe", "original-command"]) }),
+  z.object({
+    code: z.literal("flag"),
+    flag: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  }),
+]);
+export type HelperOff = z.output<typeof HelperOffSchema>;
+
+/**
  * The provider ids the server lets run a helper: `claude`, and a profile that extends it with no
- * command or flag of its own that would undo the limits. The settings row and the button offer
- * these and no other.
+ * command of its own (but for the account switcher's launcher, once it is checked) and no flag
+ * that would undo the limits. The settings row and the button offer these and no other. `reason`
+ * is why `claude` is not one of them, and is absent when it is, or when the config cannot be read.
  */
 export const helperProvidersRpc = defineRpc({
   name: "office.helper.providers.request",
   input: z.object({}),
-  output: z.object({ providers: z.array(z.string()) }),
+  output: z.object({ providers: z.array(z.string()), reason: HelperOffSchema.optional() }),
 });
 
 /**

@@ -471,6 +471,10 @@ export const RULES: readonly Rule[] = [
     (flag) =>
       `Pembantu prompt tidak dimulai: argumen tambahan "${flag}" pada provider ini dapat membatalkan batasannya.`,
   ],
+  [
+    /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
+    (flag) => `Bantu saya menulis ini mati: provider Claude menyetel flag "--${flag}".`,
+  ],
 ];
 
 /**

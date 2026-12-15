@@ -1109,6 +1109,9 @@ function helperHolder(
     stop,
     () => named,
     { now: () => 0, setTimeout: () => () => undefined },
+    () => undefined,
+    async () => ({ trusted: false, reason: "missing", path: "/none" }),
+    () => "/home/paseo/.paseo",
   );
   return {
     ports,

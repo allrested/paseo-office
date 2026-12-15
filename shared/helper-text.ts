@@ -168,6 +168,7 @@ export const HELPER_SENSITIVE_FILES: readonly string[] = [
   "key.properties",
   "*.kdbx",
   "credentials.json",
+  ".credentials.json",
   "credentials.yml",
   "credentials.yaml",
   "credentials.xml",
