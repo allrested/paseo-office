@@ -14,7 +14,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   launcher does change the agent's environment (authentication variables removed, the account's
   profile folder as `CLAUDE_CONFIG_DIR`, a gateway address and token for gateway accounts); someone
   who can already write your files can change it after the check, and a later restart of the same
-  agent is not inspected again. The helper may not read the Paseo home or any `.credentials.json`.
+  agent is not inspected again. The helper may not read the Paseo home (where it is a POSIX path) or any `.credentials.json`.
   Settings now say why the helper is off, beside "Prompt helper runs on".
 
 ## 0.8.0 (2026-12-13)

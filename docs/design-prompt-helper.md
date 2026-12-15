@@ -311,8 +311,12 @@ that merely carries the name is refused). Not checked: the interpreter path and 
 launcher after the check, and a later restart of the same agent is not inspected again. A
 forbidden `extraArgs` flag is still refused with the launcher in place.
 
-Also from the same review: the Paseo home gets a deny rule of its own at each start
-(`Read(//<home>/**)`, since the switcher's account folders hold `.credentials.json`,
-`gateway.json` and `registry.json`; no helper starts where the home's path cannot be written as a
-rule), and `.credentials.json` joined the sensitive file names (69 fixed rules, round 4's 68 plus
-it). The providers answer carries a `reason`, and Settings says it.
+Also from the same review: the Paseo home gets two deny rules of its own at each start
+(`Read(//<home>)` and `Read(//<home>/**)`, as for the fixed folders), since the switcher's account
+folders hold `.credentials.json`, `gateway.json` and `registry.json`. No helper starts where a POSIX
+absolute home cannot be written as a rule (the root, a backslash, a parenthesis, a glob character,
+a line break). A home that is not a POSIX path (a Windows drive path) gets no home rule and the
+helper still starts, as in 0.8.0: on such a host a non-default Paseo home is not covered by a rule,
+only the fixed `~/.paseo` ones. `.credentials.json` joined the sensitive file names (69 fixed rules,
+round 4's 68 plus it, and two per start). The providers answer carries a `reason`, and Settings
+says it.
