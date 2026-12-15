@@ -610,12 +610,23 @@ function shownPending(
  * A refusal of `claude` as the settings are told it. `notClaude` cannot be the verdict for the id
  * `claude` itself, so it has no code on the wire.
  */
-const offReason = (verdict: Extract<HelperProviderCheck, { ok: false }>): HelperOff | undefined =>
-  verdict.reason === "flag"
-    ? { code: "flag", flag: verdict.flag }
-    : verdict.reason === "notClaude"
-      ? undefined
-      : { code: verdict.reason };
+/** The start's answer where no provider could run the helper. */
+function refusedProvider(chosen: {
+  code: "notCapable" | "unsafeProfile";
+  flag?: string;
+}): Extract<HelperResult, { ok: false }> {
+  if (chosen.code === "notCapable") return no("notCapable", HELPER_PROBLEMS.notCapable);
+  return no(
+    "unsafeProfile",
+    chosen.flag === undefined ? HELPER_PROBLEMS.unsafeProfile : unsafeFlagProblem(chosen.flag),
+  );
+}
+
+function offReason(verdict: Extract<HelperProviderCheck, { ok: false }>): HelperOff | undefined {
+  if (verdict.reason === "flag") return { code: "flag", flag: verdict.flag };
+  if (verdict.reason === "notClaude") return undefined;
+  return { code: verdict.reason };
+}
 
 const no = (code: HelperCode, problem: string): Extract<HelperResult, { ok: false }> => ({
   ok: false,
@@ -950,6 +961,17 @@ export function createHelper(ports: HelperPorts): Helper {
   }
 
   /**
+   * The helper's options for an owner. The Paseo home holds the switcher's account credentials, so
+   * there is no helper without its deny rule: null where the home cannot be written as one.
+   */
+  function optionsFor(owner: OwnerOptions): HelperOptions | null {
+    const rule = helperHomeRule(ports.home());
+    if (rule !== null) return helperOptions(owner, [rule]);
+    log("[office] prompt helper not started: the Paseo home cannot be written as a deny rule");
+    return null;
+  }
+
+  /**
    * The launcher's inspection, made only where a provider's command names it: with none, the
    * switcher's folder is never opened and the stand-in answer is never used.
    */
@@ -1015,15 +1037,7 @@ export function createHelper(ports: HelperPorts): Helper {
         log(`[office] prompt helper could not read the provider config: ${errorMessage(error)}`);
         return no("unavailable", HELPER_PROBLEMS.unavailable);
       }
-      if (!chosen.ok) {
-        if (chosen.code === "notCapable") return no("notCapable", HELPER_PROBLEMS.notCapable);
-        return no(
-          "unsafeProfile",
-          chosen.flag === undefined
-            ? HELPER_PROBLEMS.unsafeProfile
-            : unsafeFlagProblem(chosen.flag),
-        );
-      }
+      if (!chosen.ok) return refusedProvider(chosen);
       const providerId = chosen.id;
       let provider: string;
       let mode: string;
@@ -1042,13 +1056,8 @@ export function createHelper(ports: HelperPorts): Helper {
         log(`[office] prompt helper could not choose a model: ${errorMessage(error)}`);
         return no("unavailable", HELPER_PROBLEMS.unavailable);
       }
-      // The Paseo home holds the switcher's account credentials: no helper without its deny rule.
-      const homeRule = helperHomeRule(ports.home());
-      if (homeRule === null) {
-        log("[office] prompt helper not started: the Paseo home cannot be written as a deny rule");
-        return no("toolsNotRemoved", HELPER_PROBLEMS.toolsNotRemoved);
-      }
-      const options = helperOptions(chosen.owner, [homeRule]);
+      const options = optionsFor(chosen.owner);
+      if (options === null) return no("toolsNotRemoved", HELPER_PROBLEMS.toolsNotRemoved);
       const reserved = ledger.reserve();
       if (!reserved.ok) return no(reserved.code, reserved.problem);
       const { slot } = reserved;
