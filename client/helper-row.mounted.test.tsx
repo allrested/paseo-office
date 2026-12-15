@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { HelperOff } from "../shared/contracts.js";
 import { HelperRow, type HelperChoice } from "./helper-row.js";
 import { useOfficeStyles } from "./styles.js";
 
@@ -34,21 +35,30 @@ let saved: HelperChoice[];
 
 const save = async (next: HelperChoice) => void saved.push(next);
 
-function Row({ value, allowed }: { value: HelperChoice | null; allowed?: readonly string[] }) {
+function Row({
+  value,
+  allowed,
+  off,
+}: {
+  value: HelperChoice | null;
+  allowed?: readonly string[];
+  off?: HelperOff | null;
+}) {
   const styles = useOfficeStyles(THEME, true, false);
   return (
     <HelperRow
       value={value}
       providers={PROVIDERS}
       allowed={allowed}
+      off={off}
       onSave={save}
       problem={null}
       styles={styles}
     />
   );
 }
-const draw = (value: HelperChoice | null, allowed?: readonly string[]) =>
-  act(async () => root.render(<Row value={value} allowed={allowed} />));
+const draw = (value: HelperChoice | null, allowed?: readonly string[], off?: HelperOff | null) =>
+  act(async () => root.render(<Row value={value} allowed={allowed} off={off} />));
 const maybe = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 const press = (label: string) =>
   act(async () => {
@@ -105,4 +115,42 @@ test("a provider the server does not list is not offered, though its id looks li
   expect(maybe("Claude")).toBeNull();
   await draw({ provider: "", model: "" }, ["claude"]);
   expect(maybe("Claude")).not.toBeNull();
+});
+
+test.each([
+  [
+    { code: "command" },
+    "Help me write this is off: this host starts Claude through its own command.",
+  ],
+  [
+    { code: "unsafe" },
+    "Help me write this is off: the account switcher's launcher could not be checked.",
+  ],
+  [
+    { code: "missing" },
+    "Help me write this is off: the account switcher's launcher could not be checked.",
+  ],
+  [
+    { code: "original-command" },
+    "Help me write this is off: the account switcher starts a command other than claude.",
+  ],
+  [
+    { code: "flag", flag: "permission-mode" },
+    'Help me write this is off: the Claude provider sets the flag "--permission-mode".',
+  ],
+  [{ code: "notClaude" }, "Help me write this is off: this host has no Claude provider."],
+] as [HelperOff, string][])(
+  "with no provider allowed, %o says why in one line",
+  async (off, line) => {
+    await draw({ provider: "", model: "" }, [], off);
+    expect(container.textContent).toContain(line);
+    expect(container.textContent).not.toContain("The prompt helper needs Claude on this host.");
+  },
+);
+
+test("the reason is not shown where a provider can run the helper, and the old line stays without one", async () => {
+  await draw({ provider: "", model: "" }, ["claude"], { code: "command" });
+  expect(container.textContent).not.toContain("Help me write this is off");
+  await draw({ provider: "", model: "" }, [], null);
+  expect(container.textContent).toContain("The prompt helper needs Claude on this host.");
 });

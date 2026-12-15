@@ -36,7 +36,7 @@ import { LabeledSwitch } from "./labeled-switch.js";
 import { NOTES_DAYS_LABEL, NotesDays } from "./notes-days.js";
 import { AGENT_MODELS_LABEL, AgentModelsRow } from "./agent-models-row.js";
 import { HELPER_ROW_LABEL, HelperRow, type HelperChoice } from "./helper-row.js";
-import { useHelperProviders } from "./helper-providers.js";
+import { useHelperAnswer } from "./helper-providers.js";
 import { useProviderOptions } from "./use-new-agent.js";
 import { NOTES_MODE_LABEL, NotesModeRow } from "./notes-mode-row.js";
 import { TeamsSettings } from "./teams-settings.js";
@@ -758,7 +758,7 @@ function PromptHelper({
       change(HELPER_ROW_LABEL, { helperProvider: next.provider, helperModel: next.model }),
     [change],
   );
-  const allowed = useHelperProviders();
+  const answer = useHelperAnswer();
   const helperProvider = stored?.helperProvider;
   const helperModel = stored?.helperModel;
   const value = useMemo(
@@ -773,7 +773,8 @@ function PromptHelper({
       value={value}
       providers={providers}
       providersProblem={providersProblem}
-      allowed={allowed}
+      allowed={answer?.providers ?? null}
+      off={answer?.reason ?? null}
       onSave={save}
       problem={saveProblem(HELPER_ROW_LABEL)}
       styles={styles}

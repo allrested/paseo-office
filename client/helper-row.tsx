@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Text } from "./text.js";
 import { SegmentPill } from "./segment-pill.js";
 import { ModelPills } from "./model-pills.js";
+import type { HelperOff } from "../shared/contracts.js";
 import { helperCapable } from "../shared/helper-text.js";
 import type { ProviderOption } from "./new-agent-model.js";
 import type { OfficeStyles } from "./styles.js";
@@ -14,6 +15,34 @@ const DEFAULT_CHOICE = "The workspace's provider, smallest model";
 const SMALLEST = "Smallest model";
 const HINT = "The draft and what the helper reads go to that provider and count against its plan.";
 const NEEDS_CLAUDE = "The prompt helper needs Claude on this host.";
+const OFF_NOT_CLAUDE = "Help me write this is off: this host has no Claude provider.";
+const OFF_COMMAND = "Help me write this is off: this host starts Claude through its own command.";
+const OFF_LAUNCHER =
+  "Help me write this is off: the account switcher's launcher could not be checked.";
+const OFF_SWITCHER_COMMAND =
+  "Help me write this is off: the account switcher starts a command other than claude.";
+
+/**
+ * The one line that says why no provider can run the helper. The flag is a config key the server
+ * has already cut to `[a-z0-9_-]`; the sentence is translated by a rule that takes only that.
+ */
+export function helperOffLine(off: HelperOff): string {
+  switch (off.code) {
+    case "notClaude":
+      return OFF_NOT_CLAUDE;
+    case "command":
+      return OFF_COMMAND;
+    case "missing":
+    case "unsafe":
+      return OFF_LAUNCHER;
+    case "original-command":
+      return OFF_SWITCHER_COMMAND;
+    case "flag":
+      return off.flag === undefined
+        ? OFF_COMMAND
+        : 'Help me write this is off: the Claude provider sets the flag "--' + off.flag + '".';
+  }
+}
 
 export interface HelperChoice {
   provider: string;
@@ -31,6 +60,8 @@ export interface HelperRowProps {
    * while unknown, when the id alone decides.
    */
   allowed?: readonly string[] | null;
+  /** Why Claude is off on this host, as the server says; shown where no provider can run the helper. */
+  off?: HelperOff | null;
   /** Resolves once the host has answered, and never rejects. */
   onSave(next: HelperChoice): Promise<unknown>;
   problem: string | null;
@@ -48,6 +79,7 @@ export function HelperRow({
   providers,
   providersProblem = null,
   allowed = null,
+  off = null,
   onSave,
   problem,
   styles,
@@ -123,7 +155,7 @@ export function HelperRow({
         />
       )}
       {providersProblem === null && offered.length === 0 ? (
-        <Text style={styles.fieldHint}>{NEEDS_CLAUDE}</Text>
+        <Text style={styles.fieldHint}>{off === null ? NEEDS_CLAUDE : helperOffLine(off)}</Text>
       ) : null}
       {providersProblem === null ? null : (
         <Text accessibilityRole="alert" style={styles.actionError}>

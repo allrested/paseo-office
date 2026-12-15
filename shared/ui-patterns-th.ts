@@ -430,6 +430,10 @@ export const RULES: readonly Rule[] = [
     /^The prompt helper was not started: this provider's extra argument "([a-z0-9_-]+)" could undo its limits\.$/,
     (flag) => `ไม่ได้เริ่มผู้ช่วยพรอมต์: อาร์กิวเมนต์เพิ่มเติม "${flag}" ของผู้ให้บริการนี้อาจยกเลิกข้อจำกัดของมัน`,
   ],
+  [
+    /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
+    (flag) => `ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: ผู้ให้บริการ Claude ตั้งแฟล็ก "--${flag}"`,
+  ],
 ];
 
 /**

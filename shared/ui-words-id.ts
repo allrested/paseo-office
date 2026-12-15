@@ -1272,6 +1272,14 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "Draf dan apa yang dibaca pembantu dikirim ke penyedia itu dan dihitung pada paketnya.",
   "The prompt helper needs Claude on this host.": "Pembantu prompt membutuhkan Claude di host ini.",
+  "Help me write this is off: this host has no Claude provider.":
+    "Bantu saya menulis ini mati: host ini tidak punya provider Claude.",
+  "Help me write this is off: this host starts Claude through its own command.":
+    "Bantu saya menulis ini mati: host ini menjalankan Claude lewat perintahnya sendiri.",
+  "Help me write this is off: the account switcher's launcher could not be checked.":
+    "Bantu saya menulis ini mati: launcher pengalih akun tidak dapat diperiksa.",
+  "Help me write this is off: the account switcher starts a command other than claude.":
+    "Bantu saya menulis ini mati: pengalih akun menjalankan perintah selain claude.",
   "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
     "Prompt ini diawali dengan /, yang akan dijalankan agen sebagai perintah, bukan dibaca sebagai tugas, jadi Pakai dimatikan. Tambahkan satu baris di atasnya.",
   "Add a line above it": "Tambahkan satu baris di atasnya",
