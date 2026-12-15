@@ -1437,24 +1437,17 @@ const HelperResultSchema = z.union([
 ]);
 export type HelperResult = z.output<typeof HelperResultSchema>;
 
-/** Why the helper is off on a host, as the settings say it. `notClaude` is no Claude provider at all. */
-export const HELPER_OFF_CODES = [
-  "notClaude",
-  "command",
-  "flag",
-  "missing",
-  "unsafe",
-  "original-command",
-] as const;
-
-/** `flag` is a forbidden `extraArgs` name (a config key, cut to the characters one can hold). */
-export const HelperOffSchema = z.object({
-  code: z.enum(HELPER_OFF_CODES),
-  flag: z
-    .string()
-    .regex(/^[a-z0-9_-]{1,40}$/)
-    .optional(),
-});
+/**
+ * Why the helper is off on a host, as the settings say it. A `flag` always names the forbidden
+ * `extraArgs` key (a config key, cut to the characters one can hold); no other code has one.
+ */
+export const HelperOffSchema = z.discriminatedUnion("code", [
+  z.object({ code: z.enum(["command", "missing", "unsafe", "original-command"]) }),
+  z.object({
+    code: z.literal("flag"),
+    flag: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  }),
+]);
 export type HelperOff = z.output<typeof HelperOffSchema>;
 
 /**

@@ -1223,8 +1223,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "ฉบับร่างและสิ่งที่ผู้ช่วยอ่านจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
   "The prompt helper needs Claude on this host.": "ผู้ช่วยเขียนพรอมต์ต้องใช้ Claude บนโฮสต์นี้",
-  "Help me write this is off: this host has no Claude provider.":
-    "ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: โฮสต์นี้ไม่มีผู้ให้บริการ Claude",
   "Help me write this is off: this host starts Claude through its own command.":
     "ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: โฮสต์นี้เริ่ม Claude ผ่านคำสั่งของตัวเอง",
   "Help me write this is off: the account switcher's launcher could not be checked.":

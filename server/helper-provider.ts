@@ -78,15 +78,16 @@ export interface OwnerOptions {
 }
 
 /**
- * Why a provider may not run a helper: not a Claude provider, a command of its own, one of the
- * account switcher launcher's reasons, or a forbidden `extraArgs` flag.
+ * Why a provider may not run a helper: not a Claude provider, a command of its own, or one of the
+ * account switcher launcher's reasons. (A forbidden `extraArgs` flag is the other case below.)
  */
-export type HelperRefusal = "notClaude" | "command" | "flag" | LauncherReason;
+export type HelperRefusal = "notClaude" | "command" | LauncherReason;
 
 export type HelperProviderCheck =
   | { ok: true; owner: OwnerOptions }
-  /** `flag`: the forbidden `extraArgs` name that caused it (set only for the reason `flag`). */
-  | { ok: false; reason: HelperRefusal; flag?: string };
+  | { ok: false; reason: HelperRefusal }
+  /** `flag`: the forbidden `extraArgs` name that caused it. */
+  | { ok: false; reason: "flag"; flag: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -171,16 +172,49 @@ export type HelperOptions = {
  * (objects merge key by key, arrays replace), so each list is the owner's plus ours, and
  * `extraArgs.tools` is the allow-list: our key wins over any the owner had.
  */
-export function helperOptions(owner: OwnerOptions): HelperOptions {
+export function helperOptions(
+  owner: OwnerOptions,
+  extraRules: readonly string[] = [],
+): HelperOptions {
   return {
     disallowedTools: union(owner.disallowedTools, HELPER_DISALLOWED_TOOLS),
     extraArgs: { tools: HELPER_TOOLS_ARG },
     // Only this one key: the host merges objects key by key, so the owner's `allow` and `deny`
     // under `settings.permissions` (and their other `settings`) stay as they are.
     settings: {
-      permissions: { [HELPER_SENSITIVE_RULE_KIND]: union(owner.rules, HELPER_SENSITIVE_RULES) },
+      permissions: {
+        [HELPER_SENSITIVE_RULE_KIND]: union(owner.rules, HELPER_SENSITIVE_RULES, extraRules),
+      },
     },
   };
+}
+
+/**
+ * The deny rule for the Paseo home and all under it (the switcher's account folders hold
+ * `.credentials.json`, `gateway.json` and `registry.json`; the fixed `~/.paseo` rule covers only
+ * the default home). `//` is a path from the filesystem root. Null where the path cannot be put in
+ * a rule safely (not absolute, the root itself, a parenthesis, a glob character or a line break),
+ * in which case the helper is not started rather than run without it.
+ */
+export function helperHomeRule(home: string): string | null {
+  if (!home.startsWith("/") || home.length < 2 || /[()\r\n*?[\]{}]/.test(home)) return null;
+  return `Read(/${home}/**)`;
+}
+
+/**
+ * Whether a provider entry that can run a helper (`claude`, or a profile extending it) has a
+ * `command` that is the one-element array naming `launcher`: the only case where the launcher is
+ * worth inspecting. With none, nothing under the switcher's folder is opened.
+ */
+export function commandNamesLauncher(
+  providers: Record<string, unknown> | undefined,
+  launcher: string,
+): boolean {
+  return Object.entries(providers ?? {}).some(([id, entry]) => {
+    if (!isRecord(entry) || (id !== "claude" && entry["extends"] !== "claude")) return false;
+    const command = entry["command"];
+    return Array.isArray(command) && command.length === 1 && command[0] === launcher;
+  });
 }
 
 /** Every provider id of the config that may run a helper, `claude` first. */

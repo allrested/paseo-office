@@ -138,7 +138,6 @@ test.each([
     { code: "flag", flag: "permission-mode" },
     'Help me write this is off: the Claude provider sets the flag "--permission-mode".',
   ],
-  [{ code: "notClaude" }, "Help me write this is off: this host has no Claude provider."],
 ] as [HelperOff, string][])(
   "with no provider allowed, %o says why in one line",
   async (off, line) => {

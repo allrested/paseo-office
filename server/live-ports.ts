@@ -399,6 +399,7 @@ export function liveHelperPorts(
   clock: Clock,
   log: (message: string) => void,
   launcher: () => Promise<LauncherInspection>,
+  home: () => string,
 ): HelperPorts {
   const ref = (agentId: string) => holder.require().agents.ref(agentId);
   return {
@@ -430,6 +431,7 @@ export function liveHelperPorts(
       return entries.find((entry) => entry.provider === provider) ?? null;
     },
     launcher,
+    home,
     async providerConfig() {
       const { config } = await holder.require().config.get();
       return config.providers;

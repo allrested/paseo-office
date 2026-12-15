@@ -15,7 +15,6 @@ const DEFAULT_CHOICE = "The workspace's provider, smallest model";
 const SMALLEST = "Smallest model";
 const HINT = "The draft and what the helper reads go to that provider and count against its plan.";
 const NEEDS_CLAUDE = "The prompt helper needs Claude on this host.";
-const OFF_NOT_CLAUDE = "Help me write this is off: this host has no Claude provider.";
 const OFF_COMMAND = "Help me write this is off: this host starts Claude through its own command.";
 const OFF_LAUNCHER =
   "Help me write this is off: the account switcher's launcher could not be checked.";
@@ -28,8 +27,6 @@ const OFF_SWITCHER_COMMAND =
  */
 export function helperOffLine(off: HelperOff): string {
   switch (off.code) {
-    case "notClaude":
-      return OFF_NOT_CLAUDE;
     case "command":
       return OFF_COMMAND;
     case "missing":

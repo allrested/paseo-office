@@ -90,6 +90,7 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
     configFails: false,
     launcher: { trusted: false, reason: "missing", path: LAUNCHER } as LauncherInspection,
     launcherCalls: 0,
+    home: "/home/paseo/.paseo",
     named: true,
     dropTools: false,
     dropAsk: false,
@@ -107,6 +108,7 @@ function setup(options: { entries?: HelperProviderEntry[]; settings?: [string, s
       if (state.configFails) throw new Error("config says /secret/path");
       return state.providers;
     },
+    home: () => state.home,
     launcher: async () => {
       state.launcherCalls += 1;
       return state.launcher;
@@ -216,7 +218,10 @@ describe("starting a helper", () => {
     expect(input?.modeId).toBe("plan");
     expect(input?.options.disallowedTools).toEqual([...HELPER_DISALLOWED_TOOLS]);
     expect(input?.options.extraArgs).toEqual({ tools: HELPER_TOOLS_ARG });
-    expect(input?.options.settings.permissions.deny).toEqual([...HELPER_SENSITIVE_RULES]);
+    expect(input?.options.settings.permissions.deny).toEqual([
+      ...HELPER_SENSITIVE_RULES,
+      "Read(//home/paseo/.paseo/**)",
+    ]);
     expect(input?.env).toEqual(HELPER_ENV);
     expect(input?.title).toBe("Prompt helper: do BWLT-3525 in the shop");
     expect(input?.labels).toEqual({ "office.helper": "1" });
@@ -952,6 +957,7 @@ describe("the options the helper is started with", () => {
     expect(options?.settings.permissions.deny).toEqual([
       "Read(~/private/**)",
       ...HELPER_SENSITIVE_RULES,
+      "Read(//home/paseo/.paseo/**)",
     ]);
   });
 
@@ -973,6 +979,42 @@ describe("the options the helper is started with", () => {
     context.state.launcher = { trusted: false, reason: "unsafe", path: LAUNCHER };
     expect(await context.start()).toMatchObject({ ok: false, code: "unsafeProfile" });
     expect(context.state.launcherCalls).toBe(2);
+  });
+
+  test("never opens the launcher where no command names it", async () => {
+    const context = setup();
+    context.state.providers = {};
+    await started(context);
+    context.state.providers = { claude: { command: ["/opt/other-wrapper"] } };
+    expect(await context.start()).toMatchObject({ ok: false, code: "unsafeProfile" });
+    expect(await context.helper.providers()).toMatchObject({ reason: { code: "command" } });
+    context.state.providers = { claude: { command: [LAUNCHER, "--x"] } };
+    await context.helper.providers();
+    context.state.providers = { codex: { command: [LAUNCHER] } };
+    await context.helper.providers();
+    expect(context.state.launcherCalls).toBe(0);
+  });
+
+  test("opens the launcher where a profile that extends claude names it", async () => {
+    const context = setup();
+    context.state.providers = { "claude-w": { extends: "claude", command: [LAUNCHER] } };
+    await context.helper.providers();
+    expect(context.state.launcherCalls).toBe(1);
+  });
+
+  test("the Paseo home is denied to the helper by a rule of its own, and a home that cannot be written as one stops the start", async () => {
+    const context = setup();
+    context.state.home = "/srv/my paseo";
+    await started(context);
+    expect(context.created[0]?.options.settings.permissions.deny).toContain(
+      "Read(//srv/my paseo/**)",
+    );
+    for (const home of ["/srv/a(b)", "/srv/a\nb", "/srv/*", "relative", "/"]) {
+      const bad = setup();
+      bad.state.home = home;
+      expect(await bad.start()).toMatchObject({ ok: false, code: "toolsNotRemoved" });
+      expect(bad.created).toEqual([]);
+    }
   });
 
   test("a launcher that is not trusted refuses the start before anything is created", async () => {

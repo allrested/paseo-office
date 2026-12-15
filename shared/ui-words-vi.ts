@@ -1263,8 +1263,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "Bản nháp và những gì trợ lý đọc được gửi tới nhà cung cấp đó và tính vào gói của họ.",
   "The prompt helper needs Claude on this host.": "Trợ lý viết prompt cần Claude trên máy chủ này.",
-  "Help me write this is off: this host has no Claude provider.":
-    "Tính năng Giúp tôi viết cái này đang tắt: máy chủ này không có nhà cung cấp Claude.",
   "Help me write this is off: this host starts Claude through its own command.":
     "Tính năng Giúp tôi viết cái này đang tắt: máy chủ này khởi động Claude bằng lệnh riêng.",
   "Help me write this is off: the account switcher's launcher could not be checked.":

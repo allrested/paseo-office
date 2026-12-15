@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   acceptedHelperProviders,
   checkHelperProvider,
+  commandNamesLauncher,
+  helperHomeRule,
   forbiddenFlags,
   helperOptions,
 } from "./helper-provider.js";
@@ -287,6 +289,30 @@ describe("the account switcher's launcher as a command", () => {
 
   test("says notClaude for a provider that is not claude", () => {
     expect(check({ codex: {} }, TRUSTED, "codex")).toEqual({ ok: false, reason: "notClaude" });
+  });
+});
+
+describe("helperHomeRule", () => {
+  test("denies the home and all under it, from the filesystem root", () => {
+    expect(helperHomeRule("/home/paseo/.paseo")).toBe("Read(//home/paseo/.paseo/**)");
+  });
+
+  test.each(["relative/x", "/", "/a(b", "/a)b", "/a\nb", "/a*b", "/a[b]"])(
+    "gives no rule for %j",
+    (home) => expect(helperHomeRule(home)).toBeNull(),
+  );
+});
+
+describe("commandNamesLauncher", () => {
+  test("is true only for claude or a profile of it with that one-element command", () => {
+    expect(commandNamesLauncher({ claude: { command: [LAUNCHER] } }, LAUNCHER)).toBe(true);
+    expect(commandNamesLauncher({ w: { extends: "claude", command: [LAUNCHER] } }, LAUNCHER)).toBe(
+      true,
+    );
+    expect(commandNamesLauncher({ claude: { command: [LAUNCHER, "x"] } }, LAUNCHER)).toBe(false);
+    expect(commandNamesLauncher({ claude: { command: ["/other"] } }, LAUNCHER)).toBe(false);
+    expect(commandNamesLauncher({ codex: { command: [LAUNCHER] } }, LAUNCHER)).toBe(false);
+    expect(commandNamesLauncher(undefined, LAUNCHER)).toBe(false);
   });
 });
 

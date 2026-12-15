@@ -1078,6 +1078,7 @@ export function createOfficePlugin(
       log,
       // Read at every check: the account switcher rewrites its launcher at each of its starts.
       () => inspectHelperLauncher(paseoHome(deps.env, homedir())),
+      () => paseoHome(deps.env, homedir()),
     ),
   );
   async function startChat(): Promise<void> {

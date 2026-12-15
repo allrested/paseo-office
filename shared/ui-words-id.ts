@@ -1272,8 +1272,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "Draf dan apa yang dibaca pembantu dikirim ke penyedia itu dan dihitung pada paketnya.",
   "The prompt helper needs Claude on this host.": "Pembantu prompt membutuhkan Claude di host ini.",
-  "Help me write this is off: this host has no Claude provider.":
-    "Bantu saya menulis ini mati: host ini tidak punya provider Claude.",
   "Help me write this is off: this host starts Claude through its own command.":
     "Bantu saya menulis ini mati: host ini menjalankan Claude lewat perintahnya sendiri.",
   "Help me write this is off: the account switcher's launcher could not be checked.":

@@ -25,9 +25,11 @@ import {
 import {
   acceptedHelperProviders,
   checkHelperProvider,
-  type HelperRefusal,
+  type HelperProviderCheck,
   forbiddenFlags,
   helperOptions,
+  helperHomeRule,
+  commandNamesLauncher,
   type HelperOptions,
   type OwnerOptions,
 } from "./helper-provider.js";
@@ -41,7 +43,7 @@ import type {
   HelperView,
 } from "../shared/contracts.js";
 import { errorMessage } from "./errors.js";
-import type { LauncherInspection } from "./helper-launcher.js";
+import { helperLauncherPath, type LauncherInspection } from "./helper-launcher.js";
 import type { Clock } from "./timers.js";
 import { readOnlyMode } from "./writer-mode.js";
 
@@ -164,10 +166,12 @@ export interface HelperPorts {
   /** The host's provider config (`providers` of `config.get()`); throws when it cannot be read. */
   providerConfig(): Promise<Record<string, unknown> | undefined>;
   /**
-   * Inspects the account switcher's launcher now. Called at every check and never cached: the
-   * switcher rewrites the file at each of its starts.
+   * Inspects the account switcher's launcher now. Called only where a provider's command names it,
+   * at every check, and never cached: the switcher rewrites the file at each of its starts.
    */
   launcher(): Promise<LauncherInspection>;
+  /** The Paseo home the office runs under. */
+  home(): string;
   /** Whether names may be sent: the host's Streamer mode is off. */
   named(): boolean;
   /** The agents that carry the helper's label and are not archived. */
@@ -602,11 +606,16 @@ function shownPending(
   return { tool: pending.tool.startsWith("mcp__") ? "mcp" : pending.tool, label: "" };
 }
 
-/** A refusal as the settings are told it: the code, and the flag only for `flag`. */
-const offReason = (verdict: { reason: HelperRefusal; flag?: string }): HelperOff => ({
-  code: verdict.reason,
-  ...(verdict.reason === "flag" && verdict.flag !== undefined ? { flag: verdict.flag } : {}),
-});
+/**
+ * A refusal of `claude` as the settings are told it. `notClaude` cannot be the verdict for the id
+ * `claude` itself, so it has no code on the wire.
+ */
+const offReason = (verdict: Extract<HelperProviderCheck, { ok: false }>): HelperOff | undefined =>
+  verdict.reason === "flag"
+    ? { code: "flag", flag: verdict.flag }
+    : verdict.reason === "notClaude"
+      ? undefined
+      : { code: verdict.reason };
 
 const no = (code: HelperCode, problem: string): Extract<HelperResult, { ok: false }> => ({
   ok: false,
@@ -941,6 +950,18 @@ export function createHelper(ports: HelperPorts): Helper {
   }
 
   /**
+   * The launcher's inspection, made only where a provider's command names it: with none, the
+   * switcher's folder is never opened and the stand-in answer is never used.
+   */
+  async function inspectLauncher(
+    providers: Record<string, unknown> | undefined,
+  ): Promise<LauncherInspection> {
+    const path = helperLauncherPath(ports.home());
+    if (!commandNamesLauncher(providers, path)) return { trusted: false, reason: "missing", path };
+    return ports.launcher();
+  }
+
+  /**
    * The provider the helper runs on: the settings' where the helper can run on it, else the task's,
    * with a note that the stored one could not. `refused` is set where a provider that could pass
    * by its id was turned down by the host's config.
@@ -953,7 +974,7 @@ export function createHelper(ports: HelperPorts): Helper {
     | { ok: false; code: "notCapable" | "unsafeProfile"; flag?: string }
   > {
     const providers = await ports.providerConfig();
-    const launcher = await ports.launcher();
+    const launcher = await inspectLauncher(providers);
     let refused = false;
     let flag: string | undefined;
     const candidates = [...new Set([stored, task].filter((id) => id !== ""))];
@@ -963,7 +984,7 @@ export function createHelper(ports: HelperPorts): Helper {
       if (verdict.ok)
         return { ok: true, id, owner: verdict.owner, fellBack: id !== stored && stored !== "" };
       refused = true;
-      flag ??= verdict.flag;
+      if (verdict.reason === "flag") flag ??= verdict.flag;
     }
     if (flag !== undefined) log(`[office] prompt helper refused: extra argument "${flag}"`);
     return {
@@ -1021,7 +1042,13 @@ export function createHelper(ports: HelperPorts): Helper {
         log(`[office] prompt helper could not choose a model: ${errorMessage(error)}`);
         return no("unavailable", HELPER_PROBLEMS.unavailable);
       }
-      const options = helperOptions(chosen.owner);
+      // The Paseo home holds the switcher's account credentials: no helper without its deny rule.
+      const homeRule = helperHomeRule(ports.home());
+      if (homeRule === null) {
+        log("[office] prompt helper not started: the Paseo home cannot be written as a deny rule");
+        return no("toolsNotRemoved", HELPER_PROBLEMS.toolsNotRemoved);
+      }
+      const options = helperOptions(chosen.owner, [homeRule]);
       const reserved = ledger.reserve();
       if (!reserved.ok) return no(reserved.code, reserved.problem);
       const { slot } = reserved;
@@ -1178,12 +1205,13 @@ export function createHelper(ports: HelperPorts): Helper {
     async providers() {
       try {
         const config = await ports.providerConfig();
-        const launcher = await ports.launcher();
+        const launcher = await inspectLauncher(config);
         const providers = acceptedHelperProviders(config, launcher);
         if (providers.includes("claude")) return { providers };
         const verdict = checkHelperProvider("claude", config, launcher);
         if (verdict.ok) return { providers };
-        return { providers, reason: offReason(verdict) };
+        const reason = offReason(verdict);
+        return reason === undefined ? { providers } : { providers, reason };
       } catch (error) {
         log(`[office] prompt helper could not read the provider config: ${errorMessage(error)}`);
         return { providers: [] };
