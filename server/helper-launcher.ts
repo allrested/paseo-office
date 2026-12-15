@@ -36,8 +36,10 @@ const ELECTRON_LINE =
 const EXEC_LINE = /^exec '([^'\\\n]+)' '([^'\\\n]+)' claude "\$@"$/;
 
 class Refused extends Error {
-  constructor(readonly reason: LauncherReason) {
+  readonly reason: LauncherReason;
+  constructor(reason: LauncherReason) {
     super(reason);
+    this.reason = reason;
   }
 }
 
