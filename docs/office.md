@@ -2469,19 +2469,32 @@ limits" (naming the flag, which the server log names too, and never the draft), 
 settings file or a permission mode, that could undo its limits", or "cannot run on this provider".
 The one command accepted is the account switcher's launcher: `command` must be an array of
 exactly one string, `<Paseo home>/account-switcher/bin/claude-launcher`, spelled exactly so, and
-the office must have checked the launcher at that very start (`server/helper-launcher.ts`, never
-cached, since the switcher rewrites it at each start). Trusted means: the switcher's folder, its
-`bin` folder, the launcher and `launcher.js` are real (no symlinks), ours and not writable by
-group or others; the launcher is, byte for byte, the switcher's template (a shebang, a comment, an
-optional Electron line, and `exec '<node>' '<launcher.js>' claude "$@"`, at most 4 KB); and the
-switcher's `registry.json` (ours, mode 600, at most 5 MB; only `commands.claude` is read, and
-nothing of it is logged or sent) records the original command as exactly one absolute path whose
-name is `claude`. Anything else, including an extra argument on that original command (it would
-be put before the helper's own), keeps the helper off. A profile with a command of its own other
-than that launcher is still refused. In Settings, beside "Prompt helper runs on", a line says why
-the helper is off when no provider can run it: a command of its own, the launcher could not be
-checked, the switcher starts a command other than `claude`, or the flag the Claude provider sets
-(`office.helper.providers.request` answers `reason: { code, flag? }`). `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
+the office must have inspected the launcher at that very start (`server/helper-launcher.ts`, never
+cached, since the switcher rewrites it at each start, and only where a provider's command names
+it: with no such command the switcher's folder is never opened). What is checked: the switcher's
+folder, its `bin` folder, the launcher and `launcher.js` are real (no symlinks), ours and not
+writable by group or others; the launcher has the shape of the switcher's template, that is a
+shebang, one comment line, optionally the Electron line, and one
+`exec '<absolute interpreter>' '<the switcher's launcher.js>' claude "$@"`, at most 4 KB; and the
+switcher's `registry.json` (ours, mode 600, at most 5 MB) is read and parsed, keeping only
+`commands.claude` (the file holds account tokens: nothing else leaves the check, and none of it is
+logged or sent). That entry must be exactly one absolute path named `claude`, whose real path is
+the real path of the first executable `claude` on the office process's `PATH`: the binary the host
+runs when no command is set, so a wrapper script that only carries the name is refused. An extra
+argument on that original command (it would be put before the helper's own) keeps the helper off.
+A registry that is missing, unreadable or not JSON is "could not be checked". Not checked: the
+interpreter's path and the content of `launcher.js`. What the launcher does is not "pass everything
+through": the arguments are unchanged, but for added, linked and gateway accounts it removes
+authentication variables and a few CLI markers and points `CLAUDE_CONFIG_DIR` at the account's
+profile folder (a copy of your settings without the auth keys); gateway accounts get the gateway
+address and token, and their `--settings` is rewritten to a file with the same settings plus the
+address. Limits that remain: someone who can already write your files can change the launcher
+after the check, and a later restart of the same agent is not inspected again. A profile with a
+command of its own other than that launcher is still refused. In Settings, beside "Prompt helper
+runs on", a line says why the helper is off when no provider can run it: a command of its own, the
+launcher could not be checked, the switcher starts a command other than the host's `claude`, or
+the flag the Claude provider sets (`office.helper.providers.request` answers
+`reason: { code, flag? }`, with `flag` only for the code `flag`). `helperCapable` in `shared/helper-text.ts` (Claude, or an id beginning `claude-`) is
 only a cheap first filter; the real answer is `office.helper.providers.request`, which the button
 and the settings row read, so no button shows for a refused profile. A provider named in the
 settings that cannot run the helper does not block it: the task's own provider is used, with a

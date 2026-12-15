@@ -119,8 +119,8 @@ function launcherVerdict(command: unknown, launcher: LauncherInspection): Helper
  * `claude` itself, or a profile whose config says `extends: "claude"`, and neither with a command
  * of its own (a wrapper or an ACP passthrough can ignore every option the helper relies on) and
  * neither with an `extraArgs` flag in the list above. One command is accepted: the account
- * switcher's `claude-launcher`, which passes the arguments and environment through, and only when
- * `launcher` (the inspection the caller just made of it) trusts it; the command must be that path
+ * switcher's `claude-launcher`, which leaves the arguments alone (it does set the account's own
+ * environment), and only when `launcher` (the inspection the caller just made of it) trusts it; the command must be that path
  * as the only element of the array. A profile with no options of its own inherits the claude
  * entry's, as the host does.
  */
