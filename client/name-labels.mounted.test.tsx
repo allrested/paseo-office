@@ -31,6 +31,7 @@ const ROOM = {
 } as unknown as OfficeRoom;
 const PROVIDERS = [{ id: "claude", label: "Claude", models: [] }];
 const save = async () => undefined;
+const NONE = {};
 
 function Both(): ReactNode {
   const styles = useOfficeStyles(THEME, false, false);
@@ -38,7 +39,7 @@ function Both(): ReactNode {
     <>
       <TeamName room={ROOM} styles={styles} />
       <AgentModelsRow
-        value={{}}
+        value={NONE}
         providers={PROVIDERS}
         onSave={save}
         problem={null}
