@@ -333,7 +333,9 @@ test("Ask for changes sends a follow-up, keeps the old proposal in sight, and ta
   await at(proposal());
   await press("Ask for changes");
   expect(callsTo("office.helper.followup.request")).toHaveLength(0);
+  expect(text()).toContain("Write what to change first.");
   await type("What should change?", "shorter please");
+  expect(text()).not.toContain("Write what to change first.");
   await press("Ask for changes");
   expect(callsTo("office.helper.followup.request")[0]?.input).toEqual({
     helperId: "h1",

@@ -283,6 +283,12 @@ export function HostSwitches({
     ),
     [stored, revision, change, saveProblem, rosterHolders, styles],
   );
+  const privacy = useMemo(
+    () => (
+      <PrivacySettings values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+    ),
+    [stored, change, saveProblem, styles],
+  );
   return (
     <SettingsSections
       bounded={bounded}
@@ -315,6 +321,7 @@ export function HostSwitches({
         </>
       }
       teams={teams}
+      privacy={privacy}
       automation={
         <>
           <View style={settingsLayout.block}>
@@ -902,8 +909,8 @@ function WarnBeforeClash({
   );
 }
 
-/** The floor's own: what bubbles may name, and the owner's notes on the whiteboard. */
-function FloorSettings({
+/** What the office reads, keeps and does on its own: each switch is off or on for the whole host. */
+function PrivacySettings({
   values: stored,
   change,
   saveProblem,
@@ -911,10 +918,6 @@ function FloorSettings({
 }: Omit<TrackerFieldsProps, "incidents">) {
   const toggle = useCallback(
     (next: boolean) => void change("Streamer mode", { streamerMode: next }),
-    [change],
-  );
-  const saveNotes = useCallback(
-    (next: string) => change("Sticky notes", { stickyNotes: next }),
     [change],
   );
   const problem = saveProblem("Streamer mode");
@@ -938,21 +941,6 @@ function FloorSettings({
     [change],
   );
   const undoProblem = saveProblem("Undo last turn");
-  const saveCache = useCallback(
-    (next: CacheClock) => void change("Cache clock", { cacheClock: next }),
-    [change],
-  );
-  const cacheProblem = saveProblem("Cache clock");
-  const saveCulture = useCallback(
-    (next: ChatCulture) => void change("Team chat", { chatCulture: next }),
-    [change],
-  );
-  const cultureProblem = saveProblem("Team chat");
-  const toggleUiCards = useCallback(
-    (next: boolean) => void change("Gen-UI cards", { uiCards: next }),
-    [change],
-  );
-  const uiCardsProblem = saveProblem("Gen-UI cards");
   return (
     <View style={settingsLayout.block}>
       {stored && (
@@ -1050,6 +1038,38 @@ function FloorSettings({
           {undoProblem}
         </Text>
       )}
+    </View>
+  );
+}
+
+/** The floor's own: what bubbles may name, and the owner's notes on the whiteboard. */
+function FloorSettings({
+  values: stored,
+  change,
+  saveProblem,
+  styles,
+}: Omit<TrackerFieldsProps, "incidents">) {
+  const saveNotes = useCallback(
+    (next: string) => change("Sticky notes", { stickyNotes: next }),
+    [change],
+  );
+  const saveCache = useCallback(
+    (next: CacheClock) => void change("Cache clock", { cacheClock: next }),
+    [change],
+  );
+  const cacheProblem = saveProblem("Cache clock");
+  const saveCulture = useCallback(
+    (next: ChatCulture) => void change("Team chat", { chatCulture: next }),
+    [change],
+  );
+  const cultureProblem = saveProblem("Team chat");
+  const toggleUiCards = useCallback(
+    (next: boolean) => void change("Gen-UI cards", { uiCards: next }),
+    [change],
+  );
+  const uiCardsProblem = saveProblem("Gen-UI cards");
+  return (
+    <View style={settingsLayout.block}>
       {stored && (
         <LabeledSwitch
           label="Gen-UI cards"

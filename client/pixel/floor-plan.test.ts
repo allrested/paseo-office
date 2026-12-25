@@ -208,3 +208,8 @@ describe("routeBetween", () => {
     expect(routeBetween({ x: 5, y: 5 }, { x: 5, y: 5 }, laneX)).toEqual([]);
   });
 });
+
+it.each([200, 390, 1000, 1400])("a name tag holds its 33px of text on a %ipx floor", (width) => {
+  const plan = planFloor([], width);
+  expect(plan.tagHeight * plan.scale).toBeGreaterThanOrEqual(34);
+});

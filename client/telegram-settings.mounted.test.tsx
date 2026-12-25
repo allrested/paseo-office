@@ -438,3 +438,26 @@ test("a save that rejects does not leave the field stuck: the text goes back, an
   expect(saved).toEqual([{ telegramChat: "-100777" }]);
   expect(chat()?.value).toBe("5");
 });
+
+const NO_TOKEN = "Save a token before you test it.";
+const NO_CHAT = "Set a chat id before you test it.";
+const lines = () => container.textContent ?? "";
+
+test("Test says nothing about why it is off until the host has said", async () => {
+  await act(async () => root.render(<Harness telegram={undefined} values={VALUES} />));
+  expect(button("Test Telegram")?.getAttribute("aria-disabled")).toBe("true");
+  expect(lines()).not.toContain(NO_TOKEN);
+  expect(lines()).not.toContain(NO_CHAT);
+});
+
+test("Test says what is missing when it is off, and nothing when it is on", async () => {
+  await mount(OFF);
+  expect(lines()).toContain(NO_TOKEN);
+  await mount(READY, { ...VALUES, telegramChat: "" });
+  expect(lines()).not.toContain(NO_TOKEN);
+  expect(lines()).toContain(NO_CHAT);
+  await mount(READY, { ...VALUES, telegramChat: "42" });
+  expect(button("Test Telegram")?.getAttribute("aria-disabled")).not.toBe("true");
+  expect(lines()).not.toContain(NO_TOKEN);
+  expect(lines()).not.toContain(NO_CHAT);
+});

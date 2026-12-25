@@ -36,7 +36,7 @@ const layout = StyleSheet.create({
     paddingHorizontal: 5,
     borderRadius: 6,
     borderWidth: 1,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
     fontWeight: "700",
     textAlign: "center",

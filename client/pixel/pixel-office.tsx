@@ -256,8 +256,7 @@ function pixelStyles(art: Art, plan: FloorPlan | null): PixelStyles {
   const { tones } = art;
   const scale = plan?.scale ?? 2;
   // Two lines of a name fit a tag, which is as wide as its slot: 80 px on a phone.
-  const small: TextStyle =
-    scale >= 3 ? { fontSize: 12, lineHeight: 14 } : { fontSize: 11, lineHeight: 13 };
+  const small: TextStyle = { fontSize: 12, lineHeight: 14 };
   const person: ViewStyle = {
     position: "absolute",
     left: 0,

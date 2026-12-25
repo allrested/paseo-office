@@ -36,6 +36,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Attention: "Chú ý",
   "Automatic color": "Màu tự động",
   Automation: "Tự động hóa",
+  "Privacy and safety": "Riêng tư và an toàn",
   Back: "Quay lại",
   "Back to Lobby board": "Quay lại bảng Sảnh",
   Backlog: "Tồn đọng",
@@ -1282,4 +1283,17 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
     "Trợ lý prompt này được bắt đầu cho không gian làm việc khác, nên nút Dùng bị tắt ở đây. Hãy sao chép đề xuất hoặc bỏ trợ lý.",
   "The helper tried to read a protected file": "Trợ lý đã thử đọc một tệp được bảo vệ",
+  "The brief is empty.": "Bản mô tả đang trống.",
+  "Write what to change first.": "Hãy viết điều cần thay đổi trước.",
+  "Save a token before you test it.": "Hãy lưu token trước khi thử.",
+  "Set a chat id before you test it.": "Hãy đặt ID chat trước khi thử.",
+  "Connect Jira or GitHub before reading.": "Hãy kết nối Jira hoặc GitHub trước khi đọc.",
+  "Type words to find.": "Nhập từ cần tìm.",
+  "A poll needs a question and 2 to 6 options, each 60 characters at most.":
+    "Cuộc bình chọn cần một câu hỏi và 2 đến 6 lựa chọn, mỗi lựa chọn tối đa 60 ký tự.",
+  "A quick message needs a name and a message.": "Tin nhắn nhanh cần có tên và nội dung.",
+  "12 quick messages is the most. Delete one to add another.":
+    "Tối đa 12 tin nhắn nhanh. Hãy xóa một tin để thêm tin khác.",
+  "Write the task to start.": "Hãy viết nhiệm vụ để bắt đầu.",
+  "Answer every question to send.": "Trả lời mọi câu hỏi để gửi.",
 };

@@ -136,17 +136,9 @@ function CardRow({ card, agent, link, styles }: CardRowProps) {
   const tone: DotTone = agent === undefined ? "idle" : dotTone(agent);
   const time = clock(card.at);
   const working = agent?.status === "running";
-  const cardStyle = useMemo(
-    () => [
-      styles.activityCard,
-      working && styles.activityWorkingCard,
-      card.alert && styles.activityAlert,
-    ],
-    [card.alert, styles, working],
-  );
   // Open session sits under the card's pressable, not in it, so its press is its own.
   return (
-    <View style={cardStyle}>
+    <View style={styles.activityCard}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${card.title}, ${time}`}

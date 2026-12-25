@@ -24,6 +24,23 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   It drew a button for every model of every provider.
 - **The prompt helper's card no longer says "Nothing was read" while it is still working.** The line
   appears only once the turn has ended without sources.
+- **State is no longer written in 10px.** Counters, context and task meters, waiting times, branch
+  and workspace chips, count badges, floor badges and the 2D floor's name tags are 12px or more.
+  Initials in a fixed disc are 11px.
+- **Group labels in Sessions are in sentence case.** "Needs your approval", "Resting" and the
+  others are bold 12px, without capitals or extra letter spacing.
+- **Activity cards have no coloured left stripe.** What a card says ("Working", the permission it
+  needs, the error it stopped on) already tells its state.
+- **Buttons that do something have 8px corners,** like cards and fields. A full pill is now only a
+  chip, a filter, a view tab or a badge.
+- **The phone's bottom bar names its tabs** under their icons.
+- **Settings have a Privacy and safety tab,** after Automation, with Streamer mode, History vault,
+  Keep watching, Stop repeated failing calls, Warn before a clash and Undo last turn. They were in
+  Appearance; nothing else about them changes.
+- **Disabled buttons can be read and say why.** They have a neutral surface, a border and muted words
+  in place of half opacity, with a "not allowed" pointer on the web, and a line beside them says what
+  is missing (message, token and secret boxes
+  excepted: the empty box says it).
 
 ## 0.8.2 (2026-12-25)
 

@@ -182,6 +182,37 @@ function GithubStatus({
   );
 }
 
+/** Read the tickets at once; off, with why, until one of the two sources is connected. */
+function ReadNow({
+  known,
+  ready,
+  onPress,
+  styles,
+}: {
+  /** False until the host has said, when nothing is claimed about why. */
+  known: boolean;
+  ready: boolean;
+  onPress(): Promise<void>;
+  styles: OfficeStyles;
+}) {
+  return (
+    <>
+      {ready || !known ? null : (
+        <Text style={styles.fieldHint}>Connect Jira or GitHub before reading.</Text>
+      )}
+      <View style={styles.actions}>
+        <ActionButton
+          label="Read now"
+          pendingLabel="Reading..."
+          onPress={onPress}
+          disabled={!ready}
+          styles={styles}
+        />
+      </View>
+    </>
+  );
+}
+
 /**
  * The intake: the owner's JQL, the GitHub repositories and search, where its tickets land,
  * whether the gate may start them and whether the result is commented back, and where its last
@@ -268,15 +299,12 @@ export function IntakeSettings({ values, intake, change, saveProblem, styles }: 
       <View style={styles.headerField}>
         <JiraStatus jira={jira} waiting={intake?.waiting === true} styles={styles} />
         <GithubStatus github={github} styles={styles} />
-        <View style={styles.actions}>
-          <ActionButton
-            label="Read now"
-            pendingLabel="Reading..."
-            onPress={run}
-            disabled={jira?.configured !== true && github?.configured !== true}
-            styles={styles}
-          />
-        </View>
+        <ReadNow
+          known={intake !== undefined}
+          ready={jira?.configured === true || github?.configured === true}
+          onPress={run}
+          styles={styles}
+        />
       </View>
     </View>
   );

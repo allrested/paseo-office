@@ -1,5 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { StyleSheet } from "react-native";
+import { NOT_ALLOWED } from "./not-allowed.js";
 
 /** Shared by the fullscreen rail and the Sessions tab on a phone. */
 export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
@@ -195,7 +196,7 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       lineHeight: 21,
     },
     send: { ...iconButton, backgroundColor: colors.accent },
-    sendDisabled: { ...iconButton, backgroundColor: colors.surface2 },
+    sendDisabled: { ...iconButton, backgroundColor: colors.surface2, ...NOT_ALLOWED },
     sendPressed: { ...iconButton, backgroundColor: colors.accent, opacity: 0.8 },
 
     top: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8, gap: 8 },
@@ -236,7 +237,7 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       color: colors.foreground,
       fontVariant: ["tabular-nums"],
     },
-    caption: { fontSize: 11, lineHeight: 14, color: colors.foregroundMuted },
+    caption: { fontSize: 12, lineHeight: 16, color: colors.foregroundMuted },
     search: {
       minHeight: touch ? 44 : 34,
       width: "100%",
@@ -249,8 +250,8 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       fontSize: touch ? 16 : 13,
     },
     clock: {
-      fontSize: 11,
-      lineHeight: 15,
+      fontSize: 12,
+      lineHeight: 16,
       color: colors.foregroundMuted,
       fontVariant: ["tabular-nums"],
       marginLeft: "auto",
@@ -267,8 +268,8 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       backgroundColor: colors.surface2,
     },
     meterText: {
-      fontSize: 10,
-      lineHeight: 14,
+      fontSize: 12,
+      lineHeight: 16,
       color: colors.foregroundMuted,
       fontVariant: ["tabular-nums"],
     },
@@ -295,15 +296,13 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       paddingBottom: 4,
     },
     headingText: {
-      textTransform: "uppercase",
-      letterSpacing: 0.8,
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: "700",
       color: colors.foregroundMuted,
     },
     headingCount: {
       fontVariant: ["tabular-nums"],
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: "600",
       borderRadius: 5,
       paddingHorizontal: 5,
@@ -338,7 +337,7 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       justifyContent: "center",
       alignItems: "center",
     },
-    initials: { fontSize: 10, fontWeight: "700", color: colors.foreground },
+    initials: { fontSize: 11, fontWeight: "700", color: colors.foreground },
     badge: {
       position: "absolute",
       right: -1,
@@ -367,10 +366,10 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       paddingHorizontal: 4,
       backgroundColor: colors.surface2,
       color: colors.foreground,
-      fontSize: 10,
-      lineHeight: 15,
+      fontSize: 12,
+      lineHeight: 16,
     },
-    detail: { fontSize: 11, lineHeight: 15, color: colors.foregroundMuted },
+    detail: { fontSize: 12, lineHeight: 16, color: colors.foregroundMuted },
     rowTitle: { flexDirection: "row", alignItems: "center", gap: 5 },
     /** A session row and, beside it, the button that opens its workspace. */
     rowWrap: { flexDirection: "row", alignItems: "center", gap: 2 },

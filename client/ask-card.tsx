@@ -138,6 +138,9 @@ function QuestionForm({ ask, send, styles }: FormProps) {
           styles={styles}
         />
       ))}
+      {!answered(ask.questions, picks) ? (
+        <Text style={styles.fieldHint}>Answer every question to send.</Text>
+      ) : null}
       <View style={styles.actions}>
         <ActionButton
           label="Send answers"

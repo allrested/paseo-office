@@ -178,3 +178,22 @@ test("a bar press on Sessions while a session shows goes to Sessions, not closed
 
   expect(container.textContent).toContain("panel:sessions");
 });
+
+test("each bar tab says its name under its icon, sharing the width and staying a full target", async () => {
+  await mount();
+
+  const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
+  expect(tabs.map((each) => each.textContent)).toEqual([
+    "1Attention",
+    "Sessions",
+    "Activity",
+    "Chat",
+  ]);
+  for (const each of tabs) {
+    const style = getComputedStyle(each);
+    expect(style.flexDirection).toBe("column");
+    expect(style.flexGrow).toBe("1");
+    expect(style.minWidth).toBe("0px");
+    expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
+  }
+});

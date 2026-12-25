@@ -264,6 +264,7 @@ function Search({
           primary
         />
       </View>
+      {draft.trim() === "" ? <Text style={styles.fieldHint}>Type words to find.</Text> : null}
       {problem && (
         <Text accessibilityRole="alert" style={styles.actionError}>
           {problem}

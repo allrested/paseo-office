@@ -72,6 +72,11 @@ function PollForm({
         maxLength={365}
         style={styles.fieldInput}
       />
+      {!valid ? (
+        <Text style={styles.fieldHint}>
+          A poll needs a question and 2 to 6 options, each 60 characters at most.
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         <ActionButton
           label="Post poll"

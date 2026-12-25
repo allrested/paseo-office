@@ -36,6 +36,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Attention: "Perhatian",
   "Automatic color": "Warna otomatis",
   Automation: "Otomatisasi",
+  "Privacy and safety": "Privasi dan keamanan",
   Back: "Kembali",
   "Back to Lobby board": "Kembali ke papan Lobi",
   Backlog: "Antrean",
@@ -1291,4 +1292,17 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
     "Pembantu prompt ini dimulai untuk workspace lain, jadi Pakai dimatikan di sini. Salin usulannya atau buang pembantunya.",
   "The helper tried to read a protected file": "Pembantu mencoba membaca file yang dilindungi",
+  "The brief is empty.": "Brief-nya kosong.",
+  "Write what to change first.": "Tulis dulu apa yang perlu diubah.",
+  "Save a token before you test it.": "Simpan token dulu sebelum mengujinya.",
+  "Set a chat id before you test it.": "Isi ID chat dulu sebelum mengujinya.",
+  "Connect Jira or GitHub before reading.": "Hubungkan Jira atau GitHub dulu sebelum membaca.",
+  "Type words to find.": "Ketik kata yang ingin dicari.",
+  "A poll needs a question and 2 to 6 options, each 60 characters at most.":
+    "Polling butuh pertanyaan dan 2 sampai 6 pilihan, masing-masing paling banyak 60 karakter.",
+  "A quick message needs a name and a message.": "Pesan cepat butuh nama dan isi pesan.",
+  "12 quick messages is the most. Delete one to add another.":
+    "Paling banyak 12 pesan cepat. Hapus satu untuk menambah yang lain.",
+  "Write the task to start.": "Tulis tugasnya untuk memulai.",
+  "Answer every question to send.": "Jawab semua pertanyaan untuk mengirim.",
 };

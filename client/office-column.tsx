@@ -40,6 +40,7 @@ interface TabProps {
   /** What the count counts: "new" for a badge, "open" for the sessions. */
   countNote: string;
   showLabel: boolean;
+  captioned: boolean;
   color: string;
   iconSize: number;
   onPress(tab: ColumnTab): void;
@@ -54,6 +55,7 @@ function Tab({
   count,
   countNote,
   showLabel,
+  captioned,
   color,
   iconSize,
   onPress,
@@ -79,7 +81,7 @@ function Tab({
       onPressOut={pressOut}
       onHoverIn={hoverIn}
       onHoverOut={hoverOut}
-      style={styles.columnTab}
+      style={captioned ? styles.columnBarTab : styles.columnTab}
     >
       {fill === null ? null : <View style={fill} />}
       {/* The count sits on the icon's corner, inside the pill that clips. */}
@@ -93,6 +95,14 @@ function Tab({
       </View>
       {showLabel ? (
         <Text style={selected ? styles.segmentTextSelected : styles.segmentText}>{label}</Text>
+      ) : null}
+      {captioned ? (
+        <Text
+          numberOfLines={1}
+          style={selected ? styles.columnBarCaptionSelected : styles.columnBarCaption}
+        >
+          {label}
+        </Text>
       ) : null}
     </Pressable>
   );
@@ -193,6 +203,8 @@ export interface ColumnTabsProps {
   onSession(agentId: string): void;
   onClose(agentId: string): void;
   styles: OfficeStyles;
+  /** The phone's bar: every tab's name sits under its icon, and the tabs share the width. */
+  captions?: boolean;
 }
 
 /** The column's tabs: a row in the open column, a stack on its rail. */
@@ -207,6 +219,7 @@ export function ColumnTabs({
   color,
   iconSize,
   labels,
+  captions = false,
   vertical,
   onPress,
   onSession,
@@ -217,12 +230,10 @@ export function ColumnTabs({
   const away = useFloorHost() !== null;
   const tab = view?.kind === "tab" ? view.tab : null;
   const reveal = useTabReveal(view?.kind === "session" ? view.agentId : null);
+  let wrapper = vertical ? styles.columnTabsVertical : styles.columnTabs;
+  if (captions) wrapper = styles.columnBarTabs;
   const list = (
-    <View
-      role="tablist"
-      aria-label="Office column"
-      style={vertical ? styles.columnTabsVertical : styles.columnTabs}
-    >
+    <View role="tablist" aria-label="Office column" style={wrapper}>
       {COLUMN_TABS.map((each) => {
         // In the desktop fullscreen layout Sessions has its own rail and Team chat its own toolbar button.
         if (hideSessions && (each.tab === "sessions" || each.tab === "chat")) return null;
@@ -249,6 +260,7 @@ export function ColumnTabs({
             countNote={countNote}
             // Four labels do not fit a narrow column: the chosen tab alone says its name.
             showLabel={labels && each.tab === tab}
+            captioned={captions}
             color={color}
             iconSize={iconSize}
             onPress={onPress}
@@ -307,7 +319,7 @@ function IconButton({ label, icon, color, iconSize, onPress, styles }: IconButto
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.columnTab}
+      style={styles.columnAction}
     >
       <Icon name={icon} size={iconSize} color={color} />
     </Pressable>

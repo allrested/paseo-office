@@ -86,8 +86,8 @@ function usersProblem(entries: readonly string[]): string | null {
 
 interface TokenProps {
   telegram: TelegramState | undefined;
-  /** The chat set: the test writes to it. */
-  chat: string;
+  /** The chat set, which the test writes to; null until the settings are read. */
+  chat: string | null;
   styles: OfficeStyles;
 }
 
@@ -159,13 +159,19 @@ function TelegramToken({ telegram, chat, styles }: TokenProps) {
       )}
       {note === null ? null : <Text style={styles.fieldHint}>{note}</Text>}
       {asking ? <Text style={styles.fieldHint}>Remove the saved token?</Text> : null}
+      {telegram !== undefined && telegram.source === null ? (
+        <Text style={styles.fieldHint}>Save a token before you test it.</Text>
+      ) : null}
+      {telegram !== undefined && telegram.source !== null && chat === "" ? (
+        <Text style={styles.fieldHint}>Set a chat id before you test it.</Text>
+      ) : null}
       <View style={styles.actions}>
         <ActionButton
           label="Test"
           pendingLabel="Testing..."
           name="Test Telegram"
           onPress={test}
-          disabled={telegram?.source == null || chat === ""}
+          disabled={telegram?.source == null || chat === null || chat === ""}
           styles={styles}
         />
         <ActionButton
@@ -278,7 +284,7 @@ export function TelegramSettings({ values, telegram, change, saveProblem, styles
   );
   return (
     <View style={styles.headerFields}>
-      <TelegramToken telegram={telegram} chat={values?.telegramChat ?? ""} styles={styles} />
+      <TelegramToken telegram={telegram} chat={values?.telegramChat ?? null} styles={styles} />
       <SettingField
         label="Chat id"
         hint={CHAT_HINT}

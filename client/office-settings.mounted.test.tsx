@@ -297,3 +297,26 @@ test("the Boards section draws both choices and saves the picked layout whole", 
   expect(boardsSaves).toContainEqual({ lobby: "kanban", rooms: "kanban" });
   expect(deviceSaves).toEqual([]);
 });
+
+const SAFETY_SWITCHES = [
+  "Streamer mode",
+  "History vault",
+  "Keep watching",
+  "Stop repeated failing calls",
+  "Warn before a clash",
+  "Undo last turn",
+];
+
+test("the privacy and safety switches live in their own section, not in Appearance", async () => {
+  await mount();
+  const shown = (label: string) => {
+    for (let el = labelled(label); el; el = el.parentElement)
+      if (getComputedStyle(el).display === "none") return false;
+    return labelled(label) !== null;
+  };
+  expect(SAFETY_SWITCHES.filter(shown)).toEqual([]);
+
+  await act(async () => labelled("Privacy and safety")?.click());
+  expect(SAFETY_SWITCHES.filter(shown)).toEqual(SAFETY_SWITCHES);
+  expect(shown("Cache clock")).toBe(false);
+});

@@ -4,6 +4,7 @@ import { sessionStyles } from "./session-styles.js";
 import { messengerStyles } from "./messenger-styles.js";
 import { useMemo } from "react";
 import { Platform, type TextStyle, type ViewStyle } from "react-native";
+import { NOT_ALLOWED } from "./not-allowed.js";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { HostTone } from "../shared/machine-text.js";
 import type { AttentionReason, DotTone } from "../shared/model.js";
@@ -11,6 +12,10 @@ import { LANE_GAP, LANE_MIN, LANE_SCROLLED } from "./kanban-model.js";
 
 /** A log is read in a fixed-width face, as in the terminal it comes from. */
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
+
+/** The corner of whatever does something: the same as a card's and a field's. Pills are for chips,
+ * filters, tabs and badges. */
+const CONTROL_RADIUS = 8;
 
 export const SESSION_RAIL_MIN = 264;
 
@@ -71,6 +76,13 @@ export interface OfficeStyles {
   columnTabs: ViewStyle;
   /** A tab or the collapse button: a segment as wide as the controls are tall, so four fit 280 px. */
   columnTab: ViewStyle;
+  /** The column's collapse button: a tab's size, an action's corners. */
+  columnAction: ViewStyle;
+  /** The phone bar's tabs: four equal shares, icon over name, so they fit 320 px. */
+  columnBarTabs: ViewStyle;
+  columnBarTab: ViewStyle;
+  columnBarCaption: TextStyle;
+  columnBarCaptionSelected: TextStyle;
   columnTabsScroll: ViewStyle;
   /** An open session's tab: its pill, the button to press, and the close button beside it. */
   sessionTab: ViewStyle;
@@ -123,6 +135,8 @@ export interface OfficeStyles {
   notesDays: ViewStyle;
   notesDaysDisabled: ViewStyle;
   segment: ViewStyle;
+  /** An icon-only action: a segment's size, a button's corners. */
+  toolButton: ViewStyle;
   /** The chosen pill's fill, and a fainter one under a pointer or a finger: layers, as buttonFill is. */
   segmentFill: ViewStyle;
   segmentHoverFill: ViewStyle;
@@ -280,6 +294,7 @@ export interface OfficeStyles {
   buttonDisabled: ViewStyle;
   buttonPrimaryDisabled: ViewStyle;
   buttonText: TextStyle;
+  buttonTextDisabled: TextStyle;
   buttonPrimaryText: TextStyle;
   actionError: TextStyle;
   sheet: ViewStyle;
@@ -451,9 +466,7 @@ export interface OfficeStyles {
   activityChipText: TextStyle;
   activityCard: ViewStyle;
   activityWorking: TextStyle;
-  activityWorkingCard: ViewStyle;
   activityCount: TextStyle;
-  activityAlert: ViewStyle;
   activityCardBody: ViewStyle;
   activityEntries: ViewStyle;
   activityCardTitle: TextStyle;
@@ -585,12 +598,22 @@ export function useOfficeStyles(
     const button: ViewStyle = {
       minHeight: controlHeight,
       paddingHorizontal: touch ? 24 : 16,
-      borderRadius: 9999,
+      borderRadius: CONTROL_RADIUS,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
     };
     const buttonPrimary: ViewStyle = { ...button, backgroundColor: colors.accent };
+    // Said by surface and ink, not by going faint: half opacity put the words under 3:1.
+    const buttonDisabled: ViewStyle = {
+      ...button,
+      // The border takes a pixel from each side, so the button keeps its width.
+      paddingHorizontal: (touch ? 24 : 16) - 1,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface2,
+      ...NOT_ALLOWED,
+    };
     const buttonLabel: TextStyle = { ...base, fontWeight: "500" };
     const chip: ViewStyle = {
       minHeight: controlHeight,
@@ -878,6 +901,42 @@ export function useOfficeStyles(
         justifyContent: "center",
         overflow: "hidden",
       },
+      columnAction: {
+        flexDirection: "row",
+        gap: 4,
+        minHeight: controlHeight,
+        minWidth: controlHeight,
+        paddingHorizontal: 12,
+        borderRadius: CONTROL_RADIUS,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      },
+      columnBarTabs: { flex: 1, flexDirection: "row", gap: 4, paddingHorizontal: 4 },
+      columnBarTab: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: controlHeight,
+        paddingHorizontal: 2,
+        paddingVertical: 4,
+        borderRadius: 9999,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      },
+      columnBarCaption: {
+        maxWidth: "100%",
+        fontSize: 12,
+        lineHeight: 16,
+        color: colors.foregroundMuted,
+      },
+      columnBarCaptionSelected: {
+        maxWidth: "100%",
+        fontSize: 12,
+        lineHeight: 16,
+        fontWeight: "600",
+        color: colors.foreground,
+      },
       columnTabsVertical: { alignItems: "center", gap: 4 },
       columnTabsScroll: { flexShrink: 1 },
       sessionList: {
@@ -995,6 +1054,15 @@ export function useOfficeStyles(
         minWidth: TOUCH_CONTROL,
         paddingHorizontal: 12,
         borderRadius: 9999,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      },
+      toolButton: {
+        minHeight: controlHeight,
+        minWidth: TOUCH_CONTROL,
+        paddingHorizontal: 12,
+        borderRadius: CONTROL_RADIUS,
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
@@ -1299,8 +1367,9 @@ export function useOfficeStyles(
       buttonPressed: { ...button, opacity: 0.85 },
       buttonPrimary,
       buttonPrimaryPressed: { ...buttonPrimary, opacity: 0.85 },
-      buttonDisabled: { ...button, opacity: 0.5 },
-      buttonPrimaryDisabled: { ...buttonPrimary, opacity: 0.5 },
+      buttonDisabled,
+      buttonPrimaryDisabled: buttonDisabled,
+      buttonTextDisabled: { ...buttonLabel, color: colors.foregroundMuted },
       buttonText: { ...buttonLabel, color: colors.foreground },
       buttonPrimaryText: { ...buttonLabel, color: colors.accentForeground },
       // No margin of its own: under a button the wrapper's gap places it, under a row of buttons
@@ -1678,7 +1747,7 @@ export function useOfficeStyles(
         gap: 6,
         minHeight: controlHeight,
         paddingHorizontal: 16,
-        borderRadius: 9999,
+        borderRadius: CONTROL_RADIUS,
         borderWidth: 1,
         borderColor: colors.border,
       },
@@ -1745,9 +1814,7 @@ export function useOfficeStyles(
         overflow: "hidden",
       },
       activityWorking: { ...small, color: colors.statusSuccess, fontWeight: "600" },
-      activityWorkingCard: { borderLeftWidth: 3, borderLeftColor: colors.statusSuccess },
       activityCount: { ...small, color: colors.statusWarning, fontWeight: "700" },
-      activityAlert: { borderLeftWidth: 3, borderLeftColor: colors.statusWarning },
       activityCardBody: { padding: 12 },
       activityEntries: { gap: 5 },
       activityCardTitle: { ...base, flex: 1, fontWeight: "600", color: colors.foreground },
@@ -1821,15 +1888,15 @@ export function useOfficeStyles(
         position: "absolute",
         top: -4,
         right: -4,
-        minWidth: 16,
-        height: 16,
-        borderRadius: 8,
+        minWidth: 18,
+        height: 18,
+        borderRadius: 9,
         paddingHorizontal: 4,
         backgroundColor: colors.accent,
       },
       chatBadgeText: {
-        fontSize: 10,
-        lineHeight: 16,
+        fontSize: 12,
+        lineHeight: 18,
         fontWeight: "500",
         textAlign: "center",
         color: colors.accentForeground,

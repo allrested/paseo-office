@@ -1,13 +1,22 @@
 /**
  * @vitest-environment jsdom
  */
-// The settings' four sections, mounted as the settings screen and as a dialog hold them.
+// The settings' five sections, mounted as the settings screen and as a dialog hold them.
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsSections } from "./settings-sections.js";
 import { useOfficeStyles } from "./styles.js";
+import { translate, UiLanguage } from "./ui-language.js";
+
+/** The interface language the office is set to; "auto" is English here. */
+const chosen = vi.hoisted(() => ({ language: "auto" }));
+vi.mock("./app-locale.js", () => ({ useAppLocale: () => "en" }));
+vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@getpaseo/plugin/client")>()),
+  useSettings: () => ({ status: "ready", values: { choice: chosen.language } }),
+}));
 
 /** The window's width as react-native reads it. jsdom lays nothing out, so a test names the screen. */
 const screen = vi.hoisted(() => ({ width: 390 }));
@@ -39,6 +48,7 @@ function Sections({ bounded, notice }: { bounded: boolean; notice?: ReactNode })
     appearance: createElement("p", null, "Branding"),
     teams: createElement("p", null, "Roster"),
     automation: null,
+    privacy: createElement("p", null, "Switches"),
     services: null,
   });
 }
@@ -51,6 +61,7 @@ const tab = (name: string) => container.querySelector(`[aria-label="${name}"]`) 
 
 beforeEach(() => {
   screen.width = 390;
+  chosen.language = "auto";
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -93,7 +104,7 @@ test("on the settings screen, which scrolls as a whole, the sections add no scro
 
 test("on a phone each tab is its icon over its name, and as wide as its name needs", async () => {
   await mount(true);
-  for (const name of ["Appearance", "Teams", "Automation", "Services"]) {
+  for (const name of ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"]) {
     const style = getComputedStyle(tab(name));
     expect(style.flexDirection, name).toBe("column");
     // Sized from its name, not as a quarter of the row: a quarter cuts the two long names.
@@ -104,7 +115,61 @@ test("on a phone each tab is its icon over its name, and as wide as its name nee
 test("on a wider screen the icon stands beside the name", async () => {
   screen.width = 900;
   await mount(true);
-  for (const name of ["Appearance", "Teams", "Automation", "Services"]) {
+  for (const name of ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"]) {
     expect(getComputedStyle(tab(name)).flexDirection, name).toBe("row");
   }
+});
+
+test("Privacy and safety is its own section, after Automation", async () => {
+  await mount(true);
+  const names = [...container.querySelectorAll('[role="group"] [role="button"]')].map((each) =>
+    each.getAttribute("aria-label"),
+  );
+  expect(names).toEqual(["Appearance", "Teams", "Automation", "Privacy and safety", "Services"]);
+  await act(async () => tab("Privacy and safety").click());
+  expect(page("Switches").closest('[style*="display: none"]')).toBeNull();
+  expect(tab("Privacy and safety").getAttribute("aria-pressed")).toBe("true");
+});
+
+// jsdom lays nothing out: what keeps a name whole is that a tab is as wide as its words, the row
+// wraps, and nothing cuts the words short.
+const LONGEST = [
+  ["auto", "Privacy and safety"],
+  ["id", "Privasi dan keamanan"],
+  ["vi", "Riêng tư và an toàn"],
+  ["th", "ความเป็นส่วนตัวและความปลอดภัย"],
+] as const;
+
+const AT_EVERY_WIDTH = [390, 560, 900].flatMap((width) =>
+  LONGEST.map(([language, name]) => [width, language, name] as const),
+);
+
+test.each(AT_EVERY_WIDTH)(
+  "at %ipx in %s the tabs wrap and %s is not cut",
+  async (width, language, name) => {
+    screen.width = width;
+    chosen.language = language;
+    await act(async () =>
+      root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
+    );
+    const nav = container.querySelector('[aria-label="Settings sections"]') as HTMLElement;
+    expect(getComputedStyle(nav).flexWrap).toBe("wrap");
+    const button = tab("Privacy and safety");
+    const style = getComputedStyle(button);
+    expect([style.flexBasis, style.flexGrow]).toEqual(["auto", "1"]);
+    const words = [...button.querySelectorAll<HTMLElement>("*")].find(
+      (each) => each.textContent === name,
+    ) as HTMLElement;
+    expect(words).toBeDefined();
+    expect(getComputedStyle(words).textOverflow).not.toBe("ellipsis");
+    expect(getComputedStyle(words).whiteSpace).not.toBe("nowrap");
+  },
+);
+
+test.each([
+  ["id", "Privasi dan keamanan"],
+  ["vi", "Riêng tư và an toàn"],
+  ["th", "ความเป็นส่วนตัวและความปลอดภัย"],
+] as const)("the new section's name is translated (%s)", (language, expected) => {
+  expect(translate(language, "Privacy and safety")).toBe(expected);
 });

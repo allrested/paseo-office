@@ -108,9 +108,10 @@ const SEAT_DROP = 12;
 const AISLE = 18;
 const TEAM_GAP = 4;
 const LOUNGE = 40;
-/** Screen pixels of text: a plate's one line, and a name tag's colour bar over two lines. */
+/** Screen pixels of text: a plate's one line, and a name tag's colour bar over two lines, which
+ * come to 33 at scale 2 and need an even box. */
 const PLATE_PX = 24;
-const TAG_PX = 32;
+const TAG_PX = 34;
 /** People side by side stand this far apart; one more lap stands this far in front. */
 const SPOT_STEP = 13;
 const LAP = { x: 5, y: 3 };
