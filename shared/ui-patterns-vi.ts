@@ -308,6 +308,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^What a skill of (.+) should teach$/, (team) => `Skill của ${team} nên dạy điều gì`],
   [/^Workspace (.+)$/, (name) => `Không gian làm việc ${name}`],
+  [/^Change the model for (.+)$/, (name) => `Đổi mô hình cho ${name}`],
   [/^Rename team (.+)$/, (name) => `Đổi tên nhóm ${name}`],
   [/^Your answer to (.+)$/, (header) => `Câu trả lời của bạn cho ${header}`],
   [/^ended with an error \(exit (\d+)\)$/, (code) => `kết thúc với lỗi (exit ${code})`],

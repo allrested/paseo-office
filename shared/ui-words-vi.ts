@@ -913,6 +913,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Runtime đã được đóng. Máy chủ này không thấy tiến trình nhà cung cấp của agent, nên chưa xác minh được nó đã thoát hay chưa.",
   "Model for agents the office starts": "Model cho agent do văn phòng khởi động",
   "Provider's default": "Mặc định của nhà cung cấp",
+  Change: "Đổi",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
     "Dùng cho người viết stand-up, nhánh của phiên không báo model, agent được giao việc bị bỏ quên và lựa chọn đầu tiên của biểu mẫu agent mới. Model mà nhà cung cấp không còn liệt kê sẽ khởi động bằng mặc định của nhà cung cấp. Không thể đặt model của sub-agent do chính nhà cung cấp chạy.",
   "Start under (%)": "Bắt đầu khi dưới (%)",

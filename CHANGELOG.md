@@ -16,6 +16,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   that opens the same form in a dialog. The incident card's Analyze, which opened a form nothing
   showed there, now shows it too.
 - **A missing reading is a plain hyphen** on the Host card's meters and an SSH host's load averages.
+- **The model list in settings is short.** "Model for agents the office starts" is one line per
+  provider with the chosen model; **Change** opens that provider's models and a choice closes them.
+  It drew a button for every model of every provider.
 
 ## 0.8.2 (2026-12-25)
 

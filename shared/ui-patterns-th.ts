@@ -292,6 +292,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^What a skill of (.+) should teach$/, (team) => `skill ของ ${team} ควรสอนอะไร`],
   [/^Workspace (.+)$/, (name) => `พื้นที่ทำงาน ${name}`],
+  [/^Change the model for (.+)$/, (name) => `เปลี่ยนโมเดลของ ${name}`],
   [/^Rename team (.+)$/, (name) => `เปลี่ยนชื่อทีม ${name}`],
   [/^Your answer to (.+)$/, (header) => `คำตอบของคุณต่อ ${header}`],
   [/^ended with an error \(exit (\d+)\)$/, (code) => `จบด้วยข้อผิดพลาด (exit ${code})`],

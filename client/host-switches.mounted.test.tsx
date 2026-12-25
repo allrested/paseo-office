@@ -973,6 +973,19 @@ test("a submitted number saves once, though the submit also takes the focus away
   await act(async () => reply(true));
 });
 
+function modelsGroup(provider: string): Element | null {
+  return container.querySelector(`[role="group"][aria-label="${provider}"]`);
+}
+
+/** The disclosure beside a provider's chosen model. */
+function changeButton(provider: string): HTMLElement {
+  return container.querySelector<HTMLElement>(`[aria-label="Change the model for ${provider}"]`)!;
+}
+
+async function openModels(provider: string): Promise<void> {
+  await act(async () => changeButton(provider).click());
+}
+
 function modelPill(provider: string, name: string): HTMLElement {
   const group = container.querySelector(`[role="group"][aria-label="${provider}"]`)!;
   return group.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
@@ -982,7 +995,15 @@ test("Model for agents the office starts lists each ready provider, the provider
   await mount();
   expect(container.textContent).toContain("Model for agents the office starts");
   expect(container.textContent).toContain("cannot be set");
-  const group = container.querySelector('[role="group"][aria-label="Claude"]')!;
+  // Closed: a line per provider with what is chosen, and none of its models.
+  expect(modelsGroup("Claude")).toBeNull();
+  expect(modelsGroup("Codex")).toBeNull();
+  expect(container.textContent).toContain("ClaudeProvider's defaultChange");
+  expect(container.textContent).toContain("CodexProvider's defaultChange");
+  expect(changeButton("Claude").getAttribute("aria-expanded")).toBe("false");
+  await openModels("Claude");
+  expect(changeButton("Claude").getAttribute("aria-expanded")).toBe("true");
+  const group = modelsGroup("Claude")!;
   expect([...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
     "Provider's default",
     "Opus",
@@ -992,6 +1013,21 @@ test("Model for agents the office starts lists each ready provider, the provider
 
   await act(async () => modelPill("Claude", "Sonnet").click());
   expect(saved.map((save) => save.values.agentModels)).toEqual([{ claude: "sonnet" }]);
+  // Chosen: the models close again and focus is back on the disclosure.
+  expect(modelsGroup("Claude")).toBeNull();
+  expect(changeButton("Claude").getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(changeButton("Claude"));
+});
+
+test("only one provider's models are open at a time, and Change closes its own again", async () => {
+  await mount();
+  await openModels("Claude");
+  await openModels("Codex");
+  expect(modelsGroup("Claude")).toBeNull();
+  expect(modelsGroup("Codex")).not.toBeNull();
+  await openModels("Codex");
+  expect(modelsGroup("Codex")).toBeNull();
+  expect(saved).toEqual([]);
 });
 
 test("Prompt helper runs on offers Claude only and saves the provider and model together, and the default clears both", async () => {
@@ -1037,6 +1073,8 @@ test("Prompt helper runs on says why when the server lists no provider", async (
 test("a stored model shows as pressed, another provider's entry stays, and the default removes the entry", async () => {
   stored = { ...stored, agentModels: { claude: "opus", codex: "gpt" } };
   await mount();
+  expect(container.textContent).toContain("ClaudeOpusChange");
+  await openModels("Claude");
   expect(modelPill("Claude", "Opus").getAttribute("aria-pressed")).toBe("true");
   await act(async () => modelPill("Claude", "Provider's default").click());
   expect(saved.map((save) => save.values.agentModels)).toEqual([{ codex: "gpt" }]);
@@ -1045,6 +1083,8 @@ test("a stored model shows as pressed, another provider's entry stays, and the d
 test("a stored model its provider no longer lists is still shown", async () => {
   stored = { ...stored, agentModels: { claude: "retired" } };
   await mount();
+  expect(container.textContent).toContain("ClauderetiredChange");
+  await openModels("Claude");
   expect(modelPill("Claude", "retired").getAttribute("aria-pressed")).toBe("true");
 });
 

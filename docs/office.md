@@ -1926,8 +1926,9 @@ moments of a turn may already be in its before tree, and is then not undone.
   they run on. A provider's own sub-agents (Claude's Agent tool) are not Paseo agents and have no
   model the office can read.
 - **Model for agents the office starts.** Under Agents in the Host card's settings
-  (`agentModels`, host-wide, empty by default) each ready provider has a row of pills: "Provider's
-  default" first, then the models it offers. The model chosen is used for the agents the office
+  (`agentModels`, host-wide, empty by default) each ready provider has one line with its chosen
+  model. **Change** opens its pills, "Provider's default" first, then the models it offers, for one
+  provider at a time; choosing one saves it and closes them. The model chosen is used for the agents the office
   starts itself: the stand-up writer, a branch whose source reports no model (a branch otherwise
   keeps its source's), the agent that **Give to an agent** starts where none rests in the
   workspace, and the new-agent form's first choice when the device's last choice is no longer

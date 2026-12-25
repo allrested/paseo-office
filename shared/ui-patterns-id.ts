@@ -319,6 +319,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^What a skill of (.+) should teach$/, (team) => `Apa yang perlu diajarkan skill untuk ${team}`],
   [/^Workspace (.+)$/, (name) => `Workspace ${name}`],
+  [/^Change the model for (.+)$/, (name) => `Ubah model untuk ${name}`],
   [/^Rename team (.+)$/, (name) => `Ganti nama tim ${name}`],
   [/^Your answer to (.+)$/, (header) => `Jawaban Anda untuk ${header}`],
   [/^ended with an error \(exit (\d+)\)$/, (code) => `berakhir dengan galat (exit ${code})`],

@@ -919,6 +919,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Runtime ditutup. Host ini tidak dapat melihat proses penyedia agent, jadi belum terverifikasi apakah proses itu sudah berhenti.",
   "Model for agents the office starts": "Model untuk agen yang dimulai kantor",
   "Provider's default": "Bawaan penyedia",
+  Change: "Ubah",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
     "Untuk penulis stand-up, cabang dari sesi yang tidak melaporkan model, agen yang diberi pekerjaan terlupakan, dan pilihan pertama formulir agen baru. Model yang tidak lagi tercantum di penyedianya dimulai dengan bawaan penyedia. Model sub-agen milik penyedia sendiri tidak dapat diatur.",
   "Start under (%)": "Mulai di bawah (%)",
