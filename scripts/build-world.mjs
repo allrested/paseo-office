@@ -13,7 +13,7 @@ const OUT = path.join(ROOT, "server", "world.generated.ts");
 const LICENSE = path.join(ROOT, "vendor", "my-office", "LICENSE");
 
 // my-office's notice, read from its licence file so the two cannot drift. A `/*!` comment is a
-// legal comment: minifying keeps it. three.js's own `@license` comment stays where esbuild puts it.
+// legal comment, kept at the top. three.js's own `@license` comment stays where esbuild puts it.
 const licence = readFileSync(LICENSE, "utf8").trim();
 if (licence.includes("*/")) throw new Error(`${LICENSE} would end the banner's comment`);
 const banner = `/*! my-office, https://github.com/khanh020905/my-office\n\n${licence}\n*/`;
@@ -28,7 +28,9 @@ const result = await build({
   // The options esbuild would otherwise read from the repository's tsconfig.json, given here so the
   // build makes the same bytes from the published package, which has no tsconfig.
   tsconfigRaw: { compilerOptions: { strict: true, target: "ES2022" } },
-  minify: true,
+  // Not minified: each source file stays readable under a comment naming it, so the bundle can be
+  // compared with vendor/ by reading, without building it.
+  minify: false,
   write: false,
   logLevel: "silent",
 });
