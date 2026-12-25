@@ -360,7 +360,8 @@ The office draws its own column beside the floor (`client/office-column.tsx`), w
 Sessions, Activity and Chat tabs. Only the chosen tab's panel is mounted, and only the chosen tab
 shows its label: four labels do not fit the narrowest column, 280 px. A drag handle sets the width
 (280 to 560, 360 by default; the floor keeps 320), and a button collapses the column to a rail of
-the tabs. On a compact layout the floor fills the page, a bar of the tabs sits under it, and a tab
+the tabs. On a compact layout the floor fills the page, a bar of the tabs sits under it, each with
+its name under its icon (four equal shares, which fit 320 px in every language), and a tab
 opens the column as a sheet over the floor (`client/column-sheet.tsx`); Close, a press above the
 sheet and Escape close it. Width and collapsed are the `office-column` device setting, kept apart
 from `office-device` because that one is saved whole.

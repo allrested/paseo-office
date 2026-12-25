@@ -33,6 +33,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   needs, the error it stopped on) already tells its state.
 - **Buttons that do something have 8px corners,** like cards and fields. A full pill is now only a
   chip, a filter, a view tab or a badge.
+- **The phone's bottom bar names its tabs** under their icons.
 
 ## 0.8.2 (2026-12-25)
 

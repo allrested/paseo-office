@@ -75,6 +75,11 @@ export interface OfficeStyles {
   columnTabs: ViewStyle;
   /** A tab or the collapse button: a segment as wide as the controls are tall, so four fit 280 px. */
   columnTab: ViewStyle;
+  /** The phone bar's tabs: four equal shares, icon over name, so they fit 320 px. */
+  columnBarTabs: ViewStyle;
+  columnBarTab: ViewStyle;
+  columnBarCaption: TextStyle;
+  columnBarCaptionSelected: TextStyle;
   columnTabsScroll: ViewStyle;
   /** An open session's tab: its pill, the button to press, and the close button beside it. */
   sessionTab: ViewStyle;
@@ -881,6 +886,31 @@ export function useOfficeStyles(
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
+      },
+      columnBarTabs: { flex: 1, flexDirection: "row", gap: 4, paddingHorizontal: 4 },
+      columnBarTab: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: controlHeight,
+        paddingHorizontal: 2,
+        paddingVertical: 4,
+        borderRadius: 9999,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      },
+      columnBarCaption: {
+        maxWidth: "100%",
+        fontSize: 12,
+        lineHeight: 16,
+        color: colors.foregroundMuted,
+      },
+      columnBarCaptionSelected: {
+        maxWidth: "100%",
+        fontSize: 12,
+        lineHeight: 16,
+        fontWeight: "600",
+        color: colors.foreground,
       },
       columnTabsVertical: { alignItems: "center", gap: 4 },
       columnTabsScroll: { flexShrink: 1 },

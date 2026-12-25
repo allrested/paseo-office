@@ -217,6 +217,7 @@ export function ColumnBar({
         color={color}
         iconSize={iconSize}
         labels={false}
+        captions
         vertical={false}
         onPress={press}
         onSession={ignore}
