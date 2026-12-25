@@ -11,8 +11,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   instead of 9px. The floor's shirts are unchanged.
 - **"Rename team" is a button.** It has a pencil, an outline and the office's usual control height
   (44px on a phone or a touch screen) instead of a 16px line of caption text.
-- **New agent on the desktop outside full screen.** The office beside the app's sidebar had no
-  Sessions column, so no New agent and no Help me write this. Its header now has a New agent button
+- **New agent in the office expanded in the page.** Opened beside the app's sidebar without full
+  screen (a cold open, or a refused full screen request), the office had no Sessions column, so no
+  New agent and no Help me write this. Its header now has a New agent button
   that opens the same form in a dialog. The incident card's Analyze, which opened a form nothing
   showed there, now shows it too.
 - **A missing reading is a plain hyphen** on the Host card's meters and an SSH host's load averages.
