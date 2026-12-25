@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.8.3 (2026-12-25)
 
 - **Count badges are readable in the dark theme.** The number on Attention, Chat and the other
   icons is drawn in the theme's own accent text colour instead of white (2.5:1 before).
