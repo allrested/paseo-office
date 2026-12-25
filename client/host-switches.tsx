@@ -344,8 +344,9 @@ export function HostSwitches({
             saveProblem={saveProblem}
             styles={styles}
           />
-          <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          {/* Above the model list, which runs to a pill per model of every provider. */}
           <PromptHelper values={stored} change={change} saveProblem={saveProblem} styles={styles} />
+          <AgentModels values={stored} change={change} saveProblem={saveProblem} styles={styles} />
           <ArchiveSetting
             values={stored}
             change={change}

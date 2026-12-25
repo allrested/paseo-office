@@ -16,6 +16,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   who can already write your files can change it after the check, and a later restart of the same
   agent is not inspected again. The helper may not read the Paseo home (where it is a POSIX path) or any `.credentials.json`.
   Settings now say why the helper is off, beside "Prompt helper runs on".
+- **"Prompt helper runs on" is easier to find.** The row now sits above "Model for agents the
+  office starts" on the Automation tab, instead of below its long list of models.
 
 ## 0.8.0 (2026-12-13)
 

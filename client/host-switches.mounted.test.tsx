@@ -1018,6 +1018,14 @@ test("Prompt helper runs on offers Claude only and saves the provider and model 
   expect([last.helperProvider, last.helperModel]).toEqual(["", ""]);
 });
 
+test("Prompt helper runs on is drawn above the long list of agent models", async () => {
+  await mount();
+  const text = container.textContent ?? "";
+  const row = text.indexOf("Prompt helper runs on");
+  expect(row).toBeGreaterThan(-1);
+  expect(row).toBeLessThan(text.indexOf("Model for agents the office starts"));
+});
+
 test("Prompt helper runs on says why when the server lists no provider", async () => {
   helperAnswer = { providers: [], reason: { code: "flag", flag: "settings" } };
   await mount();
