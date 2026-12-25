@@ -39,10 +39,19 @@ function FocusedForm({ newAgent, link, styles }: FormProps) {
   );
 }
 
-/** New agent in a dialog, for the docked office outside full screen, which has no Sessions rail. */
+/**
+ * New agent in a dialog, for the office expanded in the page, which has no Sessions rail. A layout
+ * change that takes the dialog away closes the form too, so it does not come back by itself; what
+ * was typed stays in the draft.
+ */
 export function NewAgentDialog({ railless, ...form }: FormProps & { railless: boolean }) {
   const { open, setOpen } = form.newAgent;
   const close = useCallback(() => setOpen(false), [setOpen]);
+  const was = useRef(railless);
+  useEffect(() => {
+    if (was.current && !railless) close();
+    was.current = railless;
+  }, [railless, close]);
   return (
     <OfficeModal title="New agent" open={railless && open} onOpenChange={close}>
       <OfficeModal.Content scrollable={false} contentContainerStyle={layout.body}>

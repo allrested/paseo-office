@@ -2054,6 +2054,26 @@ test("docked outside full screen, an incident's Analyze shows the New agent dial
   }
 });
 
+test("leaving the dialog's layout closes the form for good, and keeps what was typed", async () => {
+  const restore = withDialogs();
+  try {
+    await openFromHeader(await dockedOutsideFullscreen());
+    await typeFirstPrompt("Fix the cart");
+
+    await sizeSurface(500);
+    expect(newAgentDialog()).toBeNull();
+    // Back in the layout that has the dialog: it does not come back by itself.
+    await sizeSurface(1440);
+    expect(newAgentDialog()).toBeNull();
+
+    await openFromHeader(newAgentButtons()[0]!);
+    expect(firstPrompt()).toBe("Fix the cart");
+    await press("Close New agent");
+  } finally {
+    restore();
+  }
+});
+
 async function registerOffice() {
   const { default: contribute } = await import("../index.client.js");
   const remove = () => undefined;
