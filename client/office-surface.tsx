@@ -629,7 +629,7 @@ interface PanelButtonProps {
 }
 
 /**
- * A panel's button in the header: a segment's pill with the kit's icon in it. It shows a screen
+ * A panel's button in the header: a segment's size with the kit's icon in it. It shows a screen
  * beside the floor, so it has no chosen state: the side area's header says what is shown.
  */
 function PanelButton({
@@ -660,7 +660,7 @@ function PanelButton({
       onPressOut={pressOut}
       onHoverIn={hoverIn}
       onHoverOut={hoverOut}
-      style={caption ? styles.sidebarButton : styles.segment}
+      style={caption ? styles.sidebarButton : styles.toolButton}
     >
       {hovered || pressed ? <View style={styles.segmentHoverFill} /> : null}
       {/* The count sits on the icon's corner, inside the pill that clips. */}

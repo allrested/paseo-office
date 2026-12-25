@@ -622,7 +622,7 @@ function ReplyBar({ message, onClose, iconSize, color, styles }: ReplyBarProps) 
         label="Cancel reply"
         value="close"
         onPress={onClose}
-        style={styles.segment}
+        style={styles.toolButton}
         styles={styles}
       >
         <Icon name="X" size={iconSize} color={color} />

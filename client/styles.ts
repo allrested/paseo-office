@@ -12,6 +12,10 @@ import { LANE_GAP, LANE_MIN, LANE_SCROLLED } from "./kanban-model.js";
 /** A log is read in a fixed-width face, as in the terminal it comes from. */
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
 
+/** The corner of whatever does something: the same as a card's and a field's. Pills are for chips,
+ * filters, tabs and badges. */
+const CONTROL_RADIUS = 8;
+
 export const SESSION_RAIL_MIN = 264;
 
 export interface OfficeStyles {
@@ -123,6 +127,8 @@ export interface OfficeStyles {
   notesDays: ViewStyle;
   notesDaysDisabled: ViewStyle;
   segment: ViewStyle;
+  /** An icon-only action: a segment's size, a button's corners. */
+  toolButton: ViewStyle;
   /** The chosen pill's fill, and a fainter one under a pointer or a finger: layers, as buttonFill is. */
   segmentFill: ViewStyle;
   segmentHoverFill: ViewStyle;
@@ -583,7 +589,7 @@ export function useOfficeStyles(
     const button: ViewStyle = {
       minHeight: controlHeight,
       paddingHorizontal: touch ? 24 : 16,
-      borderRadius: 9999,
+      borderRadius: CONTROL_RADIUS,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
@@ -993,6 +999,15 @@ export function useOfficeStyles(
         minWidth: TOUCH_CONTROL,
         paddingHorizontal: 12,
         borderRadius: 9999,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      },
+      toolButton: {
+        minHeight: controlHeight,
+        minWidth: TOUCH_CONTROL,
+        paddingHorizontal: 12,
+        borderRadius: CONTROL_RADIUS,
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
@@ -1676,7 +1691,7 @@ export function useOfficeStyles(
         gap: 6,
         minHeight: controlHeight,
         paddingHorizontal: 16,
-        borderRadius: 9999,
+        borderRadius: CONTROL_RADIUS,
         borderWidth: 1,
         borderColor: colors.border,
       },

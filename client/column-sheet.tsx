@@ -46,12 +46,12 @@ export function ColumnDialog({
           accessibilityRole="button"
           accessibilityLabel="Back to Sessions"
           onPress={onBack}
-          style={styles.segment}
+          style={styles.toolButton}
         >
           <Icon name="ArrowLeft" size={20} color={color} />
         </Pressable>
       ) : undefined,
-    [session, onBack, styles.segment, color],
+    [session, onBack, styles.toolButton, color],
   );
   return (
     <Modal open title={title} icon={back} onOpenChange={onDismiss}>
@@ -137,7 +137,7 @@ export function ColumnSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Back to Sessions"
                 onPress={onBack}
-                style={styles.segment}
+                style={styles.toolButton}
               >
                 <Icon name="ArrowLeft" size={iconSize} color={color} />
               </Pressable>
@@ -153,7 +153,7 @@ export function ColumnSheet({
               accessibilityRole="button"
               accessibilityLabel={session ? `Close ${title}` : "Close"}
               onPress={session ? onCloseSession : onClose}
-              style={styles.segment}
+              style={styles.toolButton}
             >
               <Icon name="X" size={iconSize} color={color} />
             </Pressable>

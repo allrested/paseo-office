@@ -159,7 +159,7 @@ export function messengerStyles({ colors }: PluginTheme, compact: boolean, touch
       minWidth: control,
       minHeight: control,
       paddingHorizontal: 10,
-      borderRadius: control / 2,
+      borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface2,
@@ -202,7 +202,7 @@ export function messengerStyles({ colors }: PluginTheme, compact: boolean, touch
       minHeight: control,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 9,
+      borderRadius: 8,
       backgroundColor: colors.accent,
     },
     sendOff: {
@@ -210,7 +210,7 @@ export function messengerStyles({ colors }: PluginTheme, compact: boolean, touch
       minHeight: control,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 9,
+      borderRadius: 8,
       backgroundColor: colors.surface2,
     },
     picker: {
