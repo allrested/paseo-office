@@ -186,7 +186,7 @@ on, as for a tablet with a keyboard. A phone or tablet app has no such keys and 
 
 A room is a workspace and goes by the workspace's name, which is often a branch or a ticket.
 "Rename team", under a room's title in the List view and at the top of a room's board in every
-view, gives the team a name of the office's own, at most 40 characters. It is kept on the workspace in the plugin's data (`office.team.name`), so
+view (a pencil button, 44 px tall on a phone or a touch screen), gives the team a name of the office's own, at most 40 characters. It is kept on the workspace in the plugin's data (`office.team.name`), so
 it needs a host that keeps plugin data on workspaces, and every device sees it. The office shows
 it wherever it showed the workspace's name: the room and its board, the session lists, the
 stand-up and its notes, the team chat and the 3D floor. The workspace keeps its own name in Paseo,
@@ -457,6 +457,20 @@ instead, each named with what its card would say.
   sheet keep them while the office is mounted, and a successful creation clears the name, character and prompt. A new project folder,
   a new worktree, attachments and modes
   stay in the app's own screen.
+
+  One layout has no Sessions rail or tab: the office expanded in the page, beside the app's
+  sidebar without the browser's full screen (a cold open of the full screen layout, or a refused
+  full screen request). After leaving full screen the office has its ordinary column, Sessions tab
+  included. In the expanded layout the header has a **New agent** button in the place of the rail's toggle, and the same form
+  opens in a dialog (`client/new-agent-dialog.tsx`), titled New agent, with **Help me write this**
+  as usual. Escape or the close button leaves it and returns focus to the header button; what was
+  chosen and typed is kept. Creating the agent, or opening the prompt helper's session, closes the
+  dialog and opens that session. A layout change that takes the dialog away closes the form too.
+
+  A create that is still out stays with the draft: Create reads "Creating..." and is disabled
+  wherever the form is opened again, and a failure is shown on the form, and as a toast when no
+  form is on screen (`client/new-agent-draft.ts`).
+
 - **Activity** is a feed derived on the client from the office's state, kept in memory for this
   app run. It fills only while an office surface is open.
 - **Chat** is my-office's team chat engine, running on the office's server
@@ -1919,8 +1933,9 @@ moments of a turn may already be in its before tree, and is then not undone.
   they run on. A provider's own sub-agents (Claude's Agent tool) are not Paseo agents and have no
   model the office can read.
 - **Model for agents the office starts.** Under Agents in the Host card's settings
-  (`agentModels`, host-wide, empty by default) each ready provider has a row of pills: "Provider's
-  default" first, then the models it offers. The model chosen is used for the agents the office
+  (`agentModels`, host-wide, empty by default) each ready provider has one line with its chosen
+  model. **Change** opens its pills, "Provider's default" first, then the models it offers, for one
+  provider at a time; choosing one saves it and closes them. The model chosen is used for the agents the office
   starts itself: the stand-up writer, a branch whose source reports no model (a branch otherwise
   keeps its source's), the agent that **Give to an agent** starts where none rests in the
   workspace, and the new-agent form's first choice when the device's last choice is no longer
@@ -2310,7 +2325,7 @@ otherwise nothing is drawn, no disabled button. The card shows the time the help
 is ready". The card has your draft and the proposal side by side (stacked on a narrow screen). The
 proposal is plain text in an editable box: it is never drawn as markdown or HTML and is never sent
 by itself. Under them are **Sources** (what the helper read, by its own tool calls; "Nothing was
-read" says the proposal is a guess), the helper's questions and notes, and the model it ran on.
+read" says the proposal is a guess, and only once the turn has ended), the helper's questions and notes, and the model it ran on.
 
 - **Use** puts the edited proposal into the composer it came from, if that composer's text is still
   the draft that was sent, then archives the helper and returns focus to the composer. If the draft

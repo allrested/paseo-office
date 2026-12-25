@@ -1,5 +1,5 @@
 import { AVATARS, shirtColor } from "../shared/appearance.js";
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useCallback, useMemo, useState, type CSSProperties } from "react";
 import { Platform, Pressable, View, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import type { ChecklistProgress } from "../shared/contracts.js";
@@ -271,15 +271,15 @@ function SectionHeading({
   );
 }
 
-/**
- * The Sessions tab of the office's column, fed by the surface's subscription: every agent in one
- * list, under the List view's tabs and search.
- */
-export function SessionsPanel(props: ColumnPanelProps) {
-  const { link, styles, newAgent } = props;
-  const { setOpen, change } = newAgent;
-  const open = useCallback(() => setOpen(true), [setOpen]);
-  const back = useCallback(() => setOpen(false), [setOpen]);
+/** The New agent form over the surface's draft: a created agent closes it and opens its session. */
+export function DraftedNewAgentForm({
+  newAgent,
+  link,
+  onBack,
+  styles,
+}: Pick<ColumnPanelProps, "newAgent" | "link" | "styles"> & { onBack?: () => void }) {
+  const { setOpen, change, attach } = newAgent;
+  useEffect(() => attach(), [attach]);
   const created = useCallback(
     (agentId: string) => {
       setOpen(false);
@@ -288,17 +288,32 @@ export function SessionsPanel(props: ColumnPanelProps) {
     },
     [link, setOpen, change],
   );
+  return (
+    <NewAgentForm
+      choice={newAgent.choice}
+      change={change}
+      onBack={onBack}
+      onCreated={created}
+      creating={newAgent.creating}
+      failure={newAgent.failure}
+      run={newAgent.run}
+      onOpenSession={link.openSession}
+      styles={styles}
+    />
+  );
+}
+
+/**
+ * The Sessions tab of the office's column, fed by the surface's subscription: every agent in one
+ * list, under the List view's tabs and search.
+ */
+export function SessionsPanel(props: ColumnPanelProps) {
+  const { link, styles, newAgent } = props;
+  const { setOpen } = newAgent;
+  const open = useCallback(() => setOpen(true), [setOpen]);
+  const back = useCallback(() => setOpen(false), [setOpen]);
   if (newAgent.open) {
-    return (
-      <NewAgentForm
-        choice={newAgent.choice}
-        change={change}
-        onBack={back}
-        onCreated={created}
-        onOpenSession={link.openSession}
-        styles={styles}
-      />
-    );
+    return <DraftedNewAgentForm newAgent={newAgent} link={link} onBack={back} styles={styles} />;
   }
   return <SessionList {...props} onNewAgent={open} />;
 }

@@ -429,6 +429,8 @@ export interface OfficeStyles {
   newAgentHeader: ViewStyle;
   newAgentFooter: ViewStyle;
   newAgentSelector: ViewStyle;
+  /** An outlined button for a small act beside its subject: Rename team, a provider's Change. */
+  quietButton: ViewStyle;
   newAgentWorkspaces: ViewStyle;
   /** A text setting's field, as the search field. */
   fieldInput: TextStyle;
@@ -1668,6 +1670,18 @@ export function useOfficeStyles(
         borderRadius: 8,
         backgroundColor: colors.surface1,
       },
+      quietButton: {
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        minHeight: controlHeight,
+        paddingHorizontal: 16,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: colors.border,
+      },
       newAgentForm: { padding: pad, gap: 16 },
       newAgentWorkspaces: { maxHeight: 160 },
       fieldInput: lineInput,
@@ -1756,7 +1770,7 @@ export function useOfficeStyles(
         alignItems: "center",
         justifyContent: "center",
       },
-      // Every shirt is 3.2:1 or better against white at 12 px bold.
+      // The disc is a shirt's shade, 4.5:1 or better against white.
       chatAvatarText: { ...small, fontWeight: "500", color: "#FFFFFF" },
       chatBubble,
       chatBubbleMine: { ...chatBubble, backgroundColor: colors.surface2 },
@@ -1818,7 +1832,7 @@ export function useOfficeStyles(
         lineHeight: 16,
         fontWeight: "500",
         textAlign: "center",
-        color: "#FFFFFF",
+        color: colors.accentForeground,
       },
     };
   }, [theme, compact, touchScreen]);

@@ -99,10 +99,11 @@ import { useBoardLayoutChoices } from "./use-board-layouts.js";
 import { FullscreenSettings, useOfficeSettingsDialog } from "./office-settings.js";
 import { KeptSettingsBanner } from "./kept-settings.js";
 import { OfficeColumn, type ColumnBadges, type ColumnSession } from "./office-column.js";
-import { EMPTY_CHOICE, type NewAgentChoice } from "./new-agent-model.js";
+import { useNewAgentDraft } from "./new-agent-draft.js";
 import type { ChatDraft, ColumnPanelProps, NewAgentDraft, OfficeLink } from "./office-link.js";
 import type { SidebarLauncher } from "./sidebar-launcher.js";
 import { SessionsPanel } from "./sessions-panel.js";
+import { NewAgentDialog } from "./new-agent-dialog.js";
 import { PixelOffice } from "./pixel/pixel-office.js";
 import { homeSessions } from "./sessions-text.js";
 import { StructureView } from "./structure-view.js";
@@ -977,6 +978,7 @@ function useCardOpening(live: boolean): CardOpening {
 }
 
 interface ViewControlsProps {
+  onNewAgent(): void;
   keyboardVisible: boolean;
   badges: ColumnBadges;
   sidebars?: SidebarControls;
@@ -1128,6 +1130,7 @@ function ViewControls({
   soundUnsaved,
   toolbarLabels,
   onTeam,
+  onNewAgent,
   machine,
   onMachine,
   shortcuts,
@@ -1218,6 +1221,7 @@ function ViewControls({
           badges={badges}
           modes={modes}
           onOffice={showOffice}
+          onNewAgent={onNewAgent}
           color={color}
           styles={styles}
         >
@@ -1339,19 +1343,6 @@ function useChatDraft(): ChatDraft {
     () => ({ text, setText, replyTo, setReplyTo, recipient, setRecipient, images, setImages }),
     [text, replyTo, recipient, images],
   );
-}
-
-/** What is chosen and typed in the Sessions tab's New agent form: the surface's, as the chat's is. */
-function useNewAgentDraft(): NewAgentDraft {
-  const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<NewAgentChoice>(EMPTY_CHOICE);
-  const change = useCallback((patch: Partial<NewAgentChoice>) => {
-    const entries = Object.entries(patch) as [keyof NewAgentChoice, string | null][];
-    setChoice((current) =>
-      entries.every(([key, value]) => current[key] === value) ? current : { ...current, ...patch },
-    );
-  }, []);
-  return useMemo(() => ({ open, setOpen, choice, change }), [open, choice, change]);
 }
 
 interface ColumnContentInput {
@@ -1849,6 +1840,7 @@ function useFullscreenPanels(
     docked,
     controlsAboveFloor: docked || compact,
     sessionsAvailable,
+    railless: docked && !sessionsAvailable,
     sidebars,
     sessionsOpen,
     railSize,
@@ -1928,8 +1920,10 @@ function useMessengerTasks(
   const { setOpen } = newAgent;
   const onNewAgent = useCallback(() => {
     closeChat();
-    if (sidebars) sidebars.hideSessions(false);
-    else if (compact) openTab("sessions");
+    // Docked without a rail, the form is a dialog: the rail's kept choice stays.
+    if (sidebars) {
+      if (sidebars.sessionsAvailable) sidebars.hideSessions(false);
+    } else if (compact) openTab("sessions");
     else show("sessions");
     setOpen(true);
   }, [sidebars, compact, openTab, show, setOpen, closeChat]);
@@ -2298,7 +2292,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     ],
   );
   const draft = useChatDraft();
-  const newAgent = useNewAgentDraft();
+  const newAgent = useNewAgentDraft(toast.error);
   // Who waits on you is read from the floor shown, another host's too; the cards are this host's.
   const { badges, attention } = useColumnContent({
     live: floorLive,
@@ -2380,6 +2374,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
       soundUnsaved={sound.unsaved}
       toolbarLabels={surfaceWidth >= 1100}
       onTeam={onTeam}
+      onNewAgent={chatTasks.onNewAgent}
       machine={machine}
       onMachine={hostEntry?.onOpen}
       shortcuts={shortcuts}
@@ -2671,6 +2666,12 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onSelect={showAgentWorkspace}
         onBoard={full.integrated ? board.open : openWorkspaceBoard}
         onClose={closeWorkspace}
+      />
+      <NewAgentDialog
+        railless={panels.railless}
+        newAgent={newAgent}
+        link={panels.link}
+        styles={styles}
       />
       <FullscreenSettings
         open={settings.open}

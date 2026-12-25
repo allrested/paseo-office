@@ -1,6 +1,7 @@
 import type { ColumnTab } from "./column-model.js";
 import { OfficeMark } from "./office-mark.js";
 import { useOfficeBrand } from "./office-brand-context.js";
+import { useT } from "./ui-language.js";
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, View, type PressableStateCallbackType } from "react-native";
 import { Text } from "./text.js";
@@ -52,6 +53,31 @@ function SidebarButton({ name, icon, expanded, toggle, color, styles }: SidebarB
   );
 }
 
+/** Where there is no Sessions rail to hold it, in the place of the rail's toggle. */
+function NewAgentButton({
+  onPress,
+  color,
+  styles,
+}: Pick<SidebarButtonProps, "color" | "styles"> & { onPress(): void }) {
+  const t = useT();
+  const buttonStyle = useCallback(
+    ({ pressed }: PressableStateCallbackType) =>
+      pressed ? styles.sidebarButtonHover : styles.sidebarButton,
+    [styles],
+  );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("New agent")}
+      onPress={onPress}
+      style={buttonStyle}
+    >
+      <Icon name="Plus" size={16} color={color} />
+      <Text style={styles.sidebarButtonText}>New agent</Text>
+    </Pressable>
+  );
+}
+
 const NO_HEADER_SESSIONS: readonly ColumnSession[] = [];
 
 interface FullscreenHeaderProps {
@@ -59,6 +85,8 @@ interface FullscreenHeaderProps {
   sidebars: SidebarControls;
   modes: ReactNode;
   onOffice(): void;
+  /** Opens the New agent form where no Sessions rail offers it. */
+  onNewAgent(): void;
   children: ReactNode;
   color: string;
   styles: OfficeStyles;
@@ -70,6 +98,7 @@ export function FullscreenHeader({
   badges,
   modes,
   onOffice,
+  onNewAgent,
   children,
   color,
   styles,
@@ -107,7 +136,7 @@ export function FullscreenHeader({
             {brand.name ?? "Office 3D"}
           </Text>
         </Pressable>
-        {sidebars.sessionsAvailable && (
+        {sidebars.sessionsAvailable ? (
           <SidebarButton
             name="Sessions"
             icon={sessionsOpen ? "PanelLeftClose" : "PanelLeftOpen"}
@@ -116,6 +145,8 @@ export function FullscreenHeader({
             color={color}
             styles={styles}
           />
+        ) : (
+          <NewAgentButton onPress={onNewAgent} color={color} styles={styles} />
         )}
       </View>
       <View style={styles.headerTools}>

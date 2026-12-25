@@ -27,7 +27,7 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
       {props.children}
     </a>
   );
-  return { ScrollView, TextInput, ExternalLink };
+  return { ScrollView, TextInput, ExternalLink, Icon: () => null };
 });
 
 // The team name's call: what was sent is recorded, and `renameAnswer` is the host's reply.
@@ -423,7 +423,10 @@ test("a team that goes by its own name says which workspace it is, and a refused
     workspace: room.workspace && { ...room.workspace, name: "Payments", workspaceName: "shop-api" },
   };
   await mount([named]);
-  expect(container.textContent).toContain("Workspace shop-api · Rename team");
+  const rename = container.querySelector('[aria-label="Rename team Payments"]')!;
+  expect(container.textContent).toContain("Workspace shop-api");
+  // The workspace is a caption; only the words of the action are on the button.
+  expect(rename.textContent).toBe("Rename team");
   await pressNamed("Rename team Payments");
   expect(container.querySelector<HTMLInputElement>('input[aria-label="Team name"]')?.value).toBe(
     "Payments",
@@ -433,6 +436,15 @@ test("a team that goes by its own name says which workspace it is, and a refused
     "Unable to save team name: This host does not keep plugin data on workspaces",
   );
   expect(container.querySelector('input[aria-label="Team name"]')).not.toBeNull();
+});
+
+test("Rename team is a button a finger can hit: 44px tall in the phone's layout, outlined, and in the tab order", async () => {
+  await mount(OFFICE, { compact: true });
+  const rename = container.querySelector<HTMLElement>('[aria-label="Rename team shop-api"]')!;
+  const style = getComputedStyle(rename);
+  expect(style.minHeight).toBe("44px");
+  expect(style.borderTopWidth).toBe("1px");
+  expect(rename.tabIndex).toBe(0);
 });
 
 /** The cards' titles, in the order they are drawn. */

@@ -50,4 +50,12 @@ export interface NewAgentDraft {
   setOpen(next: boolean): void;
   choice: NewAgentChoice;
   change(patch: Partial<NewAgentChoice>): void;
+  /** A create is out. */
+  creating: boolean;
+  /** Why the last create failed; null otherwise. */
+  failure: string | null;
+  /** Runs a create unless one is out already, and keeps its failure. Never rejects. */
+  run(create: () => Promise<void>): Promise<void>;
+  /** A form is on screen until the returned function is called. */
+  attach(): () => void;
 }

@@ -526,6 +526,22 @@ test("a note says the stored provider could not run the helper", async () => {
   expect(text()).toContain("so the task's own was used");
 });
 
+test("nothing read is not said while the helper is still working", async () => {
+  await started();
+  expect(text()).toContain("Writing the prompt...");
+  expect(text()).not.toContain("Nothing was read");
+  expect(maybe("Sources")).toBeNull();
+
+  // Also while a follow-up is out, with the old proposal in sight and nothing read.
+  await at(proposal({ sources: [] }));
+  expect(text()).toContain("Nothing was read");
+  await at(view({ turn: 2 }));
+  expect(text()).not.toContain("Nothing was read");
+
+  await at(view({ state: "no_proposal", turn: 2, text: "Which branch?" }));
+  expect(text()).toContain("Nothing was read");
+});
+
 test("a proposal with nothing read says so", async () => {
   await started();
   await at(proposal({ sources: [] }));

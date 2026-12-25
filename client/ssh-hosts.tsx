@@ -107,7 +107,7 @@ const ICONS = {
 function HostDetails({ summary, styles }: { summary: HostSummary; styles: OfficeStyles }) {
   const { host } = summary;
   const averages = [host.load1, host.load5, host.load15]
-    .map((v) => v?.toFixed(2) ?? "—")
+    .map((v) => v?.toFixed(2) ?? "-")
     .join(" / ");
   return (
     <View style={styles.host.details}>

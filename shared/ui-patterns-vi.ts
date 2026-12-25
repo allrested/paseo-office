@@ -307,7 +307,6 @@ export const RULES: readonly Rule[] = [
     (failed, all, why) => `Không dọn được ${failed} trên ${all}. Lý do đầu tiên: ${reasonOf(why)}`,
   ],
   [/^What a skill of (.+) should teach$/, (team) => `Skill của ${team} nên dạy điều gì`],
-  [/^Workspace (.+) · Rename team$/, (name) => `Không gian làm việc ${name} · Đổi tên nhóm`],
   [/^Your answer to (.+)$/, (header) => `Câu trả lời của bạn cho ${header}`],
   [/^ended with an error \(exit (\d+)\)$/, (code) => `kết thúc với lỗi (exit ${code})`],
   [/^from lobby task (.+)$/, (id) => `từ việc ở sảnh ${id}`],

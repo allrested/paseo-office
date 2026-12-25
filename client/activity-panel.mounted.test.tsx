@@ -76,6 +76,10 @@ function office(state: Partial<OfficeSnapshot>, extra: Partial<OfficeState> = {}
 
 /** These panels have no form: the surface's draft for it is never read. */
 const NO_FORM: NewAgentDraft = {
+  creating: false,
+  failure: null,
+  run: async () => undefined,
+  attach: () => () => undefined,
   open: false,
   setOpen: () => undefined,
   choice: EMPTY_CHOICE,

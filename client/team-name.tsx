@@ -3,11 +3,13 @@ import { Pressable, View } from "react-native";
 import { Text } from "./text.js";
 import { useRpc } from "@getpaseo/plugin/client";
 import { TextInput } from "./text.js";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { teamRenameRpc } from "../shared/contracts.js";
 import type { OfficeRoom } from "../shared/model.js";
 import { TEAM_NAME_MAX } from "../shared/team-name.js";
 import { ActionButton } from "./action-button.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 
 interface TeamNameProps {
   room: OfficeRoom;
@@ -17,14 +19,15 @@ interface TeamNameProps {
 const HINT = "The office's own name for this team. Empty goes back to the workspace's name.";
 
 /**
- * Gives a room's team a name of the office's own: a line under the room's title that opens a
- * field. The workspace keeps its name in Paseo; while the team goes by another, the line says
- * which workspace it is.
+ * Gives a room's team a name of the office's own: a button under the room's title that opens a
+ * field. The workspace keeps its name in Paseo; while the team goes by another, a line above the
+ * button says which workspace it is.
  */
 export function TeamName({ room, styles }: TeamNameProps) {
   const rename = useRpc(teamRenameRpc);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const t = useT();
   const workspace = room.workspace;
   const own = workspace?.workspaceName;
   const start = useCallback(() => {
@@ -42,15 +45,22 @@ export function TeamName({ room, styles }: TeamNameProps) {
   if (!workspace) return null;
   if (!open) {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Rename team ${room.name}`}
-        onPress={start}
-      >
-        <Text style={styles.fieldHint}>
-          {own === undefined ? "Rename team" : `Workspace ${own} · Rename team`}
-        </Text>
-      </Pressable>
+      <>
+        {own === undefined ? null : (
+          <Text style={styles.fieldHint}>
+            {t("Workspace")} {own}
+          </Text>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t("Rename team")} ${room.name}`}
+          onPress={start}
+          style={styles.quietButton}
+        >
+          <Icon name="Pencil" size={14} color={styles.iconColor} />
+          <Text style={styles.sidebarButtonText}>Rename team</Text>
+        </Pressable>
+      </>
     );
   }
   return (

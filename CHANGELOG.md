@@ -2,6 +2,29 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **Count badges are readable in the dark theme.** The number on Attention, Chat and the other
+  icons is drawn in the theme's own accent text colour instead of white (2.5:1 before).
+- **Initials in team chat are readable.** A sender's disc is drawn in a darker shade of its shirt
+  colour (white on it is now over 4.5:1, from 4.2:1), and the member strip's initials are 11px
+  instead of 9px. The floor's shirts are unchanged.
+- **"Rename team" is a button.** It has a pencil, an outline and the office's usual control height
+  (44px on a phone or a touch screen) instead of a 16px line of caption text.
+- **New agent in the office expanded in the page.** Opened beside the app's sidebar without full
+  screen (a cold open, or a refused full screen request), the office had no Sessions column, so no
+  New agent and no Help me write this. Its header now has a New agent button
+  that opens the same form in a dialog. The incident card's Analyze, which opened a form nothing
+  showed there, now shows it too.
+- **Closing the New agent form while it creates no longer allows a second agent.** Create stays
+  disabled until the first one answers, and its failure is shown.
+- **A missing reading is a plain hyphen** on the Host card's meters and an SSH host's load averages.
+- **The model list in settings is short.** "Model for agents the office starts" is one line per
+  provider with the chosen model; **Change** opens that provider's models and a choice closes them.
+  It drew a button for every model of every provider.
+- **The prompt helper's card no longer says "Nothing was read" while it is still working.** The line
+  appears only once the turn has ended without sources.
+
 ## 0.8.2 (2026-12-25)
 
 - **The 3D scene script is no longer minified.** `server/world.generated.ts` now holds the bundle

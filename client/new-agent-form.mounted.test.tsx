@@ -3,13 +3,14 @@
  */
 // New agent, mounted as the Sessions tab mounts it, with the host's workspaces, providers and
 // agent creation stood in. The device setting is a stand-in too, and records its saves.
-import { act, createElement, useCallback, useMemo, useState, type ReactNode } from "react";
+import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { officeDeviceSettings } from "../shared/settings.js";
 import { EMPTY_CHOICE, type NewAgentChoice } from "./new-agent-model.js";
-import type { NewAgentDraft, OfficeLink } from "./office-link.js";
+import { useNewAgentDraft } from "./new-agent-draft.js";
+import type { OfficeLink } from "./office-link.js";
 import { EMPTY_OFFICE } from "./office-state.js";
 import { SessionsPanel } from "./sessions-panel.js";
 import { stockSave } from "./stock-save.test.js";
@@ -183,20 +184,9 @@ const office: OfficeState = {
   chat: null,
 };
 
-/** The draft as the surface holds it: state above the panel, so the panel keeps none. */
-function useDraft(): NewAgentDraft {
-  const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<NewAgentChoice>(startChoice);
-  const change = useCallback(
-    (patch: Partial<NewAgentChoice>) => setChoice((current) => ({ ...current, ...patch })),
-    [],
-  );
-  return useMemo(() => ({ open, setOpen, choice, change }), [open, choice, change]);
-}
-
 function Harness() {
   const styles = useOfficeStyles(THEME, LAYOUT.compact, false);
-  const newAgent = useDraft();
+  const newAgent = useNewAgentDraft(undefined, startChoice);
   const link: OfficeLink = { select: () => undefined, openSession: (id) => void opened.push(id) };
   return createElement(SessionsPanel, {
     office,

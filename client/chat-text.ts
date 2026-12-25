@@ -1,4 +1,4 @@
-import { AVATARS, shirtColor, type Appearance } from "../shared/appearance.js";
+import { AVATARS, COLORS, type Appearance } from "../shared/appearance.js";
 import { CHAT_TEXT_MAX, type ChatMessage } from "../shared/contracts.js";
 import { agentTitle, type OfficeModel } from "../shared/model.js";
 import { REACTIONS } from "../shared/upstream/chat-engine.js";
@@ -126,7 +126,7 @@ function initialsOf(name: string): string {
   return letters.toUpperCase();
 }
 
-/** Null for a system line and for yours. An agent's colour is its shirt on the floor. */
+/** Null for a system line and for yours. An agent's colour is its shirt on the floor, a step darker. */
 export function avatarOf(
   message: ChatMessage,
   appearance?: Appearance,
@@ -144,10 +144,12 @@ export function memberAvatar(
   if (id === DIRECTOR) {
     return { initials: [...name].slice(0, 1).join("").toUpperCase(), color: DIRECTOR_COLOR };
   }
-  const shirt = SHIRTS[lookOf(id).shirt] ?? SHIRTS[0];
+  const chosen = appearance?.color ? COLORS.indexOf(appearance.color) : lookOf(id).shirt;
+  const shirt = SHIRTS[chosen] ?? SHIRTS[0];
   return {
     initials: appearance?.avatar ? AVATARS[appearance.avatar] : initialsOf(name),
-    color: shirtColor(appearance) ?? shirt.shirt,
+    // The shirt itself gives white initials only 4.2:1; its shade gives 4.5:1 or better.
+    color: shirt.shade,
   };
 }
 

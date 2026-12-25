@@ -325,6 +325,9 @@ test("a title that starts like a button's label is not rewritten", () => {
     "Delete note: x",
     "Start task: x",
     "Follow-up: x",
+    "Workspace cleanup",
+    "Change the model for billing",
+    "Rename team channels",
   ]) {
     expect(translatePattern(text)).toBe(text);
   }

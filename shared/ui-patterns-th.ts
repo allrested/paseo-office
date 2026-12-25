@@ -291,7 +291,6 @@ export const RULES: readonly Rule[] = [
     (failed, all, why) => `เคลียร์ไม่ได้ ${failed} จาก ${all} เหตุผลแรก: ${reasonOf(why)}`,
   ],
   [/^What a skill of (.+) should teach$/, (team) => `skill ของ ${team} ควรสอนอะไร`],
-  [/^Workspace (.+) · Rename team$/, (name) => `พื้นที่ทำงาน ${name} · เปลี่ยนชื่อทีม`],
   [/^Your answer to (.+)$/, (header) => `คำตอบของคุณต่อ ${header}`],
   [/^ended with an error \(exit (\d+)\)$/, (code) => `จบด้วยข้อผิดพลาด (exit ${code})`],
   [/^from lobby task (.+)$/, (id) => `จากงานของล็อบบี้ ${id}`],
