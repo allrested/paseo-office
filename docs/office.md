@@ -1206,12 +1206,13 @@ Each saved value overrides its environment variable. On web, the name and logo c
 
 The gear in fullscreen opens **Office settings** over the floor. You can also open the plugin’s settings from Paseo settings or the Command Center.
 
-| Section    | Controls                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| Appearance | Office view, floor plan, outdoor scene, lighting, boards, sound, answer keys, scene language and shared branding. |
-| Teams      | The [team roster](#team-roster): teams, their teammates, and the switch for naming from it.                       |
-| Automation | Agent wake-ups, agent tools, stand-up notes folder, time zone and scheduled days.                                 |
-| Services   | Jira, Sentry and CloudWatch, and the optional weather service.                                                    |
+| Section            | Controls                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Appearance         | Office view, floor plan, outdoor scene, lighting, boards, sound, answer keys, scene language and shared branding. |
+| Teams              | The [team roster](#team-roster): teams, their teammates, and the switch for naming from it.                       |
+| Automation         | Agent wake-ups, agent tools, stand-up notes folder, time zone and scheduled days.                                 |
+| Privacy and safety | Streamer mode, History vault, Keep watching, Stop repeated failing calls, Warn before a clash and Undo last turn. |
+| Services           | Jira, Sentry and CloudWatch, and the optional weather service.                                                    |
 
 View, board layout, sound and answer-key preferences apply to the device. The host stores the floor plan, branding, automation and integration settings. The [branding defaults](#custom-branding) can also come from the daemon environment.
 
@@ -1332,7 +1333,7 @@ The directory and the activity reads run while an office is open on some device 
 last one closes. So the timeline has a gap for every hour nobody looked, the week's figures leave
 those hours out, the vault misses turns, and nothing below is noticed overnight.
 
-**Keep watching** (Settings, host-wide, off by default) keeps both going with no office open
+**Keep watching** (Settings, Privacy and safety; host-wide, off by default) keeps both going with no office open
 (`keepOpen` in `server/hub.ts`). The reads then come every 15 seconds, not every 5, and are back
 at 5 as soon as an office opens. What is read is what an open office reads: each running agent's
 newest timeline entries, and with the History vault on, what was said after each turn. Nothing new
@@ -1741,7 +1742,7 @@ files) and writes it when the agent next works. The tab lists it meanwhile, and 
 **Say now** reads the held list first. A note written on another floor in between is overwritten,
 as the list is stored whole.
 
-**Stop repeated failing calls** (Settings, host-wide, off by default) goes one step further for
+**Stop repeated failing calls** (Settings, Privacy and safety; host-wide, off by default) goes one step further for
 a loop. When an agent asks permission for the very command or file edit that just failed three
 times running, the office refuses the request and tells the agent why, so the fourth try is not
 run (`repeats` in `server/watchers.ts`, on Paseo's `agent.permission.before` hook). It needs the
@@ -1765,7 +1766,7 @@ meanwhile; with no office open and Keep watching off nothing is read, and nothin
 webhook hears of the loop once as it is raised, and again, as the same `loop` kind with the
 extended detail, if the office stopped the turn.
 
-**Warn before a clash** (Settings, host-wide, off by default) uses the same hook for the clash
+**Warn before a clash** (Settings, Privacy and safety; host-wide, off by default) uses the same hook for the clash
 and port cards. When an agent asks permission to edit or write a file another agent changed in
 the last 20 minutes, or to run a command that names a port another session holds (`--port N`,
 `-p N` but not `mkdir -p`, `PORT=N`, and `:N` after `localhost`, `127.0.0.1`, `0.0.0.0` or `[::1]` or at the start of a word, against the Host readings; a port of another host, as in `host.com:3000`, is not one), the office refuses that
@@ -1785,7 +1786,7 @@ that does it.
 <a id="undo-last-turn"></a>
 
 **Checkpoints** (formerly "Undo last turn"; the setting is still called **Undo last turn**:
-Settings, host-wide, off by default) keep the last ten turns of each agent, show what each turn
+Settings, Privacy and safety; host-wide, off by default) keep the last ten turns of each agent, show what each turn
 changed, and undo them one turn at a time, newest first. It is git's and Paseo's turn hooks, not
 Claude Code's, so it works for every provider and writes nothing into the host's Claude settings
 (`server/undo-turn.ts`).
@@ -1963,7 +1964,7 @@ Claude: starting on its default`); the row still shows the stored name as presse
 
 ## History vault and the prompt report
 
-**History vault** (Settings, host-wide, off by default) has the office keep what is said in each
+**History vault** (Settings, Privacy and safety; host-wide, off by default) has the office keep what is said in each
 conversation: the prompts and the replies, not the tool calls. It reads an agent's timeline through
 Paseo when it first sees the agent and after each of its turns, for every provider, so it holds
 what was said while an office surface was open. A message is cut at 2,000 characters, a
@@ -1999,7 +2000,7 @@ the helper's own code. No model reads the prompts.
 
 ## Streamer mode, graphics and sticky notes
 
-**Streamer mode** (Settings, host-wide, on by default) keeps file names, commands, search queries
+**Streamer mode** (Settings, Privacy and safety; host-wide, on by default) keeps file names, commands, search queries
 and sites out of what the office sends to the floor: a bubble says "a file" or "a command". Turned
 off, a step carries one cut line of what it is at (a file's name without its folder, a command's
 first line, a query, a site's host name, 80 characters at most) and the 3D floor shows it over the
@@ -2368,7 +2369,7 @@ read" says the proposal is a guess, and only once the turn has ended), the helpe
   text, no asked path or pattern and no title words from the draft: only each kind of source and how
   many. The card hides them as well, a second layer, including the "Waiting on" label and the list
   of file mentions. The proposal is still shown: it is your own prompt to edit.
-  Turn Streamer mode off in the office's settings to see the names.
+  Turn Streamer mode off in the office's settings, Privacy and safety, to see the names.
 
 The card is kept per composer for as long as the office is open, so closing and reopening the
 composer finds it where it was; a reload forgets the card, and the helper stays in Sessions, where

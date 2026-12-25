@@ -1,13 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
-// The settings' four sections, mounted as the settings screen and as a dialog hold them.
+// The settings' five sections, mounted as the settings screen and as a dialog hold them.
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsSections } from "./settings-sections.js";
 import { useOfficeStyles } from "./styles.js";
+import { translate } from "./ui-language.js";
 
 /** The window's width as react-native reads it. jsdom lays nothing out, so a test names the screen. */
 const screen = vi.hoisted(() => ({ width: 390 }));
@@ -39,6 +40,7 @@ function Sections({ bounded, notice }: { bounded: boolean; notice?: ReactNode })
     appearance: createElement("p", null, "Branding"),
     teams: createElement("p", null, "Roster"),
     automation: null,
+    privacy: createElement("p", null, "Switches"),
     services: null,
   });
 }
@@ -93,7 +95,7 @@ test("on the settings screen, which scrolls as a whole, the sections add no scro
 
 test("on a phone each tab is its icon over its name, and as wide as its name needs", async () => {
   await mount(true);
-  for (const name of ["Appearance", "Teams", "Automation", "Services"]) {
+  for (const name of ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"]) {
     const style = getComputedStyle(tab(name));
     expect(style.flexDirection, name).toBe("column");
     // Sized from its name, not as a quarter of the row: a quarter cuts the two long names.
@@ -104,7 +106,32 @@ test("on a phone each tab is its icon over its name, and as wide as its name nee
 test("on a wider screen the icon stands beside the name", async () => {
   screen.width = 900;
   await mount(true);
-  for (const name of ["Appearance", "Teams", "Automation", "Services"]) {
+  for (const name of ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"]) {
     expect(getComputedStyle(tab(name)).flexDirection, name).toBe("row");
   }
+});
+
+test("Privacy and safety is its own section, after Automation", async () => {
+  await mount(true);
+  const names = [...container.querySelectorAll('[role="group"] [role="button"]')].map((each) =>
+    each.getAttribute("aria-label"),
+  );
+  expect(names).toEqual(["Appearance", "Teams", "Automation", "Privacy and safety", "Services"]);
+  await act(async () => tab("Privacy and safety").click());
+  expect(page("Switches").closest('[style*="display: none"]')).toBeNull();
+  expect(tab("Privacy and safety").getAttribute("aria-pressed")).toBe("true");
+});
+
+test("on a phone the tabs take another row before any name is cut", async () => {
+  await mount(true);
+  const nav = container.querySelector('[aria-label="Settings sections"]') as HTMLElement;
+  expect(getComputedStyle(nav).flexWrap).toBe("wrap");
+});
+
+test.each([
+  ["id", "Privasi dan keamanan"],
+  ["vi", "Riêng tư và an toàn"],
+  ["th", "ความเป็นส่วนตัวและความปลอดภัย"],
+] as const)("the new section's name is translated (%s)", (language, expected) => {
+  expect(translate(language, "Privacy and safety")).toBe(expected);
 });

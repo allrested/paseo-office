@@ -36,6 +36,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Attention: "Chú ý",
   "Automatic color": "Màu tự động",
   Automation: "Tự động hóa",
+  "Privacy and safety": "Riêng tư và an toàn",
   Back: "Quay lại",
   "Back to Lobby board": "Quay lại bảng Sảnh",
   Backlog: "Tồn đọng",

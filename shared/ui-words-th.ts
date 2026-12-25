@@ -36,6 +36,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   Attention: "ต้องดู",
   "Automatic color": "สีอัตโนมัติ",
   Automation: "ระบบอัตโนมัติ",
+  "Privacy and safety": "ความเป็นส่วนตัวและความปลอดภัย",
   Back: "กลับ",
   "Back to Lobby board": "กลับไปบอร์ดล็อบบี้",
   Backlog: "งานค้าง",

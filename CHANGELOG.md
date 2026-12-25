@@ -34,6 +34,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - **Buttons that do something have 8px corners,** like cards and fields. A full pill is now only a
   chip, a filter, a view tab or a badge.
 - **The phone's bottom bar names its tabs** under their icons.
+- **Settings have a Privacy and safety tab,** after Automation, with Streamer mode, History vault,
+  Keep watching, Stop repeated failing calls, Warn before a clash and Undo last turn. They were in
+  Appearance; nothing else about them changes.
 
 ## 0.8.2 (2026-12-25)
 

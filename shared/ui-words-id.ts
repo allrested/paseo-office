@@ -36,6 +36,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Attention: "Perhatian",
   "Automatic color": "Warna otomatis",
   Automation: "Otomatisasi",
+  "Privacy and safety": "Privasi dan keamanan",
   Back: "Kembali",
   "Back to Lobby board": "Kembali ke papan Lobi",
   Backlog: "Antrean",

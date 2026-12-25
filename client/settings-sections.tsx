@@ -4,12 +4,13 @@ import { Text } from "./text.js";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { OfficeStyles } from "./styles.js";
 
-const sections = ["Appearance", "Teams", "Automation", "Services"] as const;
+const sections = ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"] as const;
 type Section = (typeof sections)[number];
 const icons = {
   Appearance: "Palette",
   Teams: "UsersRound",
   Automation: "CalendarClock",
+  "Privacy and safety": "ShieldCheck",
   Services: "Plug",
 };
 export const settingsLayout = StyleSheet.create({
@@ -18,7 +19,7 @@ export const settingsLayout = StyleSheet.create({
   body: { flex: 1, minHeight: 0, padding: 0, gap: 0 },
   /**
    * A phone's tab: the icon over its name. Each is as wide as its name and takes an equal share
-   * of what is left: four equal tabs gave "Appearance" 78 px of the 81 it needs at 390 px.
+   * of what is left: equal tabs gave "Appearance" 78 px of the 81 it needs at 390 px.
    */
   tabStacked: {
     flexGrow: 1,
@@ -37,6 +38,8 @@ export const settingsLayout = StyleSheet.create({
   },
   /** A phone's page: room under the last field, so it clears the home bar. */
   pagePhone: { padding: 18, paddingBottom: 32, gap: 20 },
+  /** A phone's row of tabs: one that does not fit takes the next line, so no name is cut. */
+  navStacked: { flexWrap: "wrap" },
   nav: {
     flexDirection: "row",
     alignItems: "center",
@@ -112,6 +115,7 @@ export function SettingsSections({
   appearance,
   teams,
   automation,
+  privacy,
   services,
   notice,
   bounded = false,
@@ -125,18 +129,20 @@ export function SettingsSections({
   appearance: ReactNode;
   teams: ReactNode;
   automation: ReactNode;
+  privacy: ReactNode;
   services: ReactNode;
   /** Shown under the tabs whatever the section, outside its scroll. It brings its own padding. */
   notice?: ReactNode;
   styles: OfficeStyles;
 }) {
   const [section, select] = useState<Section>("Appearance");
-  // Four tabs with an icon beside each name do not fit a phone's width.
+  // Five tabs with an icon beside each name do not fit a phone's width.
   const stacked = useWindowDimensions().width < 520;
   const pages = {
     Appearance: appearance,
     Teams: teams,
     Automation: automation,
+    "Privacy and safety": privacy,
     Services: services,
   };
   const contentStyle = bounded ? settingsLayout.fill : undefined;
@@ -161,9 +167,10 @@ export function SettingsSections({
       <View
         role="group"
         aria-label="Settings sections"
-        style={StyleSheet.compose(settingsLayout.nav, {
-          borderBottomColor: styles.sidebarButton.borderColor,
-        })}
+        style={StyleSheet.compose(
+          StyleSheet.compose(settingsLayout.nav, stacked && settingsLayout.navStacked),
+          { borderBottomColor: styles.sidebarButton.borderColor },
+        )}
       >
         {sections.map((name) => (
           <SectionButton
