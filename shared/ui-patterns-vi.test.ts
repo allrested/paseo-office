@@ -326,3 +326,12 @@ test("a title that starts like a button's label is not rewritten", () => {
     expect(translatePattern(text)).toBe(text);
   }
 });
+
+test("the helper's off line with a flag keeps the flag, and takes nothing else", () => {
+  const line = 'Help me write this is off: the Claude provider sets the flag "--permission-mode".';
+  expect(translatePattern(line)).toBe(
+    'Tính năng Giúp tôi viết cái này đang tắt: nhà cung cấp Claude đặt cờ "--permission-mode".',
+  );
+  const other = 'Help me write this is off: the Claude provider sets the flag "--x y".';
+  expect(translatePattern(other)).toBe(other);
+});

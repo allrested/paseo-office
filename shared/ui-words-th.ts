@@ -1223,6 +1223,12 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "The draft and what the helper reads go to that provider and count against its plan.":
     "ฉบับร่างและสิ่งที่ผู้ช่วยอ่านจะถูกส่งไปยังผู้ให้บริการนั้นและนับรวมในแพ็กเกจของเขา",
   "The prompt helper needs Claude on this host.": "ผู้ช่วยเขียนพรอมต์ต้องใช้ Claude บนโฮสต์นี้",
+  "Help me write this is off: this host starts Claude through its own command.":
+    "ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: โฮสต์นี้เริ่ม Claude ผ่านคำสั่งของตัวเอง",
+  "Help me write this is off: the account switcher's launcher could not be checked.":
+    "ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: ตรวจสอบตัวเปิดของตัวสลับบัญชีไม่ได้",
+  "Help me write this is off: the account switcher starts a command other than claude.":
+    "ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: ตัวสลับบัญชีรันคำสั่งอื่นที่ไม่ใช่ claude",
   "This prompt starts with /, which an agent would run as a command, not read as a task, so Use is off. Add a line above it.":
     "พรอมต์นี้ขึ้นต้นด้วย / ซึ่งเอเจนต์จะรันเป็นคำสั่ง ไม่ได้อ่านเป็นงาน จึงปิดปุ่มใช้ เพิ่มหนึ่งบรรทัดไว้ด้านบน",
   "Add a line above it": "เพิ่มหนึ่งบรรทัดไว้ด้านบน",

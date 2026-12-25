@@ -28,6 +28,7 @@ let saved: Saved[];
 let calls: { name: string; input: unknown }[];
 let rpcAnswer: { ok: true } | { ok: false; problem: string };
 let modesAnswer: unknown;
+let helperAnswer: unknown;
 const CLAUDE_MODES = {
   ok: true,
   provider: "Claude",
@@ -72,7 +73,7 @@ vi.mock("@getpaseo/plugin/client", () => ({
     // The mode row asks as it shows; only the tracker calls are recorded.
     if (contract.name === "office.notes.modes.request") return modesAnswer;
     // The prompt helper row asks which providers may run it, as it shows.
-    if (contract.name === "office.helper.providers.request") return { providers: ["claude"] };
+    if (contract.name === "office.helper.providers.request") return helperAnswer;
     calls.push({ name: contract.name, input });
     return rpcAnswer;
   },
@@ -161,6 +162,7 @@ beforeEach(() => {
   calls = [];
   rpcAnswer = { ok: true };
   modesAnswer = CLAUDE_MODES;
+  helperAnswer = { providers: ["claude"] };
   saveError = null;
   providersProblem = null;
   answer = null;
@@ -1014,6 +1016,22 @@ test("Prompt helper runs on offers Claude only and saves the provider and model 
   );
   const last = saved.at(-1)!.values;
   expect([last.helperProvider, last.helperModel]).toEqual(["", ""]);
+});
+
+test("Prompt helper runs on is drawn above the long list of agent models", async () => {
+  await mount();
+  const text = container.textContent ?? "";
+  const row = text.indexOf("Prompt helper runs on");
+  expect(row).toBeGreaterThan(-1);
+  expect(row).toBeLessThan(text.indexOf("Model for agents the office starts"));
+});
+
+test("Prompt helper runs on says why when the server lists no provider", async () => {
+  helperAnswer = { providers: [], reason: { code: "flag", flag: "settings" } };
+  await mount();
+  expect(container.textContent).toContain(
+    'Help me write this is off: the Claude provider sets the flag "--settings".',
+  );
 });
 
 test("a stored model shows as pressed, another provider's entry stays, and the default removes the entry", async () => {

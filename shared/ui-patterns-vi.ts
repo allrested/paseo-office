@@ -455,6 +455,10 @@ export const RULES: readonly Rule[] = [
     (flag) =>
       `Trợ lý prompt chưa được bắt đầu: đối số bổ sung "${flag}" của nhà cung cấp này có thể gỡ bỏ các giới hạn của nó.`,
   ],
+  [
+    /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
+    (flag) => `Tính năng Giúp tôi viết cái này đang tắt: nhà cung cấp Claude đặt cờ "--${flag}".`,
+  ],
 ];
 
 /**

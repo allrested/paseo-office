@@ -285,3 +285,38 @@ declines by itself), and the denied MCP write.
   longer than 1,500 characters.
 
 Still open: a live repeat of round 4.
+
+## The account switcher's launcher (2026-12-15)
+
+The provider gate refused every `command`, which switched the helper off on each host running the
+account-switcher plugin: it sets `providers.claude.command` to
+`["<Paseo home>/account-switcher/bin/claude-launcher"]`. The launcher passes the arguments on (for
+a gateway account `--settings` becomes a file with the same settings plus the gateway address) and
+puts the extra arguments of the original command, recorded in `<home>/account-switcher/registry.json`
+under `commands.claude`, before them. It does change the environment: for added, linked and
+gateway accounts it removes authentication variables and a few CLI markers and points
+`CLAUDE_CONFIG_DIR` at the account's profile folder (a copy of the owner's settings without auth
+keys), and gateway accounts get the gateway address and token. None of that touches the helper's
+options, so exactly that command is now accepted, and nothing else.
+
+`server/helper-launcher.ts` inspects it afresh at every start and every providers request (the
+switcher rewrites it at each start), only where a provider's command names it, and fails closed.
+Checked: the command is the one-element array holding the launcher's path as the inspector spells
+it; the folders, the launcher and `launcher.js` are real, ours and not group or other writable; the
+launcher has the shape of the switcher's template (shebang, one comment line, optionally the
+Electron line, one `exec '<absolute interpreter>' '<launcher.js>' claude "$@"`); the registry (mode 600) is read and parsed and only `commands.claude` is kept, which must be one absolute path named
+`claude` whose real path is that of the first executable `claude` on the office's `PATH` (a wrapper
+that merely carries the name is refused). Not checked: the interpreter path and the content of
+`launcher.js`. Residual limits: someone who can already write the owner's files can change the
+launcher after the check, and a later restart of the same agent is not inspected again. A
+forbidden `extraArgs` flag is still refused with the launcher in place.
+
+Also from the same review: the Paseo home gets two deny rules of its own at each start
+(`Read(//<home>)` and `Read(//<home>/**)`, as for the fixed folders), since the switcher's account
+folders hold `.credentials.json`, `gateway.json` and `registry.json`. No helper starts where a POSIX
+absolute home cannot be written as a rule (the root, a backslash, a parenthesis, a glob character,
+a line break). A home that is not a POSIX path (a Windows drive path) gets no home rule and the
+helper still starts, as in 0.8.0: on such a host a non-default Paseo home is not covered by a rule,
+only the fixed `~/.paseo` ones. `.credentials.json` joined the sensitive file names (69 fixed rules,
+round 4's 68 plus it, and two per start). The providers answer carries a `reason`, and Settings
+says it.
