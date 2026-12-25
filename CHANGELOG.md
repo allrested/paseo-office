@@ -2,6 +2,14 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **The 3D scene script is no longer minified.** `server/world.generated.ts` now holds the bundle
+  with every source file under a comment naming it, so it can be read beside `vendor/` without
+  building it (`vendor/SOURCES.md` says how). The script grows from about 1.7 MB to 2.7 MB
+  (about 590 KB to 710 KB gzipped) and took about a third longer to load in a desktop browser.
+  Nothing in the scene changes.
+
 ## 0.8.1 (2026-12-25)
 
 - **Help me write this works with the account switcher.** The account-switcher plugin points

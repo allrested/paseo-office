@@ -65,8 +65,8 @@ describe("the embedded scene", () => {
     expect(script).toContain("onNotes");
     expect(script).toContain("Stand-up notes");
     // The label stands on the screen's top edge, clear of the meeting room's chip.
-    expect(script).toMatch(/\.set\(\.2,\w+==="tet"\?4\.2:2\.525,-7\.95\)/);
-    expect(script).toContain(".center.set(.5,1)");
+    expect(script).toMatch(/\.set\(0\.2, \w+ === "tet" \? 4\.2 : 2\.525, -7\.95\)/);
+    expect(script).toContain(".center.set(0.5, 1)");
     // A deploy that failed has its own line in the bubble.
     expect(script).toContain("paseo.deploy.failed");
     // A deploy that succeeded says so.
@@ -77,15 +77,19 @@ describe("the embedded scene", () => {
     // (the station of someone it stopped for the bell).
     expect(script).toContain("Feeding the fish");
     expect(script).toContain("Back in a minute");
-    expect(script).toContain('.station="leisure"');
+    expect(script).toContain('.station = "leisure"');
     // Upstream's four games are in: pool, the TV matches, foosball and karaoke.
     for (const line of ["billiards", "tv", "foos", "karaoke"]) {
       expect(script).toContain(`people.${line}.invite`);
     }
     // The scene with three.js r160; a jump means a module the port leaves out came back in.
-    // (Measured about 1.52M with the street; the car kit travels separately.)
-    expect(script.length).toBeGreaterThan(1_350_000);
-    expect(script.length).toBeLessThan(1_750_000);
+    // (Measured about 2.67M, not minified, with the street; the car kit travels separately.)
+    expect(script.length).toBeGreaterThan(2_400_000);
+    expect(script.length).toBeLessThan(2_950_000);
+    // Not minified: every bundled file sits under a comment naming it, so the script can be read
+    // beside vendor/ without building it.
+    expect(script).toContain("\n  // vendor/my-office/src/office/paseo-entry.js\n");
+    expect(script.match(/^ {2}\/\/ vendor\/my-office\/\S+$/gm)?.length ?? 0).toBeGreaterThan(200);
     // Node's globals would throw in the page: upstream's build flag was the one use.
     expect(script).not.toContain("process.env");
     expect(script).not.toMatch(/\brequire\(/);
@@ -205,6 +209,8 @@ it("sends the street models separately and makes no calls for the artwork", asyn
   const kit = await embeddedWorldScript().readStreet();
   expect(JSON.parse(kit).models).toHaveProperty("sedan");
   expect(WORLD_SCRIPT).not.toContain(kit.slice(0, 150));
+  // As the start of a string, which is how a call would name it: upstream's comments, kept now that
+  // the script is not minified, mention the folder the car kit came from.
   for (const url of ["/assets/brands", "/assets/vehicles", "/api/claude-version"])
-    expect(WORLD_SCRIPT).not.toContain(url);
+    for (const quote of ['"', "'", "`"]) expect(WORLD_SCRIPT).not.toContain(quote + url);
 });

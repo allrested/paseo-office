@@ -3,8 +3,16 @@
 `my-office/` is the 3D office a browser draws. `scripts/build-world.mjs` builds it into one script,
 embedded in `server/world.generated.ts`, which the plugin serves over `office.world.request`; the
 client runs it in a frame only when the 3D view is shown. The script starts with my-office's
-licence notice, read from `my-office/LICENSE` at build time, and keeps three.js's own notice, since
-minifying drops every other comment. The 2D office (`client/pixel`) is the
+licence notice, read from `my-office/LICENSE` at build time, and keeps three.js's own notice.
+
+The script is bundled but not minified, so it can be checked by reading, without building it.
+`JSON.parse` of the string literal in `server/world.generated.ts` gives the script. In it each
+bundled file follows a comment naming it (`// vendor/my-office/src/...`), in the order esbuild
+placed them, with that file's code as esbuild prints it: the same statements and names, with
+imports and exports rewritten and quotes and spacing normalised. The one file that is minified is
+upstream's own `my-office/three/three.module.min.js` (three@0.160.0 as npm publishes it; its
+sha256 is in `my-office/MANIFEST.json`). CI and the publish workflow run `npm run check:world`,
+which fails when the committed script is not what the build makes from these sources. The 2D office (`client/pixel`) is the
 plugin's own and takes nothing from here.
 
 ## my-office
