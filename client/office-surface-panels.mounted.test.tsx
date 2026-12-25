@@ -2019,6 +2019,41 @@ test("a phone has New agent in the Sessions sheet only, as before", async () => 
   expect(newAgentDialog()).toBeNull();
 });
 
+test("docked outside full screen, an incident's Analyze shows the New agent dialog with its task", async () => {
+  const restore = withDialogs();
+  try {
+    await dockedOutsideFullscreen();
+    const incident = {
+      id: "jira:SHOP-12",
+      source: "jira" as const,
+      key: "SHOP-12",
+      title: "Checkout fails",
+      url: "https://example.atlassian.net/browse/SHOP-12",
+      createdAt: 1,
+      foundAt: 2,
+    };
+    const incidents = {
+      open: [incident],
+      problems: {},
+      jiraReady: true,
+      sentryReady: true,
+      scheduleError: null,
+    };
+    await act(async () =>
+      deliver?.({ type: "snapshot", state: { ...OFFICE_WITH_ONE_AGENT, incidents } }),
+    );
+    await openAttention();
+    await pressFirst("Incidents:");
+    await press("Start an agent to analyze SHOP-12");
+    await act(async () => undefined);
+    expect(newAgentDialog()).not.toBeNull();
+    expect(firstPrompt()).toContain("SHOP-12");
+    await press("Close New agent");
+  } finally {
+    restore();
+  }
+});
+
 async function registerOffice() {
   const { default: contribute } = await import("../index.client.js");
   const remove = () => undefined;
