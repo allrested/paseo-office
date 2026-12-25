@@ -141,7 +141,7 @@ test("the director's avatar is upstream's colour and an agent's is its floor shi
     color: DIRECTOR_COLOR,
   });
   expect(avatarOf(message({ from: "a1", name: "Mjd-1" }))?.color).toBe(
-    SHIRTS[lookOf("a1").shirt]?.shirt,
+    SHIRTS[lookOf("a1").shirt]?.shade,
   );
   // two words: first letters; one word: first two
   expect(avatarOf(message({ from: "a1", name: "Mjd-1" }))?.initials).toBe("MJ");

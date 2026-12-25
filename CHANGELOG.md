@@ -3,8 +3,12 @@
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
 ## Unreleased
+
 - **Count badges are readable in the dark theme.** The number on Attention, Chat and the other
   icons is drawn in the theme's own accent text colour instead of white (2.5:1 before).
+- **Initials in team chat are readable.** A sender's disc is drawn in a darker shade of its shirt
+  colour (white on it is now over 4.5:1, from 4.2:1), and the member strip's initials are 11px
+  instead of 9px. The floor's shirts are unchanged.
 
 ## 0.8.2 (2026-12-25)
 

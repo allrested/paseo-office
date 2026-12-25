@@ -1756,7 +1756,7 @@ export function useOfficeStyles(
         alignItems: "center",
         justifyContent: "center",
       },
-      // Every shirt is 3.2:1 or better against white at 12 px bold.
+      // The disc is a shirt's shade, 4.5:1 or better against white.
       chatAvatarText: { ...small, fontWeight: "500", color: "#FFFFFF" },
       chatBubble,
       chatBubbleMine: { ...chatBubble, backgroundColor: colors.surface2 },
