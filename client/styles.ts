@@ -1818,7 +1818,7 @@ export function useOfficeStyles(
         lineHeight: 16,
         fontWeight: "500",
         textAlign: "center",
-        color: "#FFFFFF",
+        color: colors.accentForeground,
       },
     };
   }, [theme, compact, touchScreen]);

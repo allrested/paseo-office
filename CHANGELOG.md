@@ -2,6 +2,10 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+- **Count badges are readable in the dark theme.** The number on Attention, Chat and the other
+  icons is drawn in the theme's own accent text colour instead of white (2.5:1 before).
+
 ## 0.8.2 (2026-12-25)
 
 - **The 3D scene script is no longer minified.** `server/world.generated.ts` now holds the bundle
