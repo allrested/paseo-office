@@ -1,3 +1,6 @@
+// The contrast the colour tests measure with: a helper beside them, not part of the app.
+import { expect, test } from "vitest";
+
 /** WCAG's contrast ratio of two #rrggbb colours, from 1 to 21. */
 export function contrast(one: string, other: string): number {
   const light = (hex: string) => {
@@ -9,6 +12,11 @@ export function contrast(one: string, other: string): number {
   };
   const a = light(one);
   const b = light(other);
-  // The phone's engine has no toSorted (engine-compat.test.ts).
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
+
+test("black on white is 21:1, and a colour on itself 1:1", () => {
+  expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21);
+  expect(contrast("#FFFFFF", "#000000")).toBeCloseTo(21);
+  expect(contrast("#8265E8", "#8265E8")).toBe(1);
+});

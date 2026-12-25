@@ -7,7 +7,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { expect, test, vi } from "vitest";
-import { contrast } from "./contrast.js";
+import { contrast } from "./contrast.test.js";
 import { fullscreenTheme } from "./fullscreen-theme.js";
 import { messengerTheme } from "./messenger-styles.js";
 import { useOfficeStyles, type OfficeStyles } from "./styles.js";

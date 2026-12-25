@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import { COLORS, SHIRTS } from "../shared/appearance.js";
 import { DIRECTOR_COLOR, memberAvatar } from "./chat-text.js";
-import { contrast } from "./contrast.js";
+import { contrast } from "./contrast.test.js";
 import { messengerStyles, messengerTheme } from "./messenger-styles.js";
 import { fullscreenTheme } from "./fullscreen-theme.js";
 
