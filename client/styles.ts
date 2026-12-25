@@ -429,6 +429,8 @@ export interface OfficeStyles {
   newAgentHeader: ViewStyle;
   newAgentFooter: ViewStyle;
   newAgentSelector: ViewStyle;
+  /** An outlined button for a small act beside its subject: Rename team, a provider's Change. */
+  quietButton: ViewStyle;
   newAgentWorkspaces: ViewStyle;
   /** A text setting's field, as the search field. */
   fieldInput: TextStyle;
@@ -1667,6 +1669,18 @@ export function useOfficeStyles(
         borderColor: colors.border,
         borderRadius: 8,
         backgroundColor: colors.surface1,
+      },
+      quietButton: {
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        minHeight: controlHeight,
+        paddingHorizontal: 16,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: colors.border,
       },
       newAgentForm: { padding: pad, gap: 16 },
       newAgentWorkspaces: { maxHeight: 160 },

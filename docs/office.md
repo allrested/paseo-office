@@ -186,7 +186,7 @@ on, as for a tablet with a keyboard. A phone or tablet app has no such keys and 
 
 A room is a workspace and goes by the workspace's name, which is often a branch or a ticket.
 "Rename team", under a room's title in the List view and at the top of a room's board in every
-view, gives the team a name of the office's own, at most 40 characters. It is kept on the workspace in the plugin's data (`office.team.name`), so
+view (a pencil button, 44 px tall on a phone or a touch screen), gives the team a name of the office's own, at most 40 characters. It is kept on the workspace in the plugin's data (`office.team.name`), so
 it needs a host that keeps plugin data on workspaces, and every device sees it. The office shows
 it wherever it showed the workspace's name: the room and its board, the session lists, the
 stand-up and its notes, the team chat and the 3D floor. The workspace keeps its own name in Paseo,
