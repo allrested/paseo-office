@@ -157,7 +157,7 @@ function ProviderModels({
         <Pressable
           ref={change}
           accessibilityRole="button"
-          accessibilityLabel={t(`Change the model for ${provider.label}`)}
+          accessibilityLabel={`${t("Change the model for")} ${provider.label}`}
           aria-expanded={open}
           onPress={disclose}
           style={styles.quietButton}

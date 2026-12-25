@@ -885,6 +885,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ปิดรันไทม์แล้ว โฮสต์นี้มองไม่เห็นโปรเซสของผู้ให้บริการเอเจนต์ จึงยังยืนยันไม่ได้ว่าโปรเซสนั้นหยุดแล้ว",
   "Model for agents the office starts": "โมเดลสำหรับเอเจนต์ที่ออฟฟิศเริ่ม",
   "Provider's default": "ค่าเริ่มต้นของผู้ให้บริการ",
+  "Change the model for": "เปลี่ยนโมเดลของ",
   Change: "เปลี่ยน",
   "For the stand-up writer, a branch of a session that reports no model, an agent given forgotten work and the new-agent form's first choice. A model its provider no longer lists starts on the provider's default. The model of a provider's own sub-agents cannot be set.":
     "ใช้กับผู้เขียนสแตนด์อัป สาขาของเซสชันที่ไม่รายงานโมเดล เอเจนต์ที่ได้รับงานที่ถูกลืม และตัวเลือกแรกของฟอร์มเอเจนต์ใหม่ โมเดลที่ผู้ให้บริการไม่แสดงรายการแล้วจะเริ่มด้วยค่าเริ่มต้นของผู้ให้บริการ ไม่สามารถตั้งโมเดลของเอเจนต์ย่อยที่ผู้ให้บริการรันเองได้",

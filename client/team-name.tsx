@@ -46,10 +46,14 @@ export function TeamName({ room, styles }: TeamNameProps) {
   if (!open) {
     return (
       <>
-        {own === undefined ? null : <Text style={styles.fieldHint}>{`Workspace ${own}`}</Text>}
+        {own === undefined ? null : (
+          <Text style={styles.fieldHint}>
+            {t("Workspace")} {own}
+          </Text>
+        )}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t(`Rename team ${room.name}`)}
+          accessibilityLabel={`${t("Rename team")} ${room.name}`}
           onPress={start}
           style={styles.quietButton}
         >
