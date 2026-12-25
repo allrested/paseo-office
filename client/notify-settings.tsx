@@ -102,6 +102,9 @@ function SigningSecret({
           Remove the saved secret? Messages will go out unsigned.
         </Text>
       ) : null}
+      {secret.trim() === "" ? (
+        <Text style={styles.fieldHint}>Type a secret to save it.</Text>
+      ) : null}
       <View style={styles.actions}>
         <ActionButton
           label="Save"

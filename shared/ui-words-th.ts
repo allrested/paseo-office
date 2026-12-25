@@ -1242,4 +1242,19 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "This prompt helper was started for another workspace, so Use is off here. Copy the proposal or discard the helper.":
     "ผู้ช่วยพรอมต์นี้เริ่มไว้สำหรับเวิร์กสเปซอื่น จึงปิดปุ่มใช้ที่นี่ คัดลอกข้อเสนอหรือทิ้งผู้ช่วย",
   "The helper tried to read a protected file": "ผู้ช่วยพยายามอ่านไฟล์ที่ได้รับการป้องกัน",
+  "The brief is empty.": "คำสั่งงานว่างอยู่",
+  "Write what to change first.": "เขียนก่อนว่าต้องการแก้อะไร",
+  "Save a token before you test it.": "บันทึกโทเค็นก่อนจึงจะทดสอบได้",
+  "Set a chat id before you test it.": "ตั้งรหัสแชตก่อนจึงจะทดสอบได้",
+  "Type a token to save it.": "พิมพ์โทเค็นเพื่อบันทึก",
+  "Type a secret to save it.": "พิมพ์ข้อความลับเพื่อบันทึก",
+  "Connect Jira or GitHub before reading.": "เชื่อมต่อ Jira หรือ GitHub ก่อนจึงจะอ่านได้",
+  "Type words to find.": "พิมพ์คำที่ต้องการค้นหา",
+  "A poll needs a question and 2 to 6 options, each 60 characters at most.":
+    "โพลต้องมีคำถามและตัวเลือก 2 ถึง 6 ข้อ ข้อละไม่เกิน 60 ตัวอักษร",
+  "A quick message needs a name and a message.": "ข้อความด่วนต้องมีชื่อและข้อความ",
+  "12 quick messages is the most. Delete one to add another.":
+    "ข้อความด่วนมีได้สูงสุด 12 ข้อความ ลบหนึ่งข้อความเพื่อเพิ่มใหม่",
+  "Write the task to start.": "เขียนงานก่อนจึงจะเริ่มได้",
+  "Answer every question to send.": "ตอบทุกคำถามก่อนจึงจะส่งได้",
 };

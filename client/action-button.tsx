@@ -107,6 +107,8 @@ export function ActionButton({
     ({ pressed }: PressableStateCallbackType) => buttonStyle(styles, primary, dim, pressed),
     [styles, primary, dim],
   );
+  let textStyle = primary ? styles.buttonPrimaryText : styles.buttonText;
+  if (dim) textStyle = styles.buttonTextDisabled;
   const t = useT();
   const shown = t(pending ? pendingLabel : label);
   const key = hint === undefined ? "" : ` (${hint})`;
@@ -122,8 +124,8 @@ export function ActionButton({
         onPress={press}
         style={style}
       >
-        {primary ? null : <View style={styles.buttonFill} />}
-        <Text style={primary ? styles.buttonPrimaryText : styles.buttonText} numberOfLines={1}>
+        {primary || dim ? null : <View style={styles.buttonFill} />}
+        <Text style={textStyle} numberOfLines={1}>
           {`${shown}${key}`}
         </Text>
         {/* "Approve" turning into "Approving..." would widen the button and move its neighbour. */}

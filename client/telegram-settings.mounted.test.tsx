@@ -155,6 +155,7 @@ test("Save sends the typed token once, clears the field, and the token is not in
 test("Save is off while no token is typed, so an empty field cannot remove the saved one", async () => {
   await mount(READY);
   expect(button("Save Telegram token")?.getAttribute("aria-disabled")).toBe("true");
+  expect(container.textContent).toContain("Type a token to save it.");
   await act(async () => button("Save Telegram token")?.click());
   expect(sent).toEqual([]);
 });

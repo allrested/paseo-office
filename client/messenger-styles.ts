@@ -1,5 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
+import { NOT_ALLOWED } from "./not-allowed.js";
 
 // The upstream floating messenger has its own light palette on both office themes.
 export function messengerTheme(theme: PluginTheme): PluginTheme {
@@ -212,6 +213,7 @@ export function messengerStyles({ colors }: PluginTheme, compact: boolean, touch
       justifyContent: "center",
       borderRadius: 8,
       backgroundColor: colors.surface2,
+      ...NOT_ALLOWED,
     },
     picker: {
       maxHeight: 200,

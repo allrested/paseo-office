@@ -543,6 +543,7 @@ export function HelperCard(props: CardProps) {
           state={view.state}
           useDisabled={edited.trim() === "" || startsAsCommand(edited)}
           askDisabled={request.trim() === ""}
+          emptyBrief={edited.trim() === ""}
           run={run}
           canOpen={props.onOpenSession !== undefined}
           styles={styles}
@@ -622,58 +623,76 @@ interface ButtonsProps extends StyleProps {
   state: HelperView["state"];
   useDisabled: boolean;
   askDisabled: boolean;
+  /** Nothing is left of the brief to use. */
+  emptyBrief: boolean;
   run: ReturnType<typeof useHelperActions>;
   canOpen: boolean;
 }
 
-function Buttons({ state, useDisabled, askDisabled, run, canOpen, styles }: ButtonsProps) {
+function Buttons({
+  state,
+  useDisabled,
+  askDisabled,
+  emptyBrief,
+  run,
+  canOpen,
+  styles,
+}: ButtonsProps) {
   const atRest = state === "proposal" || state === "no_proposal";
   return (
-    <View style={styles.actions}>
-      {state === "proposal" && (
-        <ActionButton
-          label="Use"
-          pendingLabel="Using..."
-          primary
-          disabled={useDisabled}
-          onPress={run.use}
-          styles={styles}
-        />
-      )}
-      {atRest && (
-        <>
+    <>
+      {state === "proposal" && emptyBrief ? (
+        <Text style={styles.fieldHint}>The brief is empty.</Text>
+      ) : null}
+      {atRest && askDisabled ? (
+        <Text style={styles.fieldHint}>Write what to change first.</Text>
+      ) : null}
+      <View style={styles.actions}>
+        {state === "proposal" && (
           <ActionButton
-            label="Ask for changes"
-            pendingLabel="Asking..."
-            disabled={askDisabled}
-            onPress={run.ask}
+            label="Use"
+            pendingLabel="Using..."
+            primary
+            disabled={useDisabled}
+            onPress={run.use}
             styles={styles}
           />
+        )}
+        {atRest && (
+          <>
+            <ActionButton
+              label="Ask for changes"
+              pendingLabel="Asking..."
+              disabled={askDisabled}
+              onPress={run.ask}
+              styles={styles}
+            />
+            <ActionButton
+              label="Discard"
+              pendingLabel="Discarding..."
+              onPress={run.discard}
+              styles={styles}
+            />
+          </>
+        )}
+        {ended(state) && (
           <ActionButton
-            label="Discard"
-            pendingLabel="Discarding..."
-            onPress={run.discard}
+            label="Dismiss"
+            pendingLabel="Dismissing..."
+            onPress={run.dismiss}
             styles={styles}
           />
-        </>
-      )}
-      {ended(state) && (
-        <ActionButton
-          label="Dismiss"
-          pendingLabel="Dismissing..."
-          onPress={run.dismiss}
-          styles={styles}
-        />
-      )}
-      {canOpen && !ended(state) && (
-        <ActionButton
-          label={OPEN_SESSION}
-          pendingLabel={OPEN_SESSION}
-          onPress={run.openSession}
-          styles={styles}
-        />
-      )}
-    </View>
+        )}
+        {canOpen && !ended(state) && (
+          <ActionButton
+            label={OPEN_SESSION}
+            pendingLabel={OPEN_SESSION}
+            onPress={run.openSession}
+            styles={styles}
+          />
+        )}
+      </View>
+    </>
   );
 }
 

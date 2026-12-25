@@ -4,6 +4,7 @@ import { sessionStyles } from "./session-styles.js";
 import { messengerStyles } from "./messenger-styles.js";
 import { useMemo } from "react";
 import { Platform, type TextStyle, type ViewStyle } from "react-native";
+import { NOT_ALLOWED } from "./not-allowed.js";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { HostTone } from "../shared/machine-text.js";
 import type { AttentionReason, DotTone } from "../shared/model.js";
@@ -291,6 +292,7 @@ export interface OfficeStyles {
   buttonDisabled: ViewStyle;
   buttonPrimaryDisabled: ViewStyle;
   buttonText: TextStyle;
+  buttonTextDisabled: TextStyle;
   buttonPrimaryText: TextStyle;
   actionError: TextStyle;
   sheet: ViewStyle;
@@ -600,6 +602,16 @@ export function useOfficeStyles(
       overflow: "hidden",
     };
     const buttonPrimary: ViewStyle = { ...button, backgroundColor: colors.accent };
+    // Said by surface and ink, not by going faint: half opacity put the words under 3:1.
+    const buttonDisabled: ViewStyle = {
+      ...button,
+      // The border takes a pixel from each side, so the button keeps its width.
+      paddingHorizontal: (touch ? 24 : 16) - 1,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface2,
+      ...NOT_ALLOWED,
+    };
     const buttonLabel: TextStyle = { ...base, fontWeight: "500" };
     const chip: ViewStyle = {
       minHeight: controlHeight,
@@ -1342,8 +1354,9 @@ export function useOfficeStyles(
       buttonPressed: { ...button, opacity: 0.85 },
       buttonPrimary,
       buttonPrimaryPressed: { ...buttonPrimary, opacity: 0.85 },
-      buttonDisabled: { ...button, opacity: 0.5 },
-      buttonPrimaryDisabled: { ...buttonPrimary, opacity: 0.5 },
+      buttonDisabled,
+      buttonPrimaryDisabled: buttonDisabled,
+      buttonTextDisabled: { ...buttonLabel, color: colors.foregroundMuted },
       buttonText: { ...buttonLabel, color: colors.foreground },
       buttonPrimaryText: { ...buttonLabel, color: colors.accentForeground },
       // No margin of its own: under a button the wrapper's gap places it, under a row of buttons

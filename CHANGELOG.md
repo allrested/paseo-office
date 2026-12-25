@@ -37,6 +37,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - **Settings have a Privacy and safety tab,** after Automation, with Streamer mode, History vault,
   Keep watching, Stop repeated failing calls, Warn before a clash and Undo last turn. They were in
   Appearance; nothing else about them changes.
+- **Disabled buttons can be read and say why.** They have a neutral surface, a border and muted words
+  in place of half opacity, with a "not allowed" pointer on the web, and a line beside them says what
+  is missing (message boxes excepted: the empty box says it).
 
 ## 0.8.2 (2026-12-25)
 

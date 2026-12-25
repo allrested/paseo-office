@@ -159,6 +159,13 @@ function TelegramToken({ telegram, chat, styles }: TokenProps) {
       )}
       {note === null ? null : <Text style={styles.fieldHint}>{note}</Text>}
       {asking ? <Text style={styles.fieldHint}>Remove the saved token?</Text> : null}
+      {telegram?.source == null ? (
+        <Text style={styles.fieldHint}>Save a token before you test it.</Text>
+      ) : null}
+      {telegram?.source != null && chat === "" ? (
+        <Text style={styles.fieldHint}>Set a chat id before you test it.</Text>
+      ) : null}
+      {token.trim() === "" ? <Text style={styles.fieldHint}>Type a token to save it.</Text> : null}
       <View style={styles.actions}>
         <ActionButton
           label="Test"

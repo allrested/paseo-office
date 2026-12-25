@@ -156,6 +156,9 @@ export function QuickMessages({
           value={prompt}
           onChangeText={setPrompt}
         />
+        {!label.trim() || !prompt.trim() ? (
+          <Text style={styles.fieldHint}>A quick message needs a name and a message.</Text>
+        ) : null}
         <View style={styles.actions}>
           <ActionButton
             label="Save"
@@ -179,6 +182,11 @@ export function QuickMessages({
     );
   return (
     <ScrollView style={styles.messenger.pollScroll} keyboardShouldPersistTaps="handled">
+      {ready.values.list.length >= 12 ? (
+        <Text style={styles.fieldHint}>
+          12 quick messages is the most. Delete one to add another.
+        </Text>
+      ) : null}
       <ActionButton
         label="Add quick message"
         pendingLabel="Add quick message"

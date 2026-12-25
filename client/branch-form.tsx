@@ -79,6 +79,9 @@ export function BranchForm({ agentId, branch, web, onStarted, close, styles }: B
           )}
           <Text style={styles.muted}>{BRANCH_COPY_NOTE}</Text>
           <Text style={styles.muted}>{BRANCH_PROVIDER_NOTE}</Text>
+          {task.trim() === "" ? (
+            <Text style={styles.fieldHint}>Write the task to start.</Text>
+          ) : null}
           <ActionButton
             label="Start branch"
             pendingLabel="Starting…"

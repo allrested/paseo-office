@@ -1,5 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { StyleSheet } from "react-native";
+import { NOT_ALLOWED } from "./not-allowed.js";
 
 /** Shared by the fullscreen rail and the Sessions tab on a phone. */
 export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
@@ -195,7 +196,7 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       lineHeight: 21,
     },
     send: { ...iconButton, backgroundColor: colors.accent },
-    sendDisabled: { ...iconButton, backgroundColor: colors.surface2 },
+    sendDisabled: { ...iconButton, backgroundColor: colors.surface2, ...NOT_ALLOWED },
     sendPressed: { ...iconButton, backgroundColor: colors.accent, opacity: 0.8 },
 
     top: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8, gap: 8 },
