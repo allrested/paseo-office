@@ -29,6 +29,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   Initials in a fixed disc are 11px.
 - **Group labels in Sessions are in sentence case.** "Needs your approval", "Resting" and the
   others are bold 12px, without capitals or extra letter spacing.
+- **Activity cards have no coloured left stripe.** What a card says ("Working", the permission it
+  needs, the error it stopped on) already tells its state.
 
 ## 0.8.2 (2026-12-25)
 

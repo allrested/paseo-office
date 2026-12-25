@@ -195,6 +195,27 @@ test("an alert card has Open session", async () => {
   expect(selected).toEqual([]);
 });
 
+test("a card's state is written, not striped down its side", async () => {
+  act(() =>
+    feedStore.push([
+      ev("a", at(9, 1), "permission", "Needs permission: Bash"),
+      ev("a", at(9, 2), "error", "Stopped on an error"),
+      ev("b", at(9, 3), "edit", "Editing"),
+    ]),
+  );
+  await mount(office({ agents: [agent("b", "running")] }));
+  for (const [name, words] of [
+    ["A, 09:01", "Needs permission: Bash"],
+    ["A, 09:02", "Stopped on an error"],
+    ["B, 09:03", "Working"],
+  ] as const) {
+    const card = labelled(name);
+    expect(card.textContent).toContain(words);
+    const style = getComputedStyle(card.parentElement!);
+    expect(style.borderLeftWidth).toBe(style.borderRightWidth);
+  }
+});
+
 test("Needs you and the chips filter the cards", async () => {
   act(() =>
     feedStore.push([

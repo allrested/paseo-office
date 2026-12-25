@@ -451,9 +451,7 @@ export interface OfficeStyles {
   activityChipText: TextStyle;
   activityCard: ViewStyle;
   activityWorking: TextStyle;
-  activityWorkingCard: ViewStyle;
   activityCount: TextStyle;
-  activityAlert: ViewStyle;
   activityCardBody: ViewStyle;
   activityEntries: ViewStyle;
   activityCardTitle: TextStyle;
@@ -1745,9 +1743,7 @@ export function useOfficeStyles(
         overflow: "hidden",
       },
       activityWorking: { ...small, color: colors.statusSuccess, fontWeight: "600" },
-      activityWorkingCard: { borderLeftWidth: 3, borderLeftColor: colors.statusSuccess },
       activityCount: { ...small, color: colors.statusWarning, fontWeight: "700" },
-      activityAlert: { borderLeftWidth: 3, borderLeftColor: colors.statusWarning },
       activityCardBody: { padding: 12 },
       activityEntries: { gap: 5 },
       activityCardTitle: { ...base, flex: 1, fontWeight: "600", color: colors.foreground },
