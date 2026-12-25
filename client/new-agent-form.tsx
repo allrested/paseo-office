@@ -22,7 +22,8 @@ export interface NewAgentFormProps {
   /** What is chosen and typed: the Sessions tab's, so Back keeps it for the next time. */
   choice: NewAgentChoice;
   change(patch: Partial<NewAgentChoice>): void;
-  onBack(): void;
+  /** Absent where the form's container has its own heading and way back. */
+  onBack?: (() => void) | undefined;
   /** The agent exists: the tab closes the form and opens its session. */
   onCreated(agentId: string): void;
   /** Shows a session: the prompt helper's. Absent where the surface cannot. */
@@ -369,12 +370,14 @@ export function NewAgentForm({
   const agent = useNewAgent({ choice, change });
   return (
     <View style={styles.screen}>
-      <View style={styles.newAgentHeader}>
-        <Text accessibilityRole="header" style={styles.panelHeading}>
-          New agent
-        </Text>
-        <ActionButton label="Back" pendingLabel="Back" onPress={onBack} styles={styles} />
-      </View>
+      {onBack === undefined ? null : (
+        <View style={styles.newAgentHeader}>
+          <Text accessibilityRole="header" style={styles.panelHeading}>
+            New agent
+          </Text>
+          <ActionButton label="Back" pendingLabel="Back" onPress={onBack} styles={styles} />
+        </View>
+      )}
       <FormBody
         agent={agent}
         choice={choice}

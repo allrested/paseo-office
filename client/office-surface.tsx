@@ -103,6 +103,7 @@ import { EMPTY_CHOICE, type NewAgentChoice } from "./new-agent-model.js";
 import type { ChatDraft, ColumnPanelProps, NewAgentDraft, OfficeLink } from "./office-link.js";
 import type { SidebarLauncher } from "./sidebar-launcher.js";
 import { SessionsPanel } from "./sessions-panel.js";
+import { NewAgentDialog } from "./new-agent-dialog.js";
 import { PixelOffice } from "./pixel/pixel-office.js";
 import { homeSessions } from "./sessions-text.js";
 import { StructureView } from "./structure-view.js";
@@ -977,6 +978,7 @@ function useCardOpening(live: boolean): CardOpening {
 }
 
 interface ViewControlsProps {
+  onNewAgent(): void;
   keyboardVisible: boolean;
   badges: ColumnBadges;
   sidebars?: SidebarControls;
@@ -1128,6 +1130,7 @@ function ViewControls({
   soundUnsaved,
   toolbarLabels,
   onTeam,
+  onNewAgent,
   machine,
   onMachine,
   shortcuts,
@@ -1218,6 +1221,7 @@ function ViewControls({
           badges={badges}
           modes={modes}
           onOffice={showOffice}
+          onNewAgent={onNewAgent}
           color={color}
           styles={styles}
         >
@@ -1849,6 +1853,7 @@ function useFullscreenPanels(
     docked,
     controlsAboveFloor: docked || compact,
     sessionsAvailable,
+    railless: docked && !sessionsAvailable,
     sidebars,
     sessionsOpen,
     railSize,
@@ -1928,8 +1933,10 @@ function useMessengerTasks(
   const { setOpen } = newAgent;
   const onNewAgent = useCallback(() => {
     closeChat();
-    if (sidebars) sidebars.hideSessions(false);
-    else if (compact) openTab("sessions");
+    // Docked without a rail, the form is a dialog: the rail's kept choice stays.
+    if (sidebars) {
+      if (sidebars.sessionsAvailable) sidebars.hideSessions(false);
+    } else if (compact) openTab("sessions");
     else show("sessions");
     setOpen(true);
   }, [sidebars, compact, openTab, show, setOpen, closeChat]);
@@ -2380,6 +2387,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
       soundUnsaved={sound.unsaved}
       toolbarLabels={surfaceWidth >= 1100}
       onTeam={onTeam}
+      onNewAgent={chatTasks.onNewAgent}
       machine={machine}
       onMachine={hostEntry?.onOpen}
       shortcuts={shortcuts}
@@ -2671,6 +2679,12 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onSelect={showAgentWorkspace}
         onBoard={full.integrated ? board.open : openWorkspaceBoard}
         onClose={closeWorkspace}
+      />
+      <NewAgentDialog
+        railless={panels.railless}
+        newAgent={newAgent}
+        link={panels.link}
+        styles={styles}
       />
       <FullscreenSettings
         open={settings.open}

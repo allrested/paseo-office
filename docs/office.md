@@ -457,6 +457,13 @@ instead, each named with what its card would say.
   sheet keep them while the office is mounted, and a successful creation clears the name, character and prompt. A new project folder,
   a new worktree, attachments and modes
   stay in the app's own screen.
+
+  A desktop office beside the app's own sidebar, not in full screen, has no Sessions rail or tab.
+  There the header has a **New agent** button in the place of the rail's toggle, and the same form
+  opens in a dialog (`client/new-agent-dialog.tsx`), titled New agent, with **Help me write this**
+  as usual. Escape or the close button leaves it and returns focus to the header button; what was
+  chosen and typed is kept. Creating the agent, or opening the prompt helper's session, closes the
+  dialog and opens that session.
 - **Activity** is a feed derived on the client from the office's state, kept in memory for this
   app run. It fills only while an office surface is open.
 - **Chat** is my-office's team chat engine, running on the office's server

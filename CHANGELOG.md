@@ -11,6 +11,10 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   instead of 9px. The floor's shirts are unchanged.
 - **"Rename team" is a button.** It has a pencil, an outline and the office's usual control height
   (44px on a phone or a touch screen) instead of a 16px line of caption text.
+- **New agent on the desktop outside full screen.** The office beside the app's sidebar had no
+  Sessions column, so no New agent and no Help me write this. Its header now has a New agent button
+  that opens the same form in a dialog. The incident card's Analyze, which opened a form nothing
+  showed there, now shows it too.
 
 ## 0.8.2 (2026-12-25)
 

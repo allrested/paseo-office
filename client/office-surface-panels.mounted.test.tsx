@@ -60,9 +60,20 @@ const ssh = vi.hoisted(() => ({
   read: vi.fn(async () => ({ status: "ok" as const, hosts: [] })),
 }));
 
+/** What the New agent form created, and the host's answers about the prompt helper. */
+const made = vi.hoisted(() => ({ agents: [] as unknown[], helpers: [] as unknown[] }));
+
 // One object for every render, as the host's SDK object is. An agent's timeline holds one line.
 const sdk = vi.hoisted(() => ({
   workspaces: {
+    ref: () => ({
+      agents: {
+        create: async (input: unknown) => {
+          made.agents.push(input);
+          return { id: "ada" };
+        },
+      },
+    }),
     list: async () => ({
       entries: [
         {
@@ -173,6 +184,37 @@ vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
   useRpc: (contract: { name: string }) => {
     if (contract.name === "office.ssh.servers") return ssh.discover;
     if (contract.name === "office.ssh.reading") return ssh.read;
+    if (contract.name === "office.helper.providers.request") {
+      return async () => ({ providers: ["claude"] });
+    }
+    if (contract.name === "office.helper.start.request") {
+      return async (input: unknown) => {
+        made.helpers.push(input);
+        return {
+          ok: true,
+          helper: {
+            helperId: "h1",
+            state: "working",
+            provider: "claude/haiku",
+            turn: 1,
+            startedAt: 0,
+            now: 0,
+            proposal: null,
+            cut: false,
+            notes: null,
+            text: null,
+            sources: [],
+            pending: null,
+            attachments: [],
+            blocked: [],
+            leading: null,
+            truncated: false,
+            note: null,
+            problem: null,
+          },
+        };
+      };
+    }
     return async () => {
       throw new Error("Unconfigured test RPC");
     };
@@ -1837,6 +1879,144 @@ test("wide fullscreen gives Sessions its own rail and opens the chosen conversat
     Reflect.deleteProperty(document, "fullscreenEnabled");
     Reflect.deleteProperty(document, "fullscreenElement");
   }
+});
+
+/** jsdom has no dialog top layer: the three calls only set the attribute. */
+function withDialogs(): () => void {
+  const proto = Object.getPrototypeOf(document.createElement("dialog"));
+  const set = (value: (this: HTMLElement) => void) => ({ configurable: true, value });
+  Object.defineProperties(proto, {
+    show: set(function () {
+      this.setAttribute("open", "");
+    }),
+    showModal: set(function () {
+      this.setAttribute("open", "");
+    }),
+    close: set(function () {
+      this.removeAttribute("open");
+    }),
+  });
+  return () => {
+    for (const name of ["show", "showModal", "close"]) Reflect.deleteProperty(proto, name);
+  };
+}
+
+const newAgentDialog = () =>
+  container.querySelector<HTMLDialogElement>('dialog[open][aria-label="New agent"]');
+const newAgentButtons = () => [
+  ...container.querySelectorAll<HTMLElement>('[role="button"][aria-label="New agent"]'),
+];
+
+async function dockedOutsideFullscreen(): Promise<HTMLElement> {
+  compact = false;
+  await mount({ layout: "fullscreen" });
+  await sizeSurface(1440);
+  await seeAda();
+  expect(newAgentButtons()).toHaveLength(1);
+  return newAgentButtons()[0]!;
+}
+
+async function openFromHeader(button: HTMLElement): Promise<void> {
+  button.focus();
+  await act(async () => button.click());
+  await act(async () => undefined);
+}
+
+test("docked outside full screen, the header's New agent opens the form in a dialog", async () => {
+  const restore = withDialogs();
+  try {
+    const button = await dockedOutsideFullscreen();
+    expect(button.textContent).toBe("New agent");
+    expect(newAgentDialog()).toBeNull();
+
+    await openFromHeader(button);
+    const dialog = newAgentDialog()!;
+    expect(dialog.querySelector('[aria-label="First prompt"]')).not.toBeNull();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // The dialog's title and Close are the form's heading and way back.
+    expect(dialog.querySelector('[aria-label="Back"]')).toBeNull();
+    await typeFirstPrompt("Fix the cart");
+
+    // Escape is the dialog's own cancel.
+    await act(async () => void dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(newAgentDialog()).toBeNull();
+    expect(document.activeElement).toBe(button);
+
+    await openFromHeader(button);
+    expect(firstPrompt()).toBe("Fix the cart");
+    await press("Close New agent");
+    expect(newAgentDialog()).toBeNull();
+    expect(document.activeElement).toBe(button);
+  } finally {
+    restore();
+  }
+});
+
+test("the dialog's form has Help me write this and creates the agent, then opens its session", async () => {
+  made.agents.length = 0;
+  made.helpers.length = 0;
+  const restore = withDialogs();
+  try {
+    await openFromHeader(await dockedOutsideFullscreen());
+    await press("main: /src/shop");
+    await typeFirstPrompt("Fix the cart");
+    await act(async () => undefined);
+    await press("Help me write this");
+    await act(async () => undefined);
+    expect(made.helpers).toHaveLength(1);
+    expect(newAgentDialog()!.querySelector('[aria-label="Prompt helper"]')).not.toBeNull();
+
+    await press("Create");
+    await act(async () => undefined);
+    expect(made.agents).toEqual([expect.objectContaining({ prompt: "Fix the cart" })]);
+    expect(newAgentDialog()).toBeNull();
+    expect(sessionTab()?.getAttribute("aria-selected")).toBe("true");
+  } finally {
+    restore();
+  }
+});
+
+test("in full screen New agent stays in the Sessions rail, and the header adds none", async () => {
+  compact = false;
+  let target: Element | null = null;
+  Object.defineProperties(document, {
+    fullscreenEnabled: { configurable: true, value: true },
+    fullscreenElement: { configurable: true, get: () => target },
+  });
+  try {
+    await mount();
+    await seeAda();
+    await sizeSurface(1440);
+    const surface = container.firstElementChild as HTMLElement;
+    surface.requestFullscreen = async () => {
+      target = surface;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    await press("Full screen");
+    const rail = container.querySelector('[data-testid="office-sessions-sidebar"]')!;
+    expect(newAgentButtons()).toHaveLength(1);
+    expect(rail.contains(newAgentButtons()[0]!)).toBe(true);
+    await act(async () => newAgentButtons()[0]!.click());
+    await act(async () => undefined);
+    expect(rail.querySelector('[aria-label="Back"]')).not.toBeNull();
+    expect(newAgentDialog()).toBeNull();
+  } finally {
+    Reflect.deleteProperty(document, "fullscreenEnabled");
+    Reflect.deleteProperty(document, "fullscreenElement");
+  }
+});
+
+test("a phone has New agent in the Sessions sheet only, as before", async () => {
+  compact = true;
+  await mount();
+  await seeAda();
+  expect(newAgentButtons()).toHaveLength(0);
+  await pressBarSessions();
+  expect(newAgentButtons()).toHaveLength(1);
+  await press("New agent");
+  await act(async () => undefined);
+  expect(sheet()!.querySelector('[aria-label="Back"]')).not.toBeNull();
+  expect(newAgentDialog()).toBeNull();
 });
 
 async function registerOffice() {
