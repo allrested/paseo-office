@@ -184,17 +184,22 @@ function GithubStatus({
 
 /** Read the tickets at once; off, with why, until one of the two sources is connected. */
 function ReadNow({
+  known,
   ready,
   onPress,
   styles,
 }: {
+  /** False until the host has said, when nothing is claimed about why. */
+  known: boolean;
   ready: boolean;
   onPress(): Promise<void>;
   styles: OfficeStyles;
 }) {
   return (
     <>
-      {ready ? null : <Text style={styles.fieldHint}>Connect Jira or GitHub before reading.</Text>}
+      {ready || !known ? null : (
+        <Text style={styles.fieldHint}>Connect Jira or GitHub before reading.</Text>
+      )}
       <View style={styles.actions}>
         <ActionButton
           label="Read now"
@@ -295,6 +300,7 @@ export function IntakeSettings({ values, intake, change, saveProblem, styles }: 
         <JiraStatus jira={jira} waiting={intake?.waiting === true} styles={styles} />
         <GithubStatus github={github} styles={styles} />
         <ReadNow
+          known={intake !== undefined}
           ready={jira?.configured === true || github?.configured === true}
           onPress={run}
           styles={styles}

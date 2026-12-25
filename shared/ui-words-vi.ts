@@ -1287,8 +1287,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Write what to change first.": "Hãy viết điều cần thay đổi trước.",
   "Save a token before you test it.": "Hãy lưu token trước khi thử.",
   "Set a chat id before you test it.": "Hãy đặt ID chat trước khi thử.",
-  "Type a token to save it.": "Nhập token để lưu.",
-  "Type a secret to save it.": "Nhập mã bí mật để lưu.",
   "Connect Jira or GitHub before reading.": "Hãy kết nối Jira hoặc GitHub trước khi đọc.",
   "Type words to find.": "Nhập từ cần tìm.",
   "A poll needs a question and 2 to 6 options, each 60 characters at most.":

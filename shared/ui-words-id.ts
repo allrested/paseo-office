@@ -1296,8 +1296,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Write what to change first.": "Tulis dulu apa yang perlu diubah.",
   "Save a token before you test it.": "Simpan token dulu sebelum mengujinya.",
   "Set a chat id before you test it.": "Isi ID chat dulu sebelum mengujinya.",
-  "Type a token to save it.": "Ketik token untuk menyimpannya.",
-  "Type a secret to save it.": "Ketik secret untuk menyimpannya.",
   "Connect Jira or GitHub before reading.": "Hubungkan Jira atau GitHub dulu sebelum membaca.",
   "Type words to find.": "Ketik kata yang ingin dicari.",
   "A poll needs a question and 2 to 6 options, each 60 characters at most.":

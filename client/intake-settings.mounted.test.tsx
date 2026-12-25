@@ -338,3 +338,17 @@ test("refused repositories stay typed for correcting", async () => {
   expect(repos()?.value).toBe("acme/web\n-evil/x");
   expect(alerts()).toEqual(['Line 2: "-evil/x" is not owner/repo']);
 });
+
+test("Read now says why it is off only once the host has said, and nothing when it is on", async () => {
+  const WHY = "Connect Jira or GitHub before reading.";
+  const off = () => button("Read now")?.getAttribute("aria-disabled");
+  await act(async () => root.render(<Harness intake={undefined} values={VALUES} />));
+  expect(off()).toBe("true");
+  expect(container.textContent).not.toContain(WHY);
+  await mount({ ...SET_UP, jira: { ...SET_UP.jira, configured: false } });
+  expect(off()).toBe("true");
+  expect(container.textContent).toContain(WHY);
+  await mount(SET_UP);
+  expect(off()).not.toBe("true");
+  expect(container.textContent).not.toContain(WHY);
+});

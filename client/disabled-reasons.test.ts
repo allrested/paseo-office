@@ -1,5 +1,6 @@
 // A disabled button says why, in a line beside it. A message composer (a field and the button that
-// sends it) has none: the empty field is the reason, and the line would sit under every one.
+// sends it) has none, nor has the Save of a token or secret field: the empty field is the reason,
+// and the line would sit there all the time.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { translate } from "./ui-language.js";
@@ -9,9 +10,7 @@ const REASONS: Record<string, readonly string[]> = {
   "telegram-settings.tsx": [
     "Save a token before you test it.",
     "Set a chat id before you test it.",
-    "Type a token to save it.",
   ],
-  "notify-settings.tsx": ["Type a secret to save it."],
   "intake-settings.tsx": ["Connect Jira or GitHub before reading."],
   "vault-card.tsx": ["Type words to find."],
   "chat-compose-tools.tsx": [

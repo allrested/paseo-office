@@ -1246,8 +1246,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Write what to change first.": "เขียนก่อนว่าต้องการแก้อะไร",
   "Save a token before you test it.": "บันทึกโทเค็นก่อนจึงจะทดสอบได้",
   "Set a chat id before you test it.": "ตั้งรหัสแชตก่อนจึงจะทดสอบได้",
-  "Type a token to save it.": "พิมพ์โทเค็นเพื่อบันทึก",
-  "Type a secret to save it.": "พิมพ์ข้อความลับเพื่อบันทึก",
   "Connect Jira or GitHub before reading.": "เชื่อมต่อ Jira หรือ GitHub ก่อนจึงจะอ่านได้",
   "Type words to find.": "พิมพ์คำที่ต้องการค้นหา",
   "A poll needs a question and 2 to 6 options, each 60 characters at most.":
