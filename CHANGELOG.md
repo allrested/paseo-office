@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.8.1 (2026-12-25)
 
 - **Help me write this works with the account switcher.** The account-switcher plugin points
   `providers.claude.command` at its `claude-launcher`, which switched the button off on every host
