@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.8.2 (2026-12-25)
 
 - **The 3D scene script is no longer minified.** `server/world.generated.ts` now holds the bundle
   with every source file under a comment naming it, so it can be read beside `vendor/` without
