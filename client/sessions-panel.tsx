@@ -1,5 +1,5 @@
 import { AVATARS, shirtColor } from "../shared/appearance.js";
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useCallback, useMemo, useState, type CSSProperties } from "react";
 import { Platform, Pressable, View, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import type { ChecklistProgress } from "../shared/contracts.js";
@@ -278,7 +278,8 @@ export function DraftedNewAgentForm({
   onBack,
   styles,
 }: Pick<ColumnPanelProps, "newAgent" | "link" | "styles"> & { onBack?: () => void }) {
-  const { setOpen, change } = newAgent;
+  const { setOpen, change, attach } = newAgent;
+  useEffect(() => attach(), [attach]);
   const created = useCallback(
     (agentId: string) => {
       setOpen(false);
@@ -293,6 +294,9 @@ export function DraftedNewAgentForm({
       change={change}
       onBack={onBack}
       onCreated={created}
+      creating={newAgent.creating}
+      failure={newAgent.failure}
+      run={newAgent.run}
       onOpenSession={link.openSession}
       styles={styles}
     />

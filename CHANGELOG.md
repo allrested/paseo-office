@@ -16,6 +16,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   New agent and no Help me write this. Its header now has a New agent button
   that opens the same form in a dialog. The incident card's Analyze, which opened a form nothing
   showed there, now shows it too.
+- **Closing the New agent form while it creates no longer allows a second agent.** Create stays
+  disabled until the first one answers, and its failure is shown.
 - **A missing reading is a plain hyphen** on the Host card's meters and an SSH host's load averages.
 - **The model list in settings is short.** "Model for agents the office starts" is one line per
   provider with the chosen model; **Change** opens that provider's models and a choice closes them.

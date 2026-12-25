@@ -26,6 +26,10 @@ export interface NewAgentFormProps {
   onBack?: (() => void) | undefined;
   /** The agent exists: the tab closes the form and opens its session. */
   onCreated(agentId: string): void;
+  /** The draft's create in hand and its last failure, which outlive the form. */
+  creating: boolean;
+  failure: string | null;
+  run(create: () => Promise<void>): Promise<void>;
   /** Shows a session: the prompt helper's. Absent where the surface cannot. */
   onOpenSession?: ((agentId: string) => void) | undefined;
   styles: OfficeStyles;
@@ -131,6 +135,9 @@ interface ReadyBodyProps {
   choice: NewAgentChoice;
   change(patch: Partial<NewAgentChoice>): void;
   onCreated(agentId: string): void;
+  creating: boolean;
+  failure: string | null;
+  run(create: () => Promise<void>): Promise<void>;
   onOpenSession: ((agentId: string) => void) | undefined;
   styles: OfficeStyles;
 }
@@ -178,7 +185,17 @@ function OptionGroup({
   );
 }
 
-function ReadyBody({ agent, choice, change, onCreated, onOpenSession, styles }: ReadyBodyProps) {
+function ReadyBody({
+  agent,
+  choice,
+  change,
+  onCreated,
+  creating,
+  failure,
+  run,
+  onOpenSession,
+  styles,
+}: ReadyBodyProps) {
   const promptInput = useRef<ComponentRef<typeof TextInput>>(null);
   const focusPrompt = useCallback(() => promptInput.current?.focus(), []);
   const { create, chooseProvider } = agent;
@@ -208,7 +225,10 @@ function ReadyBody({ agent, choice, change, onCreated, onOpenSession, styles }: 
     [change],
   );
   const setPrompt = useCallback((prompt: string) => change({ prompt }), [change]);
-  const submit = useCallback(async () => onCreated(await create()), [create, onCreated]);
+  const submit = useCallback(
+    () => run(async () => onCreated(await create())),
+    [run, create, onCreated],
+  );
   const problem = newAgentProblem(choice, agent.starting);
   // What is still missing, or, once Create can be pressed, where it starts the agent.
   const note = problem ?? startsIn(agent.workspaces, choice.workspaceId);
@@ -313,12 +333,17 @@ function ReadyBody({ agent, choice, change, onCreated, onOpenSession, styles }: 
       </ScrollView>
       <View style={styles.newAgentFooter}>
         {note === null ? null : <Text style={styles.muted}>{note}</Text>}
+        {failure === null ? null : (
+          <Text accessibilityRole="alert" style={styles.actionError}>
+            {failure}
+          </Text>
+        )}
         <View style={styles.actions}>
           <ActionButton
-            label="Create"
+            label={creating ? "Creating..." : "Create"}
             pendingLabel="Creating..."
             onPress={submit}
-            disabled={problem !== null}
+            disabled={problem !== null || creating}
             primary
             styles={styles}
           />
@@ -337,7 +362,8 @@ function ReadyBody({ agent, choice, change, onCreated, onOpenSession, styles }: 
 }
 
 /** The form's body for what has been read: loading, the reason it failed, or the fields. */
-function FormBody({ agent, choice, change, onCreated, onOpenSession, styles }: ReadyBodyProps) {
+function FormBody({ agent, ...rest }: ReadyBodyProps) {
+  const { styles } = rest;
   if (agent.status === "loading") return <Text style={styles.sceneStatus}>Loading...</Text>;
   if (agent.status === "error") {
     return <ErrorBody message={agent.error} onRetry={agent.retry} styles={styles} />;
@@ -346,16 +372,7 @@ function FormBody({ agent, choice, change, onCreated, onOpenSession, styles }: R
     if (agent.starting.length > 0) return <StartingBody onRetry={agent.retry} styles={styles} />;
     return <Text style={styles.muted}>No provider is available.</Text>;
   }
-  return (
-    <ReadyBody
-      agent={agent}
-      choice={choice}
-      change={change}
-      onCreated={onCreated}
-      onOpenSession={onOpenSession}
-      styles={styles}
-    />
-  );
+  return <ReadyBody agent={agent} {...rest} />;
 }
 
 /** The Sessions tab's form for a new agent: workspace, provider, model and the first prompt. */
@@ -364,6 +381,9 @@ export function NewAgentForm({
   change,
   onBack,
   onCreated,
+  creating,
+  failure,
+  run,
   onOpenSession,
   styles,
 }: NewAgentFormProps) {
@@ -383,6 +403,9 @@ export function NewAgentForm({
         choice={choice}
         change={change}
         onCreated={onCreated}
+        creating={creating}
+        failure={failure}
+        run={run}
         onOpenSession={onOpenSession}
         styles={styles}
       />

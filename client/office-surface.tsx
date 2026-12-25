@@ -99,7 +99,7 @@ import { useBoardLayoutChoices } from "./use-board-layouts.js";
 import { FullscreenSettings, useOfficeSettingsDialog } from "./office-settings.js";
 import { KeptSettingsBanner } from "./kept-settings.js";
 import { OfficeColumn, type ColumnBadges, type ColumnSession } from "./office-column.js";
-import { EMPTY_CHOICE, type NewAgentChoice } from "./new-agent-model.js";
+import { useNewAgentDraft } from "./new-agent-draft.js";
 import type { ChatDraft, ColumnPanelProps, NewAgentDraft, OfficeLink } from "./office-link.js";
 import type { SidebarLauncher } from "./sidebar-launcher.js";
 import { SessionsPanel } from "./sessions-panel.js";
@@ -1345,19 +1345,6 @@ function useChatDraft(): ChatDraft {
   );
 }
 
-/** What is chosen and typed in the Sessions tab's New agent form: the surface's, as the chat's is. */
-function useNewAgentDraft(): NewAgentDraft {
-  const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<NewAgentChoice>(EMPTY_CHOICE);
-  const change = useCallback((patch: Partial<NewAgentChoice>) => {
-    const entries = Object.entries(patch) as [keyof NewAgentChoice, string | null][];
-    setChoice((current) =>
-      entries.every(([key, value]) => current[key] === value) ? current : { ...current, ...patch },
-    );
-  }, []);
-  return useMemo(() => ({ open, setOpen, choice, change }), [open, choice, change]);
-}
-
 interface ColumnContentInput {
   live: boolean;
   /** Why the office is not live, while it is in error or closed. */
@@ -2305,7 +2292,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     ],
   );
   const draft = useChatDraft();
-  const newAgent = useNewAgentDraft();
+  const newAgent = useNewAgentDraft(toast.error);
   // Who waits on you is read from the floor shown, another host's too; the cards are this host's.
   const { badges, attention } = useColumnContent({
     live: floorLive,

@@ -61,7 +61,14 @@ const ssh = vi.hoisted(() => ({
 }));
 
 /** What the New agent form created, and the host's answers about the prompt helper. */
-const made = vi.hoisted(() => ({ agents: [] as unknown[], helpers: [] as unknown[] }));
+const made = vi.hoisted(() => ({
+  agents: [] as unknown[],
+  helpers: [] as unknown[],
+  /** When set, a create waits for it instead of answering at once. */
+  hold: null as Promise<{ id: string }> | null,
+  /** What the app's toast was told had failed. */
+  errors: [] as string[],
+}));
 
 // One object for every render, as the host's SDK object is. An agent's timeline holds one line.
 const sdk = vi.hoisted(() => ({
@@ -70,7 +77,7 @@ const sdk = vi.hoisted(() => ({
       agents: {
         create: async (input: unknown) => {
           made.agents.push(input);
-          return { id: "ada" };
+          return made.hold ?? { id: "ada" };
         },
       },
     }),
@@ -264,7 +271,10 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
     ScrollView,
     TextInput,
     copyText: async () => undefined,
-    useToast: () => ({ show: () => undefined, error: () => undefined }),
+    useToast: () => ({
+      show: () => undefined,
+      error: (message: string) => void made.errors.push(message),
+    }),
   };
 });
 
@@ -2070,6 +2080,76 @@ test("leaving the dialog's layout closes the form for good, and keeps what was t
     expect(firstPrompt()).toBe("Fix the cart");
     await press("Close New agent");
   } finally {
+    restore();
+  }
+});
+
+/** A create that answers when the test says. */
+function heldCreate(): (problem: string) => Promise<void> {
+  made.agents.length = 0;
+  made.errors.length = 0;
+  let reject!: (error: Error) => void;
+  made.hold = new Promise((_resolve, fail) => {
+    reject = fail;
+  });
+  return async (problem) => {
+    await act(async () => reject(new Error(problem)));
+    made.hold = null;
+  };
+}
+
+async function createFromHeader(button: HTMLElement): Promise<void> {
+  await openFromHeader(button);
+  await press("main: /src/shop");
+  await typeFirstPrompt("Fix the cart");
+  await act(async () => undefined);
+  await press("Create");
+}
+
+test("a dialog closed while the agent is being created takes no second create, and still says the failure", async () => {
+  const restore = withDialogs();
+  const fail = heldCreate();
+  try {
+    const button = await dockedOutsideFullscreen();
+    await createFromHeader(button);
+    await press("Close New agent");
+    await openFromHeader(button);
+    const busy = newAgentDialog()!.querySelector<HTMLElement>('[aria-label="Creating..."]')!;
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => busy.click());
+    expect(made.agents).toHaveLength(1);
+
+    await fail("Workspace folder is missing");
+    expect(newAgentDialog()!.textContent).toContain(
+      "Unable to create: Workspace folder is missing",
+    );
+    // Said on the form itself: no toast on top.
+    expect(made.errors).toEqual([]);
+    expect(firstPrompt()).toBe("Fix the cart");
+    await press("Close New agent");
+  } finally {
+    made.hold = null;
+    restore();
+  }
+});
+
+test("a create that fails with no form on screen is told, and shown when the form opens again", async () => {
+  const restore = withDialogs();
+  const fail = heldCreate();
+  try {
+    const button = await dockedOutsideFullscreen();
+    await createFromHeader(button);
+    await press("Close New agent");
+    await fail("Workspace folder is missing");
+    expect(made.errors).toEqual(["Unable to create: Workspace folder is missing"]);
+
+    await openFromHeader(button);
+    expect(newAgentDialog()!.textContent).toContain(
+      "Unable to create: Workspace folder is missing",
+    );
+    await press("Close New agent");
+  } finally {
+    made.hold = null;
     restore();
   }
 });

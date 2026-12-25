@@ -465,7 +465,11 @@ instead, each named with what its card would say.
   opens in a dialog (`client/new-agent-dialog.tsx`), titled New agent, with **Help me write this**
   as usual. Escape or the close button leaves it and returns focus to the header button; what was
   chosen and typed is kept. Creating the agent, or opening the prompt helper's session, closes the
-  dialog and opens that session.
+  dialog and opens that session. A layout change that takes the dialog away closes the form too.
+
+  A create that is still out stays with the draft: Create reads "Creating..." and is disabled
+  wherever the form is opened again, and a failure is shown on the form, and as a toast when no
+  form is on screen (`client/new-agent-draft.ts`).
 
 - **Activity** is a feed derived on the client from the office's state, kept in memory for this
   app run. It fills only while an office surface is open.
