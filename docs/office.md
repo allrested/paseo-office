@@ -2318,7 +2318,7 @@ otherwise nothing is drawn, no disabled button. The card shows the time the help
 is ready". The card has your draft and the proposal side by side (stacked on a narrow screen). The
 proposal is plain text in an editable box: it is never drawn as markdown or HTML and is never sent
 by itself. Under them are **Sources** (what the helper read, by its own tool calls; "Nothing was
-read" says the proposal is a guess), the helper's questions and notes, and the model it ran on.
+read" says the proposal is a guess, and only once the turn has ended), the helper's questions and notes, and the model it ran on.
 
 - **Use** puts the edited proposal into the composer it came from, if that composer's text is still
   the draft that was sent, then archives the helper and returns focus to the composer. If the draft

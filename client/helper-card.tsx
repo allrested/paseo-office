@@ -133,6 +133,8 @@ function Sources({ view, streamer, styles }: StyleProps & { view: HelperView; st
   const lines = useMemo(() => sourceLines(view.sources, streamer), [view.sources, streamer]);
   const groups = useMemo(() => sourceGroups(view.sources), [view.sources]);
   const t = useT();
+  // While it works it may still read: "nothing was read" is true only of a finished turn.
+  if (lines.length === 0 && inTurn(view.state)) return null;
   let body;
   if (lines.length === 0) body = <Text style={styles.muted}>{NOTHING_READ}</Text>;
   else if (streamer) {
