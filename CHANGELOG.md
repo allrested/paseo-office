@@ -27,6 +27,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - **State is no longer written in 10px.** Counters, context and task meters, waiting times, branch
   and workspace chips, count badges, floor badges and the 2D floor's name tags are 12px or more.
   Initials in a fixed disc are 11px.
+- **Group labels in Sessions are in sentence case.** "Needs your approval", "Resting" and the
+  others are bold 12px, without capitals or extra letter spacing.
 
 ## 0.8.2 (2026-12-25)
 

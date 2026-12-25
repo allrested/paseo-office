@@ -295,8 +295,6 @@ export function sessionStyles(colors: PluginTheme["colors"], touch: boolean) {
       paddingBottom: 4,
     },
     headingText: {
-      textTransform: "uppercase",
-      letterSpacing: 0.8,
       fontSize: 12,
       fontWeight: "700",
       color: colors.foregroundMuted,
