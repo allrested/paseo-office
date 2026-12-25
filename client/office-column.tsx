@@ -319,7 +319,7 @@ function IconButton({ label, icon, color, iconSize, onPress, styles }: IconButto
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.columnTab}
+      style={styles.columnAction}
     >
       <Icon name={icon} size={iconSize} color={color} />
     </Pressable>

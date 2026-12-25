@@ -35,6 +35,7 @@ const ACTIONS = [
   "quietButton",
   "toolButton",
   "workspaceAction",
+  "columnAction",
 ];
 
 test.each(ACTIONS)("%s has the 8px corner", (name) => {

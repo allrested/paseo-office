@@ -76,6 +76,8 @@ export interface OfficeStyles {
   columnTabs: ViewStyle;
   /** A tab or the collapse button: a segment as wide as the controls are tall, so four fit 280 px. */
   columnTab: ViewStyle;
+  /** The column's collapse button: a tab's size, an action's corners. */
+  columnAction: ViewStyle;
   /** The phone bar's tabs: four equal shares, icon over name, so they fit 320 px. */
   columnBarTabs: ViewStyle;
   columnBarTab: ViewStyle;
@@ -895,6 +897,17 @@ export function useOfficeStyles(
         minWidth: controlHeight,
         paddingHorizontal: 12,
         borderRadius: 9999,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      },
+      columnAction: {
+        flexDirection: "row",
+        gap: 4,
+        minHeight: controlHeight,
+        minWidth: controlHeight,
+        paddingHorizontal: 12,
+        borderRadius: CONTROL_RADIUS,
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
