@@ -7,6 +7,8 @@ export function contrast(one: string, other: string): number {
     }) as [number, number, number];
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const [high, low] = [light(one), light(other)].toSorted((a, b) => b - a) as [number, number];
-  return (high + 0.05) / (low + 0.05);
+  const a = light(one);
+  const b = light(other);
+  // The phone's engine has no toSorted (engine-compat.test.ts).
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
