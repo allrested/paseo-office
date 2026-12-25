@@ -17,47 +17,39 @@ export const settingsLayout = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   /** A dialog's body that holds the sections: they fill it and scroll inside it. */
   body: { flex: 1, minHeight: 0, padding: 0, gap: 0 },
-  /**
-   * A phone's tab: the icon over its name. Each is as wide as its name and takes an equal share
-   * of what is left: equal tabs gave "Appearance" 78 px of the 81 it needs at 390 px.
-   */
+  /** A phone's tab: the icon over its name. */
   tabStacked: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
-    minWidth: 0,
     // Said outright: the button's own style is a row, and a row cut the long names shorter still.
     flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
     gap: 2,
-    paddingHorizontal: 2,
     paddingVertical: 6,
-    minHeight: 44,
-    borderRadius: 8,
   },
   /** A phone's page: room under the last field, so it clears the home bar. */
   pagePhone: { padding: 18, paddingBottom: 32, gap: 20 },
-  /** A phone's row of tabs: one that does not fit takes the next line, so no name is cut. */
-  navStacked: { flexWrap: "wrap" },
+  /** The row of tabs: one that does not fit takes the next line, so no name is cut. */
   nav: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  /**
+   * As wide as its name, plus an equal share of what is left of its line: equal tabs gave the
+   * longest names less than they need at every width.
+   */
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    flexWrap: "wrap",
-    alignContent: "center",
     gap: 5,
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
     minHeight: 44,
     borderRadius: 8,
   },
@@ -96,7 +88,7 @@ function SectionButton({
       onPress={press}
       style={StyleSheet.compose(
         active ? styles.sidebarButtonActive : styles.workspaceAction,
-        stacked ? settingsLayout.tabStacked : settingsLayout.tab,
+        stacked ? [settingsLayout.tab, settingsLayout.tabStacked] : settingsLayout.tab,
       )}
     >
       <Icon
@@ -104,9 +96,7 @@ function SectionButton({
         size={16}
         color={active ? styles.workspaceAccent : styles.iconColor}
       />
-      <Text numberOfLines={1} style={styles.sidebarButtonText}>
-        {section}
-      </Text>
+      <Text style={styles.sidebarButtonText}>{section}</Text>
     </Pressable>
   );
 }
@@ -167,10 +157,9 @@ export function SettingsSections({
       <View
         role="group"
         aria-label="Settings sections"
-        style={StyleSheet.compose(
-          StyleSheet.compose(settingsLayout.nav, stacked && settingsLayout.navStacked),
-          { borderBottomColor: styles.sidebarButton.borderColor },
-        )}
+        style={StyleSheet.compose(settingsLayout.nav, {
+          borderBottomColor: styles.sidebarButton.borderColor,
+        })}
       >
         {sections.map((name) => (
           <SectionButton

@@ -8,7 +8,15 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsSections } from "./settings-sections.js";
 import { useOfficeStyles } from "./styles.js";
-import { translate } from "./ui-language.js";
+import { translate, UiLanguage } from "./ui-language.js";
+
+/** The interface language the office is set to; "auto" is English here. */
+const chosen = vi.hoisted(() => ({ language: "auto" }));
+vi.mock("./app-locale.js", () => ({ useAppLocale: () => "en" }));
+vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@getpaseo/plugin/client")>()),
+  useSettings: () => ({ status: "ready", values: { choice: chosen.language } }),
+}));
 
 /** The window's width as react-native reads it. jsdom lays nothing out, so a test names the screen. */
 const screen = vi.hoisted(() => ({ width: 390 }));
@@ -53,6 +61,7 @@ const tab = (name: string) => container.querySelector(`[aria-label="${name}"]`) 
 
 beforeEach(() => {
   screen.width = 390;
+  chosen.language = "auto";
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -122,11 +131,40 @@ test("Privacy and safety is its own section, after Automation", async () => {
   expect(tab("Privacy and safety").getAttribute("aria-pressed")).toBe("true");
 });
 
-test("on a phone the tabs take another row before any name is cut", async () => {
-  await mount(true);
-  const nav = container.querySelector('[aria-label="Settings sections"]') as HTMLElement;
-  expect(getComputedStyle(nav).flexWrap).toBe("wrap");
-});
+// jsdom lays nothing out: what keeps a name whole is that a tab is as wide as its words, the row
+// wraps, and nothing cuts the words short.
+const LONGEST = [
+  ["auto", "Privacy and safety"],
+  ["id", "Privasi dan keamanan"],
+  ["vi", "Riêng tư và an toàn"],
+  ["th", "ความเป็นส่วนตัวและความปลอดภัย"],
+] as const;
+
+const AT_EVERY_WIDTH = [390, 560, 900].flatMap((width) =>
+  LONGEST.map(([language, name]) => [width, language, name] as const),
+);
+
+test.each(AT_EVERY_WIDTH)(
+  "at %ipx in %s the tabs wrap and %s is not cut",
+  async (width, language, name) => {
+    screen.width = width;
+    chosen.language = language;
+    await act(async () =>
+      root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
+    );
+    const nav = container.querySelector('[aria-label="Settings sections"]') as HTMLElement;
+    expect(getComputedStyle(nav).flexWrap).toBe("wrap");
+    const button = tab("Privacy and safety");
+    const style = getComputedStyle(button);
+    expect([style.flexBasis, style.flexGrow]).toEqual(["auto", "1"]);
+    const words = [...button.querySelectorAll<HTMLElement>("*")].find(
+      (each) => each.textContent === name,
+    ) as HTMLElement;
+    expect(words).toBeDefined();
+    expect(getComputedStyle(words).textOverflow).not.toBe("ellipsis");
+    expect(getComputedStyle(words).whiteSpace).not.toBe("nowrap");
+  },
+);
 
 test.each([
   ["id", "Privasi dan keamanan"],
