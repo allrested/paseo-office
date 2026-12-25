@@ -24,6 +24,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   It drew a button for every model of every provider.
 - **The prompt helper's card no longer says "Nothing was read" while it is still working.** The line
   appears only once the turn has ended without sources.
+- **State is no longer written in 10px.** Counters, context and task meters, waiting times, branch
+  and workspace chips, count badges, floor badges and the 2D floor's name tags are 12px or more.
+  Initials in a fixed disc are 11px.
 
 ## 0.8.2 (2026-12-25)
 

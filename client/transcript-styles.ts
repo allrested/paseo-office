@@ -17,7 +17,7 @@ export function transcriptStyles(colors: PluginTheme["colors"], touch: boolean) 
       borderColor: colors.border,
       backgroundColor: colors.surface1,
     },
-    initials: { fontSize: 10, fontWeight: "700", color: colors.accent },
+    initials: { fontSize: 11, fontWeight: "700", color: colors.accent },
     name: { fontSize: 12, lineHeight: 17, fontWeight: "600", color: colors.foregroundMuted },
     outgoing: {
       alignSelf: "flex-end",
