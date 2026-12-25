@@ -66,7 +66,7 @@ function Meter({ label, icon, detail, percent, tone, styles }: MeterProps) {
       </View>
       <View style={host.reading}>
         <Text style={host.percent}>
-          {percent ?? "—"}
+          {percent ?? "-"}
           {percent !== null && <Text style={host.unit}>%</Text>}
         </Text>
         {(detail || percent === null) && <Text style={host.note}>{detail ?? value}</Text>}

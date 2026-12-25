@@ -15,6 +15,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   Sessions column, so no New agent and no Help me write this. Its header now has a New agent button
   that opens the same form in a dialog. The incident card's Analyze, which opened a form nothing
   showed there, now shows it too.
+- **A missing reading is a plain hyphen** on the Host card's meters and an SSH host's load averages.
 
 ## 0.8.2 (2026-12-25)
 
