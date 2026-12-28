@@ -59,12 +59,41 @@ export function shortProviderName(name: string): string {
   return name.replace(ACCOUNT, "");
 }
 
+/** The account switcher's usage source, the one whose limit names can carry an account. */
+const SWITCHER = "account-switcher";
+/** What follows " · " in a switcher limit's label and names a quota, not an account. */
+const QUOTA_PARTS = new Set(["primary", "secondary", "monthly credits"]);
+
+/**
+ * The switcher names a gateway dashboard's limits "rule · owner", the owner an email or a name,
+ * and the id is made from that label. Its other labels with " · " are a model's window, whose id
+ * carries the period after ":", or end in a quota's name. So any other last part is taken for an
+ * owner and becomes its number among the limits of the same rule, in the label and the id. A rule
+ * the owner of the gateway named with " · " loses its last part too: hiding one too many is safe.
+ */
+function withoutOwners(windows: readonly PlanWindow[]): PlanWindow[] {
+  const seen = new Map<string, number>();
+  return windows.map((window) => {
+    const cut = window.label.lastIndexOf(" · ");
+    // Paseo numbers a repeated id "id:2"; that ":" is not a period's.
+    const periodNamed = window.id.replace(/:\d+$/, "").includes(":");
+    if (cut < 0 || periodNamed || QUOTA_PARTS.has(window.label.slice(cut + 3))) return window;
+    const rule = window.label.slice(0, cut);
+    const number = (seen.get(rule) ?? 0) + 1;
+    seen.set(rule, number);
+    const slug = rule.toLowerCase().replace(/[^a-z0-9._]+/g, "-");
+    const id = `${slug.replace(/^-+|-+$/g, "") || "limit"}-${number}`;
+    return { ...window, id, label: `${rule} · ${number}` };
+  });
+}
+
 /** The plans with no account in them, for Streamer mode. */
 export function withoutAccounts(usage: readonly PlanUsage[]): PlanUsage[] {
   return usage.map((one) => ({
     ...one,
     name: shortProviderName(one.name),
     plan: one.plan?.includes("@") ? null : one.plan,
+    windows: one.provider === SWITCHER ? withoutOwners(one.windows) : one.windows,
   }));
 }
 

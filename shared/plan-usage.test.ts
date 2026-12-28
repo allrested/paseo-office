@@ -4,6 +4,7 @@ import {
   paceText,
   planNote,
   plansInUse,
+  withoutAccounts,
   shortProviderName,
   planPace,
   soonestPace,
@@ -243,5 +244,65 @@ describe("the pill's plans", () => {
     });
     expect(shortProviderName("Claude (someone@example.com)")).toBe("Claude");
     expect(shortProviderName("Claude")).toBe("Claude");
+  });
+});
+
+/** The account switcher's limits as Paseo lists them: a dashboard names each account's own. */
+const SWITCHED: PlanUsage = {
+  provider: "account-switcher",
+  name: "Account Switcher (Acme gateway)",
+  plan: null,
+  windows: [
+    { id: "weekly-ana-acme.test", label: "Weekly · ana@acme.test", usedPct: 90, resetsAt: null },
+    { id: "weekly-ben-putra", label: "Weekly · Ben Putra", usedPct: 10, resetsAt: null },
+    { id: "weekly-ben-putra:2", label: "Weekly · Ben Putra", usedPct: 10, resetsAt: null },
+    {
+      id: "team-5-hours-ana-acme.test",
+      label: "Team · 5 hours · ana@acme.test",
+      usedPct: 1,
+      resetsAt: null,
+    },
+    // Not accounts: a model's window (its id carries the period), a quota name, a response slot.
+    { id: "weekly-sonnet:weekly", label: "Weekly · sonnet", usedPct: 2, resetsAt: null },
+    { id: "weekly-fable:window:2", label: "Weekly · Fable", usedPct: 2, resetsAt: null },
+    { id: "codex-monthly-credits", label: "codex · monthly credits", usedPct: 3, resetsAt: null },
+    { id: "codex", label: "codex · primary", usedPct: 4, resetsAt: null },
+    { id: "five_hour", label: "5-hour", usedPct: 5, resetsAt: null },
+  ],
+};
+
+describe("no account in the account switcher's limit names", () => {
+  test("the owner part of a label and its id becomes a number", () => {
+    const [one] = withoutAccounts([SWITCHED]);
+    expect(one?.windows.map((window) => [window.id, window.label])).toEqual([
+      ["weekly-1", "Weekly · 1"],
+      ["weekly-2", "Weekly · 2"],
+      ["weekly-3", "Weekly · 3"],
+      ["team-5-hours-1", "Team · 5 hours · 1"],
+      ["weekly-sonnet:weekly", "Weekly · sonnet"],
+      ["weekly-fable:window:2", "Weekly · Fable"],
+      ["codex-monthly-credits", "codex · monthly credits"],
+      ["codex", "codex · primary"],
+      ["five_hour", "5-hour"],
+    ]);
+    // The client cleans what the server already cleaned: the numbers stay.
+    expect(withoutAccounts(withoutAccounts([SWITCHED]))).toEqual(withoutAccounts([SWITCHED]));
+  });
+
+  test("another source's limits keep their names", () => {
+    const other: PlanUsage = {
+      ...SWITCHED,
+      provider: "minimax",
+      name: "MiniMax",
+      windows: [{ id: "m1", label: "MiniMax-M2 · Interval", usedPct: 1, resetsAt: null }],
+    };
+    expect(withoutAccounts([other])).toEqual([other]);
+  });
+
+  test("neither the pill nor its pace note names one", () => {
+    const usage = withoutAccounts([SWITCHED]);
+    const pace = { at: 0, provider: "Account Switcher", window: usage[0]?.windows[1]?.label ?? "" };
+    expect(planNote(usage, pace, 0)?.text).toContain("Weekly · 2");
+    expect(JSON.stringify([usage, planNote(usage, pace, 0)])).not.toMatch(/acme|Ben|Putra/);
   });
 });
