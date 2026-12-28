@@ -2255,13 +2255,15 @@ directory open: with it off nothing is handed over by itself.
 Local readings come from Linux (`/proc`) or macOS. On Windows the Host card is available when
 Office finds a configured SSH-MCP installation.
 
-**Host → SSH** lists the hosts provided by SSH-MCP. Opening the tab connects to none of them:
-the office starts SSH-MCP and asks it for its list, and each row reads "Not checked". **Check**
-on a row connects to that host and reads it once; **Check all** does the same for every host, four
-at a time, and the tab says how many are done ("2 of 4 checked"), which are being checked and
-which are waiting. A host that does not answer within SSH-MCP's 12 seconds for a request says so,
-and **Check again** reads it again. Nothing is read on a timer, and closing the tab forgets the
-readings. Select a host to see its readings in detail.
+**Host → SSH** lists the hosts provided by SSH-MCP. Opening the tab connects to none of them: the
+office starts SSH-MCP and asks it for its list, and each row reads "Not checked". That starting and
+listing open no SSH connection was verified against ssh-mcp 2.35.0; it is not verified for ssh-mcp
+1.x. **Check** on a row connects to that host and reads it once; **Check all** does the same for
+every host, four at a time, and the tab says how many are done ("2 of 4 checked"), which are being
+checked and which are waiting. The office gives SSH-MCP 8 seconds to start and 12 seconds for each
+request, limits of its own; a host, or the list itself, that runs out of them says it did not answer
+in time. **Check again** reads a host again. Nothing is read on a timer, and closing the tab forgets
+the readings. Select a host to see its readings in detail.
 Load is the one-minute load average relative to the number of cores, so it can exceed 100%.
 The disk gauge shows the fullest reported mount. If Office finds no installed SSH-MCP
 configuration, the card shows the local reading on its own.
