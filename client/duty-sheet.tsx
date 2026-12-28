@@ -17,6 +17,7 @@ import { dutyRowTitle, dutyStateText, dutyTimeOf, dutyTimeText } from "./duty-te
 import { DAY_NAMES } from "./notes-days.js";
 import { OfficeModal as Modal } from "./office-modal.js";
 import { SegmentPill } from "./segment-pill.js";
+import { useLanguage } from "./ui-language.js";
 import type { OfficeStyles } from "./styles.js";
 import { canHandOver } from "./board-text.js";
 import {
@@ -112,13 +113,16 @@ function TodayRow({ row, name, actions, board, styles }: TodayRowProps) {
   const markDone = useCallback(() => actions.markDone(id), [actions, id]);
   const handOver = useHandOverAsk(row.post);
   const handable = canHandOver(row.post);
+  // English leaves the date's form to the device; another office language writes it its own way.
+  const language = useLanguage();
+  const locale = language === "en" ? undefined : language;
   return (
     <View style={styles.dutyCard}>
       <View style={styles.post}>
         <Text style={done ? styles.todoTextDone : styles.rowTitle}>
           {time === null ? title : `${title} · ${time}`}
         </Text>
-        <Text style={styles.postMeta}>{dutyStateText(row, name)}</Text>
+        <Text style={styles.postMeta}>{dutyStateText(row, name, locale)}</Text>
         <TaskFacts task={row.post} replies={row.replies} name={name} styles={styles} />
         {claimed ? <DutyReply task={row.post} board={board} styles={styles} /> : null}
       </View>

@@ -14,10 +14,25 @@ function stateOf(row: DutyRow, name: (author: string) => string): string {
   return pretend ? "Open: the 3D office acts it out" : "Open: the next idle agent gets it";
 }
 
+/** A duty's day, YYYY-MM-DD, as the locale writes a short date; the device's when none is named. */
+function shortDay(day: string, locale: string | undefined): string {
+  // As the parts of a local date: the text alone would be read as UTC and could show the day before.
+  const [year = NaN, month = NaN, date = NaN] = day.split("-").map(Number);
+  const when = new Date(year, month - 1, date);
+  if (Number.isNaN(when.getTime())) return day;
+  return when.toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
 /** Who has a duty today, or who will: an owed one says the day it was due. */
-export function dutyStateText(row: DutyRow, name: (author: string) => string): string {
+export function dutyStateText(
+  row: DutyRow,
+  name: (author: string) => string,
+  locale?: string,
+): string {
   const state = stateOf(row, name);
-  return row.owed ? `Owed from ${row.post.duty?.day ?? "an earlier day"}. ${state}` : state;
+  if (!row.owed) return state;
+  const day = row.post.duty?.day;
+  return `Owed from ${day === undefined ? "an earlier day" : shortDay(day, locale)}. ${state}`;
 }
 
 /**
