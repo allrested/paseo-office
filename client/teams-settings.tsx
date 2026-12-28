@@ -49,7 +49,13 @@ const layout = StyleSheet.create({
   // A touch target, whatever the label's length.
   button: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, justifyContent: "center" },
   // Three of these beside a name leave the name room on a phone: a word each did not fit.
-  iconButton: { height: 44, width: 44, alignItems: "center", justifyContent: "center" },
+  iconButton: {
+    height: 44,
+    width: 44,
+    paddingHorizontal: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });
 
@@ -188,8 +194,16 @@ export function TeamsSettings({
         styles={styles}
       />
       <Text style={styles.fieldHint}>{INTRO}</Text>
-      {teams.map((team) => (
-        <TeamBlock key={team.id} team={team} edit={edit} holders={holders} styles={styles} />
+      {teams.map((team, at) => (
+        <TeamBlock
+          key={team.id}
+          team={team}
+          first={at === 0}
+          last={at === teams.length - 1}
+          edit={edit}
+          holders={holders}
+          styles={styles}
+        />
       ))}
       {values !== null && teams.length < ROSTER_TEAMS_MAX && (
         <TextButton label="Add team" text="Add team" onPress={appendTeam} styles={styles} />
@@ -205,12 +219,15 @@ export function TeamsSettings({
 
 interface TeamBlockProps {
   team: RosterTeam;
+  /** It stands first or last, so it cannot move further that way. */
+  first: boolean;
+  last: boolean;
   edit: EditRoster;
   holders: RosterHolders;
   styles: OfficeStyles;
 }
 
-function TeamBlock({ team, edit, holders, styles }: TeamBlockProps) {
+function TeamBlock({ team, first, last, edit, holders, styles }: TeamBlockProps) {
   const rename = useCallback(
     (name: string) =>
       edit((draft) => ({ ...draft, teams: renameTeam(draft.teams, team.id, name) })),
@@ -250,11 +267,18 @@ function TeamBlock({ team, edit, holders, styles }: TeamBlockProps) {
           onSave={rename}
           styles={styles}
         />
-        <TextButton label={`Move ${team.name} up`} icon="ChevronUp" onPress={up} styles={styles} />
+        <TextButton
+          label={`Move ${team.name} up`}
+          icon="ChevronUp"
+          onPress={up}
+          disabled={first}
+          styles={styles}
+        />
         <TextButton
           label={`Move ${team.name} down`}
           icon="ChevronDown"
           onPress={down}
+          disabled={last}
           styles={styles}
         />
         <TextButton
@@ -452,24 +476,30 @@ interface TextButtonProps {
   text?: string;
   icon?: "ChevronUp" | "ChevronDown" | "Trash2";
   onPress(): void;
+  disabled?: boolean;
   styles: OfficeStyles;
 }
 
-function TextButton({ label, text, icon, onPress, styles }: TextButtonProps) {
+function TextButton({ label, text, icon, onPress, disabled = false, styles }: TextButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={disabled}
       onPress={onPress}
       style={StyleSheet.compose(
-        styles.workspaceAction,
+        disabled ? styles.buttonDisabled : styles.workspaceAction,
         icon === undefined ? layout.button : layout.iconButton,
       )}
     >
       {icon === undefined ? (
         <Text style={styles.sidebarButtonText}>{text}</Text>
       ) : (
-        <Icon name={icon} size={18} color={styles.iconColor} />
+        <Icon
+          name={icon}
+          size={18}
+          color={disabled ? String(styles.buttonTextDisabled.color) : styles.iconColor}
+        />
       )}
     </Pressable>
   );

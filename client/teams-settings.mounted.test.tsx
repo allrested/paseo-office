@@ -406,3 +406,16 @@ test("Remove team asks first, by name, with Cancel as the one in hand", async ()
   expect(dialog()).toBeNull();
   expect(saves).toEqual([]);
 });
+
+test("the first team cannot move up and the last cannot move down", async () => {
+  await mount();
+  await press("Add team");
+  await press("Add team");
+  const off = () =>
+    [...document.querySelectorAll('[aria-label^="Move "][aria-disabled="true"]')].map((button) =>
+      button.getAttribute("aria-label"),
+    );
+  const names = values.teams.map((team) => team.name);
+  expect(names.length).toBeGreaterThan(1);
+  expect(off()).toEqual([`Move ${names[0]} up`, `Move ${names.at(-1)} down`]);
+});
