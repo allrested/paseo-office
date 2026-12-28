@@ -418,8 +418,8 @@ test("the first team cannot move up and the last cannot move down", async () => 
     );
   const names = values.teams.map((team) => team.name);
   expect(names.length).toBeGreaterThan(1);
-  const teamMoves = names.flatMap((name) => [`Move ${name} up`, `Move ${name} down`]);
-  expect(off().filter((label) => teamMoves.includes(label ?? ""))).toEqual([
+  const teamMoves = new Set(names.flatMap((name) => [`Move ${name} up`, `Move ${name} down`]));
+  expect(off().filter((label) => teamMoves.has(label ?? ""))).toEqual([
     `Move ${names[0]} up`,
     `Move ${names.at(-1)} down`,
   ]);
