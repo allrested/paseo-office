@@ -2368,3 +2368,18 @@ test("on a phone the Timeline opened from Activity has Replay and its speeds, an
   expect(labelled("Pause")).not.toBeNull();
   expect(labelled("Now")).not.toBeNull();
 });
+
+test("pressing the tab already chosen leaves the details sidebar where it is", async () => {
+  compact = false;
+  view = "3d";
+  floor.webgl = true;
+  await mount({ layout: "fullscreen" });
+  await sizeSurface(1440);
+  for (const name of ["Activity", "Attention"]) {
+    for (const press_ of [1, 2]) {
+      await pressTab(name);
+      expect(labelled("Hide details sidebar"), `${name} ${press_}`).not.toBeNull();
+      expect(labelled(name)?.getAttribute("aria-selected"), `${name} ${press_}`).toBe("true");
+    }
+  }
+});

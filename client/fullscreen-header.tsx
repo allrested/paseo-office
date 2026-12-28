@@ -1,4 +1,3 @@
-import type { ColumnTab } from "./column-model.js";
 import { OfficeMark } from "./office-mark.js";
 import { useOfficeBrand } from "./office-brand-context.js";
 import { useT } from "./ui-language.js";
@@ -114,14 +113,6 @@ export function FullscreenHeader({
     if (collapsed && view.kind === "tab" && lastSession !== undefined) openSession(lastSession);
     else setCollapsed(!collapsed);
   }, [setCollapsed, collapsed, view, lastSession, openSession]);
-  // A press on the icon whose panel shows closes it, as a toggle does.
-  const pick = useCallback(
-    (tab: ColumnTab) => {
-      if (!collapsed && view.kind === "tab" && view.tab === tab) setCollapsed(true);
-      else show(tab);
-    },
-    [collapsed, view, setCollapsed, show],
-  );
   return (
     <View style={styles.fullscreenHeader}>
       <View style={styles.headerTools}>
@@ -163,7 +154,7 @@ export function FullscreenHeader({
           iconSize={16}
           labels={false}
           vertical={false}
-          onPress={pick}
+          onPress={show}
           onSession={column.openSession}
           onClose={column.closeSession}
           styles={styles}
