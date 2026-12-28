@@ -2,7 +2,7 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
-## Unreleased
+## 0.8.4 (2026-12-28)
 
 - **The SSH tab connects to no host until you ask.** Opening it connected to every host SSH-MCP
   knows and read each again every 30 seconds. It now lists them, with **Check** on each row and
