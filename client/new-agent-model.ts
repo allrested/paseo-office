@@ -91,9 +91,11 @@ export function workspaceGroups(
   const needle = query.trim().toLowerCase();
   const groups = new Map<string, WorkspaceGroup>();
   for (const workspace of workspaces) {
+    // The drawn name: the workspace's own, and what tells it from one of the same name.
+    const name = labels.get(workspace.id) ?? workspace.name;
     const matches =
       needle === "" ||
-      workspace.name.toLowerCase().includes(needle) ||
+      name.toLowerCase().includes(needle) ||
       workspace.projectName.toLowerCase().includes(needle);
     if (!matches) continue;
     const group = groups.get(workspace.projectId) ?? {
@@ -101,7 +103,6 @@ export function workspaceGroups(
       projectName: workspace.projectName,
       workspaces: [],
     };
-    const name = labels.get(workspace.id) ?? workspace.name;
     group.workspaces.push(name === workspace.name ? workspace : { ...workspace, name });
     groups.set(workspace.projectId, group);
   }
