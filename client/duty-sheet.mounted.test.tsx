@@ -382,3 +382,17 @@ test("a duty's question is for one holder: when another agent has it, it closes 
   expect(text()).toContain("Planner loses it");
   expect(handedOver).toEqual([]);
 });
+
+test("a refused time is tied to its field and announced", async () => {
+  await mount([BUILD], []);
+  const field = () => byLabel("Duty 1 time");
+  expect(field().getAttribute("aria-describedby")).toBeNull();
+  expect(field().getAttribute("aria-invalid")).not.toBe("true");
+
+  await type("Duty 1 time", "07:00");
+  const id = field().getAttribute("aria-describedby")!;
+  const error = document.getElementById(id);
+  expect(error?.textContent).toBe("Between 08:00 and 23:59");
+  expect(error?.getAttribute("role")).toBe("alert");
+  expect(field().getAttribute("aria-invalid")).toBe("true");
+});

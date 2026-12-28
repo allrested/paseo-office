@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useId } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text.js";
 import { Icon } from "@getpaseo/plugin/client/ui";
@@ -17,7 +17,7 @@ import { dutyRowTitle, dutyStateText, dutyTimeOf, dutyTimeText } from "./duty-te
 import { DAY_NAMES } from "./notes-days.js";
 import { OfficeModal as Modal } from "./office-modal.js";
 import { SegmentPill } from "./segment-pill.js";
-import { useLanguage } from "./ui-language.js";
+import { useLanguage, useT } from "./ui-language.js";
 import type { OfficeStyles } from "./styles.js";
 import { canHandOver } from "./board-text.js";
 import {
@@ -207,6 +207,21 @@ interface DutyTimeProps {
 /** The time a duty comes due, HH:MM from 08:00 (none: 08:00); kept as HH:MM once the field is left. */
 function DutyTime({ label, time, onChange, styles }: DutyTimeProps) {
   const kept = dutyTimeOf(time);
+  const errorId = useId();
+  const t = useT();
+  // The error belongs to the field: the web reads it through the field's description, a phone
+  // through its hint.
+  const refused = useMemo(
+    () =>
+      kept === null
+        ? {
+            "aria-invalid": true,
+            "aria-describedby": errorId,
+            accessibilityHint: t("Between 08:00 and 23:59"),
+          }
+        : null,
+    [kept, errorId, t],
+  );
   const leave = useCallback(() => {
     if (kept !== null && kept !== time) onChange(kept);
   }, [kept, time, onChange]);
@@ -223,9 +238,14 @@ function DutyTime({ label, time, onChange, styles }: DutyTimeProps) {
           placeholderTextColor={styles.placeholderColor}
           maxLength={5}
           style={styles.dutyTimeInput}
+          {...refused}
         />
       </View>
-      {kept === null ? <Text style={styles.actionError}>Between 08:00 and 23:59</Text> : null}
+      {kept === null ? (
+        <Text nativeID={errorId} accessibilityRole="alert" style={styles.actionError}>
+          Between 08:00 and 23:59
+        </Text>
+      ) : null}
     </View>
   );
 }
