@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "./text.js";
+import { useT } from "./ui-language.js";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { OfficeStyles } from "./styles.js";
 
@@ -80,10 +81,12 @@ function SectionButton({
   styles: OfficeStyles;
 }) {
   const press = useCallback(() => select(section), [select, section]);
+  // The host's Pressable and View are not the office's Text: their names are translated here.
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={section}
+      accessibilityLabel={t(section)}
       aria-pressed={active}
       onPress={press}
       style={StyleSheet.compose(
@@ -125,6 +128,7 @@ export function SettingsSections({
   notice?: ReactNode;
   styles: OfficeStyles;
 }) {
+  const t = useT();
   const [section, select] = useState<Section>("Appearance");
   // Five tabs with an icon beside each name do not fit a phone's width.
   const stacked = useWindowDimensions().width < 520;
@@ -156,7 +160,7 @@ export function SettingsSections({
     <View style={bounded ? settingsLayout.fill : undefined}>
       <View
         role="group"
-        aria-label="Settings sections"
+        aria-label={t("Settings sections")}
         style={StyleSheet.compose(settingsLayout.nav, {
           borderBottomColor: styles.sidebarButton.borderColor,
         })}

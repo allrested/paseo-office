@@ -152,9 +152,9 @@ test.each(AT_EVERY_WIDTH)(
     await act(async () =>
       root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
     );
-    const nav = container.querySelector('[aria-label="Settings sections"]') as HTMLElement;
+    const nav = tab(translate(language, "Settings sections"));
     expect(getComputedStyle(nav).flexWrap).toBe("wrap");
-    const button = tab("Privacy and safety");
+    const button = tab(name);
     const style = getComputedStyle(button);
     expect([style.flexBasis, style.flexGrow]).toEqual(["auto", "1"]);
     const words = [...button.querySelectorAll<HTMLElement>("*")].find(
@@ -173,3 +173,20 @@ test.each([
 ] as const)("the new section's name is translated (%s)", (language, expected) => {
   expect(translate(language, "Privacy and safety")).toBe(expected);
 });
+
+test.each(["id", "vi", "th"] as const)(
+  "in %s a screen reader is told each tab's name in that language",
+  async (language) => {
+    chosen.language = language;
+    await act(async () =>
+      root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
+    );
+    const names = ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"];
+    const told = [...container.querySelectorAll("[aria-pressed]")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+    expect(told).toEqual(names.map((name) => translate(language, name)));
+    for (const [at, name] of names.entries()) expect(told[at]).not.toBe(name);
+    expect(tab(translate(language, "Settings sections"))).not.toBeNull();
+  },
+);
