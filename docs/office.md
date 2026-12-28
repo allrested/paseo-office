@@ -123,6 +123,9 @@ host's floor: this office's server reaches only its own daemon. In a session Sto
 Options, over the reply row, so the reply field keeps a phone's width; while a turn runs the
 field reads "Add to this turn".
 
+The card's **More** row has **Notes** (the session's notes, opened in the card), **Customize
+agent** and **Branch**, so a phone has them without opening the session.
+
 "Open session" shows the session in the office's column (see below) in every app, and the card
 closes as it does. In walk-in mode, face an agent and press **E** or tap the on-screen prompt to open their workspace. The same action wakes a sleeping character. **Open in workspace** also opens the selected session’s Paseo workbench over the office. In the browser it uses the paired host’s own workspace, including files, diffs, terminals and session tools. **Office controls** offers session replies, permissions and the room board on native clients and when the workspace cannot be embedded. Closing the overlay returns to the same floor and camera.
 
@@ -227,7 +230,8 @@ workspace keeps that workspace's agents together under it on the floor. Renaming
 teammate in the settings renames whoever holds it; removing a teammate leaves its holder with
 today's name until the roster next grows, when it is offered a name again. Switching the roster
 off shows today's names everywhere, and on again brings the same assignments back and looks once
-more at what was passed over.
+more at what was passed over. Removing a team asks first: the dialog names it, Cancel is the
+button in hand, and Escape cancels. The first team has no Move up and the last no Move down.
 
 What is stored: `office.roster.member` on an agent, the id of the teammate held, or a number
 when the roster had nobody left for it. Up to 0.2.13 a team went to a workspace and
@@ -368,10 +372,11 @@ Sessions, Activity and Chat tabs. Only the chosen tab's panel is mounted, and on
 shows its label: four labels do not fit the narrowest column, 280 px. A drag handle sets the width
 (280 to 560, 360 by default; the floor keeps 320), and a button collapses the column to a rail of
 the tabs. On a compact layout the floor fills the page, a bar of the tabs sits under it, each with
-its name under its icon (four equal shares, which fit 320 px in every language), and a tab
-opens the column as a sheet over the floor (`client/column-sheet.tsx`); Close, a press above the
-sheet and Escape close it. Width and collapsed are the `office-column` device setting, kept apart
-from `office-device` because that one is saved whole.
+its name under its icon (four equal shares, which fit 320 px in every language), and a tab opens the
+column as a sheet over the floor (`client/column-sheet.tsx`); Close, a press above the sheet and
+Escape close it. Under a header the sheet has one close button, the header's; a screen reader is not
+offered the area above it as a second one. Width and collapsed are the `office-column` device
+setting, kept apart from `office-device` because that one is saved whole.
 
 An open session is a tab after the four, with the agent's status dot and title and a button to
 close it (`client/session-panel.tsx`, `client/use-conversation.ts`). Tabs past the column's edge
@@ -443,7 +448,8 @@ provider is read, and nothing is resumed in the provider.
 
 In the full screen layout, Attention and Activity are icons in the header, beside the session
 details icon, and the column's own row keeps Sessions, Chat and the open sessions. An icon opens
-its tab in the column and, pressed again, closes the column. There the Attention tab lists only
+its tab in the column; pressing the one already open does nothing, and the details sidebar's own
+button hides and shows the column. There the Attention tab lists only
 the cards that need a look; Janitor, Stand-up, Reviews, QA and Library are icons in the toolbar
 instead, each named with what its card would say.
 
@@ -1141,12 +1147,14 @@ without a time, at 14:30 for one set to 14:30. A time is `HH:MM` from 08:00 to 2
 since an earlier time would fall on the board's day before; a time in the file that is not one
 (written by hand) counts as 08:00, and a save with one is refused, naming the duty. The 8:00 run
 also takes the duties finished on earlier days off the board. When the office starts, and when you
-save the list, a duty due today that has no post yet is posted at once if its time has passed.
-A duty still open or claimed when its day ends is owed: it stays on the board and is not posted
-again. An owed duty finished today counts for today, so it is not posted again until its next day.
-Removing a duty takes its open post off the board, and a claimed one stays until it is done. A new
-name or new instructions change today's open post. A new time leaves a duty posted today as it
-is; one not yet posted today is posted at its new time, or at the save when that time has passed.
+save the list, a duty due today that has no post yet is posted at once if its time has passed. A
+duty still open or claimed when its day ends is owed: it stays on the board and is not posted again.
+The board names the day it was due as a short date ("18 Nov"), in the device's form, or in the
+office's language where that is not English. An owed duty finished today counts for today, so it is
+not posted again until its next day. Removing a duty takes its open post off the board, and a
+claimed one stays until it is done. A new name or new instructions change today's open post. A new
+time leaves a duty posted today as it is; one not yet posted today is posted at its new time, or at
+the save when that time has passed.
 
 A duty with instructions goes to an idle agent as a lobby to-do does, under the same rules: one
 task or duty at a time per agent, the wake limits, **Wake agents** and **Agent tools**. Its prompt
@@ -1256,12 +1264,16 @@ never ran a version with the copy has nothing to bring back.
 
 ## Timeline and the week
 
-The **Timeline** button, in the toolbar of a wide office and at the top of the Activity tab, opens a card with a lane for each agent over the last hour,
-6 hours or 24 hours: green at work, amber waiting for the user, red stopped on an error, grey
-resting, and a mark at each tool call. **Replay** moves a head across the lanes from the start of
-the range at 30, 60 or 120 times the clock, and each lane says what its agent was at then
-("editing", "running tests", "waiting for you"). **Now** ends the replay. The replay is in the card
-only: the 3D floor keeps showing the present.
+The **Timeline** button, in the toolbar of a wide office and at the top of the Activity tab, opens a
+card with a lane for each agent over the last hour, 6 hours or 24 hours: green at work, amber
+waiting for the user, red stopped on an error, grey resting, and a mark at each tool call. The
+states differ in shape as well as colour (at work fills the lane, waiting its lower half, an error
+is two rails, resting a thin line), a legend under the range names them, and each lane says in words
+how long its agent was in each. A gap is a time the office was closed. The week names each day's
+time under its column. **Replay** moves a head across the lanes from the start of the range at 30,
+60 or 120 times the clock, and each lane says what its agent was at then ("editing", "running
+tests", "waiting for you"). **Now** ends the replay. The replay is in the card only: the 3D floor
+keeps showing the present.
 
 **Replay on the floor**, beside it while the 3D floor is showing, closes the card and replays the
 range there (`client/floor-replay.ts`, `client/use-floor-replay.tsx`): the people sit, work, wait
@@ -1981,9 +1993,10 @@ writes that conversation only. Turning the setting off stops the reading and hid
 and deleting the folder empties it. A `vault.json` of 0.2.14 or earlier is moved into the folder
 the first time the office starts.
 
-**History**, in the toolbar of a wide office and at the top of the Activity tab, searches it with **Find**: the
-newest 40 messages that hold every word typed, each with the words around the match. A hit opens
-its conversation, which stays readable after the agent is archived.
+**History**, in the toolbar of a wide office and at the top of the Activity tab, says so while the
+vault is off and offers **Open settings**, which opens the Privacy and safety tab. It searches the
+vault with **Find**: the newest 40 messages that hold every word typed, each with the words around
+the match. A hit opens its conversation, which stays readable after the agent is archived.
 
 A conversation's page has **Open agent** while the agent exists, archived too, and **Copy resume
 command**, which copies Paseo's own `paseo import <session id> --provider <provider> --cwd
@@ -2212,10 +2225,16 @@ directory open: with it off nothing is handed over by itself.
 Local readings come from Linux (`/proc`) or macOS. On Windows the Host card is available when
 Office finds a configured SSH-MCP installation.
 
-**Host → SSH** shows the hosts provided by SSH-MCP. Select a host to see its readings in detail.
+**Host → SSH** lists the hosts provided by SSH-MCP. Opening the tab connects to none of them:
+the office starts SSH-MCP and asks it for its list, and each row reads "Not checked". **Check**
+on a row connects to that host and reads it once; **Check all** does the same for every host, four
+at a time, and the tab says how many are done ("2 of 4 checked"), which are being checked and
+which are waiting. A host that does not answer within SSH-MCP's 12 seconds for a request says so,
+and **Check again** reads it again. Nothing is read on a timer, and closing the tab forgets the
+readings. Select a host to see its readings in detail.
 Load is the one-minute load average relative to the number of cores, so it can exceed 100%.
-The disk gauge shows the fullest reported mount. Office reads these metrics while the SSH tab is
-open. If Office finds no installed SSH-MCP configuration, the card shows the local reading on its own.
+The disk gauge shows the fullest reported mount. If Office finds no installed SSH-MCP
+configuration, the card shows the local reading on its own.
 
 An agent has left something running when it has been idle for 30 minutes with a port open, or when
 it is closed or archived and processes of it remain: the daemon collects an idle runtime after an
@@ -2302,7 +2321,9 @@ it is and stays named, with an "Open the writer" button that opens its session i
 column, on the Stand-up card and the notes card; while it is at
 its turn again, no new writer starts. "Stand-up notes" under the Stand-up card's line opens the
 notes reader at the month’s newest entry. Select a date to read that entry, or use the month arrows to browse earlier files. The entry strip also includes the file’s introduction and Contents when present. Contents links open their entries. The
-server reads only `daily-standup-YYYYMM.md` directly in the notes folder.
+server reads only `daily-standup-YYYYMM.md` directly in the notes folder. With no notes folder
+set, the reader has **Open settings**, which opens Settings at the tab that holds it
+(Automation).
 
 A writer that could not start (a notes folder that is missing, or is not an absolute path) says
 why on the same cards until the next start. Once the folder or the writer mode is changed in the
