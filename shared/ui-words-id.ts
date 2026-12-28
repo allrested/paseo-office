@@ -365,8 +365,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Archive the workspace in Paseo to remove its worktree.":
     "Arsipkan workspace di Paseo untuk menghapus worktree-nya.",
   "Forgotten work": "Pekerjaan terlupa",
-  "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
-    "Hijau sedang bekerja, kuning menunggu Anda, merah berhenti karena galat, abu-abu istirahat. Celah berarti kantor sedang ditutup. Tanda-tandanya adalah pemanggilan alat.",
   "Last 30 minutes": "30 menit terakhir",
   Less: "Ringkas",
   Live: "Langsung",
@@ -1336,4 +1334,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Itu bukan alamat https (http biasa hanya di mesin ini)",
   "Not a platform, or a platform and a chat, as hermes send takes it":
     "Bukan platform, atau platform dan chat, seperti yang diterima hermes send",
+  "A gap is a time the office was closed. The marks are tool calls.":
+    "Celah adalah waktu saat kantor ditutup. Tanda-tanda itu adalah panggilan alat.",
+  "Timeline legend": "Keterangan linimasa",
+  "Waiting for you": "Menunggu Anda",
 };

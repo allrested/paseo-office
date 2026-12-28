@@ -365,8 +365,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Archive the workspace in Paseo to remove its worktree.":
     "Hãy lưu trữ workspace trong Paseo để xóa worktree của nó.",
   "Forgotten work": "Việc bị bỏ quên",
-  "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
-    "Xanh lá là đang làm, vàng là chờ bạn, đỏ là dừng vì lỗi, xám là đang nghỉ. Khoảng trống là lúc văn phòng đóng. Các dấu là lệnh gọi công cụ.",
   "Last 30 minutes": "30 phút qua",
   Less: "Thu gọn",
   Live: "Trực tiếp",
@@ -1327,4 +1325,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Đó không phải địa chỉ https (http thường chỉ dùng trên máy này)",
   "Not a platform, or a platform and a chat, as hermes send takes it":
     "Không phải nền tảng, hoặc nền tảng và cuộc trò chuyện, theo cách hermes send nhận",
+  "A gap is a time the office was closed. The marks are tool calls.":
+    "Khoảng trống là lúc văn phòng đóng. Các vạch là lệnh gọi công cụ.",
+  "Timeline legend": "Chú giải dòng thời gian",
+  "Waiting for you": "Đang chờ bạn",
 };

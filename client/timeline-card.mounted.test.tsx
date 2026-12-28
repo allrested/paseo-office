@@ -111,7 +111,9 @@ const press = (label: string) =>
   act(async () => {
     container.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!.click();
   });
-const lane = () => container.querySelector('[aria-label^="Builder"]')!.getAttribute("aria-label");
+// The name without the totals that follow it.
+const lane = () =>
+  container.querySelector('[aria-label^="Builder"]')!.getAttribute("aria-label")!.split(". ")[0];
 
 test("the last hour is asked for and drawn as a lane that says what its agent is at now", async () => {
   await show();
@@ -255,4 +257,49 @@ test("This week leaves the busiest team off the screen in Streamer mode", async 
   expect(container.textContent).toContain("Cost");
   expect(container.textContent).not.toContain("Busiest team");
   expect(container.textContent).not.toContain("shop-api");
+});
+
+test("each state has a shape of its own, a legend that names it and its time in words", async () => {
+  rpc.timeline.mockImplementation(async ({ from, to }: { from: number; to: number }) => {
+    const timeline = timelineOf(from, to);
+    const at = (minutes: number) => from + minutes * MIN;
+    timeline.lanes[0]!.spans = [
+      { from, to: at(20), state: "work" },
+      { from: at(20), to: at(30), state: "wait" },
+      { from: at(30), to: at(35), state: "fail" },
+      { from: at(35), to, state: "rest" },
+    ];
+    return { ok: true, timeline };
+  });
+  await show();
+  const totals =
+    "At work 20 min · Waiting for you 10 min · Stopped on an error 5 min · Resting 25 min";
+  expect(container.querySelector('[aria-label^="Builder"]')!.getAttribute("aria-label")).toBe(
+    `Builder, shop-api: resting. ${totals}`,
+  );
+  expect(container.textContent).toContain(totals);
+  // Without its colour a piece is still told apart: by where it starts, ends and whether it is hollow.
+  const shape = (node: Element) => {
+    const { top, bottom, borderTopWidth } = getComputedStyle(node);
+    return `${top} ${bottom} ${borderTopWidth}`;
+  };
+  const legend = ["work", "wait", "fail", "rest"].map(
+    (state) => container.querySelector(`[data-testid="legend-${state}"]`)!,
+  );
+  expect(new Set(legend.map(shape)).size).toBe(4);
+  const drawn = [...container.querySelectorAll('[data-testid^="span-"]')];
+  expect(drawn.map(shape)).toEqual(legend.map(shape));
+  expect(container.querySelector('[aria-label="Timeline legend"]')!.textContent).toBe(
+    "At workWaiting for youStopped on an errorResting",
+  );
+});
+
+test("each day of the week has its time written on it and is named as a picture", async () => {
+  await show();
+  await press("This week");
+  const days = [...container.querySelectorAll('[role="img"]')];
+  expect(days).toHaveLength(7);
+  for (const day of days) expect(day.getAttribute("aria-label")).toMatch(/^\w{3}: .+ at work$/);
+  expect(container.textContent).toContain("30 min");
+  expect(days.some((day) => day.textContent!.startsWith("30 min"))).toBe(true);
 });

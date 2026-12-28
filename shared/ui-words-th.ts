@@ -358,8 +358,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Archive the workspace in Paseo to remove its worktree.":
     "เก็บ workspace ใน Paseo เข้าคลังเพื่อลบ worktree ของมัน",
   "Forgotten work": "งานที่ถูกลืม",
-  "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
-    "สีเขียวคือกำลังทำงาน สีเหลืองอำพันคือรอคุณ สีแดงคือหยุดเพราะข้อผิดพลาด สีเทาคือพัก ช่องว่างคือช่วงที่ออฟฟิศปิด เครื่องหมายคือการเรียกเครื่องมือ",
   "Last 30 minutes": "30 นาทีที่ผ่านมา",
   Less: "ย่อ",
   Live: "สด",
@@ -1284,4 +1282,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ไม่ใช่ที่อยู่ https (ใช้ http ธรรมดาได้เฉพาะเครื่องนี้)",
   "Not a platform, or a platform and a chat, as hermes send takes it":
     "ไม่ใช่แพลตฟอร์ม หรือแพลตฟอร์มและแชต ตามรูปแบบที่ hermes send รับ",
+  "A gap is a time the office was closed. The marks are tool calls.":
+    "ช่องว่างคือช่วงที่ปิดออฟฟิศ ขีดคือการเรียกใช้เครื่องมือ",
+  "Timeline legend": "คำอธิบายไทม์ไลน์",
+  "Waiting for you": "รอคุณอยู่",
 };

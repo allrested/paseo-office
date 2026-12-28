@@ -46,8 +46,15 @@ const layout = StyleSheet.create({
   controls: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   figures: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   figure: { flexBasis: 120, flexGrow: 1, gap: 2 },
-  bars: { flexDirection: "row", alignItems: "flex-end", gap: 6, height: 72 },
+  bars: { flexDirection: "row", alignItems: "flex-end", gap: 6, height: 112 },
   barColumn: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4, height: "100%" },
+  /** What is left of a day's column for its bar, between the time over it and the day under it. */
+  barSlot: { flex: 1, width: "100%", justifyContent: "flex-end" },
+  barValue: { textAlign: "center" },
+  legend: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  key: { flexDirection: "row", alignItems: "center", gap: 6 },
+  swatch: { width: 24, height: 14 },
+  fillSwatch: { position: "absolute", left: 0, right: 0 },
   bar: { width: "100%", borderRadius: 3, minHeight: 2 },
 });
 
@@ -60,6 +67,39 @@ function clockText(at: number): string {
 function stateColor(styles: OfficeStyles, state: TimelineState): string {
   const dot = { work: "running", wait: "warning", fail: "danger", rest: "idle" } as const;
   return String(styles.dot[dot[state]].backgroundColor);
+}
+
+const STATE_NAMES: Readonly<Record<TimelineState, string>> = {
+  work: "At work",
+  wait: "Waiting for you",
+  fail: "Stopped on an error",
+  rest: "Resting",
+};
+const STATES = Object.keys(STATE_NAMES) as TimelineState[];
+
+/**
+ * How a state is drawn in a 14px track, apart from its colour: at work fills it, waiting is its
+ * lower half, an error is hollow between two rails and resting is a thin line.
+ */
+function stateShape(styles: OfficeStyles, state: TimelineState): ViewStyle {
+  const color = stateColor(styles, state);
+  if (state === "work") return { top: 0, bottom: 0, backgroundColor: color };
+  if (state === "wait") return { top: 7, bottom: 0, backgroundColor: color };
+  if (state === "fail") {
+    return { top: 0, bottom: 0, borderTopWidth: 4, borderBottomWidth: 4, borderColor: color };
+  }
+  return { top: 6, bottom: 5, backgroundColor: color, opacity: 0.6 };
+}
+
+/** The time a lane spent in each state it was seen in, in words. */
+function totalsText(lane: TimelineLane, t: (text: string) => string): string {
+  return STATES.flatMap((state) => {
+    const ms = lane.spans.reduce(
+      (sum, span) => (span.state === state ? sum + span.to - span.from : sum),
+      0,
+    );
+    return ms === 0 ? [] : [`${t(STATE_NAMES[state])} ${t(durationText(ms))}`];
+  }).join(" · ");
 }
 
 interface LaneProps {
@@ -78,14 +118,14 @@ function Lane({ lane, from, to, head, styles }: LaneProps) {
     return {
       spans: lane.spans.map((span) => ({
         key: `${span.from}`,
+        state: span.state,
         style: [
           layout.piece,
           {
             left: percent(span.from),
             width: percent(from + (span.to - span.from)),
-            backgroundColor: stateColor(styles, span.state),
-            opacity: span.state === "rest" ? 0.3 : 1,
           } satisfies ViewStyle,
+          stateShape(styles, span.state),
         ],
       })),
       steps: lane.steps.map((step, index) => ({
@@ -111,13 +151,15 @@ function Lane({ lane, from, to, head, styles }: LaneProps) {
     [head, from, width, styles],
   );
   const doing = doingAt(lane, head ?? to - 1);
+  const t = useT();
+  const totals = totalsText(lane, t);
   const track = useMemo(() => [styles.host.track, layout.track], [styles]);
   const name = useMemo(() => [styles.host.name, layout.laneName], [styles]);
   return (
     <View
       accessible
       accessibilityRole="text"
-      accessibilityLabel={`${lane.name}, ${lane.team}: ${doing}`}
+      accessibilityLabel={`${lane.name}, ${lane.team}: ${doing}${totals && `. ${totals}`}`}
       style={layout.lane}
     >
       <View style={layout.laneHead}>
@@ -130,13 +172,34 @@ function Lane({ lane, from, to, head, styles }: LaneProps) {
       </View>
       <View style={track}>
         {pieces.spans.map((piece) => (
-          <View key={piece.key} style={piece.style} />
+          <View key={piece.key} testID={`span-${piece.state}`} style={piece.style} />
         ))}
         {pieces.steps.map((piece) => (
           <View key={piece.key} style={piece.style} />
         ))}
         {headStyle && <View style={headStyle} />}
       </View>
+      {totals === "" ? null : <Text style={styles.host.note}>{totals}</Text>}
+    </View>
+  );
+}
+
+/** The four states with their shapes, as the lanes draw them. */
+function Legend({ styles }: { styles: OfficeStyles }) {
+  const t = useT();
+  return (
+    <View role="group" aria-label={t("Timeline legend")} style={layout.legend}>
+      {STATES.map((state) => (
+        <View key={state} style={layout.key}>
+          <View style={layout.swatch}>
+            <View
+              testID={`legend-${state}`}
+              style={[layout.fillSwatch, stateShape(styles, state)]}
+            />
+          </View>
+          <Text style={styles.host.note}>{STATE_NAMES[state]}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -214,10 +277,14 @@ function Week({ timeline, streamer, onRecapPicture, styles }: WeekProps) {
           <View
             key={bar.key}
             accessible
+            role="img"
             accessibilityLabel={`${bar.label}: ${bar.text} at work`}
             style={layout.barColumn}
           >
-            <View style={bar.style} />
+            <Text style={[styles.host.note, layout.barValue]}>{bar.text}</Text>
+            <View style={layout.barSlot}>
+              <View style={bar.style} />
+            </View>
             <Text style={styles.host.note}>{bar.label}</Text>
           </View>
         ))}
@@ -365,9 +432,9 @@ function Lanes({
           ))}
         </View>
       )}
+      <Legend styles={styles} />
       <Text style={styles.host.note}>
-        Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a
-        time the office was closed. The marks are tool calls.
+        A gap is a time the office was closed. The marks are tool calls.
       </Text>
     </>
   );
