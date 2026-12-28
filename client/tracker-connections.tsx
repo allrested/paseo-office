@@ -70,14 +70,25 @@ interface ButtonsProps {
   source: TrackerSource | undefined;
   /** What the last test or save came to; null before one, and after a change it no longer fits. */
   note: string | null;
+  /** The tracker is set up and the host has no sign-in: information, in place of the source. */
+  missing: string | null;
   test(): Promise<void>;
   save(): Promise<void>;
   clear(): Promise<void>;
   styles: OfficeStyles;
 }
 
-function ConnectionButtons({ name, source, note, test, save, clear, styles }: ButtonsProps) {
-  const line = note ?? sourceLine(name, source);
+function ConnectionButtons({
+  name,
+  source,
+  note,
+  missing,
+  test,
+  save,
+  clear,
+  styles,
+}: ButtonsProps) {
+  const line = note ?? missing ?? sourceLine(name, source);
   return (
     <View style={styles.headerField}>
       {line === null ? null : <Text style={styles.fieldHint}>{line}</Text>}
@@ -114,6 +125,7 @@ function ConnectionButtons({ name, source, note, test, save, clear, styles }: Bu
 interface JiraProps {
   /** Absent until the host has said where its sign-in comes from. */
   connection: Connections["jira"] | undefined;
+  missing: string | null;
   styles: OfficeStyles;
 }
 
@@ -121,7 +133,7 @@ interface JiraProps {
  * Jira's address, email and API token, saved on the host in a file only the daemon's user can
  * read. The token goes to the host and never comes back: its field is empty for the one kept.
  */
-export function JiraConnection({ connection, styles }: JiraProps) {
+export function JiraConnection({ connection, missing, styles }: JiraProps) {
   const callTest = useRpc(trackersTestRpc);
   const callSave = useRpc(trackersSaveRpc);
   // What is typed; null shows what the host holds.
@@ -189,6 +201,7 @@ export function JiraConnection({ connection, styles }: JiraProps) {
         name="Jira"
         source={connection?.source}
         note={note}
+        missing={missing}
         test={test}
         save={save}
         clear={clear}
@@ -200,11 +213,12 @@ export function JiraConnection({ connection, styles }: JiraProps) {
 
 interface SentryProps {
   connection: Connections["sentry"] | undefined;
+  missing: string | null;
   styles: OfficeStyles;
 }
 
 /** Sentry's auth token, kept as Jira's. A test asks the organisation and address set below. */
-export function SentryConnection({ connection, styles }: SentryProps) {
+export function SentryConnection({ connection, missing, styles }: SentryProps) {
   const callTest = useRpc(trackersTestRpc);
   const callSave = useRpc(trackersSaveRpc);
   const [token, setToken] = useState("");
@@ -243,6 +257,7 @@ export function SentryConnection({ connection, styles }: SentryProps) {
         name="Sentry"
         source={connection?.source}
         note={note}
+        missing={missing}
         test={test}
         save={save}
         clear={clear}

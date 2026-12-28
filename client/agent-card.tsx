@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Text } from "./text.js";
 import { TextInput } from "./text.js";
 import { OfficeModal as Modal } from "./office-modal.js";
+import { AppearanceEditor } from "./agent-appearance.js";
+import { BranchButton } from "./branch-button.js";
+import { SessionNotes } from "./session-notes.js";
+import { SessionButton } from "./session-panel-detail.js";
 import type { AgentStatus, OfficeAgent } from "../shared/contracts.js";
 import { ActionButton, failureText } from "./action-button.js";
 import { reasonLabel } from "./attention-strip.js";
@@ -73,6 +77,88 @@ interface AgentCardBodyProps {
   onOpenSession(agentId: string): void;
   styles: OfficeStyles;
   onClose(): void;
+  /** The office's settings, for the notes' link; absent where the surface cannot open them. */
+  onOpenSettings?: (() => void) | undefined;
+  /** In a browser, where Branch can take images. */
+  web?: boolean;
+  /** The phone's layout, where the card offers the More row. */
+  compact: boolean;
+}
+
+/**
+ * What a desktop's session header and tabs have and a phone's card would leave out: the notes,
+ * the character, and a branch.
+ */
+function More({
+  agent,
+  actions,
+  onOpenSession,
+  styles,
+  onClose,
+  onOpenSettings,
+  web = false,
+}: Omit<AgentCardBodyProps, "compact">) {
+  const [notes, setNotes] = useState(false);
+  const toggleNotes = useCallback(() => setNotes((now) => !now), []);
+  const [editing, setEditing] = useState(false);
+  const edit = useCallback(() => setEditing(true), []);
+  const closeEditor = useCallback(() => setEditing(false), []);
+  // The branch's session opens in the column or the sheet, which the card would cover.
+  const openBranch = useCallback(
+    (agentId: string) => {
+      onOpenSession(agentId);
+      onClose();
+    },
+    [onOpenSession, onClose],
+  );
+  const openSettings = useMemo(
+    () =>
+      onOpenSettings &&
+      (() => {
+        onClose();
+        onOpenSettings();
+      }),
+    [onClose, onOpenSettings],
+  );
+  return (
+    <View style={styles.sheetField}>
+      <Text style={styles.sheetLabel}>More</Text>
+      <View style={styles.sessions.sheetActionRow}>
+        <SessionButton
+          label="Notes"
+          icon="StickyNote"
+          caption="button"
+          expanded={notes}
+          onPress={toggleNotes}
+          styles={styles}
+        />
+        <SessionButton
+          label="Customize agent"
+          icon="Pencil"
+          caption="button"
+          onPress={edit}
+          styles={styles}
+        />
+        <BranchButton
+          agentId={agent.id}
+          actions={actions}
+          web={web}
+          onOpenAgent={openBranch}
+          caption="button"
+          styles={styles}
+        />
+      </View>
+      {notes ? (
+        <SessionNotes
+          agentId={agent.id}
+          resting={agent.status !== "running"}
+          onOpenSettings={openSettings}
+          styles={styles}
+        />
+      ) : null}
+      {editing ? <AppearanceEditor agent={agent} styles={styles} close={closeEditor} /> : null}
+    </View>
+  );
 }
 
 function AgentCardBody({
@@ -82,6 +168,9 @@ function AgentCardBody({
   onOpenSession,
   styles,
   onClose,
+  onOpenSettings,
+  web,
+  compact,
 }: AgentCardBodyProps) {
   const [text, setText] = useState("");
   // The session opens in the column or the phone's sheet, which the card would cover.
@@ -184,6 +273,18 @@ function AgentCardBody({
         styles={styles}
         primary={!approving}
       />
+      {compact ? (
+        <More
+          agent={agent}
+          activity={activity}
+          actions={actions}
+          onOpenSession={onOpenSession}
+          styles={styles}
+          onClose={onClose}
+          onOpenSettings={onOpenSettings}
+          web={web}
+        />
+      ) : null}
     </View>
   );
 }
@@ -196,6 +297,10 @@ export interface AgentCardProps {
   onOpenSession(agentId: string): void;
   styles: OfficeStyles;
   onClose(): void;
+  onOpenSettings?: (() => void) | undefined;
+  web?: boolean;
+  /** The phone's layout, where the card offers the More row. */
+  compact: boolean;
 }
 
 /** Open session, send a prompt, answer a permission, stop the running turn. */
@@ -206,6 +311,9 @@ export function AgentCard({
   onOpenSession,
   styles,
   onClose,
+  onOpenSettings,
+  web,
+  compact,
 }: AgentCardProps) {
   const change = useCallback(
     (open: boolean) => {
@@ -225,6 +333,9 @@ export function AgentCard({
             onOpenSession={onOpenSession}
             styles={styles}
             onClose={onClose}
+            onOpenSettings={onOpenSettings}
+            web={web}
+            compact={compact}
           />
         ) : null}
       </Modal.Content>

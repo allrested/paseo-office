@@ -22,6 +22,7 @@ const REASONS: Record<string, readonly string[]> = {
   ],
   "branch-form.tsx": ["Write the task to start."],
   "ask-card.tsx": ["Answer every question to send."],
+  "help-me-write.tsx": ["Type a draft first."],
 };
 
 const cases = Object.entries(REASONS).flatMap(([file, lines]) =>

@@ -9,23 +9,26 @@ import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Machine, MachineAgent } from "../shared/contracts.js";
-import { type SshDiscovery, type SshHost, type SshReading } from "../shared/ssh.js";
+import type { SshDiscovery, SshHost, SshHosts, SshReading } from "../shared/ssh.js";
 import { useSshServers } from "./ssh-hosts.js";
 import { MachineCard } from "./machine-card.js";
 import { PlanPickerContext, PlanUsageContext } from "./use-plan-usage.js";
+import { translate } from "./ui-language.js";
 import { useOfficeStyles } from "./styles.js";
 
 const rpc = vi.hoisted(() => ({
   details: vi.fn(),
   discover: vi.fn<() => Promise<SshDiscovery>>(),
-  read: vi.fn<(input: { id: string }) => Promise<SshReading>>(),
+  hosts: vi.fn<(input: { id: string }) => Promise<SshHosts>>(),
+  read: vi.fn<(input: { id: string; host: string }) => Promise<SshReading>>(),
   forgotten: vi.fn(),
 }));
 vi.mock("@getpaseo/plugin/client", () => ({
   useRpc: ({ name }: { name: string }) => {
     if (name === "office.machine.details") return rpc.details;
     if (name === "office.forgotten.request") return rpc.forgotten;
-    return name === "office.ssh.servers" ? rpc.discover : rpc.read;
+    if (name === "office.ssh.servers") return rpc.discover;
+    return name === "office.ssh.hosts" ? rpc.hosts : rpc.read;
   },
 }));
 
@@ -81,7 +84,8 @@ beforeEach(() => {
   cleanUp.mockClear();
   rpc.details.mockReset();
   rpc.discover.mockReset().mockResolvedValue({ servers: [], discoveryIncomplete: false });
-  rpc.read.mockReset().mockResolvedValue({ status: "ok", hosts: [] });
+  rpc.hosts.mockReset().mockResolvedValue({ status: "ok", hosts: [] });
+  rpc.read.mockReset().mockResolvedValue({ status: "ok", host: REMOTE });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -263,47 +267,88 @@ test("the local card stays available without SSH configuration", async () => {
   expect(rpc.read).not.toHaveBeenCalled();
 });
 
-test("only the selected SSH server is polled while its tab and the Host card are open", async () => {
-  vi.useFakeTimers();
-  rpc.discover.mockResolvedValue({ servers: OFFICE_SERVERS, discoveryIncomplete: false });
-  rpc.read.mockResolvedValue({ status: "ok", hosts: [REMOTE] });
-  const machine = reading([]);
-  await mountCard(machine);
-  expect(rpc.read).not.toHaveBeenCalled();
+const listed = (...hosts: string[]): SshHosts => ({ status: "ok", hosts });
+const answer = (host: Partial<SshHost> = {}): SshReading => ({
+  status: "ok",
+  host: { ...REMOTE, ...host },
+});
+/** One press of one server's SSH tab, with the hosts it lists. */
+async function openSsh(...hosts: string[]) {
+  rpc.discover.mockResolvedValue({
+    servers: OFFICE_SERVERS.slice(0, 1),
+    discoveryIncomplete: false,
+  });
+  rpc.hosts.mockResolvedValue(listed(...hosts));
+  await mountCard(reading([]));
   await press("SSH");
-  expect(rpc.read.mock.calls).toEqual([[{ id: OFFICE_SERVERS[0].id }]]);
+}
+
+test("opening the SSH tab lists the hosts and checks none of them, then or later", async () => {
+  vi.useFakeTimers();
+  await openSsh("build", "db");
+  expect(rpc.hosts.mock.calls).toEqual([[{ id: OFFICE_SERVERS[0].id }]]);
+  expect(container.textContent).toContain("2 hosts");
+  expect(container.textContent?.match(/Not checked/g)).toHaveLength(2);
+  await act(async () => vi.advanceTimersByTimeAsync(120_000));
+  expect(rpc.read).not.toHaveBeenCalled();
+});
+
+test("Check asks one host and shows its readings", async () => {
+  await openSsh("build", "db");
+  await press("Check: build");
+  expect(rpc.read.mock.calls).toEqual([[{ id: OFFICE_SERVERS[0].id, host: "build" }]]);
   expect(container.querySelector('[aria-label="Load: 107% · 2 cores"]')).not.toBeNull();
-  expect(container.querySelector('[aria-label="Memory: 0% · 0 B"]')).not.toBeNull();
   expect(container.textContent).toContain("Warning");
+  expect(container.textContent).toContain("Not checked");
+  expect(container.textContent).toMatch(/Checked at \d\d:\d\d/);
   await press("Details for build");
   expect(container.textContent).toContain("2.14 / 1.00 / 0.00");
   expect(container.textContent).toContain("62 B of 100 B");
-  await press("Lab");
-  await act(async () => vi.advanceTimersByTimeAsync(30_000));
-  expect(rpc.read.mock.calls.slice(1)).toEqual([
-    [{ id: OFFICE_SERVERS[1].id }],
-    [{ id: OFFICE_SERVERS[1].id }],
-  ]);
-  await press("This instance");
-  await act(async () => vi.advanceTimersByTimeAsync(60_000));
-  expect(rpc.read).toHaveBeenCalledTimes(3);
-  await press("SSH");
-  await mountCard(machine, false);
-  await act(async () => vi.advanceTimersByTimeAsync(60_000));
-  expect(rpc.read).toHaveBeenCalledTimes(4);
-  expect(cleanUp).not.toHaveBeenCalled();
 });
 
-test("SSH-only hosts open on remote readings and distinguish unreachable profiles from an empty server", async () => {
-  rpc.discover.mockResolvedValue({ servers: OFFICE_SERVERS, discoveryIncomplete: true });
-  rpc.read.mockResolvedValueOnce({
-    status: "ok",
-    hosts: [{ ...REMOTE, name: "offline", reachable: false }],
+test("Check all says which hosts are being checked, fills each as it answers, four at a time", async () => {
+  const waiting = new Map<string, (reading: SshReading) => void>();
+  rpc.read.mockImplementation(
+    ({ host }) => new Promise<SshReading>((resolve) => waiting.set(host, resolve)),
+  );
+  await openSsh("a", "b", "c", "d", "e");
+  await press("Check all");
+  expect([...waiting.keys()]).toEqual(["a", "b", "c", "d"]);
+  expect(container.textContent).toContain("0 of 5 checked");
+  expect(container.textContent).toContain("Checking a…");
+  expect(container.textContent).toContain("Waiting to check e");
+  await act(async () => waiting.get("b")!(answer({ name: "b" })));
+  expect([...waiting.keys()]).toEqual(["a", "b", "c", "d", "e"]);
+  expect(container.textContent).toContain("1 of 5 checked");
+  expect(container.querySelector('[aria-label="Details for b"]')).not.toBeNull();
+  for (const host of ["a", "c", "d", "e"]) {
+    await act(async () => waiting.get(host)!(answer({ name: host })));
+  }
+  expect(container.textContent).not.toContain("checked");
+});
+
+test("a host that does not answer, one that refuses and one that fails each say so on their row", async () => {
+  rpc.read.mockImplementation(async ({ host }) => {
+    if (host === "slow") return { status: "timeout", host: null };
+    if (host === "off") return answer({ name: "off", reachable: false });
+    throw new Error("connection failed");
   });
+  await openSsh("slow", "off", "broken");
+  await press("Check all");
+  expect(container.textContent).toContain("slow did not answer in time.");
+  expect(container.textContent).toContain("Unreachable");
+  expect(container.textContent).toContain("Unable to check this host.");
+  expect(container.textContent).not.toContain("connection failed");
+  expect(container.querySelector('[aria-label="Details for off"]')).toBeNull();
+  expect(container.textContent).toContain("3 hosts · 3 need attention");
+});
+
+test("SSH-only hosts open on the list, and an empty server says it has none", async () => {
+  rpc.discover.mockResolvedValue({ servers: OFFICE_SERVERS, discoveryIncomplete: true });
+  rpc.hosts.mockResolvedValueOnce(listed("build"));
   await mountCard(null);
   expect(container.querySelector('[aria-label="SSH"]')?.getAttribute("aria-selected")).toBe("true");
-  expect(container.textContent).toContain("Unreachable");
-  expect(container.querySelector('[aria-label="Details for offline"]')).toBeNull();
+  expect(container.textContent).toContain("Not checked");
   await press("Lab");
   expect(container.textContent).toContain("No SSH hosts configured");
   expect(container.textContent).toContain("Some SSH configurations could not be read");
@@ -311,33 +356,31 @@ test("SSH-only hosts open on remote readings and distinguish unreachable profile
   expect(container.textContent).toContain("Local resource readings are unavailable");
 });
 
-test("a failed SSH read shows an error and keeps This instance usable", async () => {
+test("a failed SSH listing shows an error, can be tried again and keeps This instance usable", async () => {
   rpc.discover.mockResolvedValue({
     servers: OFFICE_SERVERS.slice(0, 1),
     discoveryIncomplete: false,
   });
-  rpc.read.mockRejectedValue(new Error("connection failed"));
+  rpc.hosts.mockRejectedValueOnce(new Error("connection failed"));
   await mountCard(reading([]));
   await press("SSH");
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("Unable to read");
+  rpc.hosts.mockResolvedValueOnce(listed("build"));
+  await press("Try again");
+  expect(container.textContent).toContain("Not checked");
   await press("This instance");
   await section("Agents");
   expect(container.textContent).toContain("Memory by agent");
 });
 
 test("partial metrics stay unavailable and expanded hosts disclose their known readings", async () => {
-  rpc.discover.mockResolvedValue({
-    servers: OFFICE_SERVERS.slice(0, 1),
-    discoveryIncomplete: false,
-  });
-  rpc.read.mockResolvedValue({
-    status: "ok",
-    hosts: [
-      { ...REMOTE, name: "quiet", load1: 0 },
-      { ...REMOTE, name: "partial", load1: null, diskUsedBytes: null },
-    ],
-  });
-  await mountCard(null);
+  rpc.read.mockImplementation(async ({ host }) =>
+    host === "quiet"
+      ? answer({ name: "quiet", load1: 0 })
+      : answer({ name: "partial", load1: null, diskUsedBytes: null }),
+  );
+  await openSsh("quiet", "partial");
+  await press("Check all");
   expect(container.textContent).toContain("2 hosts · 1 needs attention");
   expect(container.querySelector('[aria-label="Load: Unavailable"]')).not.toBeNull();
   expect(container.querySelector('[aria-label="Disk: Unavailable"]')).not.toBeNull();
@@ -634,4 +677,62 @@ test("Open on a forgotten-work row closes the Host card before it opens the work
     container.querySelector<HTMLElement>('[aria-label="Open: shop-api"]')?.click(),
   );
   expect(calls).toEqual(["close", "open w1"]);
+});
+
+test("the SSH tab's own words are in every language", () => {
+  const words = [
+    "Listing SSH hosts…",
+    "Not checked",
+    "Waiting to check",
+    "Checking",
+    "did not answer in time.",
+    "Unable to check this host.",
+    "This SSH server did not answer in time.",
+    "Checking...",
+    "Check",
+    "Check all",
+    "Check again",
+    "Checked at 14:02",
+    "2 of 4 checked",
+    "3 hosts",
+    "3 hosts · 1 needs attention",
+    "Unreachable",
+  ];
+  for (const language of ["id", "vi", "th"] as const) {
+    for (const word of words) expect(translate(language, word), word).not.toBe(word);
+  }
+});
+
+test("a check in progress reads Checking and keeps the keyboard", async () => {
+  let done: (reading: SshReading) => void = () => undefined;
+  rpc.read.mockImplementation(() => new Promise<SshReading>((resolve) => (done = resolve)));
+  await openSsh("build");
+  const button = container.querySelector<HTMLButtonElement>('[aria-label="Check: build"]')!;
+  button.focus();
+  await act(async () => button.click());
+
+  expect(button.textContent).toContain("Checking...");
+  expect(button.textContent).not.toContain("Check again");
+  expect(button.disabled).toBe(false);
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(button);
+  await act(async () => button.click());
+  expect(rpc.read).toHaveBeenCalledTimes(1);
+
+  await act(async () => done(answer({ name: "build" })));
+  expect(button.getAttribute("aria-disabled")).toBeNull();
+  expect(button.getAttribute("aria-label")).toBe("Check again: build");
+  expect(document.activeElement).toBe(button);
+});
+
+test("a server that does not list its hosts in time says so, with a way to try again", async () => {
+  rpc.discover.mockResolvedValue({
+    servers: OFFICE_SERVERS.slice(0, 1),
+    discoveryIncomplete: false,
+  });
+  rpc.hosts.mockResolvedValue({ status: "timeout", hosts: [] });
+  await mountCard(reading([]));
+  await press("SSH");
+  expect(container.textContent).toContain("This SSH server did not answer in time.");
+  expect(container.querySelector('[aria-label="Try again"]')).not.toBeNull();
 });

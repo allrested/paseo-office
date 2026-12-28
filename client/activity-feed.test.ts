@@ -456,3 +456,13 @@ test("no event text names a file, a command or a prompt", () => {
     expect(text).not.toContain("./build");
   }
 });
+
+test("a prompt helper makes no event", () => {
+  const before = s({ boss: "running", h1: "running" });
+  const after = s({ boss: "running", h1: "error" });
+  const marked = (state: typeof after) => ({
+    ...state,
+    agents: state.agents.map((one) => (one.id === "h1" ? { ...one, helper: true as const } : one)),
+  });
+  expect(feedEvents(marked(before), marked(after), t0)).toEqual([]);
+});

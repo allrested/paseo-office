@@ -26,7 +26,8 @@ the new need.
 The helper is an ordinary Paseo agent that the owner can see, started in a read-only mode, in the
 workspace the task is for. It promises nothing the provider does not already enforce:
 
-- It appears in Sessions like any agent, titled "Prompt helper: <first words of the draft>".
+- It is a normal agent in Paseo, titled "Prompt helper: <first words of the draft>". The office
+  does not count it among its own people (0.8.4, see `docs/office.md`); it is opened from its card.
 - It runs with the workspace's own provider config, MCP servers, CLAUDE.md and allow rules. That is
   the point: on mdaq it sees the same Jira and rules servers the worker agent will.
 - It starts in the provider's read-only mode (Claude: plan mode). The office already picks a mode
@@ -43,7 +44,8 @@ owner started in that workspace can do, and the owner sees it doing it.
 ## Flow
 
 1. In the New agent composer and in a session's reply box, **Help me write this** is there
-   wherever the workspace's provider has a read-only mode. Settings can name another provider and
+   wherever the workspace's provider has a read-only mode (off, with "Type a draft first.", until the
+   draft has text). Settings can name another provider and
    model for it.
 2. The office creates the agent in the target workspace with the read-only mode and one message:
    the helper's instructions, then the draft inside a fenced block marked as the owner's draft.

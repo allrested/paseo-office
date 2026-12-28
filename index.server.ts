@@ -172,7 +172,7 @@ import {
   liveSkillsPorts,
 } from "./server/live-ports.js";
 import { createSshMonitor } from "./server/ssh/monitor.js";
-import { sshReadingRpc, sshServersRpc } from "./shared/ssh.js";
+import { sshHostsRpc, sshReadingRpc, sshServersRpc } from "./shared/ssh.js";
 import { cleanUpAgent } from "./server/machine/cleanup.js";
 import { liveCleanupPorts, liveMachinePorts } from "./server/machine/live-ports.js";
 import { hostDetailsRpc, type HostSample } from "./shared/host-details.js";
@@ -768,7 +768,8 @@ export function createOfficePlugin(
   let planHidden: ReadonlySet<string> = new Set();
   const planWatch = createPlanWatch({
     async read() {
-      return projectPlanUsage((await holder.require().providers.listUsage()).providers);
+      const listed = await holder.require().providers.listUsage();
+      return projectPlanUsage(listed.providers, stepsNamed);
     },
     counted: (provider) => !planHidden.has(provider),
     raised: (crossing) => {
@@ -1304,7 +1305,8 @@ export function createOfficePlugin(
   server.handle(worldWordsRpc, (input) => guarded("words", () => deps.words.read(input.language)));
   // The readings stop with the last subscriber: nothing walks /proc while no office is open.
   server.handle(sshServersRpc, (_input, context) => ssh.list(context.paseo));
-  server.handle(sshReadingRpc, ({ id }, context) => ssh.read(context.paseo, id));
+  server.handle(sshHostsRpc, ({ id }, context) => ssh.hosts(context.paseo, id));
+  server.handle(sshReadingRpc, ({ id, host }, context) => ssh.read(context.paseo, id, host));
   server.handle(hostDetailsRpc, () => readDetails(deps.machine, homedir(), samples));
   server.handle(machineSubscription, (_input, context) => {
     holder.remember(context.paseo);
@@ -1541,7 +1543,11 @@ export function createOfficePlugin(
       return typeof problem === "string" ? { ok: false, problem } : { ok: true };
     } catch (error) {
       // A tracker's problem is written to be shown; anything else may quote what was typed.
-      if (error instanceof TrackerProblem) return { ok: false, problem: error.message };
+      if (error instanceof TrackerProblem) {
+        // The code behind it, without the tracker's own words, which can quote what was asked.
+        log(`[office] tracker test: ${error.withoutWords}`);
+        return { ok: false, problem: error.message };
+      }
       throw error;
     }
   }
@@ -1599,7 +1605,7 @@ export function createOfficePlugin(
     holder.remember(context.paseo);
     try {
       const listed = await context.paseo.providers.listUsage();
-      return { ok: true as const, providers: projectPlanUsage(listed.providers) };
+      return { ok: true as const, providers: projectPlanUsage(listed.providers, stepsNamed) };
     } catch (error) {
       // A host older than provider usage has no such call: the floor then shows no limit.
       return { ok: false as const, problem: errorMessage(error) };
@@ -1875,6 +1881,8 @@ export function createOfficePlugin(
         await (
           await lifeReady
         )?.turnEnded(agent.id, async () => {
+          // A prompt helper is no member of the workspace's team.
+          if (helper.isHelper(agent.id)) return null;
           // With the office closed there is no subscribed roster. Resolve the hook's team on demand.
           const workspaceId =
             agent.workspaceId ??

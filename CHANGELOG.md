@@ -2,6 +2,53 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **The SSH tab connects to no host until you ask.** Opening it connected to every host SSH-MCP
+  knows and read each again every 30 seconds. It now lists them, with **Check** on each row and
+  **Check all**, says which host it is checking and how many are done, and says when one did not
+  answer in time.
+- **Errors are sentences.** A code such as ENOTFOUND, or a setting's internal name, is no longer
+  the message; the code goes to the server log, from the Test buttons too. A refused sign-in still
+  names the environment variable the token came from.
+- **Removing a team asks first**, naming the team. The first team's and first teammate's Move up, and
+  the last one's Move down, are disabled.
+- **The keyboard goes back where it was** when the Duty board, a room's board or History closes.
+- **On a phone the agent card has Notes, Customize agent and Branch**, and a tab's sheet has one
+  close button.
+- **Bigger to tap on a phone and a touch screen.** The New agent form's rows, Reply and the prompt
+  helper's heading are at least 44px.
+- **Easier to read.** The chosen workspace's path is at least 4.5:1, and the timeline's states and
+  the week's days are told apart without colour.
+- **A missing Jira or Sentry sign-in is said once**, as information rather than an alert.
+- **Empty Stand-up notes and History offer "Open settings"**, at the tab that has the setting.
+- **The duty board's owed day is a short date**, not 2026-12-27.
+- **Pressing the chosen header icon no longer hides the details sidebar.**
+- **The accessory buttons in Customize agent use the office's icons**, and words for the cap and
+  the beanie.
+- **A refused duty time is announced**, and read with its field.
+- **The settings tabs are announced in your language.** A screen reader was told Appearance, Teams,
+  Automation, Privacy and safety and Services in English in every language.
+- **Two teams of one name can be told apart.** In the lists, boards, stand-up and New agent form,
+  the second part is the workspace's name, its branch or the end of its id.
+- **The toolbar's plan warning is about plans in use.** A provider no agent here runs on no longer
+  turns the Host button red. Its text leaves the account out, so it is not cut mid-address.
+  OpenCode Go counts for agents on OpenCode.
+- **Accounts of one source are counted.** "Out of" shows only when every account is used up;
+  before that the button says "Account Switcher: 1 of 2 out". With Keep watching on, one used-up
+  account no longer posts the same notice every five minutes.
+- **No account in the plan limits under Streamer mode.** Plan names, plan labels with an address,
+  and the account switcher's "rule · owner" limit names (now "rule · 1") are cleaned before they
+  are shown or sent to the webhook.
+- **Help me write this shows before you type.** Under the New agent task and a session's reply box
+  it is off, with "Type a draft first.", until there is text. Where the provider cannot run the
+  helper there is still no button.
+- **A prompt helper is no longer a member of the team.** It takes no teammate or desk, the team
+  chat does not announce or greet it, and it is left out of the session counts, the list, 2D and 3D
+  floors, the feed, trophies, the history and the timeline. It still opens from its card, shows
+  under Attention while it asks for a permission, stays a normal agent in Paseo, and still counts
+  in "What eats your plan". It raises no loop, refused-call, port or clash alert.
+
 ## 0.8.3 (2026-12-25)
 
 - **Count badges are readable in the dark theme.** The number on Attention, Chat and the other

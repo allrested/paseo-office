@@ -45,7 +45,7 @@ const layout = StyleSheet.create({
 export const HELPER_TITLE = "Prompt helper";
 const WORKING = "Writing the prompt...";
 const APPROVAL =
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.";
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.";
 const READY = "The prompt is ready.";
 const YOUR_DRAFT = "Your draft";
 const PROPOSAL = "Proposal";
@@ -496,7 +496,7 @@ export function HelperCard(props: CardProps) {
     <View style={styles.card} role="region" aria-label={t(HELPER_TITLE)} aria-busy={working}>
       <View style={layout.card}>
         {/* Focus lands here when the proposal arrives; it is not a stop in the tab order. */}
-        <View ref={top} tabIndex={-1}>
+        <View ref={top} tabIndex={-1} style={styles.helperHeading}>
           <Text accessibilityRole="header" style={styles.sheetLabel}>
             {HELPER_TITLE}
           </Text>

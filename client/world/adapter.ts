@@ -206,7 +206,7 @@ export function worldPeople(
     room.rows.map((row) => ({
       row,
       // A roster teammate sits with its team, whatever its workspace; anyone else with the room's.
-      team: row.agent.team ?? room.name,
+      team: row.agent.team ?? room.baseName,
       checks: room.workspace?.pullRequest?.checks,
     })),
   );
@@ -505,7 +505,7 @@ export function floorNote(agents: number, overflow: number, replayed = false): s
 /** The team name of a room, as the scene knows it; null for a room that is not there. */
 export function teamOfRoom(model: OfficeModel, roomId: string | null): string | null {
   if (roomId === null) return null;
-  return model.rooms.find((room) => room.id === roomId)?.name ?? null;
+  return model.rooms.find((room) => room.id === roomId)?.baseName ?? null;
 }
 
 export interface BoardChoice {
@@ -523,7 +523,7 @@ export interface BoardChoice {
  */
 export function boardRoom(model: OfficeModel, choice: BoardChoice): string | null {
   if (choice.project !== null) {
-    return model.rooms.find((room) => room.name === choice.project)?.id ?? null;
+    return model.rooms.find((room) => room.baseName === choice.project)?.id ?? null;
   }
   const selected =
     choice.selectedAgentId === null ? undefined : model.roomOfAgent.get(choice.selectedAgentId);

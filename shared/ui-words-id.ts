@@ -365,8 +365,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Archive the workspace in Paseo to remove its worktree.":
     "Arsipkan workspace di Paseo untuk menghapus worktree-nya.",
   "Forgotten work": "Pekerjaan terlupa",
-  "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
-    "Hijau sedang bekerja, kuning menunggu Anda, merah berhenti karena galat, abu-abu istirahat. Celah berarti kantor sedang ditutup. Tanda-tandanya adalah pemanggilan alat.",
   "Last 30 minutes": "30 menit terakhir",
   Less: "Ringkas",
   Live: "Langsung",
@@ -1221,8 +1219,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Start task": "Mulai tugas",
   "Prompt helper": "Pembantu prompt",
   "Writing the prompt...": "Menulis prompt...",
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
-    "Pembantu menunggu persetujuan Anda. Jawab di tempat persetujuan muncul, di tab Sesi atau di sesinya: kartu ini tidak menjawabnya.",
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.":
+    "Pembantu menunggu persetujuan Anda. Jawab di bagian Perhatian atau di sesinya: kartu ini tidak menjawabnya.",
   "The prompt is ready.": "Prompt sudah siap.",
   "Your draft": "Draf Anda",
   Proposal: "Usulan",
@@ -1303,6 +1301,52 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A quick message needs a name and a message.": "Pesan cepat butuh nama dan isi pesan.",
   "12 quick messages is the most. Delete one to add another.":
     "Paling banyak 12 pesan cepat. Hapus satu untuk menambah yang lain.",
+  "Type a draft first.": "Ketik draf dahulu.",
   "Write the task to start.": "Tulis tugasnya untuk memulai.",
   "Answer every question to send.": "Jawab semua pertanyaan untuk mengirim.",
+  "Listing SSH hosts…": "Mendaftar host SSH…",
+  "Not checked": "Belum diperiksa",
+  "Waiting to check": "Menunggu untuk memeriksa",
+  Checking: "Memeriksa",
+  "did not answer in time.": "tidak menjawab pada waktunya.",
+  "Unable to check this host.": "Tidak dapat memeriksa host ini.",
+  Check: "Periksa",
+  "Check all": "Periksa semua",
+  "Details for": "Rincian",
+  OK: "Baik",
+  Partial: "Sebagian",
+  Warning: "Peringatan",
+  Critical: "Kritis",
+  Unreachable: "Tidak terjangkau",
+  "The address could not be found, check the host name.":
+    "Alamat tidak ditemukan, periksa nama host.",
+  "The connection was refused.": "Koneksi ditolak.",
+  "It did not answer in time.": "Tidak menjawab pada waktunya.",
+  "The connection was lost.": "Koneksi terputus.",
+  "There is no network route to it.": "Tidak ada rute jaringan ke sana.",
+  "Its certificate is not trusted.": "Sertifikatnya tidak dipercaya.",
+  "The address is not valid.": "Alamat tidak valid.",
+  "Jira did not accept the sign-in: check the email and API token":
+    "Jira tidak menerima kredensial: periksa email dan token API",
+  "Sentry did not accept the sign-in: check the token":
+    "Sentry tidak menerima kredensial: periksa tokennya",
+  "That is not an https address (plain http only on this machine)":
+    "Itu bukan alamat https (http biasa hanya di mesin ini)",
+  "Not a platform, or a platform and a chat, as hermes send takes it":
+    "Bukan platform, atau platform dan chat, seperti yang diterima hermes send",
+  "A gap is a time the office was closed. The marks are tool calls.":
+    "Celah adalah waktu saat kantor ditutup. Tanda-tanda itu adalah panggilan alat.",
+  "Timeline legend": "Keterangan linimasa",
+  "Waiting for you": "Menunggu Anda",
+  "Remove team?": "Hapus tim?",
+  "Its teammates are removed with it.": "Anggota timnya ikut dihapus.",
+  "Remove team": "Hapus tim",
+  Cap: "Topi",
+  Beanie: "Kupluk",
+  "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN":
+    "Jira tidak menerima login: periksa email dan ATLASSIAN_API_TOKEN",
+  "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
+    "Sentry tidak menerima login: periksa SENTRY_AUTH_TOKEN",
+  "This SSH server did not answer in time.": "Server SSH ini tidak menjawab tepat waktu.",
+  "At most 10 log groups": "Maksimal 10 grup log",
 };

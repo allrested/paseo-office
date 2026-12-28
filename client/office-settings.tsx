@@ -1,3 +1,4 @@
+import { isHelperAgent } from "../shared/helper-text.js";
 import { OfficeBrandContext } from "./office-brand-context.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
@@ -97,7 +98,11 @@ function OfficeSettingsFields({
   const answerKeys = useDeviceSwitch("answerKeys", keyboardLikely());
   // Frozen data says nothing of the wakes: the switch is then not usable.
   const live = office.subscription.status !== "error" && office.subscription.status !== "closed";
-  const rosterHolders = useMemo(() => holdersOf(office.state.agents), [office.state.agents]);
+  // A helper holds no teammate, whatever mark it was given before.
+  const rosterHolders = useMemo(
+    () => holdersOf(office.state.agents.filter((agent) => !isHelperAgent(agent))),
+    [office.state.agents],
+  );
   return (
     <OfficeBrandContext.Provider value={office.state.brand}>
       <HostSwitches

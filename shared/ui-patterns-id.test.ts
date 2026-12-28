@@ -179,6 +179,8 @@ test("the cards' longer lines are in Indonesian too, with their names and number
     ["Checks fail on #12", "Pemeriksaan gagal pada #12"],
     ["Context 91% full, 182k of 200k tokens", "Konteks 91% penuh, 182k dari 200k token"],
     ["Out of Claude", "Claude habis"],
+    ["Account Switcher: 1 of 2 out", "Account Switcher: 1 dari 2 habis"],
+    ["Out of GitHub Copilot", "GitHub Copilot habis"],
     ["Claude 85% · Codex week: out by Thu 14:00", "Claude 85% · Codex week: habis pada Thu 14:00"],
     ["Claude 5 hours: out by Thu 14:00", "Claude 5 hours: habis pada Thu 14:00"],
     [

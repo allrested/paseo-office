@@ -133,3 +133,18 @@ test("closestLimit of one provider is that provider's fullest window, and null w
   expect(closestLimit([provider])?.window.id).toBe("wk");
   expect(closestLimit([{ ...provider, windows: [] }])).toBeNull();
 });
+
+test("with names hidden no account is in a provider's name or plan", () => {
+  const listed = [
+    {
+      providerId: "account-switcher",
+      displayName: "Account Switcher (someone@example.com)",
+      status: "available",
+      planLabel: "Max (someone@example.com)",
+      windows: [{ id: "w", label: "week", usedPct: 10 }],
+    },
+  ];
+  expect(JSON.stringify(projectPlanUsage(listed, false))).not.toContain("example.com");
+  expect(projectPlanUsage(listed, false)[0]?.name).toBe("Account Switcher");
+  expect(projectPlanUsage(listed, true)[0]?.name).toBe("Account Switcher (someone@example.com)");
+});

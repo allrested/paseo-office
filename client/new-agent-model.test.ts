@@ -253,3 +253,41 @@ test("a workspace named as its project is said once", () => {
   const same = { id: "9", name: "blog", projectId: "p9", projectName: "blog", directory: "/b" };
   expect(startsIn([same], "9")).toBe("Starts in blog.");
 });
+
+test("two workspaces of one name and folder are told apart", () => {
+  const same = { name: "master", projectId: "p", projectName: "repo", directory: "/src/repo" };
+  const names = (list: WorkspaceOption[]) =>
+    workspaceGroups(list, "")[0]?.workspaces.map((workspace) => workspace.name);
+  expect(
+    names([
+      { ...same, id: "wks_0001" },
+      { ...same, id: "wks_0002" },
+    ]),
+  ).toEqual(["master · 0001", "master · 0002"]);
+  expect(
+    names([
+      { ...same, id: "wks_0001", branch: "fix" },
+      { ...same, id: "wks_0002", branch: "main" },
+    ]),
+  ).toEqual(["master · fix", "master · main"]);
+  // The folder under each name already tells these apart.
+  expect(
+    names([
+      { ...same, id: "wks_0001" },
+      { ...same, id: "wks_0002", directory: "/src/repo-wt" },
+    ]),
+  ).toEqual(["master", "master"]);
+});
+
+test("the search finds the part that is drawn to tell two workspaces apart", () => {
+  const same = { name: "master", projectId: "p", projectName: "repo", directory: "/src/repo" };
+  const list = [
+    { ...same, id: "wks_0001", branch: "fix" },
+    { ...same, id: "wks_0002", branch: "main" },
+  ];
+  const found = (query: string) =>
+    workspaceGroups(list, query)[0]?.workspaces.map((workspace) => workspace.id);
+  expect(found("fix")).toEqual(["wks_0001"]);
+  expect(found("master · main")).toEqual(["wks_0002"]);
+  expect(found("master")).toEqual(["wks_0001", "wks_0002"]);
+});

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Post } from "../shared/contracts.js";
 import type { DutyRow } from "../shared/duties.js";
+import { translatePattern as th } from "../shared/ui-patterns-th.js";
 import { dutyRowTitle, dutyStateText, dutyTimeOf, dutyTimeText } from "./duty-text.js";
 
 const PRETEND = { id: "cups", name: "Wash the cups", instructions: "", days: [1] };
@@ -38,8 +39,8 @@ test("a duty's state says who has it, or who will", () => {
     "Done by Release notes writer",
   );
   expect(dutyStateText(row({ state: "done" }), name)).toBe("Done");
-  expect(dutyStateText(row({}, PRETEND, true), name)).toBe(
-    "Owed from 2026-11-18. Open: the 3D office acts it out",
+  expect(dutyStateText(row({}, PRETEND, true), name, "en-GB")).toBe(
+    "Owed from 18 Nov. Open: the 3D office acts it out",
   );
 });
 
@@ -64,4 +65,14 @@ test("a duty's time shows beside its name when it is not 08:00", () => {
   expect(dutyTimeText({ time: "14:30" })).toBe("14:30");
   expect(dutyTimeText({ time: "08:00" })).toBeNull();
   expect(dutyTimeText({})).toBeNull();
+});
+
+test("the owed day is written as the reader's locale writes a short date", () => {
+  const owed = row({}, PRETEND, true);
+  expect(dutyStateText(owed, name, "en-US")).toContain("Owed from Nov 18. ");
+  // A date that ends in a dot gets no second one, and keeps its own in the translation.
+  const thai = dutyStateText(owed, name, "th");
+  expect(thai).toBe("Owed from 18 พ.ย. Open: the 3D office acts it out");
+  expect(th(thai)).toContain("18 พ.ย. ");
+  expect(th(thai)).not.toContain("..");
 });

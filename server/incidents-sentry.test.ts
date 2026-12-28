@@ -144,7 +144,10 @@ test("a 403 is a problem naming SENTRY_AUTH_TOKEN", async () => {
   const read = reader(server.base, ["api"]).read(0);
   await expect(read).rejects.toBeInstanceOf(TrackerProblem);
   const problem = await read.catch((error: unknown) => error);
-  expect(problem).toHaveProperty("message", "Sentry refused the token: check SENTRY_AUTH_TOKEN");
+  expect(problem).toHaveProperty(
+    "message",
+    "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN",
+  );
   expect(String(problem)).not.toContain(TOKEN);
 });
 
@@ -153,7 +156,9 @@ test("a Sentry that cannot be reached is a problem with the error's code only", 
   const closed = servers.splice(0);
   await new Promise<void>((resolve) => closed[0].close(() => resolve()));
   await expect(reader(server.base, ["api"]).read(0)).rejects.toThrow(
-    new TrackerProblem("Sentry could not be reached: ECONNREFUSED"),
+    new TrackerProblem("Sentry could not be reached: the connection was refused", {
+      detail: "ECONNREFUSED",
+    }),
   );
 });
 

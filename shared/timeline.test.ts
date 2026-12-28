@@ -3,6 +3,7 @@ import {
   DAY_MS,
   callCounts,
   groupLanes,
+  peopleTimeline,
   recapLines,
   recapOf,
   weekRecap,
@@ -158,4 +159,10 @@ test("recapLines gives the figures one to a line and leaves the team out in Stre
   ]);
   expect(recapLines(weekRecap(WEEK), true, say).join("\n")).not.toContain("shop");
   expect(recapLines(weekRecap({ ...WEEK, lanes: [] }), false, say)).toContain("Busiest team: None");
+});
+
+test("the lanes of people leave the prompt helpers out", () => {
+  const made = (id: string, helper?: true) => ({ id, ...(helper ? { helper } : {}) });
+  const timeline = { from: 0, to: 1, lanes: [made("a1"), made("h1", true)] } as never;
+  expect(peopleTimeline(timeline).lanes.map((one) => one.id)).toEqual(["a1"]);
 });

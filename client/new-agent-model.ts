@@ -1,3 +1,4 @@
+import { distinctLabels } from "../shared/distinct-labels.js";
 import type { Appearance } from "../shared/appearance.js";
 import type { AgentModelDefinition, ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import type { PluginPaseoApi } from "@getpaseo/plugin/client";
@@ -20,6 +21,8 @@ export interface WorkspaceOption {
   projectName: string;
   /** The folder an agent started in this workspace runs in. */
   directory: string;
+  /** Its branch, where the host says one. */
+  branch?: string;
 }
 
 export interface WorkspaceGroup {
@@ -76,12 +79,23 @@ export function workspaceGroups(
   workspaces: readonly WorkspaceOption[],
   query: string,
 ): WorkspaceGroup[] {
+  const labels = distinctLabels(
+    workspaces.map((workspace) => ({
+      id: workspace.id,
+      label: workspace.name,
+      // The folder is drawn under the name, so only the same one reads the same.
+      group: JSON.stringify([workspace.projectId, workspace.directory]),
+      facts: [workspace.branch],
+    })),
+  );
   const needle = query.trim().toLowerCase();
   const groups = new Map<string, WorkspaceGroup>();
   for (const workspace of workspaces) {
+    // The drawn name: the workspace's own, and what tells it from one of the same name.
+    const name = labels.get(workspace.id) ?? workspace.name;
     const matches =
       needle === "" ||
-      workspace.name.toLowerCase().includes(needle) ||
+      name.toLowerCase().includes(needle) ||
       workspace.projectName.toLowerCase().includes(needle);
     if (!matches) continue;
     const group = groups.get(workspace.projectId) ?? {
@@ -89,7 +103,7 @@ export function workspaceGroups(
       projectName: workspace.projectName,
       workspaces: [],
     };
-    group.workspaces.push(workspace);
+    group.workspaces.push(name === workspace.name ? workspace : { ...workspace, name });
     groups.set(workspace.projectId, group);
   }
   const sorted = [...groups.values()].sort((a, b) => byName(a.projectName, b.projectName));
@@ -185,13 +199,18 @@ export function providersStarting(entries: readonly ProviderSnapshotEntry[]): St
 export function workspaceOptions(workspaces: readonly PaseoWorkspace[]): WorkspaceOption[] {
   return workspaces
     .filter((workspace) => !workspace.archivingAt)
-    .map((workspace) => ({
-      id: workspace.id,
-      name: workspace.name,
-      projectId: workspace.projectId,
-      projectName: workspace.projectDisplayName,
-      directory: workspace.workspaceDirectory ?? workspace.projectRootPath,
-    }));
+    .map((workspace) => {
+      const option: WorkspaceOption = {
+        id: workspace.id,
+        name: workspace.name,
+        projectId: workspace.projectId,
+        projectName: workspace.projectDisplayName,
+        directory: workspace.workspaceDirectory ?? workspace.projectRootPath,
+      };
+      const branch = workspace.gitRuntime?.currentBranch;
+      if (branch) option.branch = branch;
+      return option;
+    });
 }
 
 /** A form with nothing chosen. */

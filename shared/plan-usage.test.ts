@@ -3,6 +3,10 @@ import {
   nextPace,
   paceText,
   planNote,
+  plansInUse,
+  providersOut,
+  withoutAccounts,
+  shortProviderName,
   planPace,
   soonestPace,
   type PaceTrack,
@@ -154,7 +158,7 @@ describe("planNote with a pace", () => {
   test("names a provider once: the pace of the closest limit's own window is only its time", () => {
     const own = { at: out, provider: "Account Switcher (Taufik)", window: "5 hours" };
     expect(planNote(usage(94, "Account Switcher (Taufik)"), own, now)?.text).toBe(
-      `Account Switcher (Taufik) 94% · out by ${paceText(out)}`,
+      `Account Switcher 94% · out by ${paceText(out)}`,
     );
   });
 
@@ -202,4 +206,147 @@ describe("paceText", () => {
 test("the time at 00:05 reads 00:05, not 24:05", () => {
   const at = new Date(2026, 10, 27, 0, 5).getTime();
   expect(paceText(at)).toMatch(/00:05$/);
+});
+
+describe("the pill's plans", () => {
+  const plan = (provider: string, name: string, usedPct: number): PlanUsage => ({
+    provider,
+    name,
+    plan: null,
+    windows: [{ id: "five", label: "5 hours", usedPct, resetsAt: null }],
+  });
+  const claude = plan("claude", "Claude", 40);
+  const codex = plan("codex", "Codex", 100);
+
+  test("a provider nobody here uses is left out", () => {
+    expect(plansInUse([claude, codex], ["claude"])).toEqual([claude]);
+    expect(plansInUse([codex], [])).toEqual([]);
+    expect(planNote(plansInUse([claude, codex], ["claude"]))).toBeNull();
+  });
+
+  test("a profile of a provider uses its plan", () => {
+    expect(plansInUse([claude, codex], ["claude-work"])).toEqual([claude]);
+  });
+
+  test("of a source's accounts the one with the most room speaks: out only when all are", () => {
+    const spare = plan("account-switcher", "Account Switcher (a@b.co)", 100);
+    const room = plan("account-switcher", "Account Switcher (c@d.co)", 85);
+    expect(plansInUse([spare, room], ["claude"])).toEqual([
+      { ...room, accountsOut: { out: 1, of: 2 } },
+    ]);
+    expect(plansInUse([spare, room], ["opencode"])).toEqual([]);
+    expect(planNote(plansInUse([spare, spare], ["codex"]))?.text).toBe("Out of Account Switcher");
+    expect(planNote(plansInUse([spare], ["codex"]))?.text).toBe("Out of Account Switcher");
+  });
+
+  test("OpenCode Go pays for OpenCode, and a plan no provider here matches is not spoken of", () => {
+    const go = plan("opencode-go", "OpenCode Go", 100);
+    expect(planNote(plansInUse([go], ["opencode"]))?.text).toBe("Out of OpenCode Go");
+    expect(plansInUse([go], ["claude"])).toEqual([]);
+    expect(plansInUse([plan("bddevlab", "BDDevLab", 100)], ["claude", "opencode"])).toEqual([]);
+  });
+
+  test("some accounts out is a warning that counts them, whatever room the others have", () => {
+    const account = (name: string, pct: number) =>
+      plan("account-switcher", `Account Switcher (${name})`, pct);
+    const note = { text: "Account Switcher: 2 of 3 out", tone: "warning" };
+    for (const left of [10, 85, 97]) {
+      const usage = [account("a", 100), account("b", 100), account("c", left)];
+      expect(planNote(plansInUse(usage, ["claude"]))).toEqual(note);
+      // The note stands alone: a pace is not added to it.
+      const pace = { at: 0, provider: "Account Switcher", window: "5 hours" };
+      expect(planNote(plansInUse(usage, ["claude"]), pace, 0)).toEqual(note);
+    }
+  });
+
+  test("another plan that is out or nearly gone is said before the count", () => {
+    const usage = [
+      plan("account-switcher", "Account Switcher (a)", 100),
+      plan("account-switcher", "Account Switcher (b)", 10),
+    ];
+    const inUse = ["claude", "codex"];
+    expect(planNote(plansInUse([...usage, codex], inUse))?.text).toBe("Out of Codex");
+    expect(planNote(plansInUse([...usage, plan("codex", "Codex", 85)], inUse))?.text).toBe(
+      "Account Switcher: 1 of 2 out",
+    );
+  });
+
+  test("on the floor a source is out only when every one of its accounts is", () => {
+    const out = plan("account-switcher", "Account Switcher", 100);
+    const room = plan("account-switcher", "Account Switcher", 10);
+    expect([...providersOut([out, room], 0).keys()]).toEqual([]);
+    expect([...providersOut([room, out], 0).keys()]).toEqual([]);
+    expect([...providersOut([out, out, codex], 0).keys()]).toEqual(["account-switcher", "codex"]);
+  });
+
+  test("the pill has the short name, and the account only in the full one", () => {
+    const own = plan("claude", "Claude (someone@example.com)", 100);
+    expect(planNote([own])).toEqual({
+      text: "Out of Claude",
+      tone: "danger",
+      account: "someone@example.com",
+    });
+    expect(shortProviderName("Claude (someone@example.com)")).toBe("Claude");
+    expect(shortProviderName("Claude")).toBe("Claude");
+  });
+});
+
+/** The account switcher's limits as Paseo lists them: a dashboard names each account's own. */
+const SWITCHED: PlanUsage = {
+  provider: "account-switcher",
+  name: "Account Switcher (Acme gateway)",
+  plan: null,
+  windows: [
+    { id: "weekly-ana-acme.test", label: "Weekly · ana@acme.test", usedPct: 90, resetsAt: null },
+    { id: "weekly-ben-putra", label: "Weekly · Ben Putra", usedPct: 10, resetsAt: null },
+    { id: "weekly-ben-putra:2", label: "Weekly · Ben Putra", usedPct: 10, resetsAt: null },
+    {
+      id: "team-5-hours-ana-acme.test",
+      label: "Team · 5 hours · ana@acme.test",
+      usedPct: 1,
+      resetsAt: null,
+    },
+    // Not accounts: a model's window (its id carries the period), a quota name, a response slot.
+    { id: "weekly-sonnet:weekly", label: "Weekly · sonnet", usedPct: 2, resetsAt: null },
+    { id: "weekly-fable:window:2", label: "Weekly · Fable", usedPct: 2, resetsAt: null },
+    { id: "codex-monthly-credits", label: "codex · monthly credits", usedPct: 3, resetsAt: null },
+    { id: "codex", label: "codex · primary", usedPct: 4, resetsAt: null },
+    { id: "five_hour", label: "5-hour", usedPct: 5, resetsAt: null },
+  ],
+};
+
+describe("no account in the account switcher's limit names", () => {
+  test("the owner part of a label and its id becomes a number", () => {
+    const [one] = withoutAccounts([SWITCHED]);
+    expect(one?.windows.map((window) => [window.id, window.label])).toEqual([
+      ["weekly-1", "Weekly · 1"],
+      ["weekly-2", "Weekly · 2"],
+      ["weekly-3", "Weekly · 3"],
+      ["team-5-hours-1", "Team · 5 hours · 1"],
+      ["weekly-sonnet:weekly", "Weekly · sonnet"],
+      ["weekly-fable:window:2", "Weekly · Fable"],
+      ["codex-monthly-credits", "codex · monthly credits"],
+      ["codex", "codex · primary"],
+      ["five_hour", "5-hour"],
+    ]);
+    // The client cleans what the server already cleaned: the numbers stay.
+    expect(withoutAccounts(withoutAccounts([SWITCHED]))).toEqual(withoutAccounts([SWITCHED]));
+  });
+
+  test("another source's limits keep their names", () => {
+    const other: PlanUsage = {
+      ...SWITCHED,
+      provider: "minimax",
+      name: "MiniMax",
+      windows: [{ id: "m1", label: "MiniMax-M2 · Interval", usedPct: 1, resetsAt: null }],
+    };
+    expect(withoutAccounts([other])).toEqual([other]);
+  });
+
+  test("neither the pill nor its pace note names one", () => {
+    const usage = withoutAccounts([SWITCHED]);
+    const pace = { at: 0, provider: "Account Switcher", window: usage[0]?.windows[1]?.label ?? "" };
+    expect(planNote(usage, pace, 0)?.text).toContain("Weekly · 2");
+    expect(JSON.stringify([usage, planNote(usage, pace, 0)])).not.toMatch(/acme|Ben|Putra/);
+  });
 });

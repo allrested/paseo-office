@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View, type PressableStateCallbackType, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import type { OfficeStyles } from "./styles.js";
+import { plainError } from "../shared/plain-problem.js";
 import { useT } from "./ui-language.js";
 
 export interface ActionButtonProps {
@@ -12,6 +13,11 @@ export interface ActionButtonProps {
   styles: OfficeStyles;
   primary?: boolean;
   disabled?: boolean;
+  /**
+   * While disabled or pending the button stays focusable and says so with `aria-disabled`: a
+   * natively disabled button drops the keyboard to the top of the page.
+   */
+  keepFocus?: boolean;
   /** Its name for a screen reader, where the label alone does not say what it acts on. */
   name?: string;
   /**
@@ -37,7 +43,7 @@ function messageOf(error: unknown): string {
  * and an error that says nothing leaves no colon behind.
  */
 export function failureText(label: string, error: unknown): string {
-  const message = messageOf(error).trim();
+  const message = plainError(messageOf(error).trim());
   if (message.startsWith("Unable to")) return message;
   const failure = `Unable to ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   return message === "" ? failure : `${failure}: ${message}`;
@@ -65,6 +71,7 @@ export function ActionButton({
   styles,
   primary = false,
   disabled = false,
+  keepFocus = false,
   name,
   target,
   id,
@@ -82,7 +89,7 @@ export function ActionButton({
     };
   }, []);
   const press = useCallback(() => {
-    if (inFlight.current) return;
+    if (inFlight.current || (keepFocus && disabled)) return;
     inFlight.current = true;
     setPending(true);
     setError(null);
@@ -101,12 +108,22 @@ export function ActionButton({
           setError(failureText(label, failure));
         },
       );
-  }, [label, onPress]);
+  }, [label, onPress, keepFocus, disabled]);
   const dim = disabled || pending;
   const style = useCallback(
     ({ pressed }: PressableStateCallbackType) => buttonStyle(styles, primary, dim, pressed),
     [styles, primary, dim],
   );
+  // react-native-web turns `disabled` and `aria-disabled` alike into the native attribute, so a
+  // button that keeps the keyboard is marked on its element. A phone takes `accessibilityState`.
+  const element = useRef<View>(null);
+  useEffect(() => {
+    const node = element.current as unknown as Partial<Element> | null;
+    if (!keepFocus || typeof node?.setAttribute !== "function") return;
+    if (dim) node.setAttribute("aria-disabled", "true");
+    else node.removeAttribute?.("aria-disabled");
+  }, [keepFocus, dim]);
+  const state = useMemo(() => ({ disabled: dim, busy: dim }), [dim]);
   let textStyle = primary ? styles.buttonPrimaryText : styles.buttonText;
   if (dim) textStyle = styles.buttonTextDisabled;
   const t = useT();
@@ -117,10 +134,12 @@ export function ActionButton({
   return (
     <View style={styles.actionButton}>
       <Pressable
+        ref={element}
+        accessibilityState={keepFocus ? state : undefined}
         nativeID={id}
         accessibilityRole="button"
         accessibilityLabel={pending || name === undefined ? `${shown}${key}` : described}
-        disabled={dim}
+        disabled={keepFocus ? false : dim}
         onPress={press}
         style={style}
       >

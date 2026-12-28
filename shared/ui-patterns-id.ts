@@ -263,7 +263,14 @@ export const RULES: readonly Rule[] = [
     (teams) => `Tidak ada agen yang menganggur, jadi tidak ada yang bisa diminta, di ${teams}.`,
   ],
   [/^No output yet, read at (.+)$/, (time) => `Belum ada keluaran, dibaca pukul ${time}`],
-  [/^Out of ([A-Z][A-Za-z]+)$/, (name) => `${name} habis`],
+  [
+    /^Out of (Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+)$/,
+    (name) => `${name} habis`,
+  ],
+  [
+    /^(Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+): (\d+) of (\d+) out$/,
+    (name, out, of) => `${name}: ${out} dari ${of} habis`,
+  ],
   // The closest limit, then the pace of its own window: the time alone.
   [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · habis pada ${time}`],
   [
@@ -296,7 +303,10 @@ export const RULES: readonly Rule[] = [
     (n, most) => `selesai untuk hari ini, ${n} dimulai (paling banyak ${most} sehari)`,
   ],
   [/^resets in (.+)$/, (time) => `direset dalam ${translatePattern(time)}`],
-  [/^Owed from (.+?)\. (.+)$/, (day, state) => `Terutang sejak ${day}. ${translatePattern(state)}`],
+  [
+    /^Owed from (.+?(?:[\u0E00-\u0E7F]\.(?= )|(?=\. )))\.? (.+)$/,
+    (day, state) => `Terutang sejak ${day}. ${translatePattern(state)}`,
+  ],
   [/^The conversation cannot be read: (.+)$/, (why) => `Percakapan tidak dapat dibaca: ${why}`],
   [/^The report cannot be read: (.+)$/, (why) => `Laporan tidak dapat dibaca: ${why}`],
   [/^The vault cannot be searched: (.+)$/, (why) => `Brankas tidak dapat dicari: ${why}`],
@@ -473,6 +483,64 @@ export const RULES: readonly Rule[] = [
   [
     /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
     (flag) => `Bantu saya menulis ini mati: provider Claude menyetel flag "--${flag}".`,
+  ],
+  [/^Checked at (\d\d:\d\d)$/, (at) => `Diperiksa pukul ${at}`],
+  [/^(\d+) of (\d+) checked$/, (done, all) => `${done} dari ${all} sudah diperiksa`],
+  [/^(\d+) hosts?$/, (n) => `${n} host`],
+  [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} host · ${bad} perlu perhatian`],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address could not be found, check the host name$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: alamat tidak ditemukan, periksa nama host`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was refused$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: koneksi ditolak`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in time$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: tidak menjawab pada waktunya`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was lost$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: koneksi terputus`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: there is no network route to it$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: tidak ada rute jaringan ke sana`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: its certificate is not trusted$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: sertifikatnya tidak dipercaya`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address is not valid$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: alamat tidak valid`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the request failed$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: permintaan gagal`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in 10 seconds$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: tidak menjawab dalam 10 detik`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram) did not answer in (\d+) s$/,
+    (who, s) => `${who} tidak menjawab dalam ${s} dtk`,
   ],
 ];
 

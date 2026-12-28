@@ -123,6 +123,10 @@ host's floor: this office's server reaches only its own daemon. In a session Sto
 Options, over the reply row, so the reply field keeps a phone's width; while a turn runs the
 field reads "Add to this turn".
 
+On a compact layout the card's **More** row has **Notes** (the session's notes, opened in the
+card), **Customize agent** and **Branch**, so a phone has them without opening the session. A wide
+layout leaves the row out: the session in the column has those controls.
+
 "Open session" shows the session in the office's column (see below) in every app, and the card
 closes as it does. In walk-in mode, face an agent and press **E** or tap the on-screen prompt to open their workspace. The same action wakes a sleeping character. **Open in workspace** also opens the selected session’s Paseo workbench over the office. In the browser it uses the paired host’s own workspace, including files, diffs, terminals and session tools. **Office controls** offers session replies, permissions and the room board on native clients and when the workspace cannot be embedded. Closing the overlay returns to the same floor and camera.
 
@@ -194,6 +198,13 @@ and the room's card says which workspace it is. An empty name goes back to the w
 
 The 3D floor remembers where a team sat by its name, so a renamed team is seated as a new one.
 
+Two rooms of one project can have the same name (two workspaces of one checkout, say). The lists,
+boards and stand-up then add what differs after a " · ": the workspace's own name, else the
+branch, else the end of the workspace's id. The New agent form does the same where name and folder
+are both the same, by branch or id. The 3D and 2D floors seat teams by the name alone, so rooms
+of one name still share a team there, and the timeline, the chat and the staff records group them
+under that name as before.
+
 ## Team roster
 
 Settings > Office 3D > **Teams** holds a roster: teams, in the order they
@@ -220,7 +231,8 @@ workspace keeps that workspace's agents together under it on the floor. Renaming
 teammate in the settings renames whoever holds it; removing a teammate leaves its holder with
 today's name until the roster next grows, when it is offered a name again. Switching the roster
 off shows today's names everywhere, and on again brings the same assignments back and looks once
-more at what was passed over.
+more at what was passed over. Removing a team asks first: the dialog names it, Cancel is the
+button in hand, and Escape cancels. The first team has no Move up and the last no Move down.
 
 What is stored: `office.roster.member` on an agent, the id of the teammate held, or a number
 when the roster had nobody left for it. Up to 0.2.13 a team went to a workspace and
@@ -361,10 +373,12 @@ Sessions, Activity and Chat tabs. Only the chosen tab's panel is mounted, and on
 shows its label: four labels do not fit the narrowest column, 280 px. A drag handle sets the width
 (280 to 560, 360 by default; the floor keeps 320), and a button collapses the column to a rail of
 the tabs. On a compact layout the floor fills the page, a bar of the tabs sits under it, each with
-its name under its icon (four equal shares, which fit 320 px in every language), and a tab
-opens the column as a sheet over the floor (`client/column-sheet.tsx`); Close, a press above the
-sheet and Escape close it. Width and collapsed are the `office-column` device setting, kept apart
-from `office-device` because that one is saved whole.
+its name under its icon (four equal shares, which fit 320 px in every language), and a tab opens the
+column as a sheet over the floor (`client/column-sheet.tsx`); Close, a press above the sheet and
+Escape close it. Under a tab's header the sheet has one close button, the header's; a screen reader
+is not offered the area above it as a second one. A session's header closes the session and team
+chat has no header, so there the area above is offered. Width and collapsed are the `office-column`
+device setting, kept apart from `office-device` because that one is saved whole.
 
 An open session is a tab after the four, with the agent's status dot and title and a button to
 close it (`client/session-panel.tsx`, `client/use-conversation.ts`). Tabs past the column's edge
@@ -436,7 +450,8 @@ provider is read, and nothing is resumed in the provider.
 
 In the full screen layout, Attention and Activity are icons in the header, beside the session
 details icon, and the column's own row keeps Sessions, Chat and the open sessions. An icon opens
-its tab in the column and, pressed again, closes the column. There the Attention tab lists only
+its tab in the column; pressing the one already open does nothing, and the details sidebar's own
+button hides and shows the column. There the Attention tab lists only
 the cards that need a look; Janitor, Stand-up, Reviews, QA and Library are icons in the toolbar
 instead, each named with what its card would say.
 
@@ -1134,12 +1149,14 @@ without a time, at 14:30 for one set to 14:30. A time is `HH:MM` from 08:00 to 2
 since an earlier time would fall on the board's day before; a time in the file that is not one
 (written by hand) counts as 08:00, and a save with one is refused, naming the duty. The 8:00 run
 also takes the duties finished on earlier days off the board. When the office starts, and when you
-save the list, a duty due today that has no post yet is posted at once if its time has passed.
-A duty still open or claimed when its day ends is owed: it stays on the board and is not posted
-again. An owed duty finished today counts for today, so it is not posted again until its next day.
-Removing a duty takes its open post off the board, and a claimed one stays until it is done. A new
-name or new instructions change today's open post. A new time leaves a duty posted today as it
-is; one not yet posted today is posted at its new time, or at the save when that time has passed.
+save the list, a duty due today that has no post yet is posted at once if its time has passed. A
+duty still open or claimed when its day ends is owed: it stays on the board and is not posted again.
+The board names the day it was due as a short date ("18 Nov"), in the device's form, or in the
+office's language where that is not English. An owed duty finished today counts for today, so it is
+not posted again until its next day. Removing a duty takes its open post off the board, and a
+claimed one stays until it is done. A new name or new instructions change today's open post. A new
+time leaves a duty posted today as it is; one not yet posted today is posted at its new time, or at
+the save when that time has passed.
 
 A duty with instructions goes to an idle agent as a lobby to-do does, under the same rules: one
 task or duty at a time per agent, the wake limits, **Wake agents** and **Agent tools**. Its prompt
@@ -1249,12 +1266,16 @@ never ran a version with the copy has nothing to bring back.
 
 ## Timeline and the week
 
-The **Timeline** button, in the toolbar of a wide office and at the top of the Activity tab, opens a card with a lane for each agent over the last hour,
-6 hours or 24 hours: green at work, amber waiting for the user, red stopped on an error, grey
-resting, and a mark at each tool call. **Replay** moves a head across the lanes from the start of
-the range at 30, 60 or 120 times the clock, and each lane says what its agent was at then
-("editing", "running tests", "waiting for you"). **Now** ends the replay. The replay is in the card
-only: the 3D floor keeps showing the present.
+The **Timeline** button, in the toolbar of a wide office and at the top of the Activity tab, opens a
+card with a lane for each agent over the last hour, 6 hours or 24 hours: green at work, amber
+waiting for the user, red stopped on an error, grey resting, and a mark at each tool call. The
+states differ in shape as well as colour (at work fills the lane, waiting its lower half, an error
+is two rails, resting a thin line), a legend under the range names them, and each lane says in words
+how long its agent was in each. A gap is a time the office was closed. The week names each day's
+time under its column. **Replay** moves a head across the lanes from the start of the range at 30,
+60 or 120 times the clock, and each lane says what its agent was at then ("editing", "running
+tests", "waiting for you"). **Now** ends the replay. The replay is in the card only: the 3D floor
+keeps showing the present.
 
 **Replay on the floor**, beside it while the 3D floor is showing, closes the card and replays the
 range there (`client/floor-replay.ts`, `client/use-floor-replay.tsx`): the people sit, work, wait
@@ -1974,9 +1995,10 @@ writes that conversation only. Turning the setting off stops the reading and hid
 and deleting the folder empties it. A `vault.json` of 0.2.14 or earlier is moved into the folder
 the first time the office starts.
 
-**History**, in the toolbar of a wide office and at the top of the Activity tab, searches it with **Find**: the
-newest 40 messages that hold every word typed, each with the words around the match. A hit opens
-its conversation, which stays readable after the agent is archived.
+**History**, in the toolbar of a wide office and at the top of the Activity tab, says so while the
+vault is off and offers **Open settings**, which opens the Privacy and safety tab. It searches the
+vault with **Find**: the newest 40 messages that hold every word typed, each with the words around
+the match. A hit opens its conversation, which stays readable after the agent is archived.
 
 A conversation's page has **Open agent** while the agent exists, archived too, and **Copy resume
 command**, which copies Paseo's own `paseo import <session id> --provider <provider> --cwd
@@ -2159,7 +2181,42 @@ listed, and a host whose Paseo has no provider usage shows no limits at all.
 
 From 80% used the Host button in the toolbar names the closest limit instead of the memory, in the
 warning colour; from 95% in the danger colour; at 100% it reads "Out of Claude" (or the provider's
-name). When a limit's use rose between two readings at least 5 minutes apart, and at that rate it
+name). The button speaks only of plans a provider in use here draws on: the providers of the
+listed agents and the "Prompt helper runs on" setting. With none, it is the ordinary Host button.
+A plan source is matched to a provider by id:
+
+| Source                                                                                                     | Agent providers it counts for |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Account Switcher (`account-switcher`)                                                                      | `claude`, `codex`             |
+| OpenCode Go (`opencode-go`)                                                                                | `opencode`                    |
+| Every other (`claude`, `codex`, `copilot`, `cursor`, `grok`, `kimi`, `kiro`, `minimax`, `zai`, `bddevlab`) | the provider of the same id   |
+
+A profile such as `claude-work` counts as `claude`. A source that matches no provider in use stays
+in the Host card and is left out of the button, even when it is used up: BDDevLab always, unless a
+provider of that id exists, and the Claude or Codex plan an OpenCode or Pi agent signs in with is
+not tied to that agent. Whether an OpenCode agent really runs on OpenCode Go is not known. The
+floor's resting people and the hand-over match the id alone.
+
+Paseo lists a source once for each account, all under one id, and does not say which account an
+agent runs on, nor, for the account switcher, which accounts are Claude's and which Codex's. So a
+source's accounts are one group. The button reads "Out of" only when every one of them has a limit
+used up. With some out it reads, in the warning colour, "Account Switcher: 1 of 2 out", unless
+another plan in use is at 95% or more, which is said first. With none out, the account with the
+most room speaks for the group. The floor, the webhook and the hand-over take a source as used up
+under the same rule; until then the webhook is told of an account that is out as of one nearly
+gone. The Host card lists each. The button's text never holds the account: it is in the
+button's accessible name only.
+
+With Streamer mode on (or the settings unread) the plan limits carry no account, in the toolbar, the
+Host card, "What eats your plan", the webhook, the auto-start line and the floor: the server takes
+it out before sending, and the client does so again. A plan's name loses its " (account)", a plan
+label with "@" in it is dropped, and the account switcher's limits named "rule · owner" (one for
+each account a gateway's dashboard shows) become "rule · 1", "rule · 2", in the label and in the
+id. The office tells an owner by the label's shape, not by looking for an email: on the account
+switcher, a last part after " · " is an owner unless the id names a period (a model's limit, such as
+"Weekly · sonnet") or the part is "primary", "secondary" or "monthly credits". So a dashboard rule
+whose own name has " · " in it loses its last part too. Other sources' limit names are sent as
+Paseo gives them. When a limit's use rose between two readings at least 5 minutes apart, and at that rate it
 reaches 100% before its reset, the toolbar shows "Claude 5 hours: out by Thu 14:00" (the provider,
 the window, and when it is used up at that rate: the weekday and the 24-hour time in the device's
 locale and zone, or the time alone when it is later the same day) for the soonest such limit of the
@@ -2198,10 +2255,18 @@ directory open: with it off nothing is handed over by itself.
 Local readings come from Linux (`/proc`) or macOS. On Windows the Host card is available when
 Office finds a configured SSH-MCP installation.
 
-**Host → SSH** shows the hosts provided by SSH-MCP. Select a host to see its readings in detail.
+**Host → SSH** lists the hosts provided by SSH-MCP. Opening the tab connects to none of them: the
+office starts SSH-MCP and asks it for its list, and each row reads "Not checked". That starting and
+listing open no SSH connection was verified against ssh-mcp 2.35.0; it is not verified for ssh-mcp
+1.x. **Check** on a row connects to that host and reads it once; **Check all** does the same for
+every host, four at a time, and the tab says how many are done ("2 of 4 checked"), which are being
+checked and which are waiting. The office gives SSH-MCP 8 seconds to start and 12 seconds for each
+request, limits of its own; a host, or the list itself, that runs out of them says it did not answer
+in time. **Check again** reads a host again. Nothing is read on a timer, and closing the tab forgets
+the readings. Select a host to see its readings in detail.
 Load is the one-minute load average relative to the number of cores, so it can exceed 100%.
-The disk gauge shows the fullest reported mount. Office reads these metrics while the SSH tab is
-open. If Office finds no installed SSH-MCP configuration, the card shows the local reading on its own.
+The disk gauge shows the fullest reported mount. If Office finds no installed SSH-MCP
+configuration, the card shows the local reading on its own.
 
 An agent has left something running when it has been idle for 30 minutes with a port open, or when
 it is closed or archived and processes of it remain: the daemon collects an idle runtime after an
@@ -2288,7 +2353,9 @@ it is and stays named, with an "Open the writer" button that opens its session i
 column, on the Stand-up card and the notes card; while it is at
 its turn again, no new writer starts. "Stand-up notes" under the Stand-up card's line opens the
 notes reader at the month’s newest entry. Select a date to read that entry, or use the month arrows to browse earlier files. The entry strip also includes the file’s introduction and Contents when present. Contents links open their entries. The
-server reads only `daily-standup-YYYYMM.md` directly in the notes folder.
+server reads only `daily-standup-YYYYMM.md` directly in the notes folder. With no notes folder
+set, the reader has **Open settings**, which opens Settings at the tab that holds it
+(Automation).
 
 A writer that could not start (a notes folder that is missing, or is not an absolute path) says
 why on the same cards until the next start. Once the folder or the writer mode is changed in the
@@ -2320,9 +2387,9 @@ composer. The server half is `server/helper.ts` and `shared/helper-text.ts`; the
 subscription `office.helper.events` (`shared/contracts.ts`). It was run once on a live host (design-prompt-helper.md, "Live run"), before the second round of fixes.
 
 Using it. Type a draft in the New agent form's first prompt or in a session's reply box and press
-**Help me write this**. The button is there only when the draft has text and the provider the helper
-would run on can run it (the "Prompt helper runs on" setting, else the task's workspace's provider);
-otherwise nothing is drawn, no disabled button. The card shows the time the helper has worked and a
+**Help me write this**. The button is there where the provider the helper would run on can run it
+(the "Prompt helper runs on" setting, else the task's workspace's provider); otherwise nothing is
+drawn. Until the draft has text it is off, with "Type a draft first." above it. The card shows the time the helper has worked and a
 **Cancel**. When the answer arrives, focus moves to the card and a screen reader is told "The prompt
 is ready". The card has your draft and the proposal side by side (stacked on a narrow screen). The
 proposal is plain text in an editable box: it is never drawn as markdown or HTML and is never sent
@@ -2357,7 +2424,7 @@ read" says the proposal is a guess, and only once the turn has ended), the helpe
 - When a request waits in the approval UI (an MCP tool your rules do not allow, say) the card says
   what it is waiting on ("Waiting on Read: …/notes.md", the view's `pending`; for a fetch the host
   and path and "sent with a query", for Grep the pattern and the path or glob), and the request is
-  answered in Sessions or in the helper's own session, never in the card.
+  answered under Attention or in the helper's own session, never in the card.
 - When the helper tried to read a protected file (see "What it can and cannot do") and the CLI
   refused, the card says "The helper tried to read a protected file" with the file's label (the
   view's `blocked`; only the note under Streamer mode). It is built from the refused call in the
@@ -2372,16 +2439,28 @@ read" says the proposal is a guess, and only once the turn has ended), the helpe
   Turn Streamer mode off in the office's settings, Privacy and safety, to see the names.
 
 The card is kept per composer for as long as the office is open, so closing and reopening the
-composer finds it where it was; a reload forgets the card, and the helper stays in Sessions, where
-it can be archived. Creating the agent from the New agent form does not close its helper's card.
+composer finds it where it was; a reload forgets the card, and the helper stays among Paseo's own
+agents, where it can be archived (the office also archives the ones it no longer tracks when it
+starts). Creating the agent from the New agent form does not close its helper's card.
 
 What it is. An ordinary, visible Paseo agent in the task's workspace, titled "Prompt helper: <first
 words of the draft>" (the title is fixed by the office, so the host does not name it from the draft;
 with Streamer mode on it is just "Prompt helper") and labelled `office.helper`. The label, set when
 the office creates it, is what marks it everywhere (the title never does: any agent can be renamed).
-It is in Sessions, on the floor and in the timeline like any agent, and its permission requests
-show in the office's own approval UI like any agent's: nothing in the office answers one, and the
-office's loop guard never denies one of a helper's. Use and Discard archive it; a failed archive is
+It is a normal agent in Paseo, and no member of the office: it takes no teammate and no desk, the
+team chat neither announces nor greets it, and it is in no count, no list, no floor, no Activity
+feed, no trophy, no tenure, no history or prompt report, and no timeline lane, replay or week
+recap. "What eats your plan" counts it, since it used the plan. Its card opens its session in the
+office. While it asks for a permission it is listed under Attention (and on the All hosts page),
+where the request can be answered; the webhook and the cache warning tell of it like any other.
+It raises no alert card: no loop, refused call, taken port or clash (the host's "Stop repeated
+failing calls", if on, still acts on its turn).
+
+A helper you go on chatting with in its session stays a helper: it is still hidden from the office's
+people views. At the plugin's next start the office stops and archives the helpers left over, and
+with them any agent that carries the `office.helper` label.
+Nothing in the office answers such a request, and the office's loop guard never denies one of a
+helper's. The Host card lists processes, so a helper's process is in it. Use and Discard archive it; a failed archive is
 tried again twice and logged. It runs on the provider's own config, MCP servers, CLAUDE.md and
 allow rules, which is the point: on a host with a Jira server it sees what the worker agent will
 see. That means it has **all the MCP servers your Claude has in that workspace, user-level ones

@@ -207,40 +207,36 @@ test("the notes days are stored in order", () => {
 });
 
 test("a day that is not 0 to 6, or is there twice, is refused", () => {
-  const notWeekday = (day: number) => [
-    `notesDays: ${day} is not a day from 0 (Sunday) to 6 (Saturday)`,
-  ];
+  const notWeekday = (day: number) => [`${day} is not a day from 0 (Sunday) to 6 (Saturday)`];
   expect(hostIssues({ notesDays: [1, 7] })).toEqual(notWeekday(7));
   expect(hostIssues({ notesDays: [-1] })).toEqual(notWeekday(-1));
   expect(hostIssues({ notesDays: [1.5] })).toEqual(notWeekday(1.5));
-  expect(hostIssues({ notesDays: [3, 1, 3] })).toEqual(["notesDays: 3 is there twice"]);
+  expect(hostIssues({ notesDays: [3, 1, 3] })).toEqual(["3 is there twice"]);
   expect(hostIssues({ notesDays: [0, 6] })).toEqual([]);
 });
 
 test("a Jira list with a bad key is refused", () => {
-  expect(hostIssues({ jiraProjects: "SHOP, shop" })).toEqual([
-    'jiraProjects: "shop" is not a Jira project key',
-  ]);
+  expect(hostIssues({ jiraProjects: "SHOP, shop" })).toEqual(['"shop" is not a Jira project key']);
   expect(hostIssues({ jiraProjects: "SHOP, QA_2" })).toEqual([]);
 });
 
 test("a Sentry list with a bad slug is refused", () => {
   expect(hostIssues({ sentryProjects: "web, Bad Slug" })).toEqual([
-    'sentryProjects: "Bad Slug" is not a Sentry project slug',
+    '"Bad Slug" is not a Sentry project slug',
   ]);
   expect(hostIssues({ sentryProjects: "web, api_2, back-end" })).toEqual([]);
 });
 
 test("a Sentry organisation that is not one slug is refused", () => {
   expect(hostIssues({ sentryOrg: "acme, other" })).toEqual([
-    'sentryOrg: "acme, other" is not a Sentry organisation slug',
+    '"acme, other" is not a Sentry organisation slug',
   ]);
   expect(hostIssues({ sentryOrg: "acme" })).toEqual([]);
 });
 
 test("the Sentry address must be https off loopback", () => {
-  const refused = (address: string) => [
-    `sentryUrl: "${address}" is not an https address (plain http only on this machine)`,
+  const refused = (_address: string) => [
+    "That is not an https address (plain http only on this machine)",
   ];
   expect(hostIssues({ sentryUrl: "http://sentry.example.com" })).toEqual(
     refused("http://sentry.example.com"),
@@ -314,7 +310,7 @@ test("the weather mode and the hand-picked choice are from their lists", () => {
 });
 
 test("the weather address is empty, https, or http on this machine", () => {
-  const refused = ["weatherUrl: not an https address (plain http only on this machine)"];
+  const refused = ["That is not an https address (plain http only on this machine)"];
   expect(hostIssues({ weatherUrl: "" })).toEqual([]);
   expect(hostIssues({ weatherUrl: "https://weather.example.test/v1/forecast?x=1" })).toEqual([]);
   expect(hostIssues({ weatherUrl: "http://127.0.0.1:9000/weather.json" })).toEqual([]);
@@ -496,22 +492,20 @@ test("GitHub repositories are owner/repo with no leading dash, at most 10, none 
   expect(hostIssues({ githubIntakeRepos: ["acme/web", "Acme-Co/web.app_2"] })).toEqual([]);
   for (const bad of ["-evil/x", "acme", "acme/web extra", "a/b/c", "/x", "acme/", "--web/x"]) {
     expect(hostIssues({ githubIntakeRepos: [bad] })).toEqual([
-      `githubIntakeRepos: "${bad}" is not a GitHub repository as owner/repo`,
+      `"${bad}" is not a GitHub repository as owner/repo`,
     ]);
   }
   expect(hostIssues({ githubIntakeRepos: ["acme/web", "ACME/Web"] })).toEqual([
-    'githubIntakeRepos: "ACME/Web" is there twice',
+    '"ACME/Web" is there twice',
   ]);
   const eleven = Array.from({ length: 11 }, (_, index) => `acme/repo${index}`);
-  expect(hostIssues({ githubIntakeRepos: eleven })).toEqual([
-    "githubIntakeRepos: at most 10 repositories",
-  ]);
+  expect(hostIssues({ githubIntakeRepos: eleven })).toEqual(["At most 10 repositories"]);
   expect(hostIssues({ githubIntakeRepos: eleven.slice(0, 10) })).toEqual([]);
   expect(hostIssues({ githubIntakeSearch: "-label:in-office" })).toEqual([
-    "githubIntakeSearch: must not start with a dash",
+    "The search must not start with a dash",
   ]);
   expect(hostIssues({ githubIntakeSearch: "  --web" })).toEqual([
-    "githubIntakeSearch: must not start with a dash",
+    "The search must not start with a dash",
   ]);
   expect(hostIssues({ githubIntakeSearch: "label:agent -label:in-office" })).toEqual([]);
   expect(officeHostSettings.schema.safeParse({ githubIntakeSearch: "x".repeat(201) }).success).toBe(
@@ -523,7 +517,7 @@ test("GitHub repositories are owner/repo with no leading dash, at most 10, none 
 });
 
 test("a GitHub search that names a repository, organisation or user is refused", () => {
-  const refused = ["githubIntakeSearch: the search cannot name a repository: list it above"];
+  const refused = ["The search cannot name a repository: list it above"];
   for (const search of [
     "label:agent repo:acme/api",
     "REPO:acme/api label:x",
@@ -561,20 +555,20 @@ test("the Telegram chat is digits with an optional leading minus, and each user 
   }
   for (const chat of ["@office", "12 34", "--1", "1-2", "-", "x".repeat(10)]) {
     expect(hostIssues({ telegramChat: chat }), chat).toEqual([
-      `telegramChat: "${chat}" is not a Telegram chat id`,
+      `"${chat}" is not a Telegram chat id`,
     ]);
   }
   expect(hostIssues({ telegramChat: "1".repeat(33) })).toEqual([
-    `telegramChat: "${"1".repeat(33)}" is not a Telegram chat id`,
+    `"${"1".repeat(33)}" is not a Telegram chat id`,
   ]);
   expect(hostIssues({ telegramUsers: ["123", "4567890123", "9".repeat(20)] })).toEqual([]);
   for (const user of ["-123", "@me", "", "12a", "0", "0123", "1".repeat(21)]) {
     expect(hostIssues({ telegramUsers: [user] }), user).toEqual([
-      `telegramUsers: "${user}" is not a Telegram user id`,
+      `"${user}" is not a Telegram user id`,
     ]);
   }
   const ids = Array.from({ length: 21 }, (_, index) => String(1000 + index));
-  expect(hostIssues({ telegramUsers: ids })).toEqual(["telegramUsers: at most 20 user ids"]);
+  expect(hostIssues({ telegramUsers: ids })).toEqual(["At most 20 user ids"]);
   expect(hostIssues({ telegramUsers: ids.slice(0, 20) })).toEqual([]);
 });
 
@@ -635,7 +629,7 @@ test("the Hermes target is empty, a version 19 document starts so, and only what
     `telegram:${"x".repeat(161)}`,
   ]) {
     expect(hostIssues({ hermesTarget: target }), JSON.stringify(target)).toEqual([
-      "hermesTarget: not a platform, or a platform and a chat, as hermes send takes it",
+      "Not a platform, or a platform and a chat, as hermes send takes it",
     ]);
   }
 });
@@ -700,4 +694,23 @@ test("the prompt helper's provider and model are empty by default, a version 23 
     false,
   );
   expect(officeHostSettings.schema.safeParse({ helperModel: "m".repeat(201) }).success).toBe(false);
+});
+
+test("a refusal never starts with a setting's key, and never repeats a typed address", () => {
+  const issues = hostIssues({
+    notifyUrl: "http://user:secret@example.test/x",
+    hermesTarget: "???",
+    weatherUrl: "nope",
+    sentryUrl: "http://user:secret@example.test",
+    githubIntakeSearch: "-x repo:a/b",
+    jiraProjects: "shop",
+    awsRegion: "???",
+    notesDays: [9],
+    telegramChat: "x",
+  });
+  expect(issues.length).toBeGreaterThan(8);
+  for (const issue of issues) {
+    expect(issue).not.toMatch(/^[a-z]+[A-Z][A-Za-z]*:/);
+    expect(issue).not.toContain("secret");
+  }
 });

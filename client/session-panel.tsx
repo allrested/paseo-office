@@ -1,5 +1,5 @@
 import { AppearanceEditor } from "./agent-appearance.js";
-import { BranchForm } from "./branch-form.js";
+import { BranchButton } from "./branch-button.js";
 import { HelpMeWrite } from "./help-me-write.js";
 import { isHelperAgent } from "../shared/helper-text.js";
 import {
@@ -109,50 +109,6 @@ export interface SessionPanelProps {
 type KeyPress = NativeSyntheticEvent<
   TextInputKeyPressEventData & { shiftKey?: boolean; isComposing?: boolean }
 >;
-
-/** **Branch** and its form, where the office can start the agent and the panel can open it. */
-function BranchButton({
-  agentId,
-  actions,
-  web,
-  onOpenAgent,
-  caption,
-  styles,
-}: {
-  agentId: string;
-  actions: AgentActions;
-  web: boolean;
-  onOpenAgent: ((id: string) => void) | undefined;
-  caption?: "plain";
-  styles: OfficeStyles;
-}) {
-  const [open, setOpen] = useState(false);
-  const show = useCallback(() => setOpen(true), []);
-  const hide = useCallback(() => setOpen(false), []);
-  const { branch } = actions;
-  if (!branch || !onOpenAgent) return null;
-  return (
-    <>
-      <SessionButton
-        label="Branch"
-        icon="GitBranch"
-        caption={caption}
-        onPress={show}
-        styles={styles}
-      />
-      {open && (
-        <BranchForm
-          agentId={agentId}
-          branch={branch}
-          web={web}
-          onStarted={onOpenAgent}
-          close={hide}
-          styles={styles}
-        />
-      )}
-    </>
-  );
-}
 
 function Header({
   agent,

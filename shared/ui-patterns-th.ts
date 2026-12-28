@@ -243,7 +243,14 @@ export const RULES: readonly Rule[] = [
     (teams) => `ไม่มี agent ที่ว่าง จึงไม่มีใครให้ถามได้ ใน ${teams}`,
   ],
   [/^No output yet, read at (.+)$/, (time) => `ยังไม่มีเอาต์พุต อ่านเมื่อ ${time}`],
-  [/^Out of ([A-Z][A-Za-z]+)$/, (name) => `${name} หมดแล้ว`],
+  [
+    /^Out of (Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+)$/,
+    (name) => `${name} หมดแล้ว`,
+  ],
+  [
+    /^(Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+): (\d+) of (\d+) out$/,
+    (name, out, of) => `${name}: หมดแล้ว ${out} จาก ${of}`,
+  ],
   // The closest limit, then the pace of its own window: the time alone.
   [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · จะหมดภายใน ${time}`],
   [
@@ -274,7 +281,10 @@ export const RULES: readonly Rule[] = [
     (n, most) => `เสร็จสำหรับวันนี้ เริ่มไปแล้ว ${n} งาน (สูงสุด ${most} ต่อวัน)`,
   ],
   [/^resets in (.+)$/, (time) => `รีเซ็ตใน ${translatePattern(time)}`],
-  [/^Owed from (.+?)\. (.+)$/, (day, state) => `ค้างตั้งแต่ ${day} ${translatePattern(state)}`],
+  [
+    /^Owed from (.+?(?:[\u0E00-\u0E7F]\.(?= )|(?=\. )))\.? (.+)$/,
+    (day, state) => `ค้างตั้งแต่ ${day} ${translatePattern(state)}`,
+  ],
   [/^The conversation cannot be read: (.+)$/, (why) => `อ่านบทสนทนาไม่ได้: ${why}`],
   [/^The report cannot be read: (.+)$/, (why) => `อ่านรายงานไม่ได้: ${why}`],
   [/^The vault cannot be searched: (.+)$/, (why) => `ค้นหาในคลังไม่ได้: ${why}`],
@@ -433,6 +443,61 @@ export const RULES: readonly Rule[] = [
     /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
     (flag) => `ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: ผู้ให้บริการ Claude ตั้งแฟล็ก "--${flag}"`,
   ],
+  [/^Checked at (\d\d:\d\d)$/, (at) => `ตรวจสอบเมื่อ ${at}`],
+  [/^(\d+) of (\d+) checked$/, (done, all) => `ตรวจสอบแล้ว ${done} จาก ${all}`],
+  [/^(\d+) hosts?$/, (n) => `${n} โฮสต์`],
+  [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} โฮสต์ · ${bad} ต้องดูแล`],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address could not be found, check the host name$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: ไม่พบที่อยู่ ตรวจสอบชื่อโฮสต์`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was refused$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: การเชื่อมต่อถูกปฏิเสธ`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in time$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: ไม่ตอบกลับภายในเวลาที่กำหนด`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was lost$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: การเชื่อมต่อขาดหาย`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: there is no network route to it$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: ไม่มีเส้นทางเครือข่ายไปถึง`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: its certificate is not trusted$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: ใบรับรองไม่น่าเชื่อถือ`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address is not valid$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: ที่อยู่ไม่ถูกต้อง`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the request failed$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: คำขอล้มเหลว`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in 10 seconds$/,
+    (who) =>
+      `ติดต่อ ${{ "The webhook": "เว็บฮุก", "The weather service": "บริการสภาพอากาศ" }[who] ?? who} ไม่ได้: ไม่ตอบกลับใน 10 วินาที`,
+  ],
+  [/^(Jira|Sentry|Telegram) did not answer in (\d+) s$/, (who, s) => `${who} ไม่ตอบกลับใน ${s} วินาที`],
 ];
 
 /**

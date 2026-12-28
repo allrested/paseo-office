@@ -12,12 +12,17 @@ import { AgentCard } from "./agent-card.js";
 import { useOfficeStyles } from "./styles.js";
 import type { AgentActions } from "./use-agent-actions.js";
 
+vi.mock("@getpaseo/plugin/client", () => ({
+  useRpc: () => async () => ({ ok: true, notes: [], host: "", can: true }),
+}));
+vi.mock("./use-floor.js", () => ({ useFloorPaseo: () => ({}) }));
+
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput } = await import("react-native");
   const Modal = (props: { title: string; open: boolean; children: ReactNode }) =>
     props.open ? createElement("section", { "aria-label": props.title }, props.children) : null;
   Modal.Content = (props: { children: ReactNode }) => createElement("div", null, props.children);
-  return { Modal, TextInput };
+  return { Modal, TextInput, Icon: () => null };
 });
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -36,13 +41,16 @@ const AGENT: OfficeAgent = {
 };
 const nothing = async () => undefined;
 const ACTIONS: AgentActions = { send: nothing, respond: nothing, cancel: nothing };
+const BRANCHING: AgentActions = { ...ACTIONS, branch: async () => ({ ok: true }) as never };
 
 let opened: string[];
 
 function Harness({
   actions = ACTIONS,
   start = AGENT,
+  compact = true,
 }: {
+  compact?: boolean;
   actions?: AgentActions;
   start?: OfficeAgent;
 }) {
@@ -55,6 +63,7 @@ function Harness({
       agent={agent}
       activity={null}
       actions={actions}
+      compact={compact}
       onOpenSession={open}
       styles={styles}
       onClose={close}
@@ -112,4 +121,35 @@ test("a running agent has no Stop where the host cannot stop a turn", async () =
   await act(async () => root.render(<Harness actions={CANNOT_STOP} start={RUNNING} />));
   expect(card()).not.toBeNull();
   expect(stopButton()).toBeNull();
+});
+
+// A phone's press on an agent opens this card, so it has to reach what a desktop's session has.
+const labels = () =>
+  [...container.querySelectorAll('[role="button"]')].map((each) => each.getAttribute("aria-label"));
+const named = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+
+test("the card's More row has Notes, Customize agent and Branch", async () => {
+  await act(async () => root.render(<Harness actions={BRANCHING} />));
+  expect(labels()).toEqual(expect.arrayContaining(["Notes", "Customize agent", "Branch"]));
+  await act(async () => named("Notes")!.click());
+  expect(named("Notes")!.getAttribute("aria-expanded")).toBe("true");
+  expect(container.textContent).toContain("This session");
+  await act(async () => named("Customize agent")!.click());
+  expect(named("Customize agent")).not.toBeNull();
+  expect(container.querySelector('section[aria-label="Customize agent"]')).not.toBeNull();
+});
+
+test("Branch from the card opens its form, and is not offered without the call", async () => {
+  await act(async () => root.render(<Harness />));
+  expect(named("Branch")).toBeNull();
+  await act(async () => root.render(<Harness actions={BRANCHING} />));
+  await act(async () => named("Branch")!.click());
+  expect(container.querySelector('section[aria-label="Branch"]')).not.toBeNull();
+});
+
+test("a wide office's card has no More row: its session has those controls", async () => {
+  await act(async () => root.render(<Harness actions={BRANCHING} compact={false} />));
+  expect(card()).not.toBeNull();
+  expect(container.textContent).not.toContain("More");
+  for (const name of ["Notes", "Customize agent", "Branch"]) expect(named(name), name).toBeNull();
 });

@@ -115,14 +115,22 @@ export function ColumnSheet({
   if (open === null) return null;
   const session = open.kind === "session";
   const chat = open.kind === "tab" && open.tab === "chat";
+  const tapOnly = !session && !chat;
   const title = session
     ? (sessionTitle ?? "Session")
     : (COLUMN_TABS.find((each) => each.tab === open.tab)?.label ?? "");
   return (
     <>
+      {/* A tab's header has a button that closes the sheet: the floor above is then for a tap
+          only, so a screen reader and the Tab key meet one close button. A session's header closes
+          the session and team chat has no header, so there the floor is the way out. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close the column"
+        aria-hidden={tapOnly}
+        accessibilityElementsHidden={tapOnly}
+        importantForAccessibility={tapOnly ? "no-hide-descendants" : "auto"}
+        tabIndex={tapOnly ? -1 : 0}
         onPress={onClose}
         style={styles.sheetScrim}
       />

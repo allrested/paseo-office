@@ -11,6 +11,8 @@ import {
 import { createHmac } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
@@ -1107,15 +1109,22 @@ test("once the last office closes the costs are unknown: a cost that waited is d
 test("the machine is read for a subscriber and no longer once it left", async () => {
   const { recorded, clock, context, stop } = setup(async () => ON);
   const events: unknown[] = [];
+  let read: () => void = () => undefined;
+  const firstRead = new Promise<void>((resolve) => {
+    read = resolve;
+  });
   const leaving = new AbortController();
   const machine = recorded.handlers.get("office.machine");
   const done = machine?.({}, {
     ...context,
     signal: leaving.signal,
-    push: async (event: unknown) => void events.push(event),
+    push: async (event: unknown) => {
+      events.push(event);
+      read();
+    },
   } as never);
-  // The reading asks the file system, which takes longer than a round of promises.
-  for (let round = 0; round < 200 && events.length === 0; round += 1) await settle();
+  // The reading asks the file system: it is waited for, not counted in rounds of promises.
+  await firstRead;
 
   // No /proc at the test's root: a reading with nothing in it, not a failure. The test's host has
   // no closeRuntime on an agent's handle, as stock Paseo's has none.
@@ -1308,6 +1317,7 @@ test("the entry serves the office state, the 3D page script, the machine, the ja
     "office.world.request",
     "office.world.words",
     "office.ssh.servers",
+    "office.ssh.hosts",
     "office.ssh.reading",
     "office.machine.details",
     "office.machine",
@@ -2424,6 +2434,33 @@ test("a connection test asks the tracker once and saves nothing", async () => {
   await stop();
 });
 
+test("a connection test that cannot reach the tracker logs the code, and no token", async () => {
+  const { recorded, context, logs, stop } = setup(async () => JIRA_ON);
+  await settle();
+  const probe = recorded.handlers.get("office.trackers.test.request");
+  // A port that was just given up: nothing listens on it.
+  const listener = createServer().listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const { port } = listener.address() as AddressInfo;
+  listener.close();
+  await once(listener, "close");
+  const typed = {
+    tracker: "jira",
+    baseUrl: `http://127.0.0.1:${port}`,
+    email: "office@example.test",
+  };
+  expect(await probe?.({ ...typed, token: "typed-secret" }, context)).toEqual({
+    ok: false,
+    problem: "Jira could not be reached: the connection was refused",
+  });
+  const said = logs.filter((line) => line.includes("tracker test"));
+  expect(said).toEqual([
+    "[office] tracker test: Jira could not be reached: the connection was refused (ECONNREFUSED)",
+  ]);
+  expect(logs.join("\n")).not.toContain("typed-secret");
+  await stop();
+});
+
 test("an open office gets the incidents state with which trackers' variables are set, and a schedule that fails after a save", async () => {
   const { recorded, context, stop } = setup(async () => JIRA_ON, {
     env: jiraVariables("https://jira.example.test"),
@@ -2497,7 +2534,7 @@ test("a tracker's problem goes once no tracker is on", async () => {
   await recorded.scheduleRuns.get("incidents")?.(clock.now());
   await settle();
   expect(events.at(-1)?.state?.incidents).toMatchObject({
-    problems: { jira: "Jira refused the token: check ATLASSIAN_API_TOKEN" },
+    problems: { jira: "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN" },
   });
 
   // The last project removed: no run comes again to clear the problem.
@@ -2763,6 +2800,61 @@ test("with Keep watching on, a plan limit reaching a threshold is posted once, w
   await stop();
 });
 
+/** A gateway dashboard's limits as the account switcher gives them: each account's under its own name. */
+function switchedUsage(usedPct: number) {
+  return {
+    providers: [
+      {
+        providerId: "account-switcher",
+        displayName: "Account Switcher (Acme gateway)",
+        status: "available",
+        windows: [
+          { id: "weekly-ana-acme.test", label: "Weekly · ana@acme.test", usedPct },
+          { id: "weekly-ben-putra", label: "Weekly · Ben Putra", usedPct: 10 },
+        ],
+      },
+    ],
+  };
+}
+
+test("in Streamer mode no account in a limit's name reaches the client, the webhook or the gate", async () => {
+  for (const streamerMode of [true, false]) {
+    const fetchFn = vi.fn(async () => new Response("ok"));
+    const values = {
+      ...ON.values,
+      ...GATE,
+      keepWatching: true,
+      notifyUrl: "https://hooks.test/in/KEY",
+      notifyLevel: "warning" as const,
+      streamerMode,
+    };
+    const { recorded, context, stop } = setup(async () => ({ ...ON, values }), { fetchFn });
+    const providers = context.paseo.providers as unknown as Record<string, unknown>;
+    providers.listUsage = async () => switchedUsage(85);
+    await settle();
+    await recorded.handlers.get("office.post.request")?.(
+      { board: "lobby", kind: "task", text: "Held", backlog: true },
+      context,
+    );
+    const answer = await recorded.handlers.get("office.plan.usage.request")?.({}, context);
+    await settle();
+    const office = openOffice(recorded, context);
+    await settle();
+    const snapshot = office.events.findLast((event) => event.type === "snapshot")?.state as
+      | { autoStart?: unknown }
+      | undefined;
+    const posted = fetchFn.mock.calls.map(
+      (call) => (call as unknown as [string, RequestInit])[1].body,
+    );
+    for (const sent of [answer, posted, snapshot?.autoStart]) {
+      expect(JSON.stringify(sent)).toContain(streamerMode ? "Weekly · 1" : "ana@acme.test");
+      if (streamerMode) expect(JSON.stringify(sent)).not.toMatch(/acme\.test|Putra|gateway/);
+    }
+    await office.leave();
+    await stop();
+  }
+});
+
 /**
  * An agent that asked for a command at `since` and waits for the answer, as the daemon lists it:
  * Paseo flags no attention for a request, and the agent's last change is the request.
@@ -3001,14 +3093,22 @@ test("a command naming a port another session holds is refused once, by the Host
   await settle();
   // A reading is taken for whoever listens to the machine.
   const events: unknown[] = [];
+  let read: () => void = () => undefined;
+  const firstRead = new Promise<void>((resolve) => {
+    read = resolve;
+  });
   const leaving = new AbortController();
   const done = recorded.handlers.get("office.machine")?.({}, {
     ...context,
     signal: leaving.signal,
-    push: async (event: unknown) => void events.push(event),
+    push: async (event: unknown) => {
+      events.push(event);
+      read();
+    },
   } as never);
-  // The reading asks the file system, which takes longer than a round of promises.
-  for (let round = 0; round < 500 && events.length === 0; round += 1) await settle();
+  // The reading asks the file system: it is waited for, not counted in rounds of promises, which
+  // run out in a few milliseconds where the disk is slow.
+  await firstRead;
   expect(events).toHaveLength(1);
   const ask = (agentId: string) =>
     recorded.hooks.get("agent.permission.before")?.(
@@ -3243,7 +3343,7 @@ test("settings that cannot be read send Hermes nothing", async () => {
   let state: SettingsState = { ...ON, values: { ...ON.values, hermesTarget: "telegram" } };
   const { recorded, context, stop } = setup(async () => state, { runHermes: hermes.run });
   await settle();
-  state = { status: "invalid", revision: "2", error: "hermesTarget: Required" };
+  state = { status: "invalid", revision: "2", error: "Required" };
   for (const listener of recorded.listeners) await listener(state);
   await settle();
   expect(await recorded.handlers.get("office.hermes.test.request")?.({}, context)).toEqual({

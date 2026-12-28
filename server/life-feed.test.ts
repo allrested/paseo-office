@@ -486,3 +486,11 @@ test("totals that rise within a twentieth of the next milestone send nothing; th
   expect(d.emit).toHaveBeenCalledTimes(sent + 1);
   expect(d.emit.mock.lastCall?.[0].trophies.totals).toEqual({ prompts: 5 });
 });
+
+test("a prompt helper is no member of a team", () => {
+  const made = deps();
+  const feed = createLifeFeed(made as never);
+  const [first] = view().agents;
+  feed.view(view({ agents: [{ ...first, helper: true, status: "running" }] }));
+  expect(made.tenure.touch).not.toHaveBeenCalled();
+});

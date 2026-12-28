@@ -358,8 +358,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Archive the workspace in Paseo to remove its worktree.":
     "เก็บ workspace ใน Paseo เข้าคลังเพื่อลบ worktree ของมัน",
   "Forgotten work": "งานที่ถูกลืม",
-  "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
-    "สีเขียวคือกำลังทำงาน สีเหลืองอำพันคือรอคุณ สีแดงคือหยุดเพราะข้อผิดพลาด สีเทาคือพัก ช่องว่างคือช่วงที่ออฟฟิศปิด เครื่องหมายคือการเรียกเครื่องมือ",
   "Last 30 minutes": "30 นาทีที่ผ่านมา",
   Less: "ย่อ",
   Live: "สด",
@@ -1174,8 +1172,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Start task": "เริ่มงาน",
   "Prompt helper": "ผู้ช่วยเขียนพรอมต์",
   "Writing the prompt...": "กำลังเขียนพรอมต์...",
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
-    "ผู้ช่วยกำลังรอการอนุมัติจากคุณ ตอบได้ในที่ที่คำขออนุมัติแสดง คือแท็บเซสชันหรือในเซสชันของมัน: การ์ดนี้ไม่ตอบให้",
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.":
+    "ผู้ช่วยกำลังรอการอนุมัติจากคุณ ตอบได้ที่หัวข้อต้องดูหรือในเซสชันของมัน: การ์ดนี้ไม่ตอบให้",
   "The prompt is ready.": "พรอมต์พร้อมแล้ว",
   "Your draft": "ฉบับร่างของคุณ",
   Proposal: "ข้อเสนอ",
@@ -1253,6 +1251,50 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "A quick message needs a name and a message.": "ข้อความด่วนต้องมีชื่อและข้อความ",
   "12 quick messages is the most. Delete one to add another.":
     "ข้อความด่วนมีได้สูงสุด 12 ข้อความ ลบหนึ่งข้อความเพื่อเพิ่มใหม่",
+  "Type a draft first.": "พิมพ์ฉบับร่างก่อน",
   "Write the task to start.": "เขียนงานก่อนจึงจะเริ่มได้",
   "Answer every question to send.": "ตอบทุกคำถามก่อนจึงจะส่งได้",
+  "Listing SSH hosts…": "กำลังแสดงรายชื่อโฮสต์ SSH…",
+  "Not checked": "ยังไม่ได้ตรวจสอบ",
+  "Waiting to check": "รอตรวจสอบ",
+  Checking: "กำลังตรวจสอบ",
+  "did not answer in time.": "ไม่ตอบกลับภายในเวลาที่กำหนด",
+  "Unable to check this host.": "ไม่สามารถตรวจสอบโฮสต์นี้ได้",
+  Check: "ตรวจสอบ",
+  "Check all": "ตรวจสอบทั้งหมด",
+  "Details for": "รายละเอียดของ",
+  OK: "ปกติ",
+  Partial: "บางส่วน",
+  Warning: "คำเตือน",
+  Critical: "วิกฤต",
+  Unreachable: "ติดต่อไม่ได้",
+  "The address could not be found, check the host name.": "ไม่พบที่อยู่ ตรวจสอบชื่อโฮสต์",
+  "The connection was refused.": "การเชื่อมต่อถูกปฏิเสธ",
+  "It did not answer in time.": "ไม่ตอบกลับภายในเวลาที่กำหนด",
+  "The connection was lost.": "การเชื่อมต่อขาดหาย",
+  "There is no network route to it.": "ไม่มีเส้นทางเครือข่ายไปถึง",
+  "Its certificate is not trusted.": "ใบรับรองไม่น่าเชื่อถือ",
+  "The address is not valid.": "ที่อยู่ไม่ถูกต้อง",
+  "Jira did not accept the sign-in: check the email and API token":
+    "Jira ไม่รับการลงชื่อเข้าใช้ ตรวจสอบอีเมลและโทเค็น API",
+  "Sentry did not accept the sign-in: check the token": "Sentry ไม่รับการลงชื่อเข้าใช้ ตรวจสอบโทเค็น",
+  "That is not an https address (plain http only on this machine)":
+    "ไม่ใช่ที่อยู่ https (ใช้ http ธรรมดาได้เฉพาะเครื่องนี้)",
+  "Not a platform, or a platform and a chat, as hermes send takes it":
+    "ไม่ใช่แพลตฟอร์ม หรือแพลตฟอร์มและแชต ตามรูปแบบที่ hermes send รับ",
+  "A gap is a time the office was closed. The marks are tool calls.":
+    "ช่องว่างคือช่วงที่ปิดออฟฟิศ ขีดคือการเรียกใช้เครื่องมือ",
+  "Timeline legend": "คำอธิบายไทม์ไลน์",
+  "Waiting for you": "รอคุณอยู่",
+  "Remove team?": "ลบทีมหรือไม่",
+  "Its teammates are removed with it.": "สมาชิกในทีมจะถูกลบไปด้วย",
+  "Remove team": "ลบทีม",
+  Cap: "หมวกแก๊ป",
+  Beanie: "หมวกไหมพรม",
+  "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN":
+    "Jira ไม่รับการลงชื่อเข้าใช้ ตรวจสอบอีเมลและ ATLASSIAN_API_TOKEN",
+  "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
+    "Sentry ไม่รับการลงชื่อเข้าใช้ ตรวจสอบ SENTRY_AUTH_TOKEN",
+  "This SSH server did not answer in time.": "เซิร์ฟเวอร์ SSH นี้ไม่ตอบกลับภายในเวลา",
+  "At most 10 log groups": "กลุ่ม log ได้สูงสุด 10 กลุ่ม",
 };

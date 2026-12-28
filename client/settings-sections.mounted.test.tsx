@@ -6,6 +6,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { requestSection } from "./section-request.js";
 import { SettingsSections } from "./settings-sections.js";
 import { useOfficeStyles } from "./styles.js";
 import { translate, UiLanguage } from "./ui-language.js";
@@ -152,9 +153,10 @@ test.each(AT_EVERY_WIDTH)(
     await act(async () =>
       root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
     );
-    const nav = container.querySelector('[aria-label="Settings sections"]') as HTMLElement;
+    const shown = language === "auto" ? "en" : language;
+    const nav = tab(translate(shown, "Settings sections"));
     expect(getComputedStyle(nav).flexWrap).toBe("wrap");
-    const button = tab("Privacy and safety");
+    const button = tab(name);
     const style = getComputedStyle(button);
     expect([style.flexBasis, style.flexGrow]).toEqual(["auto", "1"]);
     const words = [...button.querySelectorAll<HTMLElement>("*")].find(
@@ -172,4 +174,41 @@ test.each([
   ["th", "ความเป็นส่วนตัวและความปลอดภัย"],
 ] as const)("the new section's name is translated (%s)", (language, expected) => {
   expect(translate(language, "Privacy and safety")).toBe(expected);
+});
+
+test.each(["id", "vi", "th"] as const)(
+  "in %s a screen reader is told each tab's name in that language",
+  async (language) => {
+    chosen.language = language;
+    await act(async () =>
+      root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
+    );
+    const names = ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"];
+    const told = [...container.querySelectorAll("[aria-pressed]")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+    expect(told).toEqual(names.map((name) => translate(language, name)));
+    for (const [at, name] of names.entries()) expect(told[at]).not.toBe(name);
+    expect(tab(translate(language, "Settings sections"))).not.toBeNull();
+  },
+);
+
+const pressed = () =>
+  [...container.querySelectorAll('[aria-pressed="true"]')].map((tab_) =>
+    tab_.getAttribute("aria-label"),
+  );
+
+test("a section asked for is the one shown, by new settings and by settings already open", async () => {
+  requestSection("Privacy and safety");
+  await mount(true);
+  expect(pressed()).toEqual(["Privacy and safety"]);
+
+  await act(async () => requestSection("Teams"));
+  expect(pressed()).toEqual(["Teams"]);
+
+  // The request is used up: settings opened later start at Appearance.
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await mount(true);
+  expect(pressed()).toEqual(["Appearance"]);
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ACTIVITY_KINDS, LOBBY, type ActivityKind, type ActivityStep } from "../shared/names.js";
 import type { OfficeAgent } from "../shared/contracts.js";
+import { isHelperAgent } from "../shared/helper-text.js";
 import { agentTitle } from "../shared/model.js";
 import {
   DAY_MS,
@@ -39,7 +40,13 @@ export const MarkSchema = z.object({
 });
 type Mark = z.output<typeof MarkSchema>;
 
-export const WhoSchema = z.object({ name: z.string(), team: z.string(), provider: z.string() });
+export const WhoSchema = z.object({
+  name: z.string(),
+  team: z.string(),
+  provider: z.string(),
+  /** A prompt helper: it used the plan, and is no one in the office. */
+  helper: z.boolean().optional(),
+});
 type Who = z.output<typeof WhoSchema>;
 
 /** One line of the log's file: a mark, or who an agent is (`w` is its id; the newest line holds). */
@@ -132,13 +139,19 @@ export function createTimelineLog(ports: TimelinePorts, kept: TimelineFile | nul
       changed = true;
     }
     if (state !== "off" || changed) {
-      const now = { name: agentTitle(agent), team, provider: agent.provider };
+      const now = {
+        name: agentTitle(agent),
+        team,
+        provider: agent.provider,
+        ...(isHelperAgent(agent) ? { helper: true } : {}),
+      };
       const before = who[agent.id];
       if (
         before === undefined ||
         before.name !== now.name ||
         before.team !== now.team ||
-        before.provider !== now.provider
+        before.provider !== now.provider ||
+        before.helper !== now.helper
       ) {
         who[agent.id] = now;
         // Goes out with the next mark: a new name alone is not worth a write.

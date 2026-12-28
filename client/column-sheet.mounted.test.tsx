@@ -197,3 +197,37 @@ test("each bar tab says its name under its icon, sharing the width and staying a
     expect(Number.parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
   }
 });
+
+/** The controls a screen reader or the Tab key reaches that close something. */
+const closers = () =>
+  [...container.querySelectorAll<HTMLElement>('[aria-label^="Close"]')]
+    .filter((button) => !button.closest('[aria-hidden="true"]') && button.tabIndex >= 0)
+    .map((button) => button.getAttribute("aria-label"));
+
+test("a sheet with a header has one close button, and the floor above it still closes it", async () => {
+  await mount();
+  await act(async () => tab("Activity").click());
+
+  expect(closers()).toEqual(["Close"]);
+  const scrim = container.querySelector<HTMLElement>('[aria-label="Close the column"]')!;
+  await act(async () => scrim.click());
+  expect(container.textContent).not.toContain("panel:");
+});
+
+test("team chat has no header, so the floor above it is its close button", async () => {
+  await mount();
+  await act(async () => tab("Chat").click());
+
+  expect(closers()).toEqual(["Close the column"]);
+});
+
+test("a session's header closes the session, so the sheet keeps its own way out", async () => {
+  await mount();
+  await act(async () => container.querySelector<HTMLElement>('[aria-label="open a"]')?.click());
+
+  expect(closers()).toEqual(["Close the column", "Close Alpha work"]);
+  await act(async () =>
+    container.querySelector<HTMLElement>('[aria-label="Close the column"]')?.click(),
+  );
+  expect(container.textContent).not.toContain("panel:");
+});

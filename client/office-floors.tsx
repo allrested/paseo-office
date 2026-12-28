@@ -4,7 +4,6 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { OfficeAgent } from "../shared/contracts.js";
-import type { OfficeModel } from "../shared/model.js";
 import { AllHostsList } from "./all-hosts.js";
 import { waitingOn } from "./floors.js";
 import type { OfficeStyles } from "./styles.js";
@@ -62,21 +61,28 @@ export function useTeamWindow(floorHost: string | null) {
 
 /**
  * A row of the page of every host: its floor is chosen, and the agent is selected once that floor
- * is the one shown and knows the agent.
+ * is the one shown and knows the agent. The wish is dropped when nothing can be opened: the floor
+ * has its list and the agent is not on it, or another floor is shown.
  */
 export function useAllHostsJump(
   choice: FloorChoice,
-  agents: OfficeModel["agents"],
+  // Helpers included: a helper with a permission is listed there.
+  openable: { has(agentId: string): boolean },
+  office: Pick<OfficeState, "loaded" | "subscription">,
   select: (agentId: string) => void,
 ): (floorId: string, agentId: string) => void {
   const [wanted, setWanted] = useState<{ floorId: string; agentId: string } | null>(null);
   const { choose, floor, overview } = choice;
+  // The floor's list has come, or will not: an agent not in it cannot be opened.
+  const ready = office.loaded && office.subscription.status !== "connecting";
   useEffect(() => {
-    if (wanted === null || overview || floor.id !== wanted.floorId) return;
-    if (!agents.has(wanted.agentId)) return;
+    if (wanted === null || overview) return;
+    const there = floor.id === wanted.floorId;
+    const known = there && openable.has(wanted.agentId);
+    if (there && !known && !ready) return;
     setWanted(null);
-    select(wanted.agentId);
-  }, [wanted, overview, floor.id, agents, select]);
+    if (known) select(wanted.agentId);
+  }, [wanted, overview, floor.id, openable, ready, select]);
   return useCallback(
     (floorId: string, agentId: string) => {
       setWanted({ floorId, agentId });

@@ -140,6 +140,7 @@ import {
   PlanPaceContext,
   PlanUsageContext,
   usePlanUsage,
+  PlanPillContext,
   type PlanState,
 } from "./use-plan-usage.js";
 import { planNote } from "../shared/plan-usage.js";
@@ -1013,7 +1014,8 @@ function HostResourceButton({
 }) {
   const percent = machine ? memoryPercent(machine) : null;
   // A plan close to its limit takes the button's words: that is what stops the work first.
-  const plan = planNote(useContext(PlanUsageContext), useContext(PlanPaceContext));
+  const plan = planNote(useContext(PlanPillContext), useContext(PlanPaceContext));
+  const t = useT();
   const planText = useMemo(
     () => [styles.sidebarButtonText, plan && styles.stripNote[plan.tone], styles.sidebarNoteText],
     [styles, plan],
@@ -1022,7 +1024,10 @@ function HostResourceButton({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Host resources. Plan limit: ${plan.text}`}
+        accessibilityLabel={
+          t(`Host resources. Plan limit: ${plan.text}`) +
+          (plan.account === undefined ? "" : ` (${plan.account})`)
+        }
         onPress={onOpen}
         style={styles.sidebarNoteButton}
       >
@@ -1862,7 +1867,8 @@ function selectAgentDetail(
   activities: OfficeState["state"]["activity"],
 ) {
   if (!id) return { agent: null, activity: null };
-  return { agent: model.agents.get(id) ?? null, activity: activities[id] ?? null };
+  const agent = model.agents.get(id) ?? model.helpers.get(id) ?? null;
+  return { agent, activity: activities[id] ?? null };
 }
 
 function OfficeMessenger({
@@ -1955,9 +1961,12 @@ function useWorkspaceOverlay(
     (agentId: string) => {
       if (floorHost !== null) navigation?.openAgent({ agentId, serverId: floorHost });
       else if (mobileNavigation) mobileNavigation.openAgent({ agentId });
-      else setWorkspace({ workspaceId: model.agents.get(agentId)?.workspaceId ?? null, agentId });
+      else {
+        const agent = model.agents.get(agentId) ?? model.helpers.get(agentId);
+        setWorkspace({ workspaceId: agent?.workspaceId ?? null, agentId });
+      }
     },
-    [model.agents, mobileNavigation, floorHost, navigation],
+    [model.agents, model.helpers, mobileNavigation, floorHost, navigation],
   );
   const openWorkspaceBoard = useCallback(
     (id: string) => {
@@ -1986,15 +1995,17 @@ function OfficeContexts({
   return (
     <OfficeBrandContext.Provider value={brand}>
       <PlanUsageContext.Provider value={planUsage.counted}>
-        <PlanPaceContext.Provider value={planUsage.outAt}>
-          <PlanPickerContext.Provider value={planUsage.picker}>
-            <OpenTimelineContext.Provider value={onTimeline}>
-              <OpenHistoryContext.Provider value={onHistory}>
-                {children}
-              </OpenHistoryContext.Provider>
-            </OpenTimelineContext.Provider>
-          </PlanPickerContext.Provider>
-        </PlanPaceContext.Provider>
+        <PlanPillContext.Provider value={planUsage.pill}>
+          <PlanPaceContext.Provider value={planUsage.outAt}>
+            <PlanPickerContext.Provider value={planUsage.picker}>
+              <OpenTimelineContext.Provider value={onTimeline}>
+                <OpenHistoryContext.Provider value={onHistory}>
+                  {children}
+                </OpenHistoryContext.Provider>
+              </OpenTimelineContext.Provider>
+            </PlanPickerContext.Provider>
+          </PlanPaceContext.Provider>
+        </PlanPillContext.Provider>
       </PlanUsageContext.Provider>
     </OfficeBrandContext.Provider>
   );
@@ -2109,7 +2120,10 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     machine,
     live,
   );
-  const planUsage = usePlanUsage(live);
+  const planUsage = usePlanUsage(
+    live,
+    homeState.agents.map((agent) => agent.provider),
+  );
   const timeline = useTimelineCard(live);
 
   const history = useTimelineCard(live);
@@ -2190,7 +2204,6 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     showAgentWorkspace,
   );
   const selectFromBoard = useBoardSelect(board.close, panels.selectAgent);
-  const openFromAllHosts = useAllHostsJump(floors, model.agents, panels.selectAgent);
   // The writer opens in the column like any session; the office is left only by "Open in workspace".
   const openWriter = useCallback(
     (agentId: string) => {
@@ -2223,7 +2236,12 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const t = useT();
   const tellReplay = useCallback((text: string) => toast.show(t(text)), [toast, t]);
   const floorReplay = useFloorReplay(office.state, floorLive, view === "3d", floorHost, tellReplay);
-  const kept = keptSelection(selectedId, model.agents, floorLive);
+  const openable = useMemo(
+    () => new Map([...model.agents, ...model.helpers]),
+    [model.agents, model.helpers],
+  );
+  const openFromAllHosts = useAllHostsJump(floors, openable, office, panels.selectAgent);
+  const kept = keptSelection(selectedId, openable, floorLive);
   // A selection whose agent left is dropped, so the card does not reopen if that agent returns.
   useEffect(() => {
     if (kept !== selectedId) setSelectedId(kept);
@@ -2346,8 +2364,8 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     onGroupPhoto,
   };
   const sessions = useMemo(
-    () => sessionTabsOf(column.sessions, model.agents),
-    [column.sessions, model.agents],
+    () => sessionTabsOf(column.sessions, openable),
+    [column.sessions, openable],
   );
   const { closeSession } = column;
   const replies = useReplyDrafts(column.sessions);
@@ -2514,6 +2532,9 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onOpenSession={openSession}
         styles={styles}
         onClose={closeCard}
+        onOpenSettings={settings.show}
+        web={layout.platform === "web"}
+        compact={compact}
       />
       <MachineCard
         workspaces={office.state.workspaces}
@@ -2540,6 +2561,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         styles={styles}
         onClose={history.close}
         onOpenAgent={showAgentWorkspace}
+        onOpenSettings={settings.show}
       />
       <AlertCard
         alert={alerts.open}
@@ -2590,6 +2612,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onOpenAgent={openWriter}
         styles={styles}
         onClose={closeNotes}
+        onOpenSettings={settings.show}
       />
       <ReviewCard
         rows={reviews.rows}

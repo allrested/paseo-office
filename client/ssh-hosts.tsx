@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, View, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import { useRpc } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { sshReadingRpc, sshServersRpc, type SshDiscovery, type SshReading } from "../shared/ssh.js";
 import {
-  STATUS_ORDER,
-  summarizeHost,
-  usedOf,
-  type HostSummary,
-  type RemoteMeter,
-} from "./ssh-metrics.js";
+  sshHostsRpc,
+  sshReadingRpc,
+  sshServersRpc,
+  type SshDiscovery,
+  type SshHost,
+  type SshHosts,
+} from "../shared/ssh.js";
+import { ActionButton } from "./action-button.js";
+import { summarizeHost, usedOf, type HostSummary, type RemoteMeter } from "./ssh-metrics.js";
 import type { OfficeStyles } from "./styles.js";
+import { useT } from "./ui-language.js";
 
 export type { SshDiscovery } from "../shared/ssh.js";
 export const NO_SSH: SshDiscovery = { servers: [], discoveryIncomplete: false };
@@ -124,37 +127,170 @@ function HostDetails({ summary, styles }: { summary: HostSummary; styles: Office
   );
 }
 
+/** Where one host's check stands. No entry: it was never asked. */
+type Check =
+  | { state: "waiting" }
+  | { state: "checking" }
+  | { state: "done"; host: SshHost; at: number }
+  | { state: "timeout" }
+  | { state: "failed" };
+
+/** The most hosts asked at once: each is an ssh-mcp process of its own on the server. */
+const AT_ONCE = 4;
+
+const pending = (check: Check | undefined) =>
+  check?.state === "waiting" || check?.state === "checking";
+
+/**
+ * The checks of one server's hosts. A host is connected to only when `check` names it: opening
+ * the tab lists and no more. Leaving the tab drops what was not sent yet.
+ */
+function useChecks(id: string) {
+  const read = useRpc(sshReadingRpc);
+  const [checks, setChecks] = useState<Readonly<Record<string, Check>>>({});
+  /** The hosts of the presses still running, to count how far they are. */
+  const [batch, setBatch] = useState<readonly string[]>([]);
+  const queue = useRef<string[]>([]);
+  const busy = useRef(new Set<string>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queue.current = [];
+    };
+  }, []);
+  const set = useCallback((name: string, check: Check) => {
+    if (mounted.current) setChecks((now) => ({ ...now, [name]: check }));
+  }, []);
+  const pump = useCallback(() => {
+    while (busy.current.size < AT_ONCE) {
+      const name = queue.current.shift();
+      if (name === undefined) return;
+      busy.current.add(name);
+      set(name, { state: "checking" });
+      void read({ id, host: name })
+        .then(
+          (reading) => {
+            if (reading.status === "timeout") set(name, { state: "timeout" });
+            else if (reading.host === null) set(name, { state: "failed" });
+            else set(name, { state: "done", host: reading.host, at: Date.now() });
+            return undefined;
+          },
+          () => set(name, { state: "failed" }),
+        )
+        .finally(() => {
+          busy.current.delete(name);
+          if (mounted.current) pump();
+        });
+    }
+  }, [id, read, set]);
+  const check = useCallback(
+    (names: readonly string[]) => {
+      const added = names.filter(
+        (name) => !busy.current.has(name) && !queue.current.includes(name),
+      );
+      if (added.length === 0) return;
+      const fresh = busy.current.size === 0 && queue.current.length === 0;
+      queue.current.push(...added);
+      setBatch((now) =>
+        fresh ? added : [...now.filter((name) => !added.includes(name)), ...added],
+      );
+      for (const name of added) set(name, { state: "waiting" });
+      pump();
+    },
+    [pump, set],
+  );
+  return { checks, batch, check };
+}
+
+const clock = (at: number) => {
+  const date = new Date(at);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/** What a row says in place of readings while it has none. */
+function CheckLine({ name, check, styles }: { name: string; check?: Check; styles: OfficeStyles }) {
+  const t = useT();
+  const { note, critical } = styles.host;
+  // The host's name is the config's own: it goes through no translation.
+  if (check === undefined) return <Text style={note}>Not checked</Text>;
+  if (check.state === "waiting")
+    return (
+      <Text style={note}>
+        {t("Waiting to check")} {name}
+      </Text>
+    );
+  if (check.state === "checking")
+    return (
+      <Text accessibilityLiveRegion="polite" style={note}>
+        {t("Checking")} {name}…
+      </Text>
+    );
+  if (check.state === "timeout")
+    return (
+      <Text accessibilityLiveRegion="polite" style={critical}>
+        {name} {t("did not answer in time.")}
+      </Text>
+    );
+  if (check.state === "failed")
+    return (
+      <Text accessibilityLiveRegion="polite" style={critical}>
+        Unable to check this host.
+      </Text>
+    );
+  return <Text style={note}>{`Checked at ${clock(check.at)}`}</Text>;
+}
+
+/** A row's word, icon and colour; null while there is nothing to judge. */
+function statusOf(check: Check | undefined): HostSummary["status"] | null {
+  if (check?.state === "done") return summarizeHost(check.host).status;
+  return check?.state === "timeout" || check?.state === "failed" ? "Unreachable" : null;
+}
+
 function HostRow({
-  summary,
+  name,
+  check,
+  run,
   expanded,
   toggle,
   styles,
 }: {
-  summary: HostSummary;
+  name: string;
+  check: Check | undefined;
+  run(names: readonly string[]): void;
   expanded: boolean;
   toggle(name: string): void;
   styles: OfficeStyles;
 }) {
-  const { host, status, meters } = summary;
-  const tone = styles.host[TONES[status]];
-  const press = useCallback(() => toggle(host.name), [toggle, host.name]);
+  const t = useT();
+  const summary = check?.state === "done" ? summarizeHost(check.host) : null;
+  const status = statusOf(check);
+  const tone = status === null ? styles.host.note : styles.host[TONES[status]];
+  const press = useCallback(() => toggle(name), [toggle, name]);
+  const rerun = useCallback(() => run([name]), [run, name]);
+  // What the button does next; null while this host's check is on its way.
+  let again: string | null = check === undefined ? "Check" : "Check again";
+  if (pending(check)) again = null;
   return (
     <View style={styles.host.remoteCard}>
       <View style={styles.host.remoteHeading}>
-        <Icon name={ICONS[status]} size={15} color={tone.color} />
-        <Text style={styles.host.remoteName}>{host.name}</Text>
-        <Text style={tone}>{status}</Text>
+        <Icon name={status === null ? "Server" : ICONS[status]} size={15} color={tone.color} />
+        <Text style={styles.host.remoteName}>{name}</Text>
+        {status === null ? null : <Text style={tone}>{status}</Text>}
       </View>
-      {host.reachable && (
+      <CheckLine name={name} check={check} styles={styles} />
+      {summary?.host.reachable && (
         <>
           <View style={styles.host.meters}>
-            {meters.map((meter) => (
+            {summary.meters.map((meter) => (
               <SshMeter key={meter.label} meter={meter} styles={styles} />
             ))}
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Details for ${host.name}`}
+            accessibilityLabel={`${t("Details for")} ${name}`}
             aria-expanded={expanded}
             onPress={press}
             style={styles.host.detailsButton}
@@ -169,57 +305,55 @@ function HostRow({
           {expanded && <HostDetails summary={summary} styles={styles} />}
         </>
       )}
+      <ActionButton
+        label={again === null ? "Checking..." : again}
+        pendingLabel="Checking..."
+        name={again === null ? "Checking..." : again}
+        target={name}
+        onPress={rerun}
+        disabled={pending(check)}
+        keepFocus
+        styles={styles}
+      />
     </View>
   );
 }
 
-// Wait for a read to finish before scheduling the next. Switching tabs unmounts this panel.
-const POLL_MS = 30_000;
-function useRemoteReading(id: string) {
-  const read = useRpc(sshReadingRpc);
-  const [result, setResult] = useState<SshReading | null>(null);
+/** The names a server lists; null while it is asked. Reading them connects to no host. */
+function useHostList(id: string) {
+  const list = useRpc(sshHostsRpc);
+  const [result, setResult] = useState<SshHosts | null>(null);
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     let current = true;
-    let inFlight = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const page = typeof document === "undefined" ? undefined : document;
-    async function poll() {
-      clearTimeout(timer);
-      if (!current || inFlight || page?.hidden) return;
-      inFlight = true;
-      let reading: SshReading;
-      try {
-        reading = await read({ id });
-      } catch {
-        reading = { status: "unavailable", hosts: [] };
-      }
-      inFlight = false;
-      if (current) {
-        setResult(reading);
-        if (!page?.hidden) timer = setTimeout(poll, POLL_MS);
-      }
-    }
-    const visibilityChanged = () => void poll();
-    page?.addEventListener("visibilitychange", visibilityChanged);
-    void poll();
+    setResult(null);
+    list({ id }).then(
+      (listed) => {
+        if (current) setResult(listed);
+        return undefined;
+      },
+      () => {
+        if (current) setResult({ status: "unavailable", hosts: [] });
+      },
+    );
     return () => {
       current = false;
-      page?.removeEventListener("visibilitychange", visibilityChanged);
-      clearTimeout(timer);
     };
-  }, [id, read]);
-  return result;
+  }, [id, list, asked]);
+  const retry = useCallback(() => setAsked((now) => now + 1), []);
+  return { result, retry };
+}
+
+/** "3 hosts", with how many of the checked ones are not OK. */
+function heading(total: number, attention: number): string {
+  const hosts = `${total} ${total === 1 ? "host" : "hosts"}`;
+  if (attention === 0) return hosts;
+  return `${hosts} · ${attention} need${attention === 1 ? "s" : ""} attention`;
 }
 
 function ServerPanel({ id, styles }: { id: string; styles: OfficeStyles }) {
-  const reading = useRemoteReading(id);
-  const rows = useMemo(
-    () =>
-      (reading?.hosts ?? [])
-        .map(summarizeHost)
-        .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]),
-    [reading],
-  );
+  const { result, retry } = useHostList(id);
+  const { checks, batch, check } = useChecks(id);
   const [expanded, setExpanded] = useState<string[]>([]);
   const toggle = useCallback(
     (name: string) =>
@@ -228,28 +362,39 @@ function ServerPanel({ id, styles }: { id: string; styles: OfficeStyles }) {
       ),
     [],
   );
-  const available = rows.filter(({ host }) => host.reachable);
-  const allOpen = available.every(({ host }) => expanded.includes(host.name));
-  const toggleAll = useCallback(
-    () => setExpanded(allOpen ? [] : available.map(({ host }) => host.name)),
-    [allOpen, available],
-  );
-  if (!reading) return <Text style={styles.host.note}>Reading SSH hosts…</Text>;
-  if (reading.status === "unavailable")
+  const names = useMemo(() => result?.hosts ?? [], [result]);
+  const available = names.filter((name) => {
+    const one = checks[name];
+    return one?.state === "done" && one.host.reachable;
+  });
+  const allOpen = available.every((name) => expanded.includes(name));
+  const toggleAll = useCallback(() => setExpanded(allOpen ? [] : available), [allOpen, available]);
+  const checkAll = useCallback(() => check(names), [check, names]);
+  if (!result) return <Text style={styles.host.note}>Listing SSH hosts…</Text>;
+  if (result.status !== "ok")
     return (
-      <Text accessibilityRole="alert" style={styles.host.critical}>
-        Unable to read this SSH server.
-      </Text>
+      <View style={styles.host.group}>
+        <Text accessibilityRole="alert" style={styles.host.critical}>
+          {result.status === "timeout"
+            ? "This SSH server did not answer in time."
+            : "Unable to read this SSH server."}
+        </Text>
+        <ActionButton label="Try again" pendingLabel="Trying..." onPress={retry} styles={styles} />
+      </View>
     );
-  if (!rows.length)
+  if (!names.length)
     return <Text style={styles.host.note}>No SSH hosts configured on this server.</Text>;
-  const attention = rows.filter((row) => row.status !== "OK").length;
+  const attention = names.filter((name) => {
+    const status = statusOf(checks[name]);
+    return status !== null && status !== "OK";
+  }).length;
+  const running = batch.some((name) => pending(checks[name]));
+  const done = batch.filter((name) => !pending(checks[name])).length;
   return (
     <View style={styles.host.group}>
       <View style={styles.host.groupHead}>
         <Text accessibilityRole="header" style={styles.host.title}>
-          {rows.length} {rows.length === 1 ? "host" : "hosts"}
-          {attention > 0 && ` · ${attention} need${attention === 1 ? "s" : ""} attention`}
+          {heading(names.length, attention)}
         </Text>
         {available.length > 1 && (
           <Pressable
@@ -261,11 +406,27 @@ function ServerPanel({ id, styles }: { id: string; styles: OfficeStyles }) {
           </Pressable>
         )}
       </View>
-      {rows.map((summary) => (
+      <ActionButton
+        label="Check all"
+        pendingLabel="Check all"
+        onPress={checkAll}
+        disabled={names.every((name) => pending(checks[name]))}
+        keepFocus
+        styles={styles}
+        primary
+      />
+      {running && batch.length > 1 ? (
+        <Text accessibilityLiveRegion="polite" style={styles.host.note}>
+          {`${done} of ${batch.length} checked`}
+        </Text>
+      ) : null}
+      {names.map((name) => (
         <HostRow
-          key={summary.host.name}
-          summary={summary}
-          expanded={expanded.includes(summary.host.name)}
+          key={name}
+          name={name}
+          check={checks[name]}
+          run={check}
+          expanded={expanded.includes(name)}
           toggle={toggle}
           styles={styles}
         />

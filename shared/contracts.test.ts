@@ -145,7 +145,7 @@ test("a snapshot carries the open incidents and each tracker's state", () => {
           foundAt: 1_763_359_500_000,
         },
       ],
-      problems: { sentry: "Sentry refused the token: check SENTRY_AUTH_TOKEN" },
+      problems: { sentry: "Sentry did not accept the sign-in: check the token" },
       jiraReady: true,
       sentryReady: false,
       scheduleError: null,

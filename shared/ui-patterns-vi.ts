@@ -256,7 +256,14 @@ export const RULES: readonly Rule[] = [
     (teams) => `Không có agent nào rảnh, nên chưa hỏi được ai, ở ${teams}.`,
   ],
   [/^No output yet, read at (.+)$/, (time) => `Chưa có kết quả, đọc lúc ${time}`],
-  [/^Out of ([A-Z][A-Za-z]+)$/, (name) => `Hết ${name}`],
+  [
+    /^Out of (Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+)$/,
+    (name) => `Hết ${name}`,
+  ],
+  [
+    /^(Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+): (\d+) of (\d+) out$/,
+    (name, out, of) => `${name}: hết ${out}/${of}`,
+  ],
   // The closest limit, then the pace of its own window: the time alone.
   [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · sẽ hết lúc ${time}`],
   [
@@ -287,7 +294,10 @@ export const RULES: readonly Rule[] = [
     (n, most) => `xong cho hôm nay, đã bắt đầu ${n} việc (tối đa ${most} mỗi ngày)`,
   ],
   [/^resets in (.+)$/, (time) => `đặt lại sau ${translatePattern(time)}`],
-  [/^Owed from (.+?)\. (.+)$/, (day, state) => `Còn nợ từ ${day}. ${translatePattern(state)}`],
+  [
+    /^Owed from (.+?(?:[\u0E00-\u0E7F]\.(?= )|(?=\. )))\.? (.+)$/,
+    (day, state) => `Còn nợ từ ${day}. ${translatePattern(state)}`,
+  ],
   [/^The conversation cannot be read: (.+)$/, (why) => `Không đọc được hội thoại: ${why}`],
   [/^The report cannot be read: (.+)$/, (why) => `Không đọc được báo cáo: ${why}`],
   [/^The vault cannot be searched: (.+)$/, (why) => `Không tìm được trong kho: ${why}`],
@@ -457,6 +467,64 @@ export const RULES: readonly Rule[] = [
   [
     /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
     (flag) => `Tính năng Giúp tôi viết cái này đang tắt: nhà cung cấp Claude đặt cờ "--${flag}".`,
+  ],
+  [/^Checked at (\d\d:\d\d)$/, (at) => `Đã kiểm tra lúc ${at}`],
+  [/^(\d+) of (\d+) checked$/, (done, all) => `Đã kiểm tra ${done}/${all}`],
+  [/^(\d+) hosts?$/, (n) => `${n} host`],
+  [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} host · ${bad} cần chú ý`],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address could not be found, check the host name$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: không tìm thấy địa chỉ, hãy kiểm tra tên máy chủ`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was refused$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: kết nối bị từ chối`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in time$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: không trả lời kịp thời`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was lost$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: mất kết nối`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: there is no network route to it$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: không có đường mạng đến đó`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: its certificate is not trusted$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: chứng chỉ không được tin cậy`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address is not valid$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: địa chỉ không hợp lệ`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the request failed$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: yêu cầu thất bại`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in 10 seconds$/,
+    (who) =>
+      `Không thể kết nối đến ${{ "The webhook": "Webhook", "The weather service": "Dịch vụ thời tiết" }[who] ?? who}: không trả lời trong 10 giây`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram) did not answer in (\d+) s$/,
+    (who, s) => `${who} không trả lời trong ${s} giây`,
   ],
 ];
 

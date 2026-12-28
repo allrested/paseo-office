@@ -102,9 +102,9 @@ type TrackerState = Pick<
 const JIRA_UNSET = "No Jira connection on this host: save one above";
 const SENTRY_UNSET = "No Sentry token on this host: save one above";
 
-/** The line under a tracker's field: `missing` while the field is set, nothing while it is empty. */
-function unsetLine(value: string | null, missing: string | null): string | null {
-  return value !== null && value.trim() !== "" ? missing : null;
+/** `missing` while one of the tracker's fields is set, nothing while all are empty. */
+function unsetLine(values: (string | null)[], missing: string): string | null {
+  return values.some((value) => value !== null && value.trim() !== "") ? missing : null;
 }
 
 const DEFAULTS: HostValues = officeHostSettings.schema.parse({});
@@ -551,8 +551,8 @@ interface TrackerFieldsProps {
 }
 
 /**
- * The trackers the incidents check reads, and its schedule's failure under them. A field set
- * while the host has no sign-in for the tracker says so; the token itself never comes back here.
+ * The trackers the incidents check reads, and its schedule's failure under them. A tracker with
+ * a field set and no sign-in on the host says so once; the token itself never comes back here.
  */
 function TrackerFields({ values, incidents, change, saveProblem, styles }: TrackerFieldsProps) {
   const saveJiraProjects = useCallback(
@@ -582,26 +582,26 @@ function TrackerFields({ values, incidents, change, saveProblem, styles }: Track
   // The address always has a value: only one other than the default was set by somebody.
   const sentryUrlSet = sentryUrl === DEFAULTS.sentryUrl ? null : sentryUrl;
   // Not known until the host has said: no line before then.
-  const jiraMissing = incidents?.jiraReady === false ? JIRA_UNSET : null;
-  const sentryMissing = incidents?.sentryReady === false ? SENTRY_UNSET : null;
-  // A refused save comes first; while the host refuses nothing, the sign-in it lacks.
-  const jiraProblem = saveProblem("Jira projects") ?? unsetLine(jiraProjects, jiraMissing);
-  const sentryOrgProblem =
-    saveProblem("Sentry organisation") ?? unsetLine(sentryOrg, sentryMissing);
-  const sentryProjectsProblem =
-    saveProblem("Sentry projects") ?? unsetLine(sentryProjects, sentryMissing);
-  const sentryUrlProblem = saveProblem("Sentry address") ?? unsetLine(sentryUrlSet, sentryMissing);
+  const jiraMissing = incidents?.jiraReady === false ? unsetLine([jiraProjects], JIRA_UNSET) : null;
+  const sentryMissing =
+    incidents?.sentryReady === false
+      ? unsetLine([sentryOrg, sentryProjects, sentryUrlSet], SENTRY_UNSET)
+      : null;
   const scheduleError = incidents?.scheduleError ?? null;
   return (
     <>
       <View style={styles.headerFields}>
-        <JiraConnection connection={incidents?.connections?.jira} styles={styles} />
+        <JiraConnection
+          connection={incidents?.connections?.jira}
+          missing={jiraMissing}
+          styles={styles}
+        />
         <SettingField
           label="Jira projects"
           hint="Project keys, comma separated. New issues in them ring the incident alarm."
           value={jiraProjects}
           onSave={saveJiraProjects}
-          problem={jiraProblem}
+          problem={saveProblem("Jira projects")}
           styles={styles}
         />
         <SettingField
@@ -612,13 +612,17 @@ function TrackerFields({ values, incidents, change, saveProblem, styles }: Track
           problem={saveProblem("Jira issue types")}
           styles={styles}
         />
-        <SentryConnection connection={incidents?.connections?.sentry} styles={styles} />
+        <SentryConnection
+          connection={incidents?.connections?.sentry}
+          missing={sentryMissing}
+          styles={styles}
+        />
         <SettingField
           label="Sentry organisation"
           hint="The organisation's slug."
           value={sentryOrg}
           onSave={saveSentryOrg}
-          problem={sentryOrgProblem}
+          problem={saveProblem("Sentry organisation")}
           styles={styles}
         />
         <SettingField
@@ -626,7 +630,7 @@ function TrackerFields({ values, incidents, change, saveProblem, styles }: Track
           hint="Project slugs, comma separated."
           value={sentryProjects}
           onSave={saveSentryProjects}
-          problem={sentryProjectsProblem}
+          problem={saveProblem("Sentry projects")}
           styles={styles}
         />
         <SettingField
@@ -634,7 +638,7 @@ function TrackerFields({ values, incidents, change, saveProblem, styles }: Track
           hint="Where the Sentry token is sent. https, or http on the host itself."
           value={sentryUrl}
           onSave={saveSentryUrl}
-          problem={sentryUrlProblem}
+          problem={saveProblem("Sentry address")}
           styles={styles}
         />
         <CloudWatchFields

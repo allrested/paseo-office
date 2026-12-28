@@ -11,9 +11,12 @@ import { useRpc, useSettings } from "@getpaseo/plugin/client";
 import { planUsageRpc } from "../shared/contracts.js";
 import {
   nextPace,
+  plansInUse,
   soonestPace,
+  withoutAccounts,
   type PaceOut,
   type PaceTrack,
+  type PlanInUse,
   type PlanUsage,
 } from "../shared/plan-usage.js";
 import type { ProviderNamer } from "./board-text.js";
@@ -34,6 +37,9 @@ export function usePlanUsageValue(): readonly PlanUsage[] {
 /** The soonest counted limit to run out at its pace, for the toolbar's note; null when none does. */
 export const PlanPaceContext = createContext<PaceOut | null>(null);
 
+/** The plans the toolbar's note speaks of: the counted ones a provider in use here draws on. */
+export const PlanPillContext = createContext<readonly PlanInUse[]>(NO_USAGE);
+
 /** Which providers' plans count: every provider the host reports, and the switch for each. */
 export interface PlanPicker {
   all: readonly PlanUsage[];
@@ -48,6 +54,8 @@ export const PlanPickerContext = createContext<PlanPicker | null>(null);
 export interface PlanState {
   /** The plans that count: the ones the owner has not left out. */
   counted: readonly PlanUsage[];
+  /** Those of them the toolbar speaks of (`plansInUse`). */
+  pill: readonly PlanInUse[];
   /** When the soonest of those limits reaches 100% at the pace of its last readings, if before its reset. */
   outAt: PaceOut | null;
   picker: PlanPicker;
@@ -57,13 +65,14 @@ export interface PlanState {
  * The plans of the providers the host can read, asked for while `live` and again every two
  * minutes. A host that cannot say leaves the last reading, and none before the first. The owner
  * leaves a provider out in the Host card: a plan nobody pays for reads as used up for good.
+ * `inUse` is the providers of the agents here and of what the office starts them on.
  */
-export function usePlanUsage(live: boolean): PlanState {
+export function usePlanUsage(live: boolean, inUse: readonly string[]): PlanState {
   const ask = useRpc(planUsageRpc);
   // Kept in a ref: the poll restarts when the office goes live, not when the call's identity changes.
   const asking = useRef(ask);
   asking.current = ask;
-  const [usage, setUsage] = useState<readonly PlanUsage[]>(NO_USAGE);
+  const [asRead, setUsage] = useState<readonly PlanUsage[]>(NO_USAGE);
   // Each limit's earlier reading, to tell its pace from the next one.
   const [track, setTrack] = useState<PaceTrack>(NO_TRACK);
   useEffect(() => {
@@ -92,6 +101,10 @@ export function usePlanUsage(live: boolean): PlanState {
   }, [live]);
   const settings = useSettings(officeHostSettings);
   const stored = settings.status === "ready" ? settings : null;
+  // The server hides the accounts too; this hides them at once when the switch is turned, and
+  // while the settings are unread.
+  const streamer = stored?.values.streamerMode ?? true;
+  const usage = useMemo(() => (streamer ? withoutAccounts(asRead) : asRead), [asRead, streamer]);
   const hiddenList = stored?.values.planHidden;
   const hidden = useMemo(() => new Set(hiddenList ?? []), [hiddenList]);
   const { save } = settings;
@@ -107,14 +120,20 @@ export function usePlanUsage(live: boolean): PlanState {
     },
     [save, values, revision],
   );
+  // As text, so a new list of the same providers works nothing out again.
+  const used = [...new Set([...inUse, stored?.values.helperProvider.trim() ?? ""])]
+    .sort()
+    .join("\n");
   return useMemo(() => {
     const counted = usage.filter((provider) => !hidden.has(provider.provider));
+    const pill = plansInUse(counted, used.split("\n"));
     return {
       counted,
-      outAt: soonestPace(track, counted),
+      pill,
+      outAt: soonestPace(track, pill),
       picker: { all: usage, hidden, setCounted: values === undefined ? null : setCounted },
     };
-  }, [usage, track, hidden, setCounted, values]);
+  }, [usage, used, track, hidden, setCounted, values]);
 }
 
 /**

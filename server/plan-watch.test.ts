@@ -363,3 +363,22 @@ test("the providers out now are those counted at 100 in the last reading, while 
   await settle();
   expect(outNow()).toEqual([]);
 });
+
+test("accounts of one source are told once between them, and used up only when all are", async () => {
+  const two = (a: number, b: number) => [
+    usage("account-switcher", a),
+    usage("account-switcher", b),
+  ];
+  const { watch, raised, next } = setup(two(100, 10));
+  watch.keep(true);
+  await settle();
+  await next(two(100, 10));
+  await next(two(100, 10));
+  // One account out: a warning's level, once, and nobody is out.
+  expect(raised).toEqual([{ provider: "account-switcher", level: 95 }]);
+  expect([...watch.outNow()]).toEqual([]);
+  await next(two(100, 100));
+  expect(raised.at(-1)).toEqual({ provider: "account-switcher", level: 100 });
+  expect(raised).toHaveLength(2);
+  expect([...watch.outNow()]).toEqual(["account-switcher"]);
+});

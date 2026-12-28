@@ -32,9 +32,9 @@ export function TeamName({ room, styles }: TeamNameProps) {
   const own = workspace?.workspaceName;
   const start = useCallback(() => {
     // The field starts from the team's own name, empty while it goes by the workspace's.
-    setDraft(own === undefined ? "" : room.name);
+    setDraft(own === undefined ? "" : room.baseName);
     setOpen(true);
-  }, [own, room.name]);
+  }, [own, room.baseName]);
   const cancel = useCallback(() => setOpen(false), []);
   const save = useCallback(async () => {
     if (!workspace) return;
@@ -71,7 +71,7 @@ export function TeamName({ room, styles }: TeamNameProps) {
         value={draft}
         onChangeText={setDraft}
         maxLength={TEAM_NAME_MAX}
-        placeholder={own ?? room.name}
+        placeholder={own ?? room.baseName}
         autoCapitalize="none"
         autoCorrect={false}
         style={styles.fieldInput}

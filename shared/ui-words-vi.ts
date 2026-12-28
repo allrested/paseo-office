@@ -365,8 +365,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Archive the workspace in Paseo to remove its worktree.":
     "Hãy lưu trữ workspace trong Paseo để xóa worktree của nó.",
   "Forgotten work": "Việc bị bỏ quên",
-  "Green is at work, amber waiting for you, red stopped on an error, grey resting. A gap is a time the office was closed. The marks are tool calls.":
-    "Xanh lá là đang làm, vàng là chờ bạn, đỏ là dừng vì lỗi, xám là đang nghỉ. Khoảng trống là lúc văn phòng đóng. Các dấu là lệnh gọi công cụ.",
   "Last 30 minutes": "30 phút qua",
   Less: "Thu gọn",
   Live: "Trực tiếp",
@@ -1212,8 +1210,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Start task": "Bắt đầu việc",
   "Prompt helper": "Trợ lý viết prompt",
   "Writing the prompt...": "Đang viết prompt...",
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
-    "Trợ lý đang chờ bạn duyệt. Hãy trả lời ở nơi các yêu cầu duyệt hiện ra, trong tab Phiên hoặc trong phiên của nó: thẻ này không trả lời thay bạn.",
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.":
+    "Trợ lý đang chờ bạn duyệt. Hãy trả lời trong mục Chú ý hoặc trong phiên của nó: thẻ này không trả lời thay bạn.",
   "The prompt is ready.": "Prompt đã sẵn sàng.",
   "Your draft": "Bản nháp của bạn",
   Proposal: "Đề xuất",
@@ -1294,6 +1292,52 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "A quick message needs a name and a message.": "Tin nhắn nhanh cần có tên và nội dung.",
   "12 quick messages is the most. Delete one to add another.":
     "Tối đa 12 tin nhắn nhanh. Hãy xóa một tin để thêm tin khác.",
+  "Type a draft first.": "Hãy nhập bản nháp trước.",
   "Write the task to start.": "Hãy viết nhiệm vụ để bắt đầu.",
   "Answer every question to send.": "Trả lời mọi câu hỏi để gửi.",
+  "Listing SSH hosts…": "Đang liệt kê các host SSH…",
+  "Not checked": "Chưa kiểm tra",
+  "Waiting to check": "Đang chờ kiểm tra",
+  Checking: "Đang kiểm tra",
+  "did not answer in time.": "không trả lời kịp thời.",
+  "Unable to check this host.": "Không thể kiểm tra host này.",
+  Check: "Kiểm tra",
+  "Check all": "Kiểm tra tất cả",
+  "Details for": "Chi tiết của",
+  OK: "Ổn",
+  Partial: "Một phần",
+  Warning: "Cảnh báo",
+  Critical: "Nghiêm trọng",
+  Unreachable: "Không kết nối được",
+  "The address could not be found, check the host name.":
+    "Không tìm thấy địa chỉ, hãy kiểm tra tên máy chủ.",
+  "The connection was refused.": "Kết nối bị từ chối.",
+  "It did not answer in time.": "Không trả lời kịp thời.",
+  "The connection was lost.": "Mất kết nối.",
+  "There is no network route to it.": "Không có đường mạng đến đó.",
+  "Its certificate is not trusted.": "Chứng chỉ của nó không được tin cậy.",
+  "The address is not valid.": "Địa chỉ không hợp lệ.",
+  "Jira did not accept the sign-in: check the email and API token":
+    "Jira không chấp nhận đăng nhập: hãy kiểm tra email và token API",
+  "Sentry did not accept the sign-in: check the token":
+    "Sentry không chấp nhận đăng nhập: hãy kiểm tra token",
+  "That is not an https address (plain http only on this machine)":
+    "Đó không phải địa chỉ https (http thường chỉ dùng trên máy này)",
+  "Not a platform, or a platform and a chat, as hermes send takes it":
+    "Không phải nền tảng, hoặc nền tảng và cuộc trò chuyện, theo cách hermes send nhận",
+  "A gap is a time the office was closed. The marks are tool calls.":
+    "Khoảng trống là lúc văn phòng đóng. Các vạch là lệnh gọi công cụ.",
+  "Timeline legend": "Chú giải dòng thời gian",
+  "Waiting for you": "Đang chờ bạn",
+  "Remove team?": "Xóa đội?",
+  "Its teammates are removed with it.": "Các thành viên trong đội cũng bị xóa.",
+  "Remove team": "Xóa đội",
+  Cap: "Mũ lưỡi trai",
+  Beanie: "Mũ len",
+  "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN":
+    "Jira không chấp nhận đăng nhập: kiểm tra email và ATLASSIAN_API_TOKEN",
+  "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
+    "Sentry không chấp nhận đăng nhập: kiểm tra SENTRY_AUTH_TOKEN",
+  "This SSH server did not answer in time.": "Máy chủ SSH này không trả lời kịp.",
+  "At most 10 log groups": "Tối đa 10 nhóm log",
 };

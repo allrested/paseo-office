@@ -211,7 +211,7 @@ function refuseBadAwsValues(values: HostValues, context: z.RefinementCtx): void 
       context.addIssue({
         code: "custom",
         path: [field],
-        message: `${field}: "${word}" is not ${what}`,
+        message: `"${word}" is not ${what}`,
       });
     }
   }
@@ -219,7 +219,7 @@ function refuseBadAwsValues(values: HostValues, context: z.RefinementCtx): void 
     context.addIssue({
       code: "custom",
       path: ["awsLogGroups"],
-      message: `awsLogGroups: at most ${AWS_LOG_GROUPS_MAX} log groups`,
+      message: `At most ${AWS_LOG_GROUPS_MAX} log groups`,
     });
   }
 }
@@ -231,7 +231,7 @@ function refuseBadTrackerValues(values: HostValues, context: z.RefinementCtx): v
       context.addIssue({
         code: "custom",
         path: [field],
-        message: `${field}: "${bad}" is not ${what}`,
+        message: `"${bad}" is not ${what}`,
       });
     }
   }
@@ -240,14 +240,14 @@ function refuseBadTrackerValues(values: HostValues, context: z.RefinementCtx): v
     context.addIssue({
       code: "custom",
       path: ["sentryOrg"],
-      message: `sentryOrg: "${org}" is not a Sentry organisation slug`,
+      message: `"${org}" is not a Sentry organisation slug`,
     });
   }
   if (!isTokenSafe(values.sentryUrl)) {
     context.addIssue({
       code: "custom",
       path: ["sentryUrl"],
-      message: `sentryUrl: "${values.sentryUrl}" is not an https address (plain http only on this machine)`,
+      message: "That is not an https address (plain http only on this machine)",
     });
   }
 }
@@ -258,27 +258,27 @@ function refuseBadGithubValues(values: HostValues, context: z.RefinementCtx): vo
     context.addIssue({ code: "custom", path: ["githubIntakeRepos"], message });
   for (const repo of repos) {
     if (!GITHUB_REPO.test(repo)) {
-      issue(`githubIntakeRepos: "${repo}" is not a GitHub repository as owner/repo`);
+      issue(`"${repo}" is not a GitHub repository as owner/repo`);
     }
   }
   if (repos.length > GITHUB_REPOS_MAX) {
-    issue(`githubIntakeRepos: at most ${GITHUB_REPOS_MAX} repositories`);
+    issue(`At most ${GITHUB_REPOS_MAX} repositories`);
   }
   const lower = repos.map((repo) => repo.toLowerCase());
   const twice = repos.find((_, index) => lower.indexOf(lower[index] ?? "") !== index);
-  if (twice !== undefined) issue(`githubIntakeRepos: "${twice}" is there twice`);
+  if (twice !== undefined) issue(`"${twice}" is there twice`);
   if (values.githubIntakeSearch.trimStart().startsWith("-")) {
     context.addIssue({
       code: "custom",
       path: ["githubIntakeSearch"],
-      message: "githubIntakeSearch: must not start with a dash",
+      message: "The search must not start with a dash",
     });
   }
   if (GITHUB_SEARCH_PLACE.test(values.githubIntakeSearch)) {
     context.addIssue({
       code: "custom",
       path: ["githubIntakeSearch"],
-      message: "githubIntakeSearch: the search cannot name a repository: list it above",
+      message: "The search cannot name a repository: list it above",
     });
   }
 }
@@ -289,15 +289,15 @@ function refuseBadTelegramValues(values: HostValues, context: z.RefinementCtx): 
     context.addIssue({
       code: "custom",
       path: ["telegramChat"],
-      message: `telegramChat: "${chat}" is not a Telegram chat id`,
+      message: `"${chat}" is not a Telegram chat id`,
     });
   }
   const issue = (message: string) =>
     context.addIssue({ code: "custom", path: ["telegramUsers"], message });
   const bad = values.telegramUsers.find((user) => !TELEGRAM_USER.test(user));
-  if (bad !== undefined) issue(`telegramUsers: "${bad}" is not a Telegram user id`);
+  if (bad !== undefined) issue(`"${bad}" is not a Telegram user id`);
   if (values.telegramUsers.length > TELEGRAM_USERS_MAX) {
-    issue(`telegramUsers: at most ${TELEGRAM_USERS_MAX} user ids`);
+    issue(`At most ${TELEGRAM_USERS_MAX} user ids`);
   }
 }
 
@@ -306,8 +306,8 @@ function refuseBadDays(values: HostValues, context: z.RefinementCtx): void {
   const bad = days.find((day) => !Number.isInteger(day) || day < 0 || day > 6);
   const twice = days.find((day, index) => days.indexOf(day) !== index);
   let message: string | null = null;
-  if (bad !== undefined) message = `notesDays: ${bad} is not a day from 0 (Sunday) to 6 (Saturday)`;
-  else if (twice !== undefined) message = `notesDays: ${twice} is there twice`;
+  if (bad !== undefined) message = `${bad} is not a day from 0 (Sunday) to 6 (Saturday)`;
+  else if (twice !== undefined) message = `${twice} is there twice`;
   if (message !== null) context.addIssue({ code: "custom", path: ["notesDays"], message });
 }
 
@@ -388,7 +388,7 @@ export const officeHostSettings = defineSettings({
         ctx.addIssue({
           code: "custom",
           path: ["notifyUrl"],
-          message: "notifyUrl: not an https address (plain http only on this machine)",
+          message: "That is not an https address (plain http only on this machine)",
         });
     })
     .superRefine(({ hermesTarget }, ctx) => {
@@ -396,8 +396,7 @@ export const officeHostSettings = defineSettings({
         ctx.addIssue({
           code: "custom",
           path: ["hermesTarget"],
-          message:
-            "hermesTarget: not a platform, or a platform and a chat, as hermes send takes it",
+          message: "Not a platform, or a platform and a chat, as hermes send takes it",
         });
     })
     .superRefine(({ weatherUrl }, ctx) => {
@@ -405,7 +404,7 @@ export const officeHostSettings = defineSettings({
         ctx.addIssue({
           code: "custom",
           path: ["weatherUrl"],
-          message: "weatherUrl: not an https address (plain http only on this machine)",
+          message: "That is not an https address (plain http only on this machine)",
         });
     }),
   // Version 1 had only `agentTools`, version 2 no incident fields and version 3 no `notesDays`:

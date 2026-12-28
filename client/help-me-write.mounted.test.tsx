@@ -164,11 +164,24 @@ async function started() {
   await press("Help me write this");
 }
 
-test("it is not offered on a provider that cannot run it, or for an empty draft", async () => {
+test("before any draft the button is there, off, and says why", async () => {
+  await draw({ initial: "  " });
+  const button = labelled("Help me write this");
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(text()).toContain("Type a draft first.");
+  await press("Help me write this");
+  expect(callsTo("office.helper.start.request")).toHaveLength(0);
+  await act(async () => setComposer("do BWLT-3525"));
+  expect(labelled("Help me write this").getAttribute("aria-disabled")).not.toBe("true");
+  expect(text()).not.toContain("Type a draft first.");
+});
+
+test("it is not offered on a provider that cannot run it", async () => {
   await draw({ provider: "codex" });
   expect(maybe("Help me write this")).toBeNull();
-  await draw({ provider: "claude", initial: "   " });
+  await draw({ provider: "codex", initial: "" });
   expect(maybe("Help me write this")).toBeNull();
+  expect(text()).not.toContain("Type a draft first.");
   await draw({ provider: "claude" });
   expect(maybe("Help me write this")).not.toBeNull();
   await draw({ provider: "claude-work", workspaceId: null });

@@ -351,3 +351,13 @@ test("a mark without a name still loads", () => {
   const kept = { version: 1 as const, who: {}, marks: [{ t: 1, a: "a", k: "read" as const }] };
   expect(TimelineFileSchema.safeParse(kept).success).toBe(true);
 });
+
+test("a prompt helper's time is kept, and its lane says what it is", () => {
+  const h = setup();
+  h.log.view({
+    agents: [agent("h1", { helper: true, status: "running" })],
+    workspaces: WORKSPACES,
+  });
+  h.at(MIN);
+  expect(h.log.read(0, MIN).lanes).toMatchObject([{ id: "h1", helper: true }]);
+});

@@ -60,6 +60,7 @@ function room(overrides: RoomOverrides = {}): OfficeRoom {
   return {
     id,
     name,
+    baseName: name,
     subtitle: projectName,
     lobby: false,
     workspace: { id, name, projectName, ...(branch === undefined ? {} : { branch }) },
@@ -74,6 +75,7 @@ function lobby(rows: OfficeRow[] = []): OfficeRoom {
   return {
     id: "lobby",
     name: "Lobby",
+    baseName: "Lobby",
     subtitle: null,
     lobby: true,
     workspace: null,

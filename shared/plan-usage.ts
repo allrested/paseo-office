@@ -51,6 +51,102 @@ export function closestLimit(usage: readonly PlanUsage[]): ClosestLimit | null {
   return closest;
 }
 
+// Paseo names a plan "Claude (account)": the account is a name or an email the owner signed in with.
+const ACCOUNT = /\s*\((.*)\)$/s;
+
+/** A plan's name without its account. */
+export function shortProviderName(name: string): string {
+  return name.replace(ACCOUNT, "");
+}
+
+/** The account switcher's usage source, the one whose limit names can carry an account. */
+const SWITCHER = "account-switcher";
+/** What follows " · " in a switcher limit's label and names a quota, not an account. */
+const QUOTA_PARTS = new Set(["primary", "secondary", "monthly credits"]);
+
+/**
+ * The switcher names a gateway dashboard's limits "rule · owner", the owner an email or a name,
+ * and the id is made from that label. Its other labels with " · " are a model's window, whose id
+ * carries the period after ":", or end in a quota's name. So any other last part is taken for an
+ * owner and becomes its number among the limits of the same rule, in the label and the id. A rule
+ * the owner of the gateway named with " · " loses its last part too: hiding one too many is safe.
+ */
+function withoutOwners(windows: readonly PlanWindow[]): PlanWindow[] {
+  const seen = new Map<string, number>();
+  return windows.map((window) => {
+    const cut = window.label.lastIndexOf(" · ");
+    // Paseo numbers a repeated id "id:2"; that ":" is not a period's.
+    const periodNamed = window.id.replace(/:\d+$/, "").includes(":");
+    if (cut < 0 || periodNamed || QUOTA_PARTS.has(window.label.slice(cut + 3))) return window;
+    const rule = window.label.slice(0, cut);
+    const number = (seen.get(rule) ?? 0) + 1;
+    seen.set(rule, number);
+    const slug = rule.toLowerCase().replace(/[^a-z0-9._]+/g, "-");
+    const id = `${slug.replace(/^-+|-+$/g, "") || "limit"}-${number}`;
+    return { ...window, id, label: `${rule} · ${number}` };
+  });
+}
+
+/** The plans with no account in them, for Streamer mode. */
+export function withoutAccounts(usage: readonly PlanUsage[]): PlanUsage[] {
+  return usage.map((one) => ({
+    ...one,
+    name: shortProviderName(one.name),
+    plan: one.plan?.includes("@") ? null : one.plan,
+    windows: one.provider === SWITCHER ? withoutOwners(one.windows) : one.windows,
+  }));
+}
+
+/**
+ * Sources whose id is not the id of the agent provider they pay for. The account switcher holds
+ * the sign-ins of both CLIs, and Paseo's list does not say which one an account is of.
+ */
+const PAYS_FOR = new Map<string, readonly string[]>([
+  ["account-switcher", ["claude", "codex"]],
+  ["opencode-go", ["opencode"]],
+]);
+
+/** The agents' providers whose work a plan of this id pays for, profiles such as "claude-work" too. */
+function paysFor(planId: string, provider: string): boolean {
+  const ids = [planId, ...(PAYS_FOR.get(planId) ?? [])];
+  return ids.some((id) => provider === id || provider.startsWith(`${id}-`));
+}
+
+const mostUsed = (one: PlanUsage) => Math.max(0, ...one.windows.map((window) => window.usedPct));
+
+/** A plan the toolbar speaks of; `accountsOut` when some accounts of its source are out, not all. */
+export interface PlanInUse extends PlanUsage {
+  accountsOut?: { out: number; of: number };
+}
+
+/** The accounts of each source, by the source's id. Paseo lists a source once for each account. */
+export function bySource(usage: readonly PlanUsage[]): Map<string, PlanUsage[]> {
+  const sources = new Map<string, PlanUsage[]>();
+  for (const one of usage) {
+    const accounts = sources.get(one.provider);
+    if (accounts === undefined) sources.set(one.provider, [one]);
+    else accounts.push(one);
+  }
+  return sources;
+}
+
+/**
+ * The plans the toolbar speaks of: those a provider in use here draws on. Of several accounts
+ * under one source the office cannot tell which an agent runs on, so the one with the most room
+ * stands for them, with the count of those that are out.
+ */
+export function plansInUse(usage: readonly PlanUsage[], inUse: readonly string[]): PlanInUse[] {
+  const pill: PlanInUse[] = [];
+  for (const [source, accounts] of bySource(usage)) {
+    if (!inUse.some((provider) => paysFor(source, provider))) continue;
+    const roomiest = accounts.reduce((best, one) => (mostUsed(one) < mostUsed(best) ? one : best));
+    const out = accounts.filter((one) => mostUsed(one) >= PLAN_OUT_PCT).length;
+    const some = out > 0 && out < accounts.length;
+    pill.push(some ? { ...roomiest, accountsOut: { out, of: accounts.length } } : roomiest);
+  }
+  return pill;
+}
+
 /** When a limit resets, from now: "resets in 2 h 10 min"; empty when the provider does not say. */
 export function resetText(resetsAt: number | null, now: number): string {
   if (resetsAt === null) return "";
@@ -167,44 +263,56 @@ export function paceText(at: number, now?: number): string {
 function paceNote(out: PaceOut, now: number, after: ClosestLimit | null): string {
   const when = `out by ${paceText(out.at, now)}`;
   if (after === null || after.provider.name !== out.provider) {
-    return `${out.provider} ${out.window}: ${when}`;
+    return `${shortProviderName(out.provider)} ${out.window}: ${when}`;
   }
   return after.window.label === out.window ? when : `${out.window}: ${when}`;
 }
 
 /**
  * The closest limit in a few words, for the toolbar; null while every limit is under the warning.
+ * A source with some accounts out is said as their count, unless another plan is nearly gone.
  * `pace` is the soonest window that runs out at its pace, when there is one: it follows the note
  * after " · ", or is the note alone, in the warning tone, when no limit is near yet. `now` is the
- * reading's instant, for a time later the same day.
+ * reading's instant, for a time later the same day. The text leaves the account out, so it is
+ * not cut in the middle of one; `account` is it, for the button's full name.
  */
 export function planNote(
-  usage: readonly PlanUsage[],
+  usage: readonly PlanInUse[],
   pace: PaceOut | null = null,
   now: number = Date.now(),
-): { text: string; tone: "warning" | "danger" } | null {
-  const closest = closestLimit(usage);
+): { text: string; tone: "warning" | "danger"; account?: string } | null {
+  const closest = closestLimit(usage.filter((one) => one.accountsOut === undefined));
+  const partial = usage.find((one) => one.accountsOut !== undefined);
+  if (partial?.accountsOut && (closest?.window.usedPct ?? 0) < PLAN_DANGER_PCT) {
+    const { out, of } = partial.accountsOut;
+    return { text: `${shortProviderName(partial.name)}: ${out} of ${of} out`, tone: "warning" };
+  }
   if (closest === null || closest.window.usedPct < PLAN_WARN_PCT) {
     return pace === null ? null : { text: paceNote(pace, now, null), tone: "warning" };
   }
   const { provider, window } = closest;
+  const name = shortProviderName(provider.name);
+  const account = ACCOUNT.exec(provider.name)?.[1];
   const used =
-    window.usedPct >= PLAN_OUT_PCT
-      ? `Out of ${provider.name}`
-      : `${provider.name} ${Math.floor(window.usedPct)}%`;
+    window.usedPct >= PLAN_OUT_PCT ? `Out of ${name}` : `${name} ${Math.floor(window.usedPct)}%`;
   const text = pace === null ? used : `${used} · ${paceNote(pace, now, closest)}`;
-  return { text, tone: window.usedPct >= PLAN_DANGER_PCT ? "danger" : "warning" };
+  const tone = window.usedPct >= PLAN_DANGER_PCT ? "danger" : "warning";
+  return { text, tone, ...(account === undefined ? {} : { account }) };
 }
 
-/** The providers with a limit used up, by id, with the name the floor shows for each. */
+/**
+ * The providers with a limit used up, by id, with the name the floor shows for each. A source with
+ * several accounts is out only when every one of them is.
+ */
 export function providersOut(usage: readonly PlanUsage[], now: number): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const provider of usage) {
-    const full = provider.windows.some(
+  const full = (one: PlanUsage) =>
+    one.windows.some(
       (window) =>
         window.usedPct >= PLAN_OUT_PCT && (window.resetsAt === null || window.resetsAt > now),
     );
-    if (full) out.set(provider.provider, provider.name);
+  const out = new Map<string, string>();
+  for (const [source, accounts] of bySource(usage)) {
+    if (accounts.every(full)) out.set(source, accounts[accounts.length - 1].name);
   }
   return out;
 }

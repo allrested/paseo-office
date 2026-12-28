@@ -3,7 +3,15 @@
  */
 // The Teams section, mounted. Its saves go through the header's `change`, so a stand-in records
 // each patch and answers as the host would.
-import { act, useCallback, useEffect, useState, type ComponentProps } from "react";
+import {
+  act,
+  createElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+  type ComponentProps,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -15,7 +23,26 @@ import type { RosterHolders } from "./teams-text.js";
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
   const { TextInput } = await import("react-native");
-  return { TextInput, Icon: () => null };
+  const Modal = (props: {
+    title: string;
+    open: boolean;
+    children: ReactNode;
+    onOpenChange(open: boolean): void;
+  }) =>
+    props.open
+      ? createElement(
+          "section",
+          { "aria-label": props.title },
+          createElement("button", {
+            type: "button",
+            "aria-label": "Close dialog",
+            onClick: () => props.onOpenChange(false),
+          }),
+          props.children,
+        )
+      : null;
+  Modal.Content = (props: { children: ReactNode }) => createElement("div", null, props.children);
+  return { TextInput, Icon: () => null, Modal };
 });
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -198,6 +225,7 @@ test("a team and its teammates are added, renamed, moved and removed", async () 
   await press("Move Team 2 up");
   expect(values.teams.map((team) => team.name)).toEqual(["Team 2", "GO-DEV"]);
   await press("Remove team Team 2");
+  await press("Remove team");
   expect(values.teams.map((team) => team.name)).toEqual(["GO-DEV"]);
 });
 
@@ -356,4 +384,60 @@ function Unread() {
 test("nothing can be changed while the settings are read", async () => {
   await act(async () => root.render(<Unread />));
   expect(container.querySelector('[aria-label="Add team"]')).toBeNull();
+});
+
+test("Remove team asks first, by name, with Cancel as the one in hand", async () => {
+  values = { ...DEFAULTS, rosterOn: true, teams: [{ id: "t1", name: "GO-DEV", members: [] }] };
+  await mount();
+  const dialog = () => container.querySelector('section[aria-label="Remove team?"]');
+  byLabel("Remove team GO-DEV").focus();
+  await press("Remove team GO-DEV");
+  expect(dialog()!.textContent).toContain("“GO-DEV”");
+  expect(document.activeElement).toBe(byLabel("Cancel"));
+  expect(saves).toEqual([]);
+
+  await press("Cancel");
+  expect(dialog()).toBeNull();
+  expect(values.teams).toHaveLength(1);
+  expect(document.activeElement).toBe(byLabel("Remove team GO-DEV"));
+
+  // Escape is the dialog's own close.
+  await press("Remove team GO-DEV");
+  await press("Close dialog");
+  expect(dialog()).toBeNull();
+  expect(saves).toEqual([]);
+});
+
+test("the first team cannot move up and the last cannot move down", async () => {
+  await mount();
+  await press("Add team");
+  await press("Add team");
+  const off = () =>
+    [...document.querySelectorAll('[aria-label^="Move "][aria-disabled="true"]')].map((button) =>
+      button.getAttribute("aria-label"),
+    );
+  const names = values.teams.map((team) => team.name);
+  expect(names.length).toBeGreaterThan(1);
+  const teamMoves = new Set(names.flatMap((name) => [`Move ${name} up`, `Move ${name} down`]));
+  expect(off().filter((label) => teamMoves.has(label ?? ""))).toEqual([
+    `Move ${names[0]} up`,
+    `Move ${names.at(-1)} down`,
+  ]);
+});
+
+test("the first teammate cannot move up and the last cannot move down", async () => {
+  await mount();
+  await press("Add team");
+  const team = values.teams[0];
+  await press(`Add teammate to ${team.name}`);
+  await press(`Add teammate to ${team.name}`);
+  const members = values.teams[0].members.map((member) => member.name);
+  expect(members.length).toBeGreaterThan(1);
+  const off = [...document.querySelectorAll('[aria-label^="Move "][aria-disabled="true"]')].map(
+    (button) => button.getAttribute("aria-label"),
+  );
+  expect(off).toContain(`Move ${members[0]} up`);
+  expect(off).toContain(`Move ${members.at(-1)} down`);
+  expect(off).not.toContain(`Move ${members[0]} down`);
+  expect(off).not.toContain(`Move ${members.at(-1)} up`);
 });

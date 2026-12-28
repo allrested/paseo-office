@@ -1,6 +1,7 @@
 // The activity feed: what changed between two office states, in words, and the store that keeps
 // the newest of it. Pure derivation plus a module-level store, so the office's surface and a
 // panel that subscribes on its own route feed one feed. Nothing here reaches the server.
+import { isHelperAgent } from "../shared/helper-text.js";
 import type { AgentStatus, OfficeAgent, OfficeSnapshot } from "../shared/contracts.js";
 import { agentTitle } from "../shared/model.js";
 import type { ActivityStep } from "../shared/names.js";
@@ -158,7 +159,10 @@ export function feedEvents(
   now: number,
 ): FeedEvent[] {
   if (before === null) return [];
-  return after.agents.flatMap((agent) => eventsFor(before, after, agent, now));
+  // A prompt helper's work is no news of the office.
+  return after.agents
+    .filter((agent) => !isHelperAgent(agent))
+    .flatMap((agent) => eventsFor(before, after, agent, now));
 }
 
 /** One card of the feed: an agent's consecutive events, or an alert on its own. */

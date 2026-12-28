@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VaultCard } from "./vault-card.js";
+import { takeSection } from "./section-request.js";
 import { useOfficeStyles } from "./styles.js";
 
 const rpc = vi.hoisted(() => ({ search: vi.fn(), talk: vi.fn(), report: vi.fn() }));
@@ -208,4 +209,33 @@ test("the note about Streamer mode shows only where the server says the command 
   await press("Back");
   await openTalk({ agentOpen: true });
   expect(container.textContent).not.toContain("Streamer mode is on");
+});
+
+test("a vault that is off offers the settings tab that turns it on, from both tabs", async () => {
+  const settings = vi.fn();
+  function Offering() {
+    const styles = useOfficeStyles(THEME, false, false);
+    return (
+      <VaultCard
+        open
+        styles={styles}
+        onClose={onClose}
+        onOpenAgent={opened}
+        onOpenSettings={settings}
+      />
+    );
+  }
+  rpc.search.mockResolvedValue({ on: false, hits: [] });
+  rpc.report.mockResolvedValue({ on: false, report: { total: 0, clean: 0, rules: [] } });
+  await act(async () => root.render(<Offering />));
+  await type("login");
+  await press("Find");
+  await press("Open settings");
+  await act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(settings).toHaveBeenCalledTimes(1);
+  expect(takeSection()).toBe("Privacy and safety");
+
+  await press("Prompt report");
+  expect(container.querySelector('button[aria-label="Open settings"]')).not.toBeNull();
 });

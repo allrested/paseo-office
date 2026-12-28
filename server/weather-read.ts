@@ -1,9 +1,14 @@
+import { loggedCode, networkReason } from "../shared/plain-problem.js";
 import { z } from "zod";
 import { cloudFromCode, type WeatherReading } from "../shared/weather.js";
 
 export class WeatherProblem extends Error {
-  constructor(message: string) {
+  /** The system code behind it: for the server log only. */
+  readonly detail: string | undefined;
+
+  constructor(message: string, detail?: string) {
     super(message);
+    this.detail = detail;
     this.name = "WeatherProblem";
   }
 }
@@ -33,21 +38,8 @@ export interface WeatherReaderOptions {
   maxBytes?: number;
 }
 
-// Node and undici attach transport codes to the cause. Only these fixed labels can enter
-// the shared snapshot or plugin log, even if a fetch implementation supplies other text.
-const NETWORK_ERRORS = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ETIMEDOUT",
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_SOCKET",
-]);
-
-/** A failed request's message may contain the service address. */
+// Node and undici attach transport codes to the cause. Only a known one reaches the plugin log,
+// and only its words the shared snapshot: a failed request's message may name the address.
 function unreachable(error: unknown, timeoutMs: number): WeatherProblem {
   if (error instanceof Error && error.name === "TimeoutError") {
     return new WeatherProblem(`The weather service did not answer in ${timeoutMs / 1000} s`);
@@ -55,11 +47,10 @@ function unreachable(error: unknown, timeoutMs: number): WeatherProblem {
   const cause = error instanceof Error ? error.cause : undefined;
   const code =
     cause instanceof Error && "code" in cause && typeof cause.code === "string" ? cause.code : null;
-  return new WeatherProblem(
-    code === null || !NETWORK_ERRORS.has(code)
-      ? "The weather service could not be reached"
-      : `The weather service could not be reached: ${code}`,
-  );
+  const reason = networkReason(code);
+  const message = "The weather service could not be reached";
+  const words = reason === null ? "" : `: ${reason}`;
+  return new WeatherProblem(`${message}${words}`, loggedCode(code));
 }
 
 /** The body as text, or null once it passes `max` bytes (the rest is not read). */

@@ -10,7 +10,9 @@ import type {
   SubagentCall,
   SubagentCalls,
 } from "./contracts.js";
+import { distinctLabels } from "./distinct-labels.js";
 import { dutyRows, type DutyRow } from "./duties.js";
+import { isHelperAgent, listedInOffice } from "./helper-text.js";
 import { DUTY, LOBBY } from "./names.js";
 
 export const LOBBY_NAME = "Lobby";
@@ -38,7 +40,10 @@ export interface OfficeRow {
 export interface OfficeRoom {
   /** A workspace id, or "lobby". */
   id: string;
+  /** As it is drawn: with what sets it apart where another room of its project reads the same. */
   name: string;
+  /** The team's name as it is: what the scene seats it under, and what a rename starts from. */
+  baseName: string;
   /** The project name of a workspace room. */
   subtitle: string | null;
   lobby: boolean;
@@ -79,6 +84,11 @@ export interface OfficeModel {
    * are in no room's rows; a task or a reply brings one back, and it is then among `agents`.
    */
   home: ReadonlyMap<string, OfficeAgent>;
+  /**
+   * The prompt helpers, open or closed. They are no members of the office: they are in no other
+   * list here (but Attention, while one asks for an approval), and are kept to be opened.
+   */
+  helpers: ReadonlyMap<string, OfficeAgent>;
   roomOfAgent: ReadonlyMap<string, string>;
   /** The agents that wait on sub-agents, each with how many (`waitingOnOf`). */
   waitingOn: ReadonlyMap<string, number>;
@@ -273,8 +283,10 @@ export function buildOfficeModel(state: OfficeSnapshot): OfficeModel {
   const workspaceIds = new Set(state.workspaces.map((workspace) => workspace.id));
   const agents = new Map<string, OfficeAgent>();
   const home = new Map<string, OfficeAgent>();
+  const helpers = new Map<string, OfficeAgent>();
   for (const agent of state.agents) {
-    (agent.status === "closed" ? home : agents).set(agent.id, agent);
+    if (isHelperAgent(agent)) helpers.set(agent.id, agent);
+    else (agent.status === "closed" ? home : agents).set(agent.id, agent);
   }
   const waitingOn = waitingOnOf(agents.values());
   const byRoom = new Map<string, OfficeAgent[]>();
@@ -285,6 +297,14 @@ export function buildOfficeModel(state: OfficeSnapshot): OfficeModel {
     roomOfAgent.set(agent.id, roomId);
     if (agent.status !== "closed") byRoom.set(roomId, [...(byRoom.get(roomId) ?? []), agent]);
   }
+  const labels = distinctLabels(
+    state.workspaces.map((workspace) => ({
+      id: workspace.id,
+      label: workspace.name,
+      group: workspace.projectName,
+      facts: [workspace.workspaceName, workspace.branch],
+    })),
+  );
   function room(
     id: string,
     name: string,
@@ -297,7 +317,8 @@ export function buildOfficeModel(state: OfficeSnapshot): OfficeModel {
     const todos = lobby ? orderTodos(tasks) : [];
     return {
       id,
-      name,
+      name: labels.get(id) ?? name,
+      baseName: name,
       subtitle,
       lobby,
       workspace,
@@ -319,12 +340,16 @@ export function buildOfficeModel(state: OfficeSnapshot): OfficeModel {
       room(workspace.id, workspace.name, workspace.projectName, workspace),
     ),
   ];
+  // A helper's request is the owner's to answer, so it is listed with the others.
+  const asking = [...helpers.values()].filter(listedInOffice);
+  for (const agent of asking) roomOfAgent.set(agent.id, agent.workspaceId ?? LOBBY);
   return {
     rooms,
-    attention: attentionList(agents.values(), roomOfAgent),
+    attention: attentionList([...agents.values(), ...asking], roomOfAgent),
     agentTasks: agentTaskGroups(rooms, state.checklists ?? {}),
     agents,
     home,
+    helpers,
     roomOfAgent,
     waitingOn,
     dutyList: state.duties?.duties ?? null,

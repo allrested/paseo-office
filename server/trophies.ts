@@ -1,3 +1,4 @@
+import { isHelperAgent } from "../shared/helper-text.js";
 import { z } from "zod";
 import type { ActivityStep } from "../shared/contracts.js";
 import {
@@ -121,7 +122,7 @@ export function createTrophies(ports: TrophyPorts, kept: TrophyFile | null): Tro
       }
       const here = new Set<string>();
       for (const agent of view.agents) {
-        if (agent.status === "closed") continue;
+        if (agent.status === "closed" || isHelperAgent(agent)) continue;
         here.add(agent.id);
         const turn = inTurn(agent);
         const before = turns.get(agent.id);

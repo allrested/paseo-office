@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./text.js";
 import { useFloorPaseo } from "./use-floor.js";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { TextInput } from "./text.js";
 import {
   APPEARANCE_KEY,
@@ -65,6 +66,14 @@ export function AppearanceEditor({
 }
 
 const emptyProfile: Appearance = {};
+
+/** The accessory buttons. The icon set has no cap and no beanie, so those two are words. */
+const ACCESSORIES: Record<keyof typeof AVATARS, { icon: string } | { word: string }> = {
+  glasses: { icon: "Glasses" },
+  headphones: { icon: "Headphones" },
+  cap: { word: "Cap" },
+  beanie: { word: "Beanie" },
+};
 
 export function AppearanceFields({
   draft,
@@ -164,7 +173,7 @@ export function AppearanceFields({
             >
               {avatarInitials(name.trim() || fallback)}
             </Choice>
-            {Object.entries(AVATARS).map(([key, icon]) => (
+            {Object.entries(ACCESSORIES).map(([key, accessory]) => (
               <Choice<keyof typeof AVATARS>
                 key={key}
                 label={key}
@@ -173,7 +182,11 @@ export function AppearanceFields({
                 choose={setAvatar}
                 styles={styles}
               >
-                {icon}
+                {"icon" in accessory ? (
+                  <Icon name={accessory.icon} size={20} color={styles.iconColor} />
+                ) : (
+                  accessory.word
+                )}
               </Choice>
             ))}
           </View>
@@ -237,6 +250,7 @@ function Choice<T extends string>({
       justifyContent: "center" as const,
       minWidth: 44,
       minHeight: 44,
+      paddingHorizontal: 6,
       borderRadius: 10,
       borderWidth: 2,
       borderColor: selected ? styles.iconColor : "transparent",

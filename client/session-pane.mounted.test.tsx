@@ -154,7 +154,9 @@ test("sessionOf reads one agent and its room off the model", () => {
   const model = {
     agents: new Map([["a1", agent("a1")]]),
     home: new Map([["h1", { ...agent("h1"), status: "closed" }]]),
+    helpers: new Map([["p1", { ...agent("p1"), helper: true }]]),
     roomOfAgent: new Map([
+      ["p1", "r1"],
       ["a1", "r1"],
       ["h1", "r1"],
     ]),
@@ -166,5 +168,7 @@ test("sessionOf reads one agent and its room off the model", () => {
     agent: { ...agent("h1"), status: "closed" },
     room: "Acme shop",
   });
+  // A prompt helper is in no list of the office, and its session still opens from its card.
+  expect(sessionOf(model, "p1")).toMatchObject({ agent: { helper: true }, room: "Acme shop" });
   expect(sessionOf(model, "gone")).toEqual({ agent: null, room: null });
 });

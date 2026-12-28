@@ -17,7 +17,7 @@ import { EMPTY_INCIDENTS, type IncidentsData, type IncidentsStore } from "./inci
 const NOW = Date.parse("2026-11-17T05:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-const REFUSED = "Jira refused the token: check ATLASSIAN_API_TOKEN";
+const REFUSED = "Jira did not accept the sign-in: check the email and API token";
 
 interface FakeReader extends TrackerReader {
   /** Every issue in the tracker; a read returns those made since the time asked, oldest first. */

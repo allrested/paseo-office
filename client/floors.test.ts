@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { OfficeAgent, OfficeWorkspace } from "../shared/contracts.js";
+import { EMPTY_OFFICE } from "./office-state.js";
 import {
   floorButtonLabel,
   floorName,
@@ -198,4 +199,26 @@ test("the page of every host groups the agents by floor, who waits first, and sa
   ]);
   expect(offlineLine(groups)).toBe("Offline: 3 · pi");
   expect(offlineLine(groups.filter((group) => group.state !== "offline"))).toBeNull();
+});
+
+test("a prompt helper is on a floor's page only while it waits for an approval", () => {
+  const [first] = floorsOf(HOME, []);
+  const helper = (id: string, permissions: OfficeAgent["permissions"]): OfficeAgent => ({
+    id,
+    title: id,
+    provider: "claude",
+    model: null,
+    status: "error",
+    workspaceId: "w1",
+    parentAgentId: null,
+    permissions,
+    createdAt: "2026-11-11T08:00:00.000Z",
+    helper: true,
+  });
+  const home = {
+    ...EMPTY_OFFICE,
+    agents: [helper("h1", []), helper("h2", [{ id: "p", kind: "tool", title: "Read" }])],
+  };
+  expect(waitingOn(home)).toBe(1);
+  expect(hostGroups([first], home, new Map())[0].agents.map((one) => one.id)).toEqual(["h2"]);
 });

@@ -362,6 +362,8 @@ export interface OfficeStyles {
   taskCardThread: ViewStyle;
   /** "Reply", "More" and "Less": small words, a control's height to press. */
   taskThreadButton: ViewStyle;
+  /** The prompt helper card's heading, a touch target tall where it is touched. */
+  helperHeading: ViewStyle;
   /** The Reply field and its Send button on one line. */
   taskReplyRow: ViewStyle;
   /** A card's row of buttons and its bin beside them. */
@@ -436,6 +438,8 @@ export interface OfficeStyles {
   officeCardText: ViewStyle;
   pickerRow: ViewStyle;
   pickerRowSelected: ViewStyle;
+  /** A chosen row's second line: the muted ink is under 4.5:1 on the chosen row's fill. */
+  pickerDetailSelected: TextStyle;
   pickerLead: ViewStyle;
   /** The page's search field: one line, as tall as a control. */
   pickerSearch: TextStyle;
@@ -546,6 +550,11 @@ const HANDLE = 8;
 const DOT_GAP = 12;
 /** Where a row's text starts, from the row's own left edge. A child's dot sits on this rail. */
 const TEXT_RAIL = DOT + DOT_GAP;
+
+/** What a control gets only where it is touched. */
+function whenTouched(touch: boolean, style: ViewStyle): ViewStyle {
+  return touch ? style : {};
+}
 
 /**
  * Surface styles from the host theme, on the app's scales (docs/design.md): spacing 2, 4, 8, 12,
@@ -1550,11 +1559,13 @@ export function useOfficeStyles(
       taskCardThread: { gap: 4, paddingBottom: 8 },
       taskThreadButton: {
         minHeight: controlHeight,
+        ...whenTouched(touch, { minWidth: TOUCH_CONTROL, alignItems: "center" }),
         alignSelf: "flex-start",
         justifyContent: "center",
         borderRadius: 6,
         paddingHorizontal: 4,
       },
+      helperHeading: whenTouched(touch, { minHeight: TOUCH_CONTROL, justifyContent: "center" }),
       taskReplyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
       taskActions: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
       taskButtons: {
@@ -1707,6 +1718,7 @@ export function useOfficeStyles(
         backgroundColor: colors.surface2,
         borderColor: colors.foregroundMuted,
       },
+      pickerDetailSelected: { ...small, color: colors.foreground },
       // As wide as the dot even without one, so "Nobody" starts on the agents' rail.
       pickerLead: { width: DOT, height: 20, justifyContent: "center" },
       pickerSearch: lineInput,
@@ -1729,6 +1741,7 @@ export function useOfficeStyles(
       },
       newAgentSelector: {
         minHeight: 40,
+        ...whenTouched(touch, { minHeight: TOUCH_CONTROL }),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",

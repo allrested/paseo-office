@@ -35,6 +35,12 @@ import {
 import type { Clock } from "./timers.js";
 
 /** How often a claim is looked at for a stall. */
+/** A failure as the server log has it: with the system code the interface leaves out. */
+function logLine(error: unknown): string {
+  const detail = error instanceof TelegramProblem ? error.detail : undefined;
+  return detail === undefined ? errorMessage(error) : `${errorMessage(error)} (${detail})`;
+}
+
 export const STALL_CHECK_MS = 60_000;
 /** The longest message sent; Telegram takes 4,096. */
 export const MESSAGE_MAX = 3_500;
@@ -224,9 +230,10 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
     deps.changed(next);
   }
 
-  function setPollProblem(problem: string | null): void {
+  function setPollProblem(problem: string | null, detail?: string): void {
     pollProblem = problem;
-    if (problem !== null && problem !== logged) say(`[office] telegram: ${problem}`);
+    const code = detail === undefined ? "" : ` (${detail})`;
+    if (problem !== null && problem !== logged) say(`[office] telegram: ${problem}${code}`);
     logged = problem;
     publish();
   }
@@ -279,7 +286,7 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       // One poll at a time: the next starts once the one before has ended.
       lastLoop = lastLoop
         .then(() => poll(token, controller))
-        .catch((error: unknown) => say(`[office] telegram poll failed: ${errorMessage(error)}`));
+        .catch((error: unknown) => say(`[office] telegram poll failed: ${logLine(error)}`));
     }
     watchStalls();
     publish();
@@ -294,7 +301,7 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       try {
         await keep({ ...kept, bot, offset: null, sent: [] });
       } catch (error) {
-        say(`[office] telegram: ${errorMessage(error)}`);
+        say(`[office] telegram: ${logLine(error)}`);
       }
     }
     username = null;
@@ -349,13 +356,13 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       } catch (error) {
         if (signal.aborted) return;
         if (!(error instanceof TelegramProblem)) {
-          say(`[office] telegram: ${errorMessage(error)}`);
+          say(`[office] telegram: ${logLine(error)}`);
           setPollProblem(FAILED);
           await sleep(backoff, signal);
           backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
           continue;
         }
-        setPollProblem(error.message);
+        setPollProblem(error.message, error.detail);
         if (error.failure === "token") {
           // Asking again cannot help: the owner must save another token or change the settings.
           refused = true;
@@ -523,7 +530,8 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       }
     } catch (error) {
       sendProblem = error instanceof TelegramProblem ? error.message : STATE_UNSAVED;
-      say(`[office] telegram send: ${sendProblem}`);
+      const said = error instanceof TelegramProblem ? logLine(error) : sendProblem;
+      say(`[office] telegram send: ${said}`);
     }
     publish();
   }
@@ -614,7 +622,7 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       try {
         checkStalls();
       } catch (error) {
-        say(`[office] telegram stall check failed: ${errorMessage(error)}`);
+        say(`[office] telegram stall check failed: ${logLine(error)}`);
       }
       scheduleCheck();
     }, STALL_CHECK_MS);
@@ -631,7 +639,7 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       try {
         checkStalls();
       } catch (error) {
-        say(`[office] telegram stall check failed: ${errorMessage(error)}`);
+        say(`[office] telegram stall check failed: ${logLine(error)}`);
       }
       scheduleCheck();
     } else if (!on && cancelCheck !== null) {
@@ -711,7 +719,10 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
         await api.sendMessage(settings.chat, CONNECTED);
         return { ok: true, bot };
       } catch (error) {
-        if (error instanceof TelegramProblem) return { ok: false, problem: error.message };
+        if (error instanceof TelegramProblem) {
+          say(`[office] telegram test: ${logLine(error)}`);
+          return { ok: false, problem: error.message };
+        }
         throw error;
       }
     },

@@ -185,7 +185,9 @@ test("a refusal is a safe problem that names no address and no token", async () 
   await expect(failure).rejects.toBeInstanceOf(TrackerProblem);
   await expect(failure).rejects.toThrow("Jira answered HTTP 400: Error in the JQL Query");
   const refused = readJiraIssues(ENV, "project = OPS", fakeFetch({}, 401));
-  await expect(refused).rejects.toThrow("Jira refused the token: check ATLASSIAN_API_TOKEN");
+  await expect(refused).rejects.toThrow(
+    "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN",
+  );
 });
 
 test("a comment is posted as one paragraph of an Atlassian document, the redirect refused", async () => {
@@ -233,7 +235,7 @@ test("a comment that fails rejects with a safe problem", async () => {
     });
   });
   const failure = commentOnJira(ENV, "OPS-7", "Done", offline);
-  await expect(failure).rejects.toThrow("Jira could not be reached: ECONNREFUSED");
+  await expect(failure).rejects.toThrow("Jira could not be reached: the connection was refused");
 });
 
 test("the Jira source is set up only with a sign-in and a JQL that is not blank", async () => {

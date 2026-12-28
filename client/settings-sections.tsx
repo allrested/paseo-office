@@ -1,11 +1,11 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "./text.js";
+import { useT } from "./ui-language.js";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
+import { SECTIONS, takeSection, watchSections, type Section } from "./section-request.js";
 import type { OfficeStyles } from "./styles.js";
 
-const sections = ["Appearance", "Teams", "Automation", "Privacy and safety", "Services"] as const;
-type Section = (typeof sections)[number];
 const icons = {
   Appearance: "Palette",
   Teams: "UsersRound",
@@ -80,10 +80,12 @@ function SectionButton({
   styles: OfficeStyles;
 }) {
   const press = useCallback(() => select(section), [select, section]);
+  // The host's Pressable and View are not the office's Text: their names are translated here.
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={section}
+      accessibilityLabel={t(section)}
       aria-pressed={active}
       onPress={press}
       style={StyleSheet.compose(
@@ -125,7 +127,13 @@ export function SettingsSections({
   notice?: ReactNode;
   styles: OfficeStyles;
 }) {
+  const t = useT();
   const [section, select] = useState<Section>("Appearance");
+  useEffect(() => {
+    const asked = takeSection();
+    if (asked !== null) select(asked);
+    return watchSections(select);
+  }, []);
   // Five tabs with an icon beside each name do not fit a phone's width.
   const stacked = useWindowDimensions().width < 520;
   const pages = {
@@ -137,7 +145,7 @@ export function SettingsSections({
   };
   const contentStyle = bounded ? settingsLayout.fill : undefined;
   const pageStyle = stacked ? settingsLayout.pagePhone : settingsLayout.page;
-  const content = sections.map((name) => (
+  const content = SECTIONS.map((name) => (
     <View key={name} style={name !== section ? styles.hidden : contentStyle}>
       {bounded ? (
         <ScrollView
@@ -156,12 +164,12 @@ export function SettingsSections({
     <View style={bounded ? settingsLayout.fill : undefined}>
       <View
         role="group"
-        aria-label="Settings sections"
+        aria-label={t("Settings sections")}
         style={StyleSheet.compose(settingsLayout.nav, {
           borderBottomColor: styles.sidebarButton.borderColor,
         })}
       >
-        {sections.map((name) => (
+        {SECTIONS.map((name) => (
           <SectionButton
             key={name}
             section={name}

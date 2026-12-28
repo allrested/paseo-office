@@ -273,3 +273,10 @@ test("a pick by chance takes the teammate its number falls on, and never one out
   expect(byChance(() => 1)(free).id).toBe("taufik");
   expect(firstFree(free).id).toBe("rb");
 });
+
+test("a prompt helper takes no teammate, and frees one it was marked with before", () => {
+  const helper = { ...agent("h1", "w1", 0, "rb"), helper: true };
+  const writes = planRoster(ROSTER, [helper, agent("a1", "w1", 1)]);
+  expect(writes).toEqual([member("a1", "rb")]);
+  expect(rosterNames(ROSTER, [helper]).members.size).toBe(0);
+});

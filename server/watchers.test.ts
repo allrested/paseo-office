@@ -541,3 +541,28 @@ test("a request to edit is not warned when a shell touched the file, only an edi
   watchers.tail("a", [shell("c1", "completed")]);
   expect(watchers.warns("b", ASK_EDIT)).toBeNull();
 });
+
+test("a prompt helper raises no loop, refusal, port or clash alert", () => {
+  const { watchers, raised, kinds } = setup({
+    guard: true,
+    holders: { 3000: [{ agentId: "b", name: "Agent b" }] },
+  });
+  watchers.view({
+    agents: [agent("a"), agent("b"), agent("h", { helper: true })],
+    workspaces: workspace("success"),
+  });
+  watchers.tail("h", []);
+  const failing = ["c1", "c2", "c3"].map((id) => shell(`h-${id}`, "failed", "exit 1"));
+  watchers.tail("h", failing);
+  watchers.tail("h", [
+    ...failing,
+    shell("h-r", "failed", "denied by the auto mode classifier. Reason: no"),
+    shell("h-p", "failed", "EADDRINUSE: port 3000"),
+  ]);
+  // A clash, whichever of the two edited first.
+  watchers.tail("a", [edit("a1", "/w/one.ts")]);
+  watchers.tail("h", [edit("h1", "/w/one.ts"), edit("h2", "/w/two.ts")]);
+  watchers.tail("b", [edit("b1", "/w/two.ts")]);
+  expect(kinds()).toEqual([]);
+  expect(raised).toEqual([]);
+});
