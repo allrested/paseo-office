@@ -152,7 +152,8 @@ test.each(AT_EVERY_WIDTH)(
     await act(async () =>
       root.render(createElement(UiLanguage, null, createElement(Sections, { bounded: true }))),
     );
-    const nav = tab(translate(language, "Settings sections"));
+    const shown = language === "auto" ? "en" : language;
+    const nav = tab(translate(shown, "Settings sections"));
     expect(getComputedStyle(nav).flexWrap).toBe("wrap");
     const button = tab(name);
     const style = getComputedStyle(button);
