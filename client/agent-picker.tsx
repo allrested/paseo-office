@@ -78,7 +78,7 @@ export function Row({
         <Text style={styles.sheetText} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>
+        <Text style={selected ? styles.pickerDetailSelected : styles.rowMeta} numberOfLines={1}>
           {detail}
         </Text>
       </View>

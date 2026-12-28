@@ -436,6 +436,8 @@ export interface OfficeStyles {
   officeCardText: ViewStyle;
   pickerRow: ViewStyle;
   pickerRowSelected: ViewStyle;
+  /** A chosen row's second line: the muted ink is under 4.5:1 on the chosen row's fill. */
+  pickerDetailSelected: TextStyle;
   pickerLead: ViewStyle;
   /** The page's search field: one line, as tall as a control. */
   pickerSearch: TextStyle;
@@ -1707,6 +1709,7 @@ export function useOfficeStyles(
         backgroundColor: colors.surface2,
         borderColor: colors.foregroundMuted,
       },
+      pickerDetailSelected: { ...small, color: colors.foreground },
       // As wide as the dot even without one, so "Nobody" starts on the agents' rail.
       pickerLead: { width: DOT, height: 20, justifyContent: "center" },
       pickerSearch: lineInput,
