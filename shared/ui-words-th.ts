@@ -1296,4 +1296,5 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
     "Sentry ไม่รับการลงชื่อเข้าใช้ ตรวจสอบ SENTRY_AUTH_TOKEN",
   "This SSH server did not answer in time.": "เซิร์ฟเวอร์ SSH นี้ไม่ตอบกลับภายในเวลา",
+  "At most 10 log groups": "กลุ่ม log ได้สูงสุด 10 กลุ่ม",
 };

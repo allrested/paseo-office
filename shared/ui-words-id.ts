@@ -1348,4 +1348,5 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
     "Sentry tidak menerima login: periksa SENTRY_AUTH_TOKEN",
   "This SSH server did not answer in time.": "Server SSH ini tidak menjawab tepat waktu.",
+  "At most 10 log groups": "Maksimal 10 grup log",
 };
