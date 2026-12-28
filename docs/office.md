@@ -2371,7 +2371,7 @@ read" says the proposal is a guess, and only once the turn has ended), the helpe
 - When a request waits in the approval UI (an MCP tool your rules do not allow, say) the card says
   what it is waiting on ("Waiting on Read: …/notes.md", the view's `pending`; for a fetch the host
   and path and "sent with a query", for Grep the pattern and the path or glob), and the request is
-  answered in Sessions or in the helper's own session, never in the card.
+  answered under Attention or in the helper's own session, never in the card.
 - When the helper tried to read a protected file (see "What it can and cannot do") and the CLI
   refused, the card says "The helper tried to read a protected file" with the file's label (the
   view's `blocked`; only the note under Streamer mode). It is built from the refused call in the
