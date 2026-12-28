@@ -11,8 +11,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - **Errors are sentences.** A code such as ENOTFOUND, or a setting's internal name, is no longer
   the message; the code goes to the server log, from the Test buttons too. A refused sign-in still
   names the environment variable the token came from.
-- **Removing a team asks first**, naming the team. The first team's Move up and the last one's
-  Move down are disabled.
+- **Removing a team asks first**, naming the team. The first team's and first teammate's Move up, and
+  the last one's Move down, are disabled.
 - **The keyboard goes back where it was** when the Duty board, a room's board or History closes.
 - **On a phone the agent card has Notes, Customize agent and Branch**, and a tab's sheet has one
   close button.
