@@ -46,7 +46,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   chat does not announce or greet it, and it is left out of the session counts, the list, 2D and 3D
   floors, the feed, trophies, the history and the timeline. It still opens from its card, shows
   under Attention while it asks for a permission, stays a normal agent in Paseo, and still counts
-  in "What eats your plan".
+  in "What eats your plan". It raises no loop, refused-call, port or clash alert.
 
 ## 0.8.3 (2026-12-25)
 

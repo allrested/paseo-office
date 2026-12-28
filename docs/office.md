@@ -2449,6 +2449,12 @@ feed, no trophy, no tenure, no history or prompt report, and no timeline lane, r
 recap. "What eats your plan" counts it, since it used the plan. Its card opens its session in the
 office. While it asks for a permission it is listed under Attention (and on the All hosts page),
 where the request can be answered; the webhook and the cache warning tell of it like any other.
+It raises no alert card: no loop, refused call, taken port or clash (the host's "Stop repeated
+failing calls", if on, still acts on its turn).
+
+A helper you go on chatting with in its session stays a helper: it is still hidden from the office's
+people views. At the plugin's next start the office stops and archives the helpers left over, and
+with them any agent that carries the `office.helper` label.
 Nothing in the office answers such a request, and the office's loop guard never denies one of a
 helper's. The Host card lists processes, so a helper's process is in it. Use and Discard archive it; a failed archive is
 tried again twice and logged. It runs on the provider's own config, MCP servers, CLAUDE.md and

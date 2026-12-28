@@ -188,6 +188,9 @@ interface Edit {
 export function createWatchers(ports: WatcherPorts): Watchers {
   const watched = new Map<string, Watched>();
   const names = new Map<string, string>();
+  /** The prompt helpers: the office raises nothing about them. Their permission requests are not alerts. */
+  const helpers = new Set<string>();
+  const isHelper = (agentId: string | undefined) => agentId !== undefined && helpers.has(agentId);
   const edits = new Map<string, Edit[]>();
   const alerts = new Map<string, Alert>();
   const dismissed = new Set<string>();
@@ -205,6 +208,7 @@ export function createWatchers(ports: WatcherPorts): Watchers {
 
   function raise(alert: Omit<Alert, "at">): void {
     if (alerts.has(alert.id) || dismissed.has(alert.id)) return;
+    if (isHelper(alert.agentId) || isHelper(alert.otherAgentId)) return;
     const raised = { ...alert, at: ports.now() };
     alerts.set(alert.id, raised);
     ports.raised?.(raised, alert.agentId === undefined ? null : (names.get(alert.agentId) ?? null));
@@ -370,7 +374,11 @@ export function createWatchers(ports: WatcherPorts): Watchers {
 
   function seeAgents(agents: readonly OfficeAgent[]): void {
     const here = new Set(agents.map((agent) => agent.id));
-    for (const agent of agents) names.set(agent.id, agentTitle(agent));
+    helpers.clear();
+    for (const agent of agents) {
+      names.set(agent.id, agentTitle(agent));
+      if (isHelperAgent(agent)) helpers.add(agent.id);
+    }
     for (const id of watched.keys()) if (!here.has(id)) watched.delete(id);
     for (const id of loops.keys()) if (!here.has(id)) loops.delete(id);
     for (const id of acts.keys()) if (!here.has(id)) acts.delete(id);
