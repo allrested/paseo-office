@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,6 +16,7 @@ import {
 } from "react";
 import { RegisterWorkspaceDock } from "./world/workspace-dock.js";
 import { useT } from "./ui-language.js";
+import { recentFocus, returnFocus, useReturnFocus, watchFocus } from "./return-focus.js";
 import { View } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
 import {
@@ -131,6 +133,7 @@ export function OfficeDialogs({
     [fullscreen, theme, styles],
   );
   const [cameraButton, registerDock] = useState<HTMLButtonElement | null>(null);
+  useEffect(watchFocus, []);
   return (
     <RegisterWorkspaceDock.Provider value={registerDock}>
       <CameraDock.Provider value={cameraButton}>
@@ -188,6 +191,7 @@ function BrowserDialog({
   const restoreButton = useRef<HTMLButtonElement>(null);
   const minimizeButton = useRef<HTMLButtonElement>(null);
   const [dockVisible, setDockVisible] = useState(false);
+  const [openers] = useState(recentFocus);
   const [docked, setDocked] = useState<object | null>(null);
   const minimized = !!dockRequest && docked === dockRequest;
   const minimize = useCallback(() => {
@@ -217,14 +221,12 @@ function BrowserDialog({
   );
   useLayoutEffect(() => {
     const element = dialog.current;
-    const opener = document.activeElement;
     element?.showModal();
     return () => {
       element?.close();
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
+      returnFocus(openers);
     };
-  }, []);
+  }, [openers]);
   useLayoutEffect(() => {
     if (!cameraButton || !dockRequest || !dockVisible) return;
     const label = `Restore ${title}`;
@@ -391,6 +393,7 @@ export function OfficeModal({ size, headerActions, dockRequest, ...given }: Offi
   const t = useT();
   const props = { ...given, title: t(given.title) };
   const appearance = useContext(Fullscreen);
+  useReturnFocus(appearance === null && props.open);
   if (appearance === null) return <PaseoModal {...props} />;
   return props.open ? (
     <BrowserDialog
