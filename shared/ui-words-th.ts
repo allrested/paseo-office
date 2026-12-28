@@ -1253,6 +1253,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "A quick message needs a name and a message.": "ข้อความด่วนต้องมีชื่อและข้อความ",
   "12 quick messages is the most. Delete one to add another.":
     "ข้อความด่วนมีได้สูงสุด 12 ข้อความ ลบหนึ่งข้อความเพื่อเพิ่มใหม่",
+  "Type a draft first.": "พิมพ์ฉบับร่างก่อน",
   "Write the task to start.": "เขียนงานก่อนจึงจะเริ่มได้",
   "Answer every question to send.": "ตอบทุกคำถามก่อนจึงจะส่งได้",
 };

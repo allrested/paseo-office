@@ -6,6 +6,7 @@ import { HELPER_DRAFT_MAX, helperCapable } from "../shared/helper-text.js";
 import { useHelperProviders } from "./helper-providers.js";
 import { officeHostSettings } from "../shared/settings.js";
 import { ActionButton } from "./action-button.js";
+import { Text } from "./text.js";
 import { HelperCard, MovedNote } from "./helper-card.js";
 import { patchClaim, setClaim, useClaim } from "./helper-claims.js";
 import { heldFrom } from "./helper-text.js";
@@ -33,8 +34,8 @@ export interface HelpMeWriteProps {
 
 /**
  * **Help me write this** under a composer, and the card of the helper it started. Offered only
- * where the provider the helper would run on can run it and the draft has text; otherwise nothing
- * is drawn. A card already started stays whatever the draft or the provider became.
+ * where the provider the helper would run on can run it, else nothing is drawn; off until the draft
+ * has text. A card already started stays whatever the draft or the provider became.
  */
 export function HelpMeWrite({
   composerKey,
@@ -118,15 +119,21 @@ export function HelpMeWrite({
       </View>
     );
   }
-  if (!capable || text.trim() === "") return null;
+  if (!capable) return null;
+  // Drawn before there is a draft too, so it is known to be there.
+  const empty = text.trim() === "";
   return (
-    <View style={styles.actions}>
-      <ActionButton
-        label="Help me write this"
-        pendingLabel="Starting..."
-        onPress={start}
-        styles={styles}
-      />
-    </View>
+    <>
+      {empty ? <Text style={styles.fieldHint}>Type a draft first.</Text> : null}
+      <View style={styles.actions}>
+        <ActionButton
+          label="Help me write this"
+          pendingLabel="Starting..."
+          onPress={start}
+          disabled={empty}
+          styles={styles}
+        />
+      </View>
+    </>
   );
 }

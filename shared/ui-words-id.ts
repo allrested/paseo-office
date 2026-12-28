@@ -1303,6 +1303,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "A quick message needs a name and a message.": "Pesan cepat butuh nama dan isi pesan.",
   "12 quick messages is the most. Delete one to add another.":
     "Paling banyak 12 pesan cepat. Hapus satu untuk menambah yang lain.",
+  "Type a draft first.": "Ketik draf dahulu.",
   "Write the task to start.": "Tulis tugasnya untuk memulai.",
   "Answer every question to send.": "Jawab semua pertanyaan untuk mengirim.",
 };

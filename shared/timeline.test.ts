@@ -162,7 +162,7 @@ test("recapLines gives the figures one to a line and leaves the team out in Stre
 });
 
 test("the lanes of people leave the prompt helpers out", () => {
-  const one = (id: string, helper?: true) => ({ id, ...(helper ? { helper } : {}) });
-  const timeline = { from: 0, to: 1, lanes: [one("a1"), one("h1", true)] } as never;
+  const made = (id: string, helper?: true) => ({ id, ...(helper ? { helper } : {}) });
+  const timeline = { from: 0, to: 1, lanes: [made("a1"), made("h1", true)] } as never;
   expect(peopleTimeline(timeline).lanes.map((one) => one.id)).toEqual(["a1"]);
 });

@@ -1294,6 +1294,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "A quick message needs a name and a message.": "Tin nhắn nhanh cần có tên và nội dung.",
   "12 quick messages is the most. Delete one to add another.":
     "Tối đa 12 tin nhắn nhanh. Hãy xóa một tin để thêm tin khác.",
+  "Type a draft first.": "Hãy nhập bản nháp trước.",
   "Write the task to start.": "Hãy viết nhiệm vụ để bắt đầu.",
   "Answer every question to send.": "Trả lời mọi câu hỏi để gửi.",
 };

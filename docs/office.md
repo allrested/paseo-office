@@ -2320,9 +2320,9 @@ composer. The server half is `server/helper.ts` and `shared/helper-text.ts`; the
 subscription `office.helper.events` (`shared/contracts.ts`). It was run once on a live host (design-prompt-helper.md, "Live run"), before the second round of fixes.
 
 Using it. Type a draft in the New agent form's first prompt or in a session's reply box and press
-**Help me write this**. The button is there only when the draft has text and the provider the helper
-would run on can run it (the "Prompt helper runs on" setting, else the task's workspace's provider);
-otherwise nothing is drawn, no disabled button. The card shows the time the helper has worked and a
+**Help me write this**. The button is there where the provider the helper would run on can run it
+(the "Prompt helper runs on" setting, else the task's workspace's provider); otherwise nothing is
+drawn. Until the draft has text it is off, with "Type a draft first." above it. The card shows the time the helper has worked and a
 **Cancel**. When the answer arrives, focus moves to the card and a screen reader is told "The prompt
 is ready". The card has your draft and the proposal side by side (stacked on a narrow screen). The
 proposal is plain text in an editable box: it is never drawn as markdown or HTML and is never sent

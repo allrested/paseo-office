@@ -4,6 +4,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Help me write this shows before you type.** Under the New agent task and a session's reply box
+  it is off, with "Type a draft first.", until there is text. Where the provider cannot run the
+  helper there is still no button.
 - **A prompt helper is no longer a member of the team.** It takes no teammate or desk, the team
   chat does not announce or greet it, and it is left out of the session counts, the list, 2D and 3D
   floors, the feed, trophies, the history and the timeline. It still opens from its card, shows

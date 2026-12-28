@@ -44,7 +44,8 @@ owner started in that workspace can do, and the owner sees it doing it.
 ## Flow
 
 1. In the New agent composer and in a session's reply box, **Help me write this** is there
-   wherever the workspace's provider has a read-only mode. Settings can name another provider and
+   wherever the workspace's provider has a read-only mode (off, with "Type a draft first.", until the
+   draft has text). Settings can name another provider and
    model for it.
 2. The office creates the agent in the target workspace with the read-only mode and one message:
    the helper's instructions, then the draft inside a fenced block marked as the owner's draft.
