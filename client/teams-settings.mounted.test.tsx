@@ -34,6 +34,7 @@ vi.mock("@getpaseo/plugin/client/ui", async () => {
           "section",
           { "aria-label": props.title },
           createElement("button", {
+            type: "button",
             "aria-label": "Close dialog",
             onClick: () => props.onOpenChange(false),
           }),

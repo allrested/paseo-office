@@ -175,6 +175,7 @@ function useChecks(id: string) {
             if (reading.status === "timeout") set(name, { state: "timeout" });
             else if (reading.host === null) set(name, { state: "failed" });
             else set(name, { state: "done", host: reading.host, at: Date.now() });
+            return undefined;
           },
           () => set(name, { state: "failed" }),
         )
@@ -325,6 +326,7 @@ function useHostList(id: string) {
     list({ id }).then(
       (listed) => {
         if (current) setResult(listed);
+        return undefined;
       },
       () => {
         if (current) setResult({ status: "unavailable", hosts: [] });

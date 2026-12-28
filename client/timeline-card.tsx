@@ -194,7 +194,7 @@ function Legend({ styles }: { styles: OfficeStyles }) {
           <View style={layout.swatch}>
             <View
               testID={`legend-${state}`}
-              style={[layout.fillSwatch, stateShape(styles, state)]}
+              style={StyleSheet.compose(layout.fillSwatch, stateShape(styles, state))}
             />
           </View>
           <Text style={styles.host.note}>{STATE_NAMES[state]}</Text>
@@ -281,7 +281,7 @@ function Week({ timeline, streamer, onRecapPicture, styles }: WeekProps) {
             accessibilityLabel={`${bar.label}: ${bar.text} at work`}
             style={layout.barColumn}
           >
-            <Text style={[styles.host.note, layout.barValue]}>{bar.text}</Text>
+            <Text style={StyleSheet.compose(styles.host.note, layout.barValue)}>{bar.text}</Text>
             <View style={layout.barSlot}>
               <View style={bar.style} />
             </View>

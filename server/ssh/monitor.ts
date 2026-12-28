@@ -51,7 +51,7 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
     server: SshServer,
     signal: AbortSignal,
     failed: Answer,
-    use: (client: McpStdioClient) => Promise<Answer>,
+    answer: (client: McpStdioClient) => Promise<Answer>,
   ): Promise<Answer> {
     try {
       reclaiming ??= Promise.all(
@@ -75,7 +75,7 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
       };
       signal.addEventListener("abort", close, { once: true });
       try {
-        return signal.aborted ? failed : await use(client);
+        return signal.aborted ? failed : await answer(client);
       } finally {
         signal.removeEventListener("abort", close);
         await client.close();

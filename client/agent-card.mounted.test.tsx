@@ -41,6 +41,7 @@ const AGENT: OfficeAgent = {
 };
 const nothing = async () => undefined;
 const ACTIONS: AgentActions = { send: nothing, respond: nothing, cancel: nothing };
+const BRANCHING: AgentActions = { ...ACTIONS, branch: async () => ({ ok: true }) as never };
 
 let opened: string[];
 
@@ -125,9 +126,7 @@ const labels = () =>
 const named = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
 test("the card's More row has Notes, Customize agent and Branch", async () => {
-  await act(async () =>
-    root.render(<Harness actions={{ ...ACTIONS, branch: async () => ({ ok: true }) as never }} />),
-  );
+  await act(async () => root.render(<Harness actions={BRANCHING} />));
   expect(labels()).toEqual(expect.arrayContaining(["Notes", "Customize agent", "Branch"]));
   await act(async () => named("Notes")!.click());
   expect(named("Notes")!.getAttribute("aria-expanded")).toBe("true");
@@ -140,9 +139,7 @@ test("the card's More row has Notes, Customize agent and Branch", async () => {
 test("Branch from the card opens its form, and is not offered without the call", async () => {
   await act(async () => root.render(<Harness />));
   expect(named("Branch")).toBeNull();
-  await act(async () =>
-    root.render(<Harness actions={{ ...ACTIONS, branch: async () => ({ ok: true }) as never }} />),
-  );
+  await act(async () => root.render(<Harness actions={BRANCHING} />));
   await act(async () => named("Branch")!.click());
   expect(container.querySelector('section[aria-label="Branch"]')).not.toBeNull();
 });

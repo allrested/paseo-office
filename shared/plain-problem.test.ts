@@ -42,10 +42,10 @@ test("a system error from anywhere becomes the sentence, without the address it 
 test("every sentence is in every language", () => {
   const lines = [
     ...CODES.map((code) => plainError(code)),
-    ...SERVICES.flatMap((service) => [
-      `${service} could not be reached`,
-      ...CODES.map((code) => `${service} could not be reached: ${networkReason(code)}`),
-    ]),
+    ...SERVICES.map((service) => `${service} could not be reached`),
+    ...SERVICES.flatMap((service) =>
+      CODES.map((code) => `${service} could not be reached: ${networkReason(code)}`),
+    ),
     "Jira did not accept the sign-in: check the email and API token",
     "Sentry did not accept the sign-in: check the token",
     "The webhook could not be reached: the request failed",

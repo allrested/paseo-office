@@ -5,7 +5,7 @@
 // disabled while it does, and a browser drops the focus of a disabled button, so the opener is
 // already gone from document.activeElement when its dialog appears. jsdom does not drop it, so
 // the test's buttons blur themselves, as the browser does.
-import { act, createElement, useState, type ReactNode } from "react";
+import { act, createElement, useState, type ReactNode, useCallback } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -23,7 +23,11 @@ vi.mock("@getpaseo/plugin/client/ui", () => {
       ? createElement(
           "section",
           null,
-          createElement("button", { onClick: () => props.onOpenChange(false) }, "Close dialog"),
+          createElement(
+            "button",
+            { type: "button", onClick: () => props.onOpenChange(false) },
+            "Close dialog",
+          ),
           props.children,
         )
       : null;
@@ -50,29 +54,32 @@ afterAll(() => {
 
 const THEME = { colors: new Proxy({}, { get: () => "#808080" }) } as unknown as PluginTheme;
 
+const STYLES = {} as OfficeStyles;
+
 function Page({ fullscreen, menu }: { fullscreen: boolean; menu: boolean }) {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const press = (event: { currentTarget: HTMLButtonElement }) => {
+  const openBoard = useCallback((event: { currentTarget: HTMLButtonElement }) => {
     event.currentTarget.blur();
     setMenuOpen(false);
     setOpen(true);
-  };
+  }, []);
+  const openMenu = useCallback(() => setMenuOpen(true), []);
   return (
-    <OfficeDialogs fullscreen={fullscreen} theme={THEME} styles={{} as OfficeStyles}>
+    <OfficeDialogs fullscreen={fullscreen} theme={THEME} styles={STYLES}>
       {menu ? (
         <>
-          <button type="button" onClick={() => setMenuOpen(true)}>
+          <button type="button" onClick={openMenu}>
             More
           </button>
           {menuOpen ? (
-            <button type="button" onClick={press}>
+            <button type="button" onClick={openBoard}>
               Duty board
             </button>
           ) : null}
         </>
       ) : (
-        <button type="button" onClick={press}>
+        <button type="button" onClick={openBoard}>
           Duty board
         </button>
       )}
@@ -142,7 +149,7 @@ test("Escape on a dialog inside another closes that one only", () => {
     const [inner, setInner] = useState(true);
     const [outer, setOuter] = useState(true);
     return (
-      <OfficeDialogs fullscreen theme={THEME} styles={{} as OfficeStyles}>
+      <OfficeDialogs fullscreen theme={THEME} styles={STYLES}>
         <OfficeModal title="Settings" open={outer} onOpenChange={setOuter}>
           <OfficeModal title="Remove team?" open={inner} onOpenChange={setInner}>
             <span>sure</span>
