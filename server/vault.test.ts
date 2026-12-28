@@ -309,3 +309,12 @@ test("a talk says its command is held only when Streamer mode keeps back one tha
   const none = { agentId: "a", name: "A", team: "t", messages: [] };
   expect(talkSent(none, true, false)).not.toHaveProperty("resumeHeld");
 });
+
+test("a prompt helper's talk is not kept", async () => {
+  const h = setup();
+  h.timelines.set("h1", [said(1, "user_message", "x")]);
+  h.vault.view({ agents: [agent("h1", { helper: true })], workspaces: WORKSPACES });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(h.reads).toEqual([]);
+});

@@ -1174,8 +1174,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Start task": "เริ่มงาน",
   "Prompt helper": "ผู้ช่วยเขียนพรอมต์",
   "Writing the prompt...": "กำลังเขียนพรอมต์...",
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
-    "ผู้ช่วยกำลังรอการอนุมัติจากคุณ ตอบได้ในที่ที่คำขออนุมัติแสดง คือแท็บเซสชันหรือในเซสชันของมัน: การ์ดนี้ไม่ตอบให้",
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.":
+    "ผู้ช่วยกำลังรอการอนุมัติจากคุณ ตอบได้ที่หัวข้อต้องดูหรือในเซสชันของมัน: การ์ดนี้ไม่ตอบให้",
   "The prompt is ready.": "พรอมต์พร้อมแล้ว",
   "Your draft": "ฉบับร่างของคุณ",
   Proposal: "ข้อเสนอ",

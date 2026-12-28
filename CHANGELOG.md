@@ -2,6 +2,14 @@
 
 Versions are the npm package `paseo-office`. Dates are the day the version was published.
 
+## Unreleased
+
+- **A prompt helper is no longer a member of the team.** It takes no teammate or desk, the team
+  chat does not announce or greet it, and it is left out of the session counts, the list, 2D and 3D
+  floors, the feed, trophies, the history and the timeline. It still opens from its card, shows
+  under Attention while it asks for a permission, stays a normal agent in Paseo, and still counts
+  in "What eats your plan".
+
 ## 0.8.3 (2026-12-25)
 
 - **Count badges are readable in the dark theme.** The number on Attention, Chat and the other

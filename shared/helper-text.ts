@@ -38,6 +38,17 @@ export function isHelperAgent(agent: {
 }
 
 /**
+ * Whether an agent belongs in the office's lists of who is here. A prompt helper is the owner's
+ * tool, not a member: it shows only while it asks for an approval, so the request is not lost.
+ */
+export function listedInOffice(agent: {
+  helper?: boolean;
+  permissions: readonly unknown[];
+}): boolean {
+  return !isHelperAgent(agent) || agent.permissions.length > 0;
+}
+
+/**
  * The providers the helper may run on, by id alone: Claude, and a custom profile whose id begins
  * `claude-` (the same reading as `shared/vault.ts`). This is a cheap first filter for a button. The
  * server decides from the host's provider config (`server/helper-provider.ts`): only `claude`

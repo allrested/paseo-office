@@ -1,3 +1,4 @@
+import { isHelperAgent } from "../shared/helper-text.js";
 import type { LifeEvent } from "../shared/contracts.js";
 import { trophyProgress, type Trophies } from "../shared/trophies.js";
 import { createDeskMess, messLevel } from "./desk-mess.js";
@@ -153,9 +154,11 @@ export function createLifeFeed(deps: {
       const seeds = new Map(
         [...names.values()].map((name) => [name, { first: at, days: new Set([today]) }]),
       );
-      const agents = new Map(view.agents.map((a) => [a.id, a]));
+      // A prompt helper is no member of a team.
+      const members = view.agents.filter((agent) => !isHelperAgent(agent));
+      const agents = new Map(members.map((a) => [a.id, a]));
       const active = new Set<string>();
-      for (const agent of view.agents) {
+      for (const agent of members) {
         let parent = agent;
         const visited = new Set<string>();
         while (parent.parentAgentId && !visited.has(parent.id)) {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isHelperAgent } from "../shared/helper-text.js";
 import { seatOf, type Roster, type RosterMark, type RosterMember } from "../shared/roster.js";
 
 /** The office's file of roster marks held back from agents, by agent id (see server/hub.ts). */
@@ -14,6 +15,8 @@ export interface RosterAgent {
   /** "closed" for an agent that is listed and not at work any more: it is handed nothing. */
   status?: string;
   roster?: RosterMark;
+  /** A prompt helper: it takes no teammate, and frees one it was marked with before. */
+  helper?: boolean;
 }
 
 /** The mark to store on an agent: the teammate it takes, or the edition it is passed over at. */
@@ -38,10 +41,10 @@ function open(mark: RosterMark | undefined, edition: number): boolean {
   return mark === undefined || (typeof mark === "number" && mark < edition);
 }
 
-/** The agents the roster names, oldest first. One without a workspace is left alone. */
+/** The agents the roster names, oldest first. A helper and one without a workspace are left alone. */
 function oldestFirst(agents: readonly RosterAgent[]): RosterAgent[] {
   return agents
-    .filter((agent) => agent.workspaceId !== null)
+    .filter((agent) => agent.workspaceId !== null && !isHelperAgent(agent))
     .sort(
       (left, right) =>
         left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),

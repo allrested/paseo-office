@@ -1875,6 +1875,8 @@ export function createOfficePlugin(
         await (
           await lifeReady
         )?.turnEnded(agent.id, async () => {
+          // A prompt helper is no member of the workspace's team.
+          if (helper.isHelper(agent.id)) return null;
           // With the office closed there is no subscribed roster. Resolve the hook's team on demand.
           const workspaceId =
             agent.workspaceId ??

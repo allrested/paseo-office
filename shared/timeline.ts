@@ -24,6 +24,8 @@ export const TimelineLaneSchema = z.object({
   name: z.string(),
   team: z.string(),
   provider: z.string(),
+  /** A prompt helper's lane: counted in what the plan went on, shown nowhere else. */
+  helper: z.boolean().optional(),
   /** In order, none overlapping; a time the office was not watching has no span. */
   spans: z.array(SpanSchema),
   steps: z.array(StepSchema),
@@ -64,6 +66,11 @@ const EDITS: ReadonlySet<ActivityKind> = new Set(["edit", "write"]);
 const COMMANDS: ReadonlySet<ActivityKind> = new Set(["command", "test", "deploy"]);
 export const isEdit = (kind: ActivityKind) => EDITS.has(kind);
 export const isCommand = (kind: ActivityKind) => COMMANDS.has(kind);
+
+/** The timeline of the office's people: without the prompt helpers' lanes. */
+export function peopleTimeline(timeline: Timeline): Timeline {
+  return { ...timeline, lanes: timeline.lanes.filter((lane) => !lane.helper) };
+}
 
 /** What the agent was at then; null while the office was not watching it. */
 export function stateAt(lane: TimelineLane, at: number): TimelineState | null {

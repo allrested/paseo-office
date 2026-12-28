@@ -612,7 +612,10 @@ export async function createChatService(ports: ChatServicePorts): Promise<ChatSe
         baseline = null;
         return;
       }
-      const open = next.agents.filter((agent) => agent.status !== "closed");
+      // A prompt helper is not in the chat: no greeting, no lines about it and no replies from it.
+      const open = next.agents.filter(
+        (agent) => agent.status !== "closed" && !isHelperAgent(agent),
+      );
       // The roster is set first: the engine looks the agent up for each event.
       roster.clear();
       const waitingOn = waitingOnOf(open);
@@ -623,8 +626,7 @@ export async function createChatService(ports: ChatServicePorts): Promise<ChatSe
           !agent.parentAgentId &&
           !agent.permissions.length &&
           !waitingOn.has(agent.id) &&
-          agent.title !== NOTES_WRITER_TITLE &&
-          !isHelperAgent(agent)
+          agent.title !== NOTES_WRITER_TITLE
         ) {
           availableForGroup.add(agent.id);
         }

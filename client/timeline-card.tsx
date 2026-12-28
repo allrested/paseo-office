@@ -12,6 +12,7 @@ import {
   WEEKDAYS,
   durationText,
   recapLines,
+  peopleTimeline,
   weekRecap,
   type ReplaySpeed,
   type Timeline,
@@ -449,7 +450,9 @@ export function TimelineCard({
   const wide = tab === "week" || tab === "plan";
   const ms = wide ? WEEK_MS : (TIMELINE_RANGES.find((r) => r.id === tab)?.ms ?? 0);
   const [replaying, setReplaying] = useState(false);
-  const { timeline, problem } = useTimeline(open, ms, !replaying);
+  const { timeline: whole, problem } = useTimeline(open, ms, !replaying);
+  // The prompt helpers' lanes are read for what the plan went on, and shown nowhere else.
+  const timeline = useMemo(() => (whole === null ? null : peopleTimeline(whole)), [whole]);
   const { replay, toggle, stop } = useReplay(wide ? null : timeline, speed);
   useEffect(() => setReplaying(replay !== null), [replay]);
   const replayOnFloor = useCallback(() => {
@@ -535,8 +538,8 @@ export function TimelineCard({
                 styles={styles}
               />
             )}
-            {timeline !== null && tab === "plan" && (
-              <PlanEatersCard timeline={timeline} styles={styles} />
+            {whole !== null && tab === "plan" && (
+              <PlanEatersCard timeline={whole} styles={styles} />
             )}
             {timeline !== null && tab !== "week" && tab !== "plan" && (
               <Lanes

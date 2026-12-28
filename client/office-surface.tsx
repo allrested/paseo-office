@@ -1862,7 +1862,8 @@ function selectAgentDetail(
   activities: OfficeState["state"]["activity"],
 ) {
   if (!id) return { agent: null, activity: null };
-  return { agent: model.agents.get(id) ?? null, activity: activities[id] ?? null };
+  const agent = model.agents.get(id) ?? model.helpers.get(id) ?? null;
+  return { agent, activity: activities[id] ?? null };
 }
 
 function OfficeMessenger({
@@ -1955,9 +1956,12 @@ function useWorkspaceOverlay(
     (agentId: string) => {
       if (floorHost !== null) navigation?.openAgent({ agentId, serverId: floorHost });
       else if (mobileNavigation) mobileNavigation.openAgent({ agentId });
-      else setWorkspace({ workspaceId: model.agents.get(agentId)?.workspaceId ?? null, agentId });
+      else {
+        const agent = model.agents.get(agentId) ?? model.helpers.get(agentId);
+        setWorkspace({ workspaceId: agent?.workspaceId ?? null, agentId });
+      }
     },
-    [model.agents, mobileNavigation, floorHost, navigation],
+    [model.agents, model.helpers, mobileNavigation, floorHost, navigation],
   );
   const openWorkspaceBoard = useCallback(
     (id: string) => {
@@ -2223,7 +2227,11 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
   const t = useT();
   const tellReplay = useCallback((text: string) => toast.show(t(text)), [toast, t]);
   const floorReplay = useFloorReplay(office.state, floorLive, view === "3d", floorHost, tellReplay);
-  const kept = keptSelection(selectedId, model.agents, floorLive);
+  const openable = useMemo(
+    () => new Map([...model.agents, ...model.helpers]),
+    [model.agents, model.helpers],
+  );
+  const kept = keptSelection(selectedId, openable, floorLive);
   // A selection whose agent left is dropped, so the card does not reopen if that agent returns.
   useEffect(() => {
     if (kept !== selectedId) setSelectedId(kept);
@@ -2346,8 +2354,8 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     onGroupPhoto,
   };
   const sessions = useMemo(
-    () => sessionTabsOf(column.sessions, model.agents),
-    [column.sessions, model.agents],
+    () => sessionTabsOf(column.sessions, openable),
+    [column.sessions, openable],
   );
   const { closeSession } = column;
   const replies = useReplyDrafts(column.sessions);

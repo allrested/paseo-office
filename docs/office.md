@@ -2372,16 +2372,22 @@ read" says the proposal is a guess, and only once the turn has ended), the helpe
   Turn Streamer mode off in the office's settings, Privacy and safety, to see the names.
 
 The card is kept per composer for as long as the office is open, so closing and reopening the
-composer finds it where it was; a reload forgets the card, and the helper stays in Sessions, where
-it can be archived. Creating the agent from the New agent form does not close its helper's card.
+composer finds it where it was; a reload forgets the card, and the helper stays among Paseo's own
+agents, where it can be archived (the office also archives the ones it no longer tracks when it
+starts). Creating the agent from the New agent form does not close its helper's card.
 
 What it is. An ordinary, visible Paseo agent in the task's workspace, titled "Prompt helper: <first
 words of the draft>" (the title is fixed by the office, so the host does not name it from the draft;
 with Streamer mode on it is just "Prompt helper") and labelled `office.helper`. The label, set when
 the office creates it, is what marks it everywhere (the title never does: any agent can be renamed).
-It is in Sessions, on the floor and in the timeline like any agent, and its permission requests
-show in the office's own approval UI like any agent's: nothing in the office answers one, and the
-office's loop guard never denies one of a helper's. Use and Discard archive it; a failed archive is
+It is a normal agent in Paseo, and no member of the office: it takes no teammate and no desk, the
+team chat neither announces nor greets it, and it is in no count, no list, no floor, no Activity
+feed, no trophy, no tenure, no history or prompt report, and no timeline lane, replay or week
+recap. "What eats your plan" counts it, since it used the plan. Its card opens its session in the
+office. While it asks for a permission it is listed under Attention (and on the All hosts page),
+where the request can be answered; the webhook and the cache warning tell of it like any other.
+Nothing in the office answers such a request, and the office's loop guard never denies one of a
+helper's. The Host card lists processes, so a helper's process is in it. Use and Discard archive it; a failed archive is
 tried again twice and logged. It runs on the provider's own config, MCP servers, CLAUDE.md and
 allow rules, which is the point: on a host with a Jira server it sees what the worker agent will
 see. That means it has **all the MCP servers your Claude has in that workspace, user-level ones

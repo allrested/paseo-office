@@ -1,3 +1,4 @@
+import { isHelperAgent } from "../shared/helper-text.js";
 import { z } from "zod";
 import type { OfficeAgent } from "../shared/contracts.js";
 import { agentTitle } from "../shared/model.js";
@@ -173,7 +174,8 @@ export function createVault(ports: VaultPorts, kept: VaultFile | null): Vault {
         return;
       }
       const teams = new Map(view.workspaces.map((workspace) => [workspace.id, workspace.name]));
-      for (const agent of view.agents) {
+      // A prompt helper's talk is not the owner's work: it stays out of the history and the report.
+      for (const agent of view.agents.filter((one) => !isHelperAgent(one))) {
         const rests = agent.status === "idle" || agent.status === "error";
         const before = resting.get(agent.id);
         resting.set(agent.id, rests);

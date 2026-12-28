@@ -242,3 +242,12 @@ test("the floor is told of the totals again by twentieths of the way to the next
     0, 0, 0, 0, 0, 0, 0, 0,
   ]);
 });
+
+test("a prompt helper's turns and calls earn nothing", () => {
+  const { trophies } = shelf();
+  const seen = view([{ id: "h1" }]);
+  Object.assign(seen.agents[0], { helper: true });
+  trophies.view(seen);
+  trophies.steps({ h1: step("read", "k1") });
+  expect(trophies.pub().totals).toMatchObject({ sessions: 0, prompts: 0, read: 0 });
+});

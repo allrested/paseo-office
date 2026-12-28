@@ -45,7 +45,7 @@ const layout = StyleSheet.create({
 export const HELPER_TITLE = "Prompt helper";
 const WORKING = "Writing the prompt...";
 const APPROVAL =
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.";
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.";
 const READY = "The prompt is ready.";
 const YOUR_DRAFT = "Your draft";
 const PROPOSAL = "Proposal";

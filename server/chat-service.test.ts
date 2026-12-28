@@ -1404,3 +1404,21 @@ test("a malformed or oversized group photo or a JPEG with different dimensions c
   expect(h.service.snapshot().messages.some((m) => m.kind === "photo")).toBe(false);
   await h.service.stop();
 });
+
+test("a prompt helper is greeted by nobody and says nothing in the chat", async () => {
+  const h = await harness();
+  h.service.view(view(agent("a1", "Alice")));
+  const before = messages(h).length;
+  const helper = agent("h1", "Prompt helper: x", { helper: true, status: "running" });
+  h.service.view(view(agent("a1", "Alice"), helper));
+  h.service.view(
+    view(agent("a1", "Alice"), {
+      ...helper,
+      permissions: [{ id: "p", kind: "tool", title: "Read" }],
+    }),
+  );
+  await h.service.turnEnded({ id: "h1" }, { kind: "completed" }, "t1");
+  h.clock.advance(60_000);
+  await settle();
+  expect(messages(h)).toHaveLength(before);
+});

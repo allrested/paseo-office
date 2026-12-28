@@ -91,6 +91,7 @@ const MODEL: OfficeModel = {
   agentTasks: [],
   agents: new Map(),
   home: new Map(),
+  helpers: new Map(),
   roomOfAgent: new Map(),
   waitingOn: new Map(),
   dutyList: null,

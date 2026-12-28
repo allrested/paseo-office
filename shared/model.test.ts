@@ -398,3 +398,34 @@ test("the duty board is no room: the model carries the duty list and the day's d
   expect(before.dutyList).toBeNull();
   expect(before.duties).toEqual([]);
 });
+
+test("a prompt helper is in no room and no list, and is kept apart to be opened", () => {
+  const model = buildOfficeModel(
+    snapshot({
+      agents: [
+        agent("a1"),
+        agent("h1", { helper: true, status: "running" }),
+        agent("h2", { helper: true, status: "closed" }),
+      ],
+      checklists: { h1: [{ text: "Read", status: "pending" }] },
+    }),
+  );
+  expect(rowIds(model, "w1")).toEqual(["a1:0"]);
+  expect([...model.agents.keys()]).toEqual(["a1"]);
+  expect([...model.home.keys()]).toEqual([]);
+  expect(model.agentTasks).toEqual([]);
+  expect([...model.helpers.keys()]).toEqual(["h1", "h2"]);
+});
+
+test("a helper that waits for an approval is in Attention, where it can be answered", () => {
+  const model = buildOfficeModel(
+    snapshot({
+      agents: [
+        agent("h1", { helper: true, permissions: [{ id: "p", kind: "tool", title: "Read" }] }),
+        agent("h2", { helper: true, status: "error" }),
+      ],
+    }),
+  );
+  expect(model.attention.map((entry) => entry.agentId)).toEqual(["h1"]);
+  expect(rowIds(model, "w1")).toEqual([]);
+});

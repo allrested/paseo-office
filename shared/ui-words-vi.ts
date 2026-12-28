@@ -1212,8 +1212,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Start task": "Bắt đầu việc",
   "Prompt helper": "Trợ lý viết prompt",
   "Writing the prompt...": "Đang viết prompt...",
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
-    "Trợ lý đang chờ bạn duyệt. Hãy trả lời ở nơi các yêu cầu duyệt hiện ra, trong tab Phiên hoặc trong phiên của nó: thẻ này không trả lời thay bạn.",
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.":
+    "Trợ lý đang chờ bạn duyệt. Hãy trả lời trong mục Chú ý hoặc trong phiên của nó: thẻ này không trả lời thay bạn.",
   "The prompt is ready.": "Prompt đã sẵn sàng.",
   "Your draft": "Bản nháp của bạn",
   Proposal: "Đề xuất",

@@ -1221,8 +1221,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Start task": "Mulai tugas",
   "Prompt helper": "Pembantu prompt",
   "Writing the prompt...": "Menulis prompt...",
-  "The helper is waiting for your approval. Answer it where approvals show, in the Sessions tab or in its session: this card does not answer it.":
-    "Pembantu menunggu persetujuan Anda. Jawab di tempat persetujuan muncul, di tab Sesi atau di sesinya: kartu ini tidak menjawabnya.",
+  "The helper is waiting for your approval. Answer it under Attention or in its session: this card does not answer it.":
+    "Pembantu menunggu persetujuan Anda. Jawab di bagian Perhatian atau di sesinya: kartu ini tidak menjawabnya.",
   "The prompt is ready.": "Prompt sudah siap.",
   "Your draft": "Draf Anda",
   Proposal: "Usulan",

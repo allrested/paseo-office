@@ -1,3 +1,4 @@
+import { isHelperAgent } from "../shared/helper-text.js";
 import { LOOP_NOTE, warnNote, type Alert } from "../shared/alerts.js";
 import type { OfficeAgent } from "../shared/contracts.js";
 import { agentTitle } from "../shared/model.js";
@@ -332,7 +333,8 @@ export function createWatchers(ports: WatcherPorts): Watchers {
       const id = `checks:${workspace.id}`;
       failing.add(id);
       const fixer = view.agents.find(
-        (agent) => agent.workspaceId === workspace.id && agent.status === "idle",
+        (agent) =>
+          agent.workspaceId === workspace.id && agent.status === "idle" && !isHelperAgent(agent),
       );
       const runs = request.runs.filter((run) => run.status === "failure");
       const kept = alerts.get(id);

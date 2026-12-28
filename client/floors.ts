@@ -3,6 +3,7 @@ import type { DirectoryView } from "../shared/paseo-directory.js";
 import { agentTitle, attentionReason, dotTone } from "../shared/model.js";
 import { officeNames } from "../shared/subagent-names.js";
 import { EMPTY_OFFICE } from "./office-state.js";
+import { listedInOffice } from "../shared/helper-text.js";
 
 /** A host the app is connected to, as the SDK's `useHosts` lists it. */
 export interface FloorHost {
@@ -90,14 +91,24 @@ export function hostGroups(
 ): HostGroup[] {
   return floors.map((floor) => {
     if (floor.home) {
-      return { floor, state: "known", agents: inOrder(home.agents), waiting: waitingOn(home) };
+      return {
+        floor,
+        state: "known",
+        agents: inOrder(home.agents.filter(listedInOffice)),
+        waiting: waitingOn(home),
+      };
     }
     const other = known.get(floor.id);
     if (!floor.online || other === undefined) {
       return { floor, state: floor.online ? "reading" : "offline", agents: [], waiting: 0 };
     }
     const state = STATE_OF[other.status] ?? "reading";
-    return { floor, state, agents: inOrder(other.state.agents), waiting: waitingOn(other.state) };
+    return {
+      floor,
+      state,
+      agents: inOrder(other.state.agents.filter(listedInOffice)),
+      waiting: waitingOn(other.state),
+    };
   });
 }
 
@@ -131,7 +142,8 @@ export function agentStateWord(agent: OfficeAgent): string {
 
 /** How many of a floor's agents wait on the person: on a permission, or stopped on an error. */
 export function waitingOn(state: OfficeSnapshot): number {
-  return state.agents.filter((agent) => attentionReason(agent) !== null).length;
+  return state.agents.filter((agent) => listedInOffice(agent) && attentionReason(agent) !== null)
+    .length;
 }
 
 /** A floor's button, read out: its name, that it is offline, how many wait there. */
