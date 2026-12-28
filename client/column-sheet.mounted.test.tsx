@@ -220,3 +220,14 @@ test("team chat has no header, so the floor above it is its close button", async
 
   expect(closers()).toEqual(["Close the column"]);
 });
+
+test("a session's header closes the session, so the sheet keeps its own way out", async () => {
+  await mount();
+  await act(async () => container.querySelector<HTMLElement>('[aria-label="open a"]')?.click());
+
+  expect(closers()).toEqual(["Close the column", "Close Alpha work"]);
+  await act(async () =>
+    container.querySelector<HTMLElement>('[aria-label="Close the column"]')?.click(),
+  );
+  expect(container.textContent).not.toContain("panel:");
+});

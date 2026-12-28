@@ -14,7 +14,7 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 - **Removing a team asks first**, naming the team. The first team's Move up and the last one's
   Move down are disabled.
 - **The keyboard goes back where it was** when the Duty board, a room's board or History closes.
-- **On a phone the agent card has Notes, Customize agent and Branch**, and its sheets have one
+- **On a phone the agent card has Notes, Customize agent and Branch**, and a tab's sheet has one
   close button.
 - **Bigger to tap on a phone and a touch screen.** The New agent form's rows, Reply and the prompt
   helper's heading are at least 44px.

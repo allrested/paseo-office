@@ -374,9 +374,10 @@ shows its label: four labels do not fit the narrowest column, 280 px. A drag han
 the tabs. On a compact layout the floor fills the page, a bar of the tabs sits under it, each with
 its name under its icon (four equal shares, which fit 320 px in every language), and a tab opens the
 column as a sheet over the floor (`client/column-sheet.tsx`); Close, a press above the sheet and
-Escape close it. Under a header the sheet has one close button, the header's; a screen reader is not
-offered the area above it as a second one. Width and collapsed are the `office-column` device
-setting, kept apart from `office-device` because that one is saved whole.
+Escape close it. Under a tab's header the sheet has one close button, the header's; a screen reader
+is not offered the area above it as a second one. A session's header closes the session and team
+chat has no header, so there the area above is offered. Width and collapsed are the `office-column`
+device setting, kept apart from `office-device` because that one is saved whole.
 
 An open session is a tab after the four, with the agent's status dot and title and a button to
 close it (`client/session-panel.tsx`, `client/use-conversation.ts`). Tabs past the column's edge
