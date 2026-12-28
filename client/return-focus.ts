@@ -26,7 +26,9 @@ export function watchFocus(): void {
 export function recentFocus(): HTMLElement[] {
   if (typeof document === "undefined") return [];
   const now = document.activeElement;
-  const newest = focused.toReversed();
+  // By hand: the phone's engine has no toReversed.
+  const newest: HTMLElement[] = [];
+  for (const each of focused) newest.unshift(each);
   return now instanceof HTMLElement && now !== document.body ? [now, ...newest] : newest;
 }
 
