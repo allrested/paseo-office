@@ -203,6 +203,8 @@ function BrowserDialog({
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const cancel = useCallback(
     (event: SyntheticEvent) => {
+      // React bubbles a dialog's cancel to the dialog around it, which would close with it.
+      if (event.target !== event.currentTarget) return;
       // The board may interpret Escape as Back from its picker and keep the dialog open.
       event.preventDefault();
       close();

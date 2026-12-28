@@ -1286,4 +1286,7 @@ export const UI_TH: Readonly<Record<string, string>> = {
     "ช่องว่างคือช่วงที่ปิดออฟฟิศ ขีดคือการเรียกใช้เครื่องมือ",
   "Timeline legend": "คำอธิบายไทม์ไลน์",
   "Waiting for you": "รอคุณอยู่",
+  "Remove team?": "ลบทีมหรือไม่",
+  "Its teammates are removed with it.": "สมาชิกในทีมจะถูกลบไปด้วย",
+  "Remove team": "ลบทีม",
 };

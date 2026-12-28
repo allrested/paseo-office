@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./text.js";
 import { Icon } from "@getpaseo/plugin/client/ui";
@@ -13,6 +13,9 @@ import {
 } from "../shared/roster.js";
 import { TEAM_NAME_MAX } from "../shared/team-name.js";
 import type { HostValues } from "./host-switches.js";
+import { ActionButton } from "./action-button.js";
+import { OfficeModal } from "./office-modal.js";
+import { focusById } from "./web-env.web.js";
 import { LabeledSwitch } from "./labeled-switch.js";
 import type { OfficeStyles } from "./styles.js";
 import {
@@ -221,10 +224,14 @@ function TeamBlock({ team, edit, holders, styles }: TeamBlockProps) {
     () => void edit((draft) => ({ ...draft, teams: moveTeam(draft.teams, team.id, 1) })),
     [edit, team.id],
   );
-  const remove = useCallback(
-    () => void edit((draft) => ({ ...draft, teams: removeTeam(draft.teams, team.id) })),
-    [edit, team.id],
-  );
+  // A team goes with its teammates and there is no undo: the press asks first.
+  const [asking, setAsking] = useState(false);
+  const ask = useCallback(() => setAsking(true), []);
+  const keep = useCallback(() => setAsking(false), []);
+  const remove = useCallback(() => {
+    setAsking(false);
+    void edit((draft) => ({ ...draft, teams: removeTeam(draft.teams, team.id) }));
+  }, [edit, team.id]);
   const append = useCallback(() => {
     const id = newId("m");
     void edit((draft) => ({ ...draft, teams: addMember(draft.teams, team.id, id) }));
@@ -253,10 +260,11 @@ function TeamBlock({ team, edit, holders, styles }: TeamBlockProps) {
         <TextButton
           label={`Remove team ${team.name}`}
           icon="Trash2"
-          onPress={remove}
+          onPress={ask}
           styles={styles}
         />
       </View>
+      {asking ? <RemoveTeam name={team.name} keep={keep} remove={remove} styles={styles} /> : null}
       <Text style={styles.fieldHint}>{seatedLine(team, holders)}</Text>
       {team.members.map((member, at) => (
         <MemberRow
@@ -277,6 +285,56 @@ function TeamBlock({ team, edit, holders, styles }: TeamBlockProps) {
         />
       )}
     </View>
+  );
+}
+
+/** Asks before a team is removed. Cancel is the one in hand, so a stray Enter removes nothing. */
+function RemoveTeam({
+  name,
+  keep,
+  remove,
+  styles,
+}: {
+  name: string;
+  keep(): void;
+  remove(): void;
+  styles: OfficeStyles;
+}) {
+  const cancel = useId();
+  // After the dialog has opened and taken the focus for itself.
+  useEffect(() => {
+    const timer = setTimeout(() => focusById(cancel), 0);
+    return () => clearTimeout(timer);
+  }, [cancel]);
+  const change = useCallback(
+    (open: boolean) => {
+      if (!open) keep();
+    },
+    [keep],
+  );
+  return (
+    <OfficeModal open title="Remove team?" onOpenChange={change}>
+      <OfficeModal.Content>
+        {/* In parts: the team's name is its own and goes through no translation. */}
+        <Text style={styles.sheetText}>“{name}”</Text>
+        <Text style={styles.fieldHint}>Its teammates are removed with it.</Text>
+        <View style={styles.actions}>
+          <ActionButton
+            id={cancel}
+            label="Cancel"
+            pendingLabel="Cancel"
+            onPress={keep}
+            styles={styles}
+          />
+          <ActionButton
+            label="Remove team"
+            pendingLabel="Remove team"
+            onPress={remove}
+            styles={styles}
+          />
+        </View>
+      </OfficeModal.Content>
+    </OfficeModal>
   );
 }
 

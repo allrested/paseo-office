@@ -1329,4 +1329,7 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Khoảng trống là lúc văn phòng đóng. Các vạch là lệnh gọi công cụ.",
   "Timeline legend": "Chú giải dòng thời gian",
   "Waiting for you": "Đang chờ bạn",
+  "Remove team?": "Xóa đội?",
+  "Its teammates are removed with it.": "Các thành viên trong đội cũng bị xóa.",
+  "Remove team": "Xóa đội",
 };

@@ -1338,4 +1338,7 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Celah adalah waktu saat kantor ditutup. Tanda-tanda itu adalah panggilan alat.",
   "Timeline legend": "Keterangan linimasa",
   "Waiting for you": "Menunggu Anda",
+  "Remove team?": "Hapus tim?",
+  "Its teammates are removed with it.": "Anggota timnya ikut dihapus.",
+  "Remove team": "Hapus tim",
 };

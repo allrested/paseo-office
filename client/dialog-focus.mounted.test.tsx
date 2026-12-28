@@ -136,3 +136,26 @@ test.each([true, false])(
     expect(document.activeElement).toBe(button("More"));
   },
 );
+
+test("Escape on a dialog inside another closes that one only", () => {
+  function Nested() {
+    const [inner, setInner] = useState(true);
+    const [outer, setOuter] = useState(true);
+    return (
+      <OfficeDialogs fullscreen theme={THEME} styles={{} as OfficeStyles}>
+        <OfficeModal title="Settings" open={outer} onOpenChange={setOuter}>
+          <OfficeModal title="Remove team?" open={inner} onOpenChange={setInner}>
+            <span>sure</span>
+          </OfficeModal>
+        </OfficeModal>
+      </OfficeDialogs>
+    );
+  }
+  act(() => root.render(<Nested />));
+  const inner = container.querySelector('dialog[aria-label="Remove team?"]')!;
+  act(() => {
+    inner.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  expect(container.querySelector('dialog[aria-label="Remove team?"]')).toBeNull();
+  expect(container.querySelector('dialog[aria-label="Settings"]')).not.toBeNull();
+});

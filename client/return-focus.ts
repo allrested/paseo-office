@@ -31,8 +31,12 @@ export function recentFocus(): HTMLElement[] {
 }
 
 export function returnFocus(openers: readonly HTMLElement[]): void {
-  const back = openers.find((each) => each.isConnected && !each.closest("dialog:not([open])"));
-  back?.focus({ preventScroll: true });
+  for (const each of openers) {
+    if (!each.isConnected || each.closest("dialog:not([open])")) continue;
+    each.focus({ preventScroll: true });
+    // One behind a modal dialog refuses the focus; the next is tried.
+    if (document.activeElement === each) return;
+  }
 }
 
 /** For a dialog the office does not draw itself: the app's, which may leave the focus on the page. */
