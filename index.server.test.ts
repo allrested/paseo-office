@@ -1107,15 +1107,22 @@ test("once the last office closes the costs are unknown: a cost that waited is d
 test("the machine is read for a subscriber and no longer once it left", async () => {
   const { recorded, clock, context, stop } = setup(async () => ON);
   const events: unknown[] = [];
+  let read: () => void = () => undefined;
+  const firstRead = new Promise<void>((resolve) => {
+    read = resolve;
+  });
   const leaving = new AbortController();
   const machine = recorded.handlers.get("office.machine");
   const done = machine?.({}, {
     ...context,
     signal: leaving.signal,
-    push: async (event: unknown) => void events.push(event),
+    push: async (event: unknown) => {
+      events.push(event);
+      read();
+    },
   } as never);
-  // The reading asks the file system, which takes longer than a round of promises.
-  for (let round = 0; round < 200 && events.length === 0; round += 1) await settle();
+  // The reading asks the file system: it is waited for, not counted in rounds of promises.
+  await firstRead;
 
   // No /proc at the test's root: a reading with nothing in it, not a failure. The test's host has
   // no closeRuntime on an agent's handle, as stock Paseo's has none.
@@ -3001,14 +3008,22 @@ test("a command naming a port another session holds is refused once, by the Host
   await settle();
   // A reading is taken for whoever listens to the machine.
   const events: unknown[] = [];
+  let read: () => void = () => undefined;
+  const firstRead = new Promise<void>((resolve) => {
+    read = resolve;
+  });
   const leaving = new AbortController();
   const done = recorded.handlers.get("office.machine")?.({}, {
     ...context,
     signal: leaving.signal,
-    push: async (event: unknown) => void events.push(event),
+    push: async (event: unknown) => {
+      events.push(event);
+      read();
+    },
   } as never);
-  // The reading asks the file system, which takes longer than a round of promises.
-  for (let round = 0; round < 500 && events.length === 0; round += 1) await settle();
+  // The reading asks the file system: it is waited for, not counted in rounds of promises, which
+  // run out in a few milliseconds where the disk is slow.
+  await firstRead;
   expect(events).toHaveLength(1);
   const ask = (agentId: string) =>
     recorded.hooks.get("agent.permission.before")?.(

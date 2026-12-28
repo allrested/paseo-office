@@ -169,7 +169,9 @@ test("a binary file has no counts, and an odd name is read whole", async () => {
   expect(await missing(odd)).toBe(true);
 });
 
-test("a turn lists 200 files at most and counts the rest", async () => {
+// Slow for real, not waiting on anything: the undo looks at each of the 201 files right before it
+// acts on it, one git process each, over 600 in all (3 s alone on 4 cores, past 5 s on a busy one).
+test("a turn lists 200 files at most and counts the rest", { timeout: 60_000 }, async () => {
   expect(CHECKPOINT_FILES).toBe(200);
   await turn("t1", async () => {
     for (let n = 0; n < 201; n += 1) await write(`many/f${String(n).padStart(3, "0")}.txt`, "x\n");
