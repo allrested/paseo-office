@@ -16,7 +16,7 @@ export function helpersText(count: number): string {
  */
 export function teamsOf(rooms: readonly OfficeRoom[], people: WorldPeople): PlanTeam[] {
   const seated = new Map(people.sessions.map((session) => [session.id, session.dir]));
-  const named = new Map(rooms.map((room) => [room.name, room.id]));
+  const named = new Map(rooms.map((room) => [room.baseName, room.id]));
   const teams = new Map<string, { id: string; board: string; name: string; members: string[] }>();
   for (const room of rooms) {
     for (const row of room.rows) {

@@ -429,3 +429,20 @@ test("a helper that waits for an approval is in Attention, where it can be answe
   expect(model.attention.map((entry) => entry.agentId)).toEqual(["h1"]);
   expect(rowIds(model, "w1")).toEqual([]);
 });
+
+test("two workspaces that would read the same are told apart", () => {
+  const model = buildOfficeModel(
+    snapshot({
+      workspaces: [
+        { id: "wks_0001", name: "master", projectName: "repo", branch: "master" },
+        { id: "wks_0002", name: "master", projectName: "repo", branch: "master" },
+        { id: "wks_0003", name: "master", projectName: "site" },
+      ],
+    }),
+  );
+  expect(model.rooms.slice(1).map((room) => [room.name, room.baseName])).toEqual([
+    ["master · 0001", "master"],
+    ["master · 0002", "master"],
+    ["master", "master"],
+  ]);
+});

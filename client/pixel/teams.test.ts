@@ -4,7 +4,12 @@ import type { WorldPeople } from "../world/adapter.js";
 import { helpersText, teamsOf } from "./teams.js";
 
 function room(id: string, name: string, agents: string[]): OfficeRoom {
-  return { id, name, rows: agents.map((agentId) => ({ agent: { id: agentId } })) } as OfficeRoom;
+  return {
+    id,
+    name,
+    baseName: name,
+    rows: agents.map((agentId) => ({ agent: { id: agentId } })),
+  } as OfficeRoom;
 }
 /** The people with a desk, each with the team the floor seats it in. */
 function people(teams: Record<string, string>): WorldPeople {

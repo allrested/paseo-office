@@ -194,6 +194,13 @@ and the room's card says which workspace it is. An empty name goes back to the w
 
 The 3D floor remembers where a team sat by its name, so a renamed team is seated as a new one.
 
+Two rooms of one project can have the same name (two workspaces of one checkout, say). The lists,
+boards and stand-up then add what differs after a " · ": the workspace's own name, else the
+branch, else the end of the workspace's id. The New agent form does the same where name and folder
+are both the same, by branch or id. The 3D and 2D floors seat teams by the name alone, so rooms
+of one name still share a team there, and the timeline, the chat and the staff records group them
+under that name as before.
+
 ## Team roster
 
 Settings > Office 3D > **Teams** holds a roster: teams, in the order they

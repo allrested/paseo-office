@@ -10,6 +10,7 @@ import type {
   SubagentCall,
   SubagentCalls,
 } from "./contracts.js";
+import { distinctLabels } from "./distinct-labels.js";
 import { dutyRows, type DutyRow } from "./duties.js";
 import { isHelperAgent, listedInOffice } from "./helper-text.js";
 import { DUTY, LOBBY } from "./names.js";
@@ -39,7 +40,10 @@ export interface OfficeRow {
 export interface OfficeRoom {
   /** A workspace id, or "lobby". */
   id: string;
+  /** As it is drawn: with what sets it apart where another room of its project reads the same. */
   name: string;
+  /** The team's name as it is: what the scene seats it under, and what a rename starts from. */
+  baseName: string;
   /** The project name of a workspace room. */
   subtitle: string | null;
   lobby: boolean;
@@ -293,6 +297,14 @@ export function buildOfficeModel(state: OfficeSnapshot): OfficeModel {
     roomOfAgent.set(agent.id, roomId);
     if (agent.status !== "closed") byRoom.set(roomId, [...(byRoom.get(roomId) ?? []), agent]);
   }
+  const labels = distinctLabels(
+    state.workspaces.map((workspace) => ({
+      id: workspace.id,
+      label: workspace.name,
+      group: workspace.projectName,
+      facts: [workspace.workspaceName, workspace.branch],
+    })),
+  );
   function room(
     id: string,
     name: string,
@@ -305,7 +317,8 @@ export function buildOfficeModel(state: OfficeSnapshot): OfficeModel {
     const todos = lobby ? orderTodos(tasks) : [];
     return {
       id,
-      name,
+      name: labels.get(id) ?? name,
+      baseName: name,
       subtitle,
       lobby,
       workspace,

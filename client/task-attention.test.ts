@@ -52,6 +52,7 @@ function room(
   return {
     id,
     name,
+    baseName: name,
     subtitle: null,
     lobby,
     workspace:

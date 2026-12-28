@@ -4,6 +4,8 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **Two teams of one name can be told apart.** In the lists, boards, stand-up and New agent form,
+  the second part is the workspace's name, its branch or the end of its id.
 - **The toolbar's plan warning is about plans in use.** A provider no agent here runs on no longer
   turns the Host button red. Its text leaves the account out, so it is not cut mid-address, and
   with Streamer mode on no account name or email is shown or sent anywhere.

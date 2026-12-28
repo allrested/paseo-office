@@ -82,6 +82,7 @@ function shop(rows: OfficeRow[]): OfficeRoom {
   return {
     id: "w1",
     name: "shop-api",
+    baseName: "shop-api",
     subtitle: "Shop",
     lobby: false,
     workspace: { id: "w1", name: "shop-api", projectName: "Shop", branch: "feat/cart" },
@@ -96,6 +97,7 @@ function lobby(rows: OfficeRow[]): OfficeRoom {
   return {
     id: "lobby",
     name: "Lobby",
+    baseName: "Lobby",
     subtitle: null,
     lobby: true,
     workspace: null,
@@ -420,6 +422,7 @@ test("a team that goes by its own name says which workspace it is, and a refused
   const named: OfficeRoom = {
     ...room,
     name: "Payments",
+    baseName: "Payments",
     workspace: room.workspace && { ...room.workspace, name: "Payments", workspaceName: "shop-api" },
   };
   await mount([named]);
