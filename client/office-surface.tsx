@@ -2204,7 +2204,6 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     showAgentWorkspace,
   );
   const selectFromBoard = useBoardSelect(board.close, panels.selectAgent);
-  const openFromAllHosts = useAllHostsJump(floors, model.agents, panels.selectAgent);
   // The writer opens in the column like any session; the office is left only by "Open in workspace".
   const openWriter = useCallback(
     (agentId: string) => {
@@ -2241,6 +2240,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     () => new Map([...model.agents, ...model.helpers]),
     [model.agents, model.helpers],
   );
+  const openFromAllHosts = useAllHostsJump(floors, openable, office, panels.selectAgent);
   const kept = keptSelection(selectedId, openable, floorLive);
   // A selection whose agent left is dropped, so the card does not reopen if that agent returns.
   useEffect(() => {
