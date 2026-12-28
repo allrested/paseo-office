@@ -128,7 +128,7 @@ test("a refusal and a failed request are said without the address", async () => 
   });
   expect(await down.notifier.send(testNotice(0, "Office 3D"))).toEqual({
     ok: false,
-    problem: "The webhook could not be reached: ECONNREFUSED",
+    problem: "The webhook could not be reached: the connection was refused",
   });
   const odd = setup(() => {
     throw new Error(`something about ${ADDRESS}`);
@@ -140,8 +140,9 @@ test("a refusal and a failed request are said without the address", async () => 
   for (const line of [...refused.logs, ...down.logs, ...odd.logs]) {
     expect(line).not.toContain("SECRET");
   }
+  // The code is the log's own: the interface says it in words.
   expect(down.logs).toEqual([
-    "[office] notify (test): The webhook could not be reached: ECONNREFUSED",
+    "[office] notify (test): The webhook could not be reached: the connection was refused (ECONNREFUSED)",
   ]);
 });
 

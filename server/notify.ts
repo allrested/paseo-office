@@ -1,3 +1,4 @@
+import { networkReason } from "../shared/plain-problem.js";
 import { createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Notice } from "../shared/notify.js";
@@ -29,26 +30,17 @@ export interface Notifier {
   send(notice: Notice): Promise<NotifyResult>;
 }
 
-// Only these labels leave a failed request: its message may hold the address.
-export const NETWORK_ERRORS = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ETIMEDOUT",
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_SOCKET",
-]);
-
-function reason(error: unknown): string {
+// Only these words leave a failed request: its message may hold the address.
+function reason(error: unknown): { shown: string; code: string | null } {
   if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
-    return "it did not answer in 10 seconds";
+    return { shown: "it did not answer in 10 seconds", code: null };
   }
   const cause: unknown = error instanceof Error ? error.cause : undefined;
   const code = (cause as { code?: unknown } | undefined)?.code;
-  return typeof code === "string" && NETWORK_ERRORS.has(code) ? code : "the request failed";
+  const known = typeof code === "string" ? networkReason(code) : null;
+  return known === null
+    ? { shown: "the request failed", code: null }
+    : { shown: known, code: code as string };
 }
 
 /**
@@ -95,6 +87,7 @@ export function createNotifier(ports: NotifierPorts): Notifier {
           ? {}
           : signedHeaders(secret, body, (ports.now ?? Date.now)(), (ports.id ?? randomUUID)());
       let problem: string;
+      let detail = "";
       try {
         const response = await (ports.fetchFn ?? fetch)(url, {
           method: "POST",
@@ -106,9 +99,11 @@ export function createNotifier(ports: NotifierPorts): Notifier {
         if (response.ok) return { ok: true };
         problem = `The webhook answered ${response.status}`;
       } catch (error) {
-        problem = `The webhook could not be reached: ${reason(error)}`;
+        const { shown, code } = reason(error);
+        problem = `The webhook could not be reached: ${shown}`;
+        if (code !== null) detail = ` (${code})`;
       }
-      ports.log(`[office] notify (${notice.kind}): ${problem}`);
+      ports.log(`[office] notify (${notice.kind}): ${problem}${detail}`);
       return { ok: false, problem };
     },
   };

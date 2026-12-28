@@ -250,7 +250,7 @@ test("a request that fails is said by its code alone: its error holds the addres
   );
   expect(await thrown(coded)).toMatchObject({
     failure: "network",
-    message: "Telegram could not be reached: ECONNREFUSED",
+    message: "Telegram could not be reached: the connection was refused",
   });
   const odd = Object.assign(new Error(`bad ${TOKEN}`), { cause: { code: `X${TOKEN}` } });
   expect(await thrown(odd)).toMatchObject({

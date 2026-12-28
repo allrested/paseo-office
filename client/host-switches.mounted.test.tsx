@@ -454,7 +454,7 @@ test("a bad key shows the schema's message and is not saved", async () => {
   // The hook reports the refusal on its next render.
   await mount();
   expect(fieldBlock("Jira projects")).toContain(
-    'Unable to save the Jira projects setting: jiraProjects: "shop" is not a Jira project key',
+    'Unable to save the Jira projects setting: "shop" is not a Jira project key',
   );
   expect(field("Jira projects").value).toBe("");
 });

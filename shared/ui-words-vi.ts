@@ -1311,4 +1311,20 @@ export const UI_VI: Readonly<Record<string, string>> = {
   Warning: "Cảnh báo",
   Critical: "Nghiêm trọng",
   Unreachable: "Không kết nối được",
+  "The address could not be found, check the host name.":
+    "Không tìm thấy địa chỉ, hãy kiểm tra tên máy chủ.",
+  "The connection was refused.": "Kết nối bị từ chối.",
+  "It did not answer in time.": "Không trả lời kịp thời.",
+  "The connection was lost.": "Mất kết nối.",
+  "There is no network route to it.": "Không có đường mạng đến đó.",
+  "Its certificate is not trusted.": "Chứng chỉ của nó không được tin cậy.",
+  "The address is not valid.": "Địa chỉ không hợp lệ.",
+  "Jira did not accept the sign-in: check the email and API token":
+    "Jira không chấp nhận đăng nhập: hãy kiểm tra email và token API",
+  "Sentry did not accept the sign-in: check the token":
+    "Sentry không chấp nhận đăng nhập: hãy kiểm tra token",
+  "That is not an https address (plain http only on this machine)":
+    "Đó không phải địa chỉ https (http thường chỉ dùng trên máy này)",
+  "Not a platform, or a platform and a chat, as hermes send takes it":
+    "Không phải nền tảng, hoặc nền tảng và cuộc trò chuyện, theo cách hermes send nhận",
 };

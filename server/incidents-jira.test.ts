@@ -188,7 +188,10 @@ test("a 401 is a problem naming ATLASSIAN_API_TOKEN, without the header", async 
   const read = createJiraReader(env(server.base), ["SHOP"]).read(0);
   await expect(read).rejects.toBeInstanceOf(TrackerProblem);
   const problem = await read.catch((error: unknown) => error);
-  expect(problem).toHaveProperty("message", "Jira refused the token: check ATLASSIAN_API_TOKEN");
+  expect(problem).toHaveProperty(
+    "message",
+    "Jira did not accept the sign-in: check the email and API token",
+  );
   expect(String(problem)).not.toContain("Basic");
   expect(String(problem)).not.toContain(TOKEN);
 });

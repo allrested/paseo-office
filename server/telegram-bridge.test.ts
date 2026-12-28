@@ -762,7 +762,9 @@ describe("what goes out", () => {
     board.posts[0] = { ...claimed("p1"), blocked: "Which region?" };
     harness.bridge.boardChanged();
     await until(() => harness.bridge.state().problem !== null);
-    expect(harness.bridge.state().problem).toBe("Telegram could not be reached: ECONNREFUSED");
+    expect(harness.bridge.state().problem).toBe(
+      "Telegram could not be reached: the connection was refused",
+    );
     harness.clock.advance(120_000);
     await settle();
     expect(harness.telegram.calls.filter((call) => call.method === "sendMessage")).toHaveLength(1);
@@ -1456,7 +1458,7 @@ describe("when Telegram fails", () => {
     await until(() => harness.bridge.state().problem !== null);
     expect(harness.bridge.state()).toMatchObject({
       on: true,
-      problem: "Telegram could not be reached: ECONNREFUSED",
+      problem: "Telegram could not be reached: the connection was refused",
     });
     harness.clock.advance(5_000);
     await until(() => harness.telegram.polls().length === 2);

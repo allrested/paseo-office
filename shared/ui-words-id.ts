@@ -1320,4 +1320,20 @@ export const UI_ID: Readonly<Record<string, string>> = {
   Warning: "Peringatan",
   Critical: "Kritis",
   Unreachable: "Tidak terjangkau",
+  "The address could not be found, check the host name.":
+    "Alamat tidak ditemukan, periksa nama host.",
+  "The connection was refused.": "Koneksi ditolak.",
+  "It did not answer in time.": "Tidak menjawab pada waktunya.",
+  "The connection was lost.": "Koneksi terputus.",
+  "There is no network route to it.": "Tidak ada rute jaringan ke sana.",
+  "Its certificate is not trusted.": "Sertifikatnya tidak dipercaya.",
+  "The address is not valid.": "Alamat tidak valid.",
+  "Jira did not accept the sign-in: check the email and API token":
+    "Jira tidak menerima kredensial: periksa email dan token API",
+  "Sentry did not accept the sign-in: check the token":
+    "Sentry tidak menerima kredensial: periksa tokennya",
+  "That is not an https address (plain http only on this machine)":
+    "Itu bukan alamat https (http biasa hanya di mesin ini)",
+  "Not a platform, or a platform and a chat, as hermes send takes it":
+    "Bukan platform, atau platform dan chat, seperti yang diterima hermes send",
 };

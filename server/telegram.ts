@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cappedText, TrackerProblem } from "./incidents-http.js";
-import { NETWORK_ERRORS } from "./notify.js";
+import { networkReason } from "../shared/plain-problem.js";
 
 /** How long Telegram holds a poll open when nothing comes. */
 export const POLL_SECONDS = 25;
@@ -34,6 +34,8 @@ export class TelegramProblem extends Error {
   readonly failure: TelegramFailure;
   /** With `rate`: the seconds Telegram asked for, or null when it named none. */
   readonly retryAfterS: number | null;
+  /** The system code behind it: for the server log only. */
+  detail: string | undefined;
 
   constructor(message: string, failure: TelegramFailure, retryAfterS: number | null = null) {
     super(message);
@@ -136,9 +138,11 @@ function unreachable(error: unknown, timeoutMs: number): TelegramProblem {
   }
   const cause: unknown = error instanceof Error ? error.cause : undefined;
   const code = (cause as { code?: unknown } | undefined)?.code;
-  return typeof code === "string" && NETWORK_ERRORS.has(code)
-    ? new TelegramProblem(`Telegram could not be reached: ${code}`, "network")
-    : new TelegramProblem("Telegram could not be reached", "network");
+  const reason = typeof code === "string" ? networkReason(code) : null;
+  if (reason === null) return new TelegramProblem("Telegram could not be reached", "network");
+  const problem = new TelegramProblem(`Telegram could not be reached: ${reason}`, "network");
+  problem.detail = code as string;
+  return problem;
 }
 
 function parseBody(text: string): unknown {

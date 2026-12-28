@@ -100,7 +100,8 @@ export function createIncidentsCheck(ports: IncidentsPorts): IncidentsCheck {
   function failed(source: IncidentSource, error: unknown): void {
     const known = error instanceof TrackerProblem;
     const problem = known ? error.message : `${TRACKER_NAMES[source]} check failed`;
-    const logged = known ? problem : `${problem} (${errorKind(error)})`;
+    let logged = `${problem} (${errorKind(error)})`;
+    if (known) logged = error.detail === undefined ? problem : `${problem} (${error.detail})`;
     if (problems[source] !== problem) ports.log(`[office] incidents: ${logged}`);
     problems[source] = problem;
   }

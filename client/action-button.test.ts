@@ -18,3 +18,9 @@ test("an empty message leaves no colon behind", () => {
   ];
   expect(texts).toEqual(["Unable to mark done", "Unable to mark done"]);
 });
+
+test("a system code in a failure is said in words, without the address it came with", () => {
+  expect(failureText("Save", new Error("getaddrinfo ENOTFOUND secret.internal"))).toBe(
+    "Unable to save: The address could not be found, check the host name.",
+  );
+});

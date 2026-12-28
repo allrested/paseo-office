@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View, type PressableStateCallbackType, type ViewStyle } from "react-native";
 import { Text } from "./text.js";
 import type { OfficeStyles } from "./styles.js";
+import { plainError } from "../shared/plain-problem.js";
 import { useT } from "./ui-language.js";
 
 export interface ActionButtonProps {
@@ -37,7 +38,7 @@ function messageOf(error: unknown): string {
  * and an error that says nothing leaves no colon behind.
  */
 export function failureText(label: string, error: unknown): string {
-  const message = messageOf(error).trim();
+  const message = plainError(messageOf(error).trim());
   if (message.startsWith("Unable to")) return message;
   const failure = `Unable to ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   return message === "" ? failure : `${failure}: ${message}`;

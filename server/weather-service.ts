@@ -121,10 +121,12 @@ export function createWeatherService(ports: WeatherPorts): WeatherService {
     busy = true;
     let reading: WeatherReading | null = null;
     let problem: string | null = null;
+    let detail = "";
     try {
       reading = await ports.read(where);
     } catch (error) {
       problem = error instanceof WeatherProblem ? error.message : "The weather check failed";
+      if (error instanceof WeatherProblem && error.detail) detail = ` (${error.detail})`;
     }
     busy = false;
     if (stopped) return;
@@ -135,7 +137,7 @@ export function createWeatherService(ports: WeatherPorts): WeatherService {
     }
     const before = last !== null && last.address === where ? last.problem : null;
     // Logged when it changes, so a service down all night logs once.
-    if (problem !== null && problem !== before) ports.log(`[office] weather: ${problem}`);
+    if (problem !== null && problem !== before) ports.log(`[office] weather: ${problem}${detail}`);
     last = { address: where, at: ports.clock.now(), reading, problem };
     consider();
   }

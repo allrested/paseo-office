@@ -478,6 +478,60 @@ export const RULES: readonly Rule[] = [
   [/^(\d+) of (\d+) checked$/, (done, all) => `${done} dari ${all} sudah diperiksa`],
   [/^(\d+) hosts?$/, (n) => `${n} host`],
   [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} host · ${bad} perlu perhatian`],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address could not be found, check the host name$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: alamat tidak ditemukan, periksa nama host`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was refused$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: koneksi ditolak`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in time$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: tidak menjawab pada waktunya`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the connection was lost$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: koneksi terputus`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: there is no network route to it$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: tidak ada rute jaringan ke sana`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: its certificate is not trusted$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: sertifikatnya tidak dipercaya`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the address is not valid$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: alamat tidak valid`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: the request failed$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: permintaan gagal`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram|The webhook|The weather service) could not be reached: it did not answer in 10 seconds$/,
+    (who) =>
+      `${{ "The webhook": "Webhook", "The weather service": "Layanan cuaca" }[who] ?? who} tidak dapat dihubungi: tidak menjawab dalam 10 detik`,
+  ],
+  [
+    /^(Jira|Sentry|Telegram) did not answer in (\d+) s$/,
+    (who, s) => `${who} tidak menjawab dalam ${s} dtk`,
+  ],
 ];
 
 /**

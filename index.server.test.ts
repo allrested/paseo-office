@@ -2505,7 +2505,7 @@ test("a tracker's problem goes once no tracker is on", async () => {
   await recorded.scheduleRuns.get("incidents")?.(clock.now());
   await settle();
   expect(events.at(-1)?.state?.incidents).toMatchObject({
-    problems: { jira: "Jira refused the token: check ATLASSIAN_API_TOKEN" },
+    problems: { jira: "Jira did not accept the sign-in: check the email and API token" },
   });
 
   // The last project removed: no run comes again to clear the problem.
@@ -3259,7 +3259,7 @@ test("settings that cannot be read send Hermes nothing", async () => {
   let state: SettingsState = { ...ON, values: { ...ON.values, hermesTarget: "telegram" } };
   const { recorded, context, stop } = setup(async () => state, { runHermes: hermes.run });
   await settle();
-  state = { status: "invalid", revision: "2", error: "hermesTarget: Required" };
+  state = { status: "invalid", revision: "2", error: "Required" };
   for (const listener of recorded.listeners) await listener(state);
   await settle();
   expect(await recorded.handlers.get("office.hermes.test.request")?.({}, context)).toEqual({

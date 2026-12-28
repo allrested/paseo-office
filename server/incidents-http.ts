@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { networkReason } from "../shared/plain-problem.js";
 
 /** An issue a tracker made since the time asked; `createdAt` is the tracker's time, epoch ms. */
 export interface FoundIssue {
@@ -32,15 +33,18 @@ export class TrackerProblem extends Error {
   readonly timedOut: boolean;
   /** Trying again cannot work: a request that changes something is not repeated. */
   readonly final: boolean;
+  /** The system code or the variable behind it: for the server log only, never shown. */
+  readonly detail: string | undefined;
 
   /** `words` are the tracker's own, put after the message; they can quote what was asked. */
   constructor(
     message: string,
-    options: { words?: string; timedOut?: boolean; final?: boolean } = {},
+    options: { words?: string; timedOut?: boolean; final?: boolean; detail?: string } = {},
   ) {
     super(options.words ? `${message}: ${options.words}` : message);
     this.name = "TrackerProblem";
-    this.withoutWords = message;
+    this.withoutWords = options.detail === undefined ? message : `${message} (${options.detail})`;
+    this.detail = options.detail;
     this.timedOut = options.timedOut ?? false;
     this.final = options.final ?? false;
   }
@@ -84,7 +88,9 @@ function unreachable(name: string, error: unknown): TrackerProblem {
   const cause = error instanceof Error ? error.cause : undefined;
   const hasCode = cause instanceof Error && "code" in cause && typeof cause.code === "string";
   if (!hasCode) return new TrackerProblem(`${name} could not be reached`);
-  return new TrackerProblem(`${name} could not be reached: ${cause.code}`);
+  const reason = networkReason(cause.code as string);
+  const message = `${name} could not be reached${reason === null ? "" : `: ${reason}`}`;
+  return new TrackerProblem(message, { detail: cause.code as string });
 }
 
 function parseBody(text: string): unknown {
@@ -164,7 +170,10 @@ async function send(tracker: Tracker, url: string, init: SendInit): Promise<unkn
     throw new TrackerProblem(`${name} answered with a redirect (HTTP ${status})`);
   }
   if (status === 401 || status === 403) {
-    throw new TrackerProblem(`${name} refused the token: check ${tracker.tokenVariable}`);
+    const check = name === "Jira" ? "check the email and API token" : "check the token";
+    throw new TrackerProblem(`${name} did not accept the sign-in: ${check}`, {
+      detail: tracker.tokenVariable,
+    });
   }
   const body = parseBody(text);
   if (!response.ok) throw refusal(name, status, body);
