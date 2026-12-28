@@ -32,7 +32,10 @@ export function dutyStateText(
   const state = stateOf(row, name);
   if (!row.owed) return state;
   const day = row.post.duty?.day;
-  return `Owed from ${day === undefined ? "an earlier day" : shortDay(day, locale)}. ${state}`;
+  const since = day === undefined ? "an earlier day" : shortDay(day, locale);
+  // Some locales end a short month with a dot ("18 พ.ย."), which closes the sentence too.
+  const stop = since.endsWith(".") ? "" : ".";
+  return `Owed from ${since}${stop} ${state}`;
 }
 
 /**

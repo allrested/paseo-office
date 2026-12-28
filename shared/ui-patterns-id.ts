@@ -303,7 +303,10 @@ export const RULES: readonly Rule[] = [
     (n, most) => `selesai untuk hari ini, ${n} dimulai (paling banyak ${most} sehari)`,
   ],
   [/^resets in (.+)$/, (time) => `direset dalam ${translatePattern(time)}`],
-  [/^Owed from (.+?)\. (.+)$/, (day, state) => `Terutang sejak ${day}. ${translatePattern(state)}`],
+  [
+    /^Owed from (.+?(?:[\u0E00-\u0E7F]\.(?= )|(?=\. )))\.? (.+)$/,
+    (day, state) => `Terutang sejak ${day}. ${translatePattern(state)}`,
+  ],
   [/^The conversation cannot be read: (.+)$/, (why) => `Percakapan tidak dapat dibaca: ${why}`],
   [/^The report cannot be read: (.+)$/, (why) => `Laporan tidak dapat dibaca: ${why}`],
   [/^The vault cannot be searched: (.+)$/, (why) => `Brankas tidak dapat dicari: ${why}`],

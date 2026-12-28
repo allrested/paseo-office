@@ -281,7 +281,10 @@ export const RULES: readonly Rule[] = [
     (n, most) => `เสร็จสำหรับวันนี้ เริ่มไปแล้ว ${n} งาน (สูงสุด ${most} ต่อวัน)`,
   ],
   [/^resets in (.+)$/, (time) => `รีเซ็ตใน ${translatePattern(time)}`],
-  [/^Owed from (.+?)\. (.+)$/, (day, state) => `ค้างตั้งแต่ ${day} ${translatePattern(state)}`],
+  [
+    /^Owed from (.+?(?:[\u0E00-\u0E7F]\.(?= )|(?=\. )))\.? (.+)$/,
+    (day, state) => `ค้างตั้งแต่ ${day} ${translatePattern(state)}`,
+  ],
   [/^The conversation cannot be read: (.+)$/, (why) => `อ่านบทสนทนาไม่ได้: ${why}`],
   [/^The report cannot be read: (.+)$/, (why) => `อ่านรายงานไม่ได้: ${why}`],
   [/^The vault cannot be searched: (.+)$/, (why) => `ค้นหาในคลังไม่ได้: ${why}`],

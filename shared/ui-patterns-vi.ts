@@ -294,7 +294,10 @@ export const RULES: readonly Rule[] = [
     (n, most) => `xong cho hôm nay, đã bắt đầu ${n} việc (tối đa ${most} mỗi ngày)`,
   ],
   [/^resets in (.+)$/, (time) => `đặt lại sau ${translatePattern(time)}`],
-  [/^Owed from (.+?)\. (.+)$/, (day, state) => `Còn nợ từ ${day}. ${translatePattern(state)}`],
+  [
+    /^Owed from (.+?(?:[\u0E00-\u0E7F]\.(?= )|(?=\. )))\.? (.+)$/,
+    (day, state) => `Còn nợ từ ${day}. ${translatePattern(state)}`,
+  ],
   [/^The conversation cannot be read: (.+)$/, (why) => `Không đọc được hội thoại: ${why}`],
   [/^The report cannot be read: (.+)$/, (why) => `Không đọc được báo cáo: ${why}`],
   [/^The vault cannot be searched: (.+)$/, (why) => `Không tìm được trong kho: ${why}`],

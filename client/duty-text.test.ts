@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Post } from "../shared/contracts.js";
 import type { DutyRow } from "../shared/duties.js";
+import { translatePattern as th } from "../shared/ui-patterns-th.js";
 import { dutyRowTitle, dutyStateText, dutyTimeOf, dutyTimeText } from "./duty-text.js";
 
 const PRETEND = { id: "cups", name: "Wash the cups", instructions: "", days: [1] };
@@ -69,5 +70,9 @@ test("a duty's time shows beside its name when it is not 08:00", () => {
 test("the owed day is written as the reader's locale writes a short date", () => {
   const owed = row({}, PRETEND, true);
   expect(dutyStateText(owed, name, "en-US")).toContain("Owed from Nov 18. ");
-  expect(dutyStateText(owed, name, "th")).toContain("Owed from 18 พ.ย.. ");
+  // A date that ends in a dot gets no second one, and keeps its own in the translation.
+  const thai = dutyStateText(owed, name, "th");
+  expect(thai).toBe("Owed from 18 พ.ย. Open: the 3D office acts it out");
+  expect(th(thai)).toContain("18 พ.ย. ");
+  expect(th(thai)).not.toContain("..");
 });
