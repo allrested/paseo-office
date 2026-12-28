@@ -48,7 +48,9 @@ let opened: string[];
 function Harness({
   actions = ACTIONS,
   start = AGENT,
+  compact = true,
 }: {
+  compact?: boolean;
   actions?: AgentActions;
   start?: OfficeAgent;
 }) {
@@ -61,6 +63,7 @@ function Harness({
       agent={agent}
       activity={null}
       actions={actions}
+      compact={compact}
       onOpenSession={open}
       styles={styles}
       onClose={close}
@@ -142,4 +145,11 @@ test("Branch from the card opens its form, and is not offered without the call",
   await act(async () => root.render(<Harness actions={BRANCHING} />));
   await act(async () => named("Branch")!.click());
   expect(container.querySelector('section[aria-label="Branch"]')).not.toBeNull();
+});
+
+test("a wide office's card has no More row: its session has those controls", async () => {
+  await act(async () => root.render(<Harness actions={BRANCHING} compact={false} />));
+  expect(card()).not.toBeNull();
+  expect(container.textContent).not.toContain("More");
+  for (const name of ["Notes", "Customize agent", "Branch"]) expect(named(name), name).toBeNull();
 });

@@ -81,6 +81,8 @@ interface AgentCardBodyProps {
   onOpenSettings?: (() => void) | undefined;
   /** In a browser, where Branch can take images. */
   web?: boolean;
+  /** The phone's layout, where the card offers the More row. */
+  compact: boolean;
 }
 
 /**
@@ -95,7 +97,7 @@ function More({
   onClose,
   onOpenSettings,
   web = false,
-}: AgentCardBodyProps) {
+}: Omit<AgentCardBodyProps, "compact">) {
   const [notes, setNotes] = useState(false);
   const toggleNotes = useCallback(() => setNotes((now) => !now), []);
   const [editing, setEditing] = useState(false);
@@ -168,6 +170,7 @@ function AgentCardBody({
   onClose,
   onOpenSettings,
   web,
+  compact,
 }: AgentCardBodyProps) {
   const [text, setText] = useState("");
   // The session opens in the column or the phone's sheet, which the card would cover.
@@ -270,16 +273,18 @@ function AgentCardBody({
         styles={styles}
         primary={!approving}
       />
-      <More
-        agent={agent}
-        activity={activity}
-        actions={actions}
-        onOpenSession={onOpenSession}
-        styles={styles}
-        onClose={onClose}
-        onOpenSettings={onOpenSettings}
-        web={web}
-      />
+      {compact ? (
+        <More
+          agent={agent}
+          activity={activity}
+          actions={actions}
+          onOpenSession={onOpenSession}
+          styles={styles}
+          onClose={onClose}
+          onOpenSettings={onOpenSettings}
+          web={web}
+        />
+      ) : null}
     </View>
   );
 }
@@ -294,6 +299,8 @@ export interface AgentCardProps {
   onClose(): void;
   onOpenSettings?: (() => void) | undefined;
   web?: boolean;
+  /** The phone's layout, where the card offers the More row. */
+  compact: boolean;
 }
 
 /** Open session, send a prompt, answer a permission, stop the running turn. */
@@ -306,6 +313,7 @@ export function AgentCard({
   onClose,
   onOpenSettings,
   web,
+  compact,
 }: AgentCardProps) {
   const change = useCallback(
     (open: boolean) => {
@@ -327,6 +335,7 @@ export function AgentCard({
             onClose={onClose}
             onOpenSettings={onOpenSettings}
             web={web}
+            compact={compact}
           />
         ) : null}
       </Modal.Content>

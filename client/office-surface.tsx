@@ -2534,6 +2534,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onClose={closeCard}
         onOpenSettings={settings.show}
         web={layout.platform === "web"}
+        compact={compact}
       />
       <MachineCard
         workspaces={office.state.workspaces}

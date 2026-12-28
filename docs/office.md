@@ -123,8 +123,9 @@ host's floor: this office's server reaches only its own daemon. In a session Sto
 Options, over the reply row, so the reply field keeps a phone's width; while a turn runs the
 field reads "Add to this turn".
 
-The card's **More** row has **Notes** (the session's notes, opened in the card), **Customize
-agent** and **Branch**, so a phone has them without opening the session.
+On a compact layout the card's **More** row has **Notes** (the session's notes, opened in the
+card), **Customize agent** and **Branch**, so a phone has them without opening the session. A wide
+layout leaves the row out: the session in the column has those controls.
 
 "Open session" shows the session in the office's column (see below) in every app, and the card
 closes as it does. In walk-in mode, face an agent and press **E** or tap the on-screen prompt to open their workspace. The same action wakes a sleeping character. **Open in workspace** also opens the selected session’s Paseo workbench over the office. In the browser it uses the paired host’s own workspace, including files, diffs, terminals and session tools. **Office controls** offers session replies, permissions and the room board on native clients and when the workspace cannot be embedded. Closing the overlay returns to the same floor and camera.
