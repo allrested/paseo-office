@@ -1341,4 +1341,6 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Remove team?": "Hapus tim?",
   "Its teammates are removed with it.": "Anggota timnya ikut dihapus.",
   "Remove team": "Hapus tim",
+  Cap: "Topi",
+  Beanie: "Kupluk",
 };

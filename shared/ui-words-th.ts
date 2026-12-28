@@ -1289,4 +1289,6 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Remove team?": "ลบทีมหรือไม่",
   "Its teammates are removed with it.": "สมาชิกในทีมจะถูกลบไปด้วย",
   "Remove team": "ลบทีม",
+  Cap: "หมวกแก๊ป",
+  Beanie: "หมวกไหมพรม",
 };

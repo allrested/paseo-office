@@ -1332,4 +1332,6 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Remove team?": "Xóa đội?",
   "Its teammates are removed with it.": "Các thành viên trong đội cũng bị xóa.",
   "Remove team": "Xóa đội",
+  Cap: "Mũ lưỡi trai",
+  Beanie: "Mũ len",
 };
