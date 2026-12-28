@@ -120,9 +120,15 @@ export function ColumnSheet({
     : (COLUMN_TABS.find((each) => each.tab === open.tab)?.label ?? "");
   return (
     <>
+      {/* Under a header the header's own button closes: the floor above is then for a tap only,
+          so a screen reader and the Tab key meet one close button. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close the column"
+        aria-hidden={!chat}
+        accessibilityElementsHidden={!chat}
+        importantForAccessibility={chat ? "auto" : "no-hide-descendants"}
+        tabIndex={chat ? 0 : -1}
         onPress={onClose}
         style={styles.sheetScrim}
       />
