@@ -433,6 +433,10 @@ export const RULES: readonly Rule[] = [
     /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
     (flag) => `ปิดฟีเจอร์ช่วยฉันเขียนสิ่งนี้อยู่: ผู้ให้บริการ Claude ตั้งแฟล็ก "--${flag}"`,
   ],
+  [/^Checked at (\d\d:\d\d)$/, (at) => `ตรวจสอบเมื่อ ${at}`],
+  [/^(\d+) of (\d+) checked$/, (done, all) => `ตรวจสอบแล้ว ${done} จาก ${all}`],
+  [/^(\d+) hosts?$/, (n) => `${n} โฮสต์`],
+  [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} โฮสต์ · ${bad} ต้องดูแล`],
 ];
 
 /**

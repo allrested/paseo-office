@@ -57,7 +57,8 @@ const ssh = vi.hoisted(() => ({
     servers: [] as { id: string; name: string }[],
     discoveryIncomplete: false,
   })),
-  read: vi.fn(async () => ({ status: "ok" as const, hosts: [] })),
+  hosts: vi.fn(async () => ({ status: "ok" as const, hosts: [] })),
+  read: vi.fn(async () => ({ status: "ok" as const, host: null })),
 }));
 
 /** What the New agent form created, and the host's answers about the prompt helper. */
@@ -190,6 +191,7 @@ vi.mock("@getpaseo/plugin/client", async (importOriginal) => ({
   },
   useRpc: (contract: { name: string }) => {
     if (contract.name === "office.ssh.servers") return ssh.discover;
+    if (contract.name === "office.ssh.hosts") return ssh.hosts;
     if (contract.name === "office.ssh.reading") return ssh.read;
     if (contract.name === "office.helper.providers.request") {
       return async () => ({ providers: ["claude"] });
@@ -389,6 +391,7 @@ function chatMessage(at: number, from: string | undefined, kind = "text"): ChatM
 
 beforeEach(() => {
   ssh.discover.mockClear();
+  ssh.hosts.mockClear();
   ssh.read.mockClear();
   floor.webgl = false;
   floor.refuse = false;
@@ -809,7 +812,8 @@ test("the Host card opens directly to SSH when there is no local machine reading
   expect(ssh.read).not.toHaveBeenCalled();
   await pressFirst("Host:");
   expect(labelled("SSH")?.getAttribute("aria-selected")).toBe("true");
-  expect(ssh.read).toHaveBeenCalledWith({ id: server.id });
+  expect(ssh.hosts).toHaveBeenCalledWith({ id: server.id });
+  expect(ssh.read).not.toHaveBeenCalled();
 });
 
 test("a schedule the settings broke shows a Settings card that opens the settings", async () => {

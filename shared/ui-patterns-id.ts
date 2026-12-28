@@ -474,6 +474,10 @@ export const RULES: readonly Rule[] = [
     /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
     (flag) => `Bantu saya menulis ini mati: provider Claude menyetel flag "--${flag}".`,
   ],
+  [/^Checked at (\d\d:\d\d)$/, (at) => `Diperiksa pukul ${at}`],
+  [/^(\d+) of (\d+) checked$/, (done, all) => `${done} dari ${all} sudah diperiksa`],
+  [/^(\d+) hosts?$/, (n) => `${n} host`],
+  [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} host · ${bad} perlu perhatian`],
 ];
 
 /**

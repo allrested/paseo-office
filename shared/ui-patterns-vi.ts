@@ -458,6 +458,10 @@ export const RULES: readonly Rule[] = [
     /^Help me write this is off: the Claude provider sets the flag "--([a-z0-9_-]+)"\.$/,
     (flag) => `Tính năng Giúp tôi viết cái này đang tắt: nhà cung cấp Claude đặt cờ "--${flag}".`,
   ],
+  [/^Checked at (\d\d:\d\d)$/, (at) => `Đã kiểm tra lúc ${at}`],
+  [/^(\d+) of (\d+) checked$/, (done, all) => `Đã kiểm tra ${done}/${all}`],
+  [/^(\d+) hosts?$/, (n) => `${n} host`],
+  [/^(\d+) hosts? · (\d+) needs? attention$/, (n, bad) => `${n} host · ${bad} cần chú ý`],
 ];
 
 /**

@@ -1,5 +1,5 @@
 // Adapted from Paseo Resource Manager. See LICENSE.paseo.
-import type { SshHost, SshReading } from "../../shared/ssh.js";
+import type { SshHost, SshHosts, SshReading } from "../../shared/ssh.js";
 import { parseMeminfo } from "../machine/proc.js";
 import type { McpStdioClient } from "./client.js";
 
@@ -9,7 +9,8 @@ type Reader = Pick<McpStdioClient, "listTools" | "callTool">;
 // this command. Markers delimit the Linux proc and POSIX df output exactly as in Resources.
 export const METRICS =
   "echo @@mem; cat /proc/meminfo; echo @@load; cat /proc/loadavg; echo @@cores; nproc; echo @@disk; LC_ALL=C df -Pk";
-export const UNAVAILABLE: SshReading = { status: "unavailable", hosts: [] };
+export const UNAVAILABLE: SshReading = { status: "unavailable", host: null };
+export const NO_HOSTS: SshHosts = { status: "unavailable", hosts: [] };
 
 function empty(name: string): SshHost {
   return {
@@ -86,51 +87,45 @@ function fullestDisk(host: SshHost, lines: string[]): void {
   }
 }
 
-async function readHost(
-  client: Reader,
-  run: string,
-  name: string,
-  profile?: string,
-): Promise<SshHost> {
-  try {
-    const result = await client.callTool(
-      run,
-      profile ? { command: METRICS, profile } : { command: METRICS },
-    );
-    return parse(name, result.text);
-  } catch {
-    return empty(name);
-  }
-}
+const RUN_TOOLS = ["run-command", "exec"];
 
-export async function readSshHosts(client: Reader, name: string): Promise<SshReading> {
+/** The hosts of a server: its profiles, or itself where it has none. Nothing is run on them. */
+export async function listSshHosts(client: Reader, name: string): Promise<SshHosts> {
   const tools = await client.listTools();
-  const run = ["run-command", "exec"].find((tool) => tools.includes(tool));
-  if (!run) return UNAVAILABLE;
-  if (!tools.includes("list-connections"))
-    return { status: "ok", hosts: [await readHost(client, run, name)] };
+  if (!RUN_TOOLS.some((tool) => tools.includes(tool))) return NO_HOSTS;
+  if (!tools.includes("list-connections")) return { status: "ok", hosts: [name] };
   const result = await client.callTool("list-connections", {});
   if (result.isError) {
     if (result.text.includes("No config file found and missing required --host/--user."))
       return { status: "ok", hosts: [] };
-    return UNAVAILABLE;
+    return NO_HOSTS;
   }
   const profiles = new Set<string>();
   for (const line of result.text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const profile = /^(.+?): \S+@\S+:\d+ \[[^\]]*\] sessions=\d+ role=.*$/.exec(line)?.[1];
-    if (!profile) return UNAVAILABLE;
+    if (!profile) return NO_HOSTS;
     profiles.add(profile);
   }
-  // Bound simultaneous SSH connections while retaining the MCP profile order in the card.
-  const names = [...profiles];
-  const hosts: SshHost[] = [];
-  const concurrency = 4;
-  for (let start = 0; start < names.length; start += concurrency) {
-    const batch = names.slice(start, start + concurrency);
-    hosts.push(
-      ...(await Promise.all(batch.map((profile) => readHost(client, run, profile, profile)))),
-    );
+  return { status: "ok", hosts: [...profiles] };
+}
+
+/** One listed host's metrics. A name the server does not list is never sent back to it. */
+export async function readSshHost(client: Reader, name: string, host: string): Promise<SshReading> {
+  const listed = await listSshHosts(client, name);
+  if (!listed.hosts.includes(host)) return UNAVAILABLE;
+  const tools = await client.listTools();
+  const run = RUN_TOOLS.find((tool) => tools.includes(tool));
+  if (!run) return UNAVAILABLE;
+  const profile = tools.includes("list-connections") ? { profile: host } : {};
+  try {
+    const result = await client.callTool(run, { command: METRICS, ...profile });
+    return { status: "ok", host: parse(host, result.text) };
+  } catch (error) {
+    // The client's own words for a request that ran out of time.
+    if (error instanceof Error && error.message.includes("did not answer")) {
+      return { status: "timeout", host: null };
+    }
+    return { status: "ok", host: empty(host) };
   }
-  return { status: "ok", hosts };
 }

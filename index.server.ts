@@ -172,7 +172,7 @@ import {
   liveSkillsPorts,
 } from "./server/live-ports.js";
 import { createSshMonitor } from "./server/ssh/monitor.js";
-import { sshReadingRpc, sshServersRpc } from "./shared/ssh.js";
+import { sshHostsRpc, sshReadingRpc, sshServersRpc } from "./shared/ssh.js";
 import { cleanUpAgent } from "./server/machine/cleanup.js";
 import { liveCleanupPorts, liveMachinePorts } from "./server/machine/live-ports.js";
 import { hostDetailsRpc, type HostSample } from "./shared/host-details.js";
@@ -1305,7 +1305,8 @@ export function createOfficePlugin(
   server.handle(worldWordsRpc, (input) => guarded("words", () => deps.words.read(input.language)));
   // The readings stop with the last subscriber: nothing walks /proc while no office is open.
   server.handle(sshServersRpc, (_input, context) => ssh.list(context.paseo));
-  server.handle(sshReadingRpc, ({ id }, context) => ssh.read(context.paseo, id));
+  server.handle(sshHostsRpc, ({ id }, context) => ssh.hosts(context.paseo, id));
+  server.handle(sshReadingRpc, ({ id, host }, context) => ssh.read(context.paseo, id, host));
   server.handle(hostDetailsRpc, () => readDetails(deps.machine, homedir(), samples));
   server.handle(machineSubscription, (_input, context) => {
     holder.remember(context.paseo);

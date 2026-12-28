@@ -62,13 +62,6 @@ export function summarizeHost(host: SshHost) {
 
 export type HostSummary = ReturnType<typeof summarizeHost>;
 export type RemoteMeter = HostSummary["meters"][number];
-export const STATUS_ORDER: Record<HostSummary["status"], number> = {
-  Unreachable: 0,
-  Critical: 1,
-  Warning: 2,
-  Partial: 3,
-  OK: 4,
-};
 
 export function usedOf(used: number | null, total: number | null): string {
   if (used === null || total === null) return "Unavailable";
