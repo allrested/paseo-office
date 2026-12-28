@@ -1728,7 +1728,7 @@ export function useOfficeStyles(
         borderTopColor: colors.border,
       },
       newAgentSelector: {
-        minHeight: 40,
+        minHeight: touch ? TOUCH_CONTROL : 40,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
