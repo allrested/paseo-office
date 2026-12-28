@@ -496,7 +496,7 @@ export function HelperCard(props: CardProps) {
     <View style={styles.card} role="region" aria-label={t(HELPER_TITLE)} aria-busy={working}>
       <View style={layout.card}>
         {/* Focus lands here when the proposal arrives; it is not a stop in the tab order. */}
-        <View ref={top} tabIndex={-1}>
+        <View ref={top} tabIndex={-1} style={styles.helperHeading}>
           <Text accessibilityRole="header" style={styles.sheetLabel}>
             {HELPER_TITLE}
           </Text>

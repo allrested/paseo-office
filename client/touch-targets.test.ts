@@ -37,3 +37,19 @@ test.each(TOUCH)("New agent's rows are 44px (compact %s, touch %s)", (compact, t
 test("New agent's rows stay 40px with a pointer", () => {
   expect(officeStyles(false, false).newAgentSelector?.minHeight).toBe(40);
 });
+
+test.each(TOUCH)("Reply is 44px both ways (compact %s, touch %s)", (compact, touch) => {
+  const { taskThreadButton } = officeStyles(compact, touch);
+  expect(taskThreadButton?.minHeight).toBe(44);
+  expect(taskThreadButton?.minWidth).toBe(44);
+});
+
+test.each(TOUCH)("the Prompt helper heading is 44px (compact %s, touch %s)", (compact, touch) => {
+  expect(officeStyles(compact, touch).helperHeading?.minHeight).toBe(44);
+});
+
+test("neither grows with a pointer", () => {
+  const styles = officeStyles(false, false);
+  expect(styles.taskThreadButton?.minWidth).toBeUndefined();
+  expect(styles.helperHeading?.minHeight).toBeUndefined();
+});

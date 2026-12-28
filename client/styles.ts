@@ -362,6 +362,8 @@ export interface OfficeStyles {
   taskCardThread: ViewStyle;
   /** "Reply", "More" and "Less": small words, a control's height to press. */
   taskThreadButton: ViewStyle;
+  /** The prompt helper card's heading, a touch target tall where it is touched. */
+  helperHeading: ViewStyle;
   /** The Reply field and its Send button on one line. */
   taskReplyRow: ViewStyle;
   /** A card's row of buttons and its bin beside them. */
@@ -1552,11 +1554,13 @@ export function useOfficeStyles(
       taskCardThread: { gap: 4, paddingBottom: 8 },
       taskThreadButton: {
         minHeight: controlHeight,
+        ...(touch ? { minWidth: TOUCH_CONTROL, alignItems: "center" as const } : {}),
         alignSelf: "flex-start",
         justifyContent: "center",
         borderRadius: 6,
         paddingHorizontal: 4,
       },
+      helperHeading: touch ? { minHeight: TOUCH_CONTROL, justifyContent: "center" } : {},
       taskReplyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
       taskActions: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
       taskButtons: {
