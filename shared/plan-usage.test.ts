@@ -4,6 +4,7 @@ import {
   paceText,
   planNote,
   plansInUse,
+  providersOut,
   withoutAccounts,
   shortProviderName,
   planPace,
@@ -230,9 +231,52 @@ describe("the pill's plans", () => {
   test("of a source's accounts the one with the most room speaks: out only when all are", () => {
     const spare = plan("account-switcher", "Account Switcher (a@b.co)", 100);
     const room = plan("account-switcher", "Account Switcher (c@d.co)", 85);
-    expect(plansInUse([spare, room], ["claude"])).toEqual([room]);
+    expect(plansInUse([spare, room], ["claude"])).toEqual([
+      { ...room, accountsOut: { out: 1, of: 2 } },
+    ]);
     expect(plansInUse([spare, room], ["opencode"])).toEqual([]);
+    expect(planNote(plansInUse([spare, spare], ["codex"]))?.text).toBe("Out of Account Switcher");
     expect(planNote(plansInUse([spare], ["codex"]))?.text).toBe("Out of Account Switcher");
+  });
+
+  test("OpenCode Go pays for OpenCode, and a plan no provider here matches is not spoken of", () => {
+    const go = plan("opencode-go", "OpenCode Go", 100);
+    expect(planNote(plansInUse([go], ["opencode"]))?.text).toBe("Out of OpenCode Go");
+    expect(plansInUse([go], ["claude"])).toEqual([]);
+    expect(plansInUse([plan("bddevlab", "BDDevLab", 100)], ["claude", "opencode"])).toEqual([]);
+  });
+
+  test("some accounts out is a warning that counts them, whatever room the others have", () => {
+    const account = (name: string, pct: number) =>
+      plan("account-switcher", `Account Switcher (${name})`, pct);
+    const note = { text: "Account Switcher: 2 of 3 out", tone: "warning" };
+    for (const left of [10, 85, 97]) {
+      const usage = [account("a", 100), account("b", 100), account("c", left)];
+      expect(planNote(plansInUse(usage, ["claude"]))).toEqual(note);
+      // The note stands alone: a pace is not added to it.
+      const pace = { at: 0, provider: "Account Switcher", window: "5 hours" };
+      expect(planNote(plansInUse(usage, ["claude"]), pace, 0)).toEqual(note);
+    }
+  });
+
+  test("another plan that is out or nearly gone is said before the count", () => {
+    const usage = [
+      plan("account-switcher", "Account Switcher (a)", 100),
+      plan("account-switcher", "Account Switcher (b)", 10),
+    ];
+    const inUse = ["claude", "codex"];
+    expect(planNote(plansInUse([...usage, codex], inUse))?.text).toBe("Out of Codex");
+    expect(planNote(plansInUse([...usage, plan("codex", "Codex", 85)], inUse))?.text).toBe(
+      "Account Switcher: 1 of 2 out",
+    );
+  });
+
+  test("on the floor a source is out only when every one of its accounts is", () => {
+    const out = plan("account-switcher", "Account Switcher", 100);
+    const room = plan("account-switcher", "Account Switcher", 10);
+    expect([...providersOut([out, room], 0).keys()]).toEqual([]);
+    expect([...providersOut([room, out], 0).keys()]).toEqual([]);
+    expect([...providersOut([out, out, codex], 0).keys()]).toEqual(["account-switcher", "codex"]);
   });
 
   test("the pill has the short name, and the account only in the full one", () => {

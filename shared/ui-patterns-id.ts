@@ -263,7 +263,14 @@ export const RULES: readonly Rule[] = [
     (teams) => `Tidak ada agen yang menganggur, jadi tidak ada yang bisa diminta, di ${teams}.`,
   ],
   [/^No output yet, read at (.+)$/, (time) => `Belum ada keluaran, dibaca pukul ${time}`],
-  [/^Out of (Account Switcher|[A-Z][A-Za-z]+)$/, (name) => `${name} habis`],
+  [
+    /^Out of (Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+)$/,
+    (name) => `${name} habis`,
+  ],
+  [
+    /^(Account Switcher|GitHub Copilot|Kiro CLI|OpenCode Go|Z\.ai|[A-Z][A-Za-z]+): (\d+) of (\d+) out$/,
+    (name, out, of) => `${name}: ${out} dari ${of} habis`,
+  ],
   // The closest limit, then the pace of its own window: the time alone.
   [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · habis pada ${time}`],
   [

@@ -32,6 +32,10 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
   the second part is the workspace's name, its branch or the end of its id.
 - **The toolbar's plan warning is about plans in use.** A provider no agent here runs on no longer
   turns the Host button red. Its text leaves the account out, so it is not cut mid-address.
+  OpenCode Go counts for agents on OpenCode.
+- **Accounts of one source are counted.** "Out of" shows only when every account is used up;
+  before that the button says "Account Switcher: 1 of 2 out". With Keep watching on, one used-up
+  account no longer posts the same notice every five minutes.
 - **No account in the plan limits under Streamer mode.** Plan names, plan labels with an address,
   and the account switcher's "rule · owner" limit names (now "rule · 1") are cleaned before they
   are shown or sent to the webhook.

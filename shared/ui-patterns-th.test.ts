@@ -160,6 +160,8 @@ test("the cards' longer lines are in Thai too, with their names and numbers kept
     ["Checks fail on #12", "การตรวจสอบล้มเหลวใน #12"],
     ["Context 91% full, 182k of 200k tokens", "Context เต็ม 91%, 182k จาก 200k token"],
     ["Out of Claude", "Claude หมดแล้ว"],
+    ["Account Switcher: 1 of 2 out", "Account Switcher: หมดแล้ว 1 จาก 2"],
+    ["Out of GitHub Copilot", "GitHub Copilot หมดแล้ว"],
     ["Claude 85% · Codex week: out by Thu 14:00", "Claude 85% · Codex week: จะหมดภายใน Thu 14:00"],
     ["Claude 5 hours: out by Thu 14:00", "Claude 5 hours: จะหมดภายใน Thu 14:00"],
     [

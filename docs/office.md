@@ -2180,11 +2180,29 @@ listed, and a host whose Paseo has no provider usage shows no limits at all.
 From 80% used the Host button in the toolbar names the closest limit instead of the memory, in the
 warning colour; from 95% in the danger colour; at 100% it reads "Out of Claude" (or the provider's
 name). The button speaks only of plans a provider in use here draws on: the providers of the
-listed agents and the "Prompt helper runs on" setting (a profile such as `claude-work` draws on
-`claude`; the account switcher's plans count for agents on Claude or Codex). With none, it is the
-ordinary Host button. Of several accounts under one source the office cannot tell which an agent
-runs on, so the one with the most room stands for them, and the source reads as used up only when
-every account is; the Host card lists each. The button's text never holds the account: it is in the
+listed agents and the "Prompt helper runs on" setting. With none, it is the ordinary Host button.
+A plan source is matched to a provider by id:
+
+| Source | Agent providers it counts for |
+| --- | --- |
+| Account Switcher (`account-switcher`) | `claude`, `codex` |
+| OpenCode Go (`opencode-go`) | `opencode` |
+| Every other (`claude`, `codex`, `copilot`, `cursor`, `grok`, `kimi`, `kiro`, `minimax`, `zai`, `bddevlab`) | the provider of the same id |
+
+A profile such as `claude-work` counts as `claude`. A source that matches no provider in use stays
+in the Host card and is left out of the button, even when it is used up: BDDevLab always, unless a
+provider of that id exists, and the Claude or Codex plan an OpenCode or Pi agent signs in with is
+not tied to that agent. Whether an OpenCode agent really runs on OpenCode Go is not known. The
+floor's resting people and the hand-over match the id alone.
+
+Paseo lists a source once for each account, all under one id, and does not say which account an
+agent runs on, nor, for the account switcher, which accounts are Claude's and which Codex's. So a
+source's accounts are one group. The button reads "Out of" only when every one of them has a limit
+used up. With some out it reads, in the warning colour, "Account Switcher: 1 of 2 out", unless
+another plan in use is at 95% or more, which is said first. With none out, the account with the
+most room speaks for the group. The floor, the webhook and the hand-over take a source as used up
+under the same rule; until then the webhook is told of an account that is out as of one nearly
+gone. The Host card lists each. The button's text never holds the account: it is in the
 button's accessible name only.
 
 With Streamer mode on (or the settings unread) the plan limits carry no account, in the toolbar, the

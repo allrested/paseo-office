@@ -16,6 +16,7 @@ import {
   withoutAccounts,
   type PaceOut,
   type PaceTrack,
+  type PlanInUse,
   type PlanUsage,
 } from "../shared/plan-usage.js";
 import type { ProviderNamer } from "./board-text.js";
@@ -37,7 +38,7 @@ export function usePlanUsageValue(): readonly PlanUsage[] {
 export const PlanPaceContext = createContext<PaceOut | null>(null);
 
 /** The plans the toolbar's note speaks of: the counted ones a provider in use here draws on. */
-export const PlanPillContext = createContext<readonly PlanUsage[]>(NO_USAGE);
+export const PlanPillContext = createContext<readonly PlanInUse[]>(NO_USAGE);
 
 /** Which providers' plans count: every provider the host reports, and the switch for each. */
 export interface PlanPicker {
@@ -54,7 +55,7 @@ export interface PlanState {
   /** The plans that count: the ones the owner has not left out. */
   counted: readonly PlanUsage[];
   /** Those of them the toolbar speaks of (`plansInUse`). */
-  pill: readonly PlanUsage[];
+  pill: readonly PlanInUse[];
   /** When the soonest of those limits reaches 100% at the pace of its last readings, if before its reset. */
   outAt: PaceOut | null;
   picker: PlanPicker;

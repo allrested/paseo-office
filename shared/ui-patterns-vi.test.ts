@@ -176,6 +176,8 @@ test("the cards' longer lines are in Vietnamese too, with their names and number
     ["Checks fail on #12", "Kiểm tra lỗi trên #12"],
     ["Context 91% full, 182k of 200k tokens", "Ngữ cảnh đầy 91%, 182k trên 200k token"],
     ["Out of Claude", "Hết Claude"],
+    ["Account Switcher: 1 of 2 out", "Account Switcher: hết 1/2"],
+    ["Out of GitHub Copilot", "Hết GitHub Copilot"],
     ["Claude 85% · Codex week: out by Thu 14:00", "Claude 85% · Codex week: sẽ hết lúc Thu 14:00"],
     ["Claude 5 hours: out by Thu 14:00", "Claude 5 hours: sẽ hết lúc Thu 14:00"],
     [

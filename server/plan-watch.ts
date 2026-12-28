@@ -3,6 +3,7 @@ import {
   PLAN_DANGER_PCT,
   PLAN_OUT_PCT,
   PLAN_WARN_PCT,
+  bySource,
   closestLimit,
 } from "../shared/plan-usage.js";
 import { errorMessage } from "./errors.js";
@@ -75,16 +76,21 @@ export function createPlanWatch(ports: PlanWatchPorts): PlanWatch {
   function observe(usage: readonly PlanUsage[]): void {
     const crossings: PlanCrossing[] = [];
     const used = new Set<string>();
-    for (const provider of usage) {
-      if (!ports.counted(provider.provider)) continue;
-      const closest = closestLimit([provider]);
+    // A source's accounts are one plan here: told apart, each reading would arm the next again.
+    for (const [source, accounts] of bySource(usage)) {
+      if (!ports.counted(source)) continue;
+      const closest = closestLimit(accounts);
       if (closest === null) continue;
-      const level = levelOf(closest.window.usedPct);
-      if (level === 100) used.add(provider.provider);
-      const before = told.get(provider.provider) ?? 0;
-      told.set(provider.provider, level);
-      if (level !== 0 && level > before)
-        crossings.push({ provider, window: closest.window, level });
+      const allOut = accounts.every(
+        (one) => levelOf(closestLimit([one])?.window.usedPct ?? 0) === 100,
+      );
+      let level = levelOf(closest.window.usedPct);
+      // With another account left the source is not used up: no hand-over, and told again when it is.
+      if (level === 100 && !allOut) level = 95;
+      if (level === 100) used.add(source);
+      const before = told.get(source) ?? 0;
+      told.set(source, level);
+      if (level !== 0 && level > before) crossings.push({ ...closest, level });
     }
     // The whole reading is known before any crossing is told: two providers out at once see each other.
     out = { providers: used, at: ports.timers.now() };
