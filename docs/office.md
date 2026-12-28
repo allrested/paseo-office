@@ -2183,11 +2183,11 @@ name). The button speaks only of plans a provider in use here draws on: the prov
 listed agents and the "Prompt helper runs on" setting. With none, it is the ordinary Host button.
 A plan source is matched to a provider by id:
 
-| Source | Agent providers it counts for |
-| --- | --- |
-| Account Switcher (`account-switcher`) | `claude`, `codex` |
-| OpenCode Go (`opencode-go`) | `opencode` |
-| Every other (`claude`, `codex`, `copilot`, `cursor`, `grok`, `kimi`, `kiro`, `minimax`, `zai`, `bddevlab`) | the provider of the same id |
+| Source                                                                                                     | Agent providers it counts for |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Account Switcher (`account-switcher`)                                                                      | `claude`, `codex`             |
+| OpenCode Go (`opencode-go`)                                                                                | `opencode`                    |
+| Every other (`claude`, `codex`, `copilot`, `cursor`, `grok`, `kimi`, `kiro`, `minimax`, `zai`, `bddevlab`) | the provider of the same id   |
 
 A profile such as `claude-work` counts as `claude`. A source that matches no provider in use stays
 in the Host card and is left out of the button, even when it is used up: BDDevLab always, unless a
