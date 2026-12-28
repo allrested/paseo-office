@@ -1338,4 +1338,5 @@ export const UI_VI: Readonly<Record<string, string>> = {
     "Jira không chấp nhận đăng nhập: kiểm tra email và ATLASSIAN_API_TOKEN",
   "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
     "Sentry không chấp nhận đăng nhập: kiểm tra SENTRY_AUTH_TOKEN",
+  "This SSH server did not answer in time.": "Máy chủ SSH này không trả lời kịp.",
 };

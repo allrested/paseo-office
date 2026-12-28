@@ -11,6 +11,14 @@ export const METRICS =
   "echo @@mem; cat /proc/meminfo; echo @@load; cat /proc/loadavg; echo @@cores; nproc; echo @@disk; LC_ALL=C df -Pk";
 export const UNAVAILABLE: SshReading = { status: "unavailable", host: null };
 export const NO_HOSTS: SshHosts = { status: "unavailable", hosts: [] };
+/** Out of time says nothing about the server's hosts, so it is not "unavailable". */
+export const SLOW_HOSTS: SshHosts = { status: "timeout", hosts: [] };
+export const SLOW_READING: SshReading = { status: "timeout", host: null };
+
+/** The ssh-mcp client's own words for a request, its start among them, that ran out of time. */
+export function ranOutOfTime(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("did not answer");
+}
 
 function empty(name: string): SshHost {
   return {
@@ -122,10 +130,7 @@ export async function readSshHost(client: Reader, name: string, host: string): P
     const result = await client.callTool(run, { command: METRICS, ...profile });
     return { status: "ok", host: parse(host, result.text) };
   } catch (error) {
-    // The client's own words for a request that ran out of time.
-    if (error instanceof Error && error.message.includes("did not answer")) {
-      return { status: "timeout", host: null };
-    }
+    if (ranOutOfTime(error)) return SLOW_READING;
     return { status: "ok", host: empty(host) };
   }
 }

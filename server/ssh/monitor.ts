@@ -5,7 +5,15 @@ import { officeDir, claudeConfigFile } from "../paths.js";
 import { startMcpStdioClient, serverEnv, type McpStdioClient } from "./client.js";
 import { discoverSshServers, type SshServer } from "./discovery.js";
 import { listPidFiles, reclaimPidFile } from "./pid-files.js";
-import { listSshHosts, NO_HOSTS, readSshHost, UNAVAILABLE } from "./read.js";
+import {
+  listSshHosts,
+  NO_HOSTS,
+  ranOutOfTime,
+  readSshHost,
+  SLOW_HOSTS,
+  SLOW_READING,
+  UNAVAILABLE,
+} from "./read.js";
 
 export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot: string) {
   const runDir = join(officeDir(env, home), "ssh-run");
@@ -51,6 +59,7 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
     server: SshServer,
     signal: AbortSignal,
     failed: Answer,
+    late: Answer,
     answer: (client: McpStdioClient) => Promise<Answer>,
   ): Promise<Answer> {
     try {
@@ -80,8 +89,8 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
         signal.removeEventListener("abort", close);
         await client.close();
       }
-    } catch {
-      return failed;
+    } catch (error) {
+      return ranOutOfTime(error) ? late : failed;
     }
   }
 
@@ -91,6 +100,7 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
     id: string,
     question: string,
     failed: Answer,
+    late: Answer,
     use: (client: McpStdioClient, server: SshServer) => Promise<Answer>,
   ): Promise<Answer> {
     const { servers } = await discover(paseo);
@@ -100,9 +110,9 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
     const current = active.get(key);
     if (current) return current.result as Promise<Answer>;
     const cancel = new AbortController();
-    const result = ask(server, cancel.signal, failed, (client) => use(client, server)).finally(() =>
-      active.delete(key),
-    );
+    const result = ask(server, cancel.signal, failed, late, (client) =>
+      use(client, server),
+    ).finally(() => active.delete(key));
     active.set(key, { cancel, result });
     return result;
   }
@@ -112,12 +122,12 @@ export function createSshMonitor(env: NodeJS.ProcessEnv, home: string, procRoot:
       return { servers: servers.map(({ id, name }) => ({ id, name })), discoveryIncomplete };
     },
     hosts(paseo: Paseo, id: string): Promise<SshHosts> {
-      return shared(paseo, id, "list", NO_HOSTS, (client, server) =>
+      return shared(paseo, id, "list", NO_HOSTS, SLOW_HOSTS, (client, server) =>
         listSshHosts(client, server.name),
       );
     },
     read(paseo: Paseo, id: string, host: string): Promise<SshReading> {
-      return shared(paseo, id, `read ${host}`, UNAVAILABLE, (client, server) =>
+      return shared(paseo, id, `read ${host}`, UNAVAILABLE, SLOW_READING, (client, server) =>
         readSshHost(client, server.name, host),
       );
     },

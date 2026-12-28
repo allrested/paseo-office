@@ -14,7 +14,10 @@ const host = z.object({
   diskUsedBytes: z.number().nullable(),
   diskTotalBytes: z.number().nullable(),
 });
-const hosts = z.object({ status: z.enum(["ok", "unavailable"]), hosts: z.array(z.string()) });
+const hosts = z.object({
+  status: z.enum(["ok", "unavailable", "timeout"]),
+  hosts: z.array(z.string()),
+});
 // "timeout": the server did not answer in time, which says nothing about the host itself.
 const reading = z.object({
   status: z.enum(["ok", "unavailable", "timeout"]),

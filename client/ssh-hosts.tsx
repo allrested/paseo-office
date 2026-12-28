@@ -269,7 +269,10 @@ function HostRow({
   const status = statusOf(check);
   const tone = status === null ? styles.host.note : styles.host[TONES[status]];
   const press = useCallback(() => toggle(name), [toggle, name]);
-  const again = useCallback(() => run([name]), [run, name]);
+  const rerun = useCallback(() => run([name]), [run, name]);
+  // What the button does next; null while this host's check is on its way.
+  let again: string | null = check === undefined ? "Check" : "Check again";
+  if (pending(check)) again = null;
   return (
     <View style={styles.host.remoteCard}>
       <View style={styles.host.remoteHeading}>
@@ -303,12 +306,13 @@ function HostRow({
         </>
       )}
       <ActionButton
-        label={check === undefined || check.state === "waiting" ? "Check" : "Check again"}
-        pendingLabel="Check"
-        name={check === undefined || check.state === "waiting" ? "Check" : "Check again"}
+        label={again === null ? "Checking..." : again}
+        pendingLabel="Checking..."
+        name={again === null ? "Checking..." : again}
         target={name}
-        onPress={again}
+        onPress={rerun}
         disabled={pending(check)}
+        keepFocus
         styles={styles}
       />
     </View>
@@ -367,11 +371,13 @@ function ServerPanel({ id, styles }: { id: string; styles: OfficeStyles }) {
   const toggleAll = useCallback(() => setExpanded(allOpen ? [] : available), [allOpen, available]);
   const checkAll = useCallback(() => check(names), [check, names]);
   if (!result) return <Text style={styles.host.note}>Listing SSH hosts…</Text>;
-  if (result.status === "unavailable")
+  if (result.status !== "ok")
     return (
       <View style={styles.host.group}>
         <Text accessibilityRole="alert" style={styles.host.critical}>
-          Unable to read this SSH server.
+          {result.status === "timeout"
+            ? "This SSH server did not answer in time."
+            : "Unable to read this SSH server."}
         </Text>
         <ActionButton label="Try again" pendingLabel="Trying..." onPress={retry} styles={styles} />
       </View>
@@ -405,6 +411,7 @@ function ServerPanel({ id, styles }: { id: string; styles: OfficeStyles }) {
         pendingLabel="Check all"
         onPress={checkAll}
         disabled={names.every((name) => pending(checks[name]))}
+        keepFocus
         styles={styles}
         primary
       />

@@ -687,6 +687,8 @@ test("the SSH tab's own words are in every language", () => {
     "Checking",
     "did not answer in time.",
     "Unable to check this host.",
+    "This SSH server did not answer in time.",
+    "Checking...",
     "Check",
     "Check all",
     "Check again",
@@ -699,4 +701,38 @@ test("the SSH tab's own words are in every language", () => {
   for (const language of ["id", "vi", "th"] as const) {
     for (const word of words) expect(translate(language, word), word).not.toBe(word);
   }
+});
+
+test("a check in progress reads Checking and keeps the keyboard", async () => {
+  let done: (reading: SshReading) => void = () => undefined;
+  rpc.read.mockImplementation(() => new Promise<SshReading>((resolve) => (done = resolve)));
+  await openSsh("build");
+  const button = container.querySelector<HTMLButtonElement>('[aria-label="Check: build"]')!;
+  button.focus();
+  await act(async () => button.click());
+
+  expect(button.textContent).toContain("Checking...");
+  expect(button.textContent).not.toContain("Check again");
+  expect(button.disabled).toBe(false);
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(button);
+  await act(async () => button.click());
+  expect(rpc.read).toHaveBeenCalledTimes(1);
+
+  await act(async () => done(answer({ name: "build" })));
+  expect(button.getAttribute("aria-disabled")).toBeNull();
+  expect(button.getAttribute("aria-label")).toBe("Check again: build");
+  expect(document.activeElement).toBe(button);
+});
+
+test("a server that does not list its hosts in time says so, with a way to try again", async () => {
+  rpc.discover.mockResolvedValue({
+    servers: OFFICE_SERVERS.slice(0, 1),
+    discoveryIncomplete: false,
+  });
+  rpc.hosts.mockResolvedValue({ status: "timeout", hosts: [] });
+  await mountCard(reading([]));
+  await press("SSH");
+  expect(container.textContent).toContain("This SSH server did not answer in time.");
+  expect(container.querySelector('[aria-label="Try again"]')).not.toBeNull();
 });

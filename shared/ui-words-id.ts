@@ -1347,4 +1347,5 @@ export const UI_ID: Readonly<Record<string, string>> = {
     "Jira tidak menerima login: periksa email dan ATLASSIAN_API_TOKEN",
   "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
     "Sentry tidak menerima login: periksa SENTRY_AUTH_TOKEN",
+  "This SSH server did not answer in time.": "Server SSH ini tidak menjawab tepat waktu.",
 };
