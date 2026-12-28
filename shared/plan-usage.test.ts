@@ -3,6 +3,8 @@ import {
   nextPace,
   paceText,
   planNote,
+  plansInUse,
+  shortProviderName,
   planPace,
   soonestPace,
   type PaceTrack,
@@ -154,7 +156,7 @@ describe("planNote with a pace", () => {
   test("names a provider once: the pace of the closest limit's own window is only its time", () => {
     const own = { at: out, provider: "Account Switcher (Taufik)", window: "5 hours" };
     expect(planNote(usage(94, "Account Switcher (Taufik)"), own, now)?.text).toBe(
-      `Account Switcher (Taufik) 94% · out by ${paceText(out)}`,
+      `Account Switcher 94% · out by ${paceText(out)}`,
     );
   });
 
@@ -202,4 +204,44 @@ describe("paceText", () => {
 test("the time at 00:05 reads 00:05, not 24:05", () => {
   const at = new Date(2026, 10, 27, 0, 5).getTime();
   expect(paceText(at)).toMatch(/00:05$/);
+});
+
+describe("the pill's plans", () => {
+  const plan = (provider: string, name: string, usedPct: number): PlanUsage => ({
+    provider,
+    name,
+    plan: null,
+    windows: [{ id: "five", label: "5 hours", usedPct, resetsAt: null }],
+  });
+  const claude = plan("claude", "Claude", 40);
+  const codex = plan("codex", "Codex", 100);
+
+  test("a provider nobody here uses is left out", () => {
+    expect(plansInUse([claude, codex], ["claude"])).toEqual([claude]);
+    expect(plansInUse([codex], [])).toEqual([]);
+    expect(planNote(plansInUse([claude, codex], ["claude"]))).toBeNull();
+  });
+
+  test("a profile of a provider uses its plan", () => {
+    expect(plansInUse([claude, codex], ["claude-work"])).toEqual([claude]);
+  });
+
+  test("of a source's accounts the one with the most room speaks: out only when all are", () => {
+    const spare = plan("account-switcher", "Account Switcher (a@b.co)", 100);
+    const room = plan("account-switcher", "Account Switcher (c@d.co)", 85);
+    expect(plansInUse([spare, room], ["claude"])).toEqual([room]);
+    expect(plansInUse([spare, room], ["opencode"])).toEqual([]);
+    expect(planNote(plansInUse([spare], ["codex"]))?.text).toBe("Out of Account Switcher");
+  });
+
+  test("the pill has the short name, and the account only in the full one", () => {
+    const own = plan("claude", "Claude (someone@example.com)", 100);
+    expect(planNote([own])).toEqual({
+      text: "Out of Claude",
+      tone: "danger",
+      account: "someone@example.com",
+    });
+    expect(shortProviderName("Claude (someone@example.com)")).toBe("Claude");
+    expect(shortProviderName("Claude")).toBe("Claude");
+  });
 });

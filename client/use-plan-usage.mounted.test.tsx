@@ -18,7 +18,7 @@ vi.mock("@getpaseo/plugin/client", () => ({
     providers: [
       {
         provider: "claude",
-        name: "Claude",
+        name: "Claude (someone@example.com)",
         plan: null,
         windows: [{ id: "five", label: "5 hours", usedPct, resetsAt }],
       },
@@ -29,9 +29,10 @@ vi.mock("@getpaseo/plugin/client", () => ({
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+const IN_USE = ["claude"];
 let state: PlanState;
 function Probe({ live }: { live: boolean }) {
-  state = usePlanUsage(live);
+  state = usePlanUsage(live, IN_USE);
   return null;
 }
 
@@ -74,4 +75,11 @@ test("the pace comes from two readings 5 minutes apart, and is forgotten when th
   usedPct = 50;
   await minutes(6);
   expect(state.outAt).not.toBeNull();
+});
+
+test("until the settings are read, no account is named anywhere the plans are read", async () => {
+  usedPct = 100;
+  await render(true);
+  expect(state.counted.map((one) => one.name)).toEqual(["Claude"]);
+  expect(state.pill.map((one) => one.name)).toEqual(["Claude"]);
 });

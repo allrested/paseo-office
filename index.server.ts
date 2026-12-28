@@ -768,7 +768,8 @@ export function createOfficePlugin(
   let planHidden: ReadonlySet<string> = new Set();
   const planWatch = createPlanWatch({
     async read() {
-      return projectPlanUsage((await holder.require().providers.listUsage()).providers);
+      const listed = await holder.require().providers.listUsage();
+      return projectPlanUsage(listed.providers, stepsNamed);
     },
     counted: (provider) => !planHidden.has(provider),
     raised: (crossing) => {
@@ -1599,7 +1600,7 @@ export function createOfficePlugin(
     holder.remember(context.paseo);
     try {
       const listed = await context.paseo.providers.listUsage();
-      return { ok: true as const, providers: projectPlanUsage(listed.providers) };
+      return { ok: true as const, providers: projectPlanUsage(listed.providers, stepsNamed) };
     } catch (error) {
       // A host older than provider usage has no such call: the floor then shows no limit.
       return { ok: false as const, problem: errorMessage(error) };

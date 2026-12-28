@@ -51,6 +51,47 @@ export function closestLimit(usage: readonly PlanUsage[]): ClosestLimit | null {
   return closest;
 }
 
+// Paseo names a plan "Claude (account)": the account is a name or an email the owner signed in with.
+const ACCOUNT = /\s*\((.*)\)$/s;
+
+/** A plan's name without its account. */
+export function shortProviderName(name: string): string {
+  return name.replace(ACCOUNT, "");
+}
+
+/** The plans with no account in them, for Streamer mode. */
+export function withoutAccounts(usage: readonly PlanUsage[]): PlanUsage[] {
+  return usage.map((one) => ({
+    ...one,
+    name: shortProviderName(one.name),
+    plan: one.plan?.includes("@") ? null : one.plan,
+  }));
+}
+
+/** The agents' providers whose work a plan of this id pays for. */
+function paysFor(planId: string, provider: string): boolean {
+  // The account switcher holds the sign-ins of both CLIs and does not say which one a plan is of.
+  const ids = planId === "account-switcher" ? ["claude", "codex"] : [planId];
+  return ids.some((id) => provider === id || provider.startsWith(`${id}-`));
+}
+
+const mostUsed = (one: PlanUsage) => Math.max(0, ...one.windows.map((window) => window.usedPct));
+
+/**
+ * The plans the toolbar speaks of: those a provider in use here draws on. Of several accounts
+ * under one source the office cannot tell which an agent runs on, so the one with the most room
+ * stands for them, and the source reads as used up only when every account is.
+ */
+export function plansInUse(usage: readonly PlanUsage[], inUse: readonly string[]): PlanUsage[] {
+  const roomiest = new Map<string, PlanUsage>();
+  for (const one of usage) {
+    if (!inUse.some((provider) => paysFor(one.provider, provider))) continue;
+    const best = roomiest.get(one.provider);
+    if (best === undefined || mostUsed(one) < mostUsed(best)) roomiest.set(one.provider, one);
+  }
+  return [...roomiest.values()];
+}
+
 /** When a limit resets, from now: "resets in 2 h 10 min"; empty when the provider does not say. */
 export function resetText(resetsAt: number | null, now: number): string {
   if (resetsAt === null) return "";
@@ -167,7 +208,7 @@ export function paceText(at: number, now?: number): string {
 function paceNote(out: PaceOut, now: number, after: ClosestLimit | null): string {
   const when = `out by ${paceText(out.at, now)}`;
   if (after === null || after.provider.name !== out.provider) {
-    return `${out.provider} ${out.window}: ${when}`;
+    return `${shortProviderName(out.provider)} ${out.window}: ${when}`;
   }
   return after.window.label === out.window ? when : `${out.window}: ${when}`;
 }
@@ -176,24 +217,26 @@ function paceNote(out: PaceOut, now: number, after: ClosestLimit | null): string
  * The closest limit in a few words, for the toolbar; null while every limit is under the warning.
  * `pace` is the soonest window that runs out at its pace, when there is one: it follows the note
  * after " · ", or is the note alone, in the warning tone, when no limit is near yet. `now` is the
- * reading's instant, for a time later the same day.
+ * reading's instant, for a time later the same day. The text leaves the account out, so it is
+ * not cut in the middle of one; `account` is it, for the button's full name.
  */
 export function planNote(
   usage: readonly PlanUsage[],
   pace: PaceOut | null = null,
   now: number = Date.now(),
-): { text: string; tone: "warning" | "danger" } | null {
+): { text: string; tone: "warning" | "danger"; account?: string } | null {
   const closest = closestLimit(usage);
   if (closest === null || closest.window.usedPct < PLAN_WARN_PCT) {
     return pace === null ? null : { text: paceNote(pace, now, null), tone: "warning" };
   }
   const { provider, window } = closest;
+  const name = shortProviderName(provider.name);
+  const account = ACCOUNT.exec(provider.name)?.[1];
   const used =
-    window.usedPct >= PLAN_OUT_PCT
-      ? `Out of ${provider.name}`
-      : `${provider.name} ${Math.floor(window.usedPct)}%`;
+    window.usedPct >= PLAN_OUT_PCT ? `Out of ${name}` : `${name} ${Math.floor(window.usedPct)}%`;
   const text = pace === null ? used : `${used} · ${paceNote(pace, now, closest)}`;
-  return { text, tone: window.usedPct >= PLAN_DANGER_PCT ? "danger" : "warning" };
+  const tone = window.usedPct >= PLAN_DANGER_PCT ? "danger" : "warning";
+  return { text, tone, ...(account === undefined ? {} : { account }) };
 }
 
 /** The providers with a limit used up, by id, with the name the floor shows for each. */

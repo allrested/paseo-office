@@ -140,6 +140,7 @@ import {
   PlanPaceContext,
   PlanUsageContext,
   usePlanUsage,
+  PlanPillContext,
   type PlanState,
 } from "./use-plan-usage.js";
 import { planNote } from "../shared/plan-usage.js";
@@ -1013,7 +1014,8 @@ function HostResourceButton({
 }) {
   const percent = machine ? memoryPercent(machine) : null;
   // A plan close to its limit takes the button's words: that is what stops the work first.
-  const plan = planNote(useContext(PlanUsageContext), useContext(PlanPaceContext));
+  const plan = planNote(useContext(PlanPillContext), useContext(PlanPaceContext));
+  const t = useT();
   const planText = useMemo(
     () => [styles.sidebarButtonText, plan && styles.stripNote[plan.tone], styles.sidebarNoteText],
     [styles, plan],
@@ -1022,7 +1024,10 @@ function HostResourceButton({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Host resources. Plan limit: ${plan.text}`}
+        accessibilityLabel={
+          t(`Host resources. Plan limit: ${plan.text}`) +
+          (plan.account === undefined ? "" : ` (${plan.account})`)
+        }
         onPress={onOpen}
         style={styles.sidebarNoteButton}
       >
@@ -1990,15 +1995,17 @@ function OfficeContexts({
   return (
     <OfficeBrandContext.Provider value={brand}>
       <PlanUsageContext.Provider value={planUsage.counted}>
-        <PlanPaceContext.Provider value={planUsage.outAt}>
-          <PlanPickerContext.Provider value={planUsage.picker}>
-            <OpenTimelineContext.Provider value={onTimeline}>
-              <OpenHistoryContext.Provider value={onHistory}>
-                {children}
-              </OpenHistoryContext.Provider>
-            </OpenTimelineContext.Provider>
-          </PlanPickerContext.Provider>
-        </PlanPaceContext.Provider>
+        <PlanPillContext.Provider value={planUsage.pill}>
+          <PlanPaceContext.Provider value={planUsage.outAt}>
+            <PlanPickerContext.Provider value={planUsage.picker}>
+              <OpenTimelineContext.Provider value={onTimeline}>
+                <OpenHistoryContext.Provider value={onHistory}>
+                  {children}
+                </OpenHistoryContext.Provider>
+              </OpenTimelineContext.Provider>
+            </PlanPickerContext.Provider>
+          </PlanPaceContext.Provider>
+        </PlanPillContext.Provider>
       </PlanUsageContext.Provider>
     </OfficeBrandContext.Provider>
   );
@@ -2113,7 +2120,10 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
     machine,
     live,
   );
-  const planUsage = usePlanUsage(live);
+  const planUsage = usePlanUsage(
+    live,
+    homeState.agents.map((agent) => agent.provider),
+  );
   const timeline = useTimelineCard(live);
 
   const history = useTimelineCard(live);

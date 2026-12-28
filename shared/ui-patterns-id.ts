@@ -263,7 +263,7 @@ export const RULES: readonly Rule[] = [
     (teams) => `Tidak ada agen yang menganggur, jadi tidak ada yang bisa diminta, di ${teams}.`,
   ],
   [/^No output yet, read at (.+)$/, (time) => `Belum ada keluaran, dibaca pukul ${time}`],
-  [/^Out of ([A-Z][A-Za-z]+)$/, (name) => `${name} habis`],
+  [/^Out of (Account Switcher|[A-Z][A-Za-z]+)$/, (name) => `${name} habis`],
   // The closest limit, then the pace of its own window: the time alone.
   [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · habis pada ${time}`],
   [

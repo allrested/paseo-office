@@ -243,7 +243,7 @@ export const RULES: readonly Rule[] = [
     (teams) => `ไม่มี agent ที่ว่าง จึงไม่มีใครให้ถามได้ ใน ${teams}`,
   ],
   [/^No output yet, read at (.+)$/, (time) => `ยังไม่มีเอาต์พุต อ่านเมื่อ ${time}`],
-  [/^Out of ([A-Z][A-Za-z]+)$/, (name) => `${name} หมดแล้ว`],
+  [/^Out of (Account Switcher|[A-Z][A-Za-z]+)$/, (name) => `${name} หมดแล้ว`],
   // The closest limit, then the pace of its own window: the time alone.
   [/^(.+?) · out by (.+)$/, (note, time) => `${translatePattern(note)} · จะหมดภายใน ${time}`],
   [

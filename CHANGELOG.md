@@ -4,6 +4,9 @@ Versions are the npm package `paseo-office`. Dates are the day the version was p
 
 ## Unreleased
 
+- **The toolbar's plan warning is about plans in use.** A provider no agent here runs on no longer
+  turns the Host button red. Its text leaves the account out, so it is not cut mid-address, and
+  with Streamer mode on no account name or email is shown or sent anywhere.
 - **Help me write this shows before you type.** Under the New agent task and a session's reply box
   it is off, with "Type a draft first.", until there is text. Where the provider cannot run the
   helper there is still no button.

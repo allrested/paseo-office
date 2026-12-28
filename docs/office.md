@@ -2159,7 +2159,14 @@ listed, and a host whose Paseo has no provider usage shows no limits at all.
 
 From 80% used the Host button in the toolbar names the closest limit instead of the memory, in the
 warning colour; from 95% in the danger colour; at 100% it reads "Out of Claude" (or the provider's
-name). When a limit's use rose between two readings at least 5 minutes apart, and at that rate it
+name). The button speaks only of plans a provider in use here draws on: the providers of the
+listed agents and the "Prompt helper runs on" setting (a profile such as `claude-work` draws on
+`claude`; the account switcher's plans count for agents on Claude or Codex). With none, it is the
+ordinary Host button. Of several accounts under one source the office cannot tell which an agent
+runs on, so the one with the most room stands for them, and the source reads as used up only when
+every account is; the Host card lists each. The button's text never holds the account: it is in the
+button's accessible name only, and with Streamer mode on (or the settings unread) no account is in
+anything the office shows or sends. When a limit's use rose between two readings at least 5 minutes apart, and at that rate it
 reaches 100% before its reset, the toolbar shows "Claude 5 hours: out by Thu 14:00" (the provider,
 the window, and when it is used up at that rate: the weekday and the 24-hour time in the device's
 locale and zone, or the time alone when it is later the same day) for the soonest such limit of the

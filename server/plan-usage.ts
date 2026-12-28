@@ -1,4 +1,4 @@
-import type { PlanUsage, PlanWindow } from "../shared/plan-usage.js";
+import { withoutAccounts, type PlanUsage, type PlanWindow } from "../shared/plan-usage.js";
 
 /** The fields the office reads from a provider's usage, as Paseo lists it. */
 export interface ProviderUsageInput {
@@ -32,9 +32,13 @@ function windowOf(input: NonNullable<ProviderUsageInput["windows"]>[number]): Pl
 
 /**
  * The providers whose plan can be read now, each with the limits that say how much is used. One
- * that is unavailable, in error, or reports no percentage is left out.
+ * that is unavailable, in error, or reports no percentage is left out. With `named` false (Streamer
+ * mode) no account is in what is sent on.
  */
-export function projectPlanUsage(providers: readonly ProviderUsageInput[]): PlanUsage[] {
+export function projectPlanUsage(
+  providers: readonly ProviderUsageInput[],
+  named = false,
+): PlanUsage[] {
   const usage: PlanUsage[] = [];
   for (const provider of providers) {
     if (provider.status !== "available") continue;
@@ -47,5 +51,5 @@ export function projectPlanUsage(providers: readonly ProviderUsageInput[]): Plan
       windows,
     });
   }
-  return usage;
+  return named ? usage : withoutAccounts(usage);
 }
