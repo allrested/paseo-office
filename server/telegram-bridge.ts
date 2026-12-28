@@ -530,7 +530,8 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
       }
     } catch (error) {
       sendProblem = error instanceof TelegramProblem ? error.message : STATE_UNSAVED;
-      say(`[office] telegram send: ${sendProblem}`);
+      const said = error instanceof TelegramProblem ? logLine(error) : sendProblem;
+      say(`[office] telegram send: ${said}`);
     }
     publish();
   }
@@ -718,7 +719,10 @@ export function createTelegramBridge(deps: TelegramBridgeDeps): TelegramBridge {
         await api.sendMessage(settings.chat, CONNECTED);
         return { ok: true, bot };
       } catch (error) {
-        if (error instanceof TelegramProblem) return { ok: false, problem: error.message };
+        if (error instanceof TelegramProblem) {
+          say(`[office] telegram test: ${logLine(error)}`);
+          return { ok: false, problem: error.message };
+        }
         throw error;
       }
     },

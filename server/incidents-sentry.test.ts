@@ -144,7 +144,10 @@ test("a 403 is a problem naming SENTRY_AUTH_TOKEN", async () => {
   const read = reader(server.base, ["api"]).read(0);
   await expect(read).rejects.toBeInstanceOf(TrackerProblem);
   const problem = await read.catch((error: unknown) => error);
-  expect(problem).toHaveProperty("message", "Sentry did not accept the sign-in: check the token");
+  expect(problem).toHaveProperty(
+    "message",
+    "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN",
+  );
   expect(String(problem)).not.toContain(TOKEN);
 });
 

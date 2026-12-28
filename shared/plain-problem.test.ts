@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { networkReason, plainError } from "./plain-problem.js";
+import { loggedCode, networkReason, plainError } from "./plain-problem.js";
 import { translatePattern as id } from "./ui-patterns-id.js";
 import { translatePattern as th } from "./ui-patterns-th.js";
 import { translatePattern as vi } from "./ui-patterns-vi.js";
@@ -48,6 +48,8 @@ test("every sentence is in every language", () => {
     ),
     "Jira did not accept the sign-in: check the email and API token",
     "Sentry did not accept the sign-in: check the token",
+    "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN",
+    "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN",
     "The webhook could not be reached: the request failed",
     "The webhook could not be reached: it did not answer in 10 seconds",
     "Jira did not answer in 30 s",
@@ -58,4 +60,12 @@ test("every sentence is in every language", () => {
       expect(translate(`Unable to test connection: ${line}`), line).not.toContain(line);
     }
   }
+});
+
+test("only a code's own shape reaches the log", () => {
+  expect(loggedCode("ECONNREFUSED")).toBe("ECONNREFUSED");
+  expect(loggedCode("UND_ERR_SOCKET")).toBe("UND_ERR_SOCKET");
+  expect(loggedCode("X123456:AAH-secret_value")).toBeUndefined();
+  expect(loggedCode("https://user:pass@host.test")).toBeUndefined();
+  expect(loggedCode(42)).toBeUndefined();
 });

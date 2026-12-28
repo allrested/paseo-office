@@ -772,6 +772,9 @@ describe("what goes out", () => {
     harness.bridge.boardChanged();
     await until(() => harness.telegram.sent.length === 1);
     await until(() => harness.bridge.state().problem === null);
+    expect(harness.logs).toContain(
+      "[office] telegram send: Telegram could not be reached: the connection was refused (ECONNREFUSED)",
+    );
     harness.leakCheck();
   });
 });
@@ -1646,5 +1649,19 @@ describe("the token's save and test", () => {
         "Telegram refused the message (HTTP 400): check the chat id, and that the bot is in that chat",
     });
     refused.leakCheck();
+  });
+
+  test("the test and a send that cannot reach Telegram log the code, never the address", async () => {
+    const harness = setup({ settings: { ...SETTINGS, users: [] } });
+    const url = `https://api.telegram.org/bot${TOKEN}/sendMessage`;
+    harness.telegram.sendAnswers.push(unreachable(url));
+    expect(await harness.bridge.test()).toEqual({
+      ok: false,
+      problem: "Telegram could not be reached: the connection was refused",
+    });
+    expect(harness.logs).toContain(
+      "[office] telegram test: Telegram could not be reached: the connection was refused (ECONNREFUSED)",
+    );
+    harness.leakCheck();
   });
 });

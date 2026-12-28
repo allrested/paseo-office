@@ -11,6 +11,8 @@ import {
 import { createHmac } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
@@ -2432,6 +2434,33 @@ test("a connection test asks the tracker once and saves nothing", async () => {
   await stop();
 });
 
+test("a connection test that cannot reach the tracker logs the code, and no token", async () => {
+  const { recorded, context, logs, stop } = setup(async () => JIRA_ON);
+  await settle();
+  const probe = recorded.handlers.get("office.trackers.test.request");
+  // A port that was just given up: nothing listens on it.
+  const listener = createServer().listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const { port } = listener.address() as AddressInfo;
+  listener.close();
+  await once(listener, "close");
+  const typed = {
+    tracker: "jira",
+    baseUrl: `http://127.0.0.1:${port}`,
+    email: "office@example.test",
+  };
+  expect(await probe?.({ ...typed, token: "typed-secret" }, context)).toEqual({
+    ok: false,
+    problem: "Jira could not be reached: the connection was refused",
+  });
+  const said = logs.filter((line) => line.includes("tracker test"));
+  expect(said).toEqual([
+    "[office] tracker test: Jira could not be reached: the connection was refused (ECONNREFUSED)",
+  ]);
+  expect(logs.join("\n")).not.toContain("typed-secret");
+  await stop();
+});
+
 test("an open office gets the incidents state with which trackers' variables are set, and a schedule that fails after a save", async () => {
   const { recorded, context, stop } = setup(async () => JIRA_ON, {
     env: jiraVariables("https://jira.example.test"),
@@ -2505,7 +2534,7 @@ test("a tracker's problem goes once no tracker is on", async () => {
   await recorded.scheduleRuns.get("incidents")?.(clock.now());
   await settle();
   expect(events.at(-1)?.state?.incidents).toMatchObject({
-    problems: { jira: "Jira did not accept the sign-in: check the email and API token" },
+    problems: { jira: "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN" },
   });
 
   // The last project removed: no run comes again to clear the problem.

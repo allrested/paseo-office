@@ -1543,7 +1543,11 @@ export function createOfficePlugin(
       return typeof problem === "string" ? { ok: false, problem } : { ok: true };
     } catch (error) {
       // A tracker's problem is written to be shown; anything else may quote what was typed.
-      if (error instanceof TrackerProblem) return { ok: false, problem: error.message };
+      if (error instanceof TrackerProblem) {
+        // The code behind it, without the tracker's own words, which can quote what was asked.
+        log(`[office] tracker test: ${error.withoutWords}`);
+        return { ok: false, problem: error.message };
+      }
       throw error;
     }
   }

@@ -186,7 +186,7 @@ test("a refusal is a safe problem that names no address and no token", async () 
   await expect(failure).rejects.toThrow("Jira answered HTTP 400: Error in the JQL Query");
   const refused = readJiraIssues(ENV, "project = OPS", fakeFetch({}, 401));
   await expect(refused).rejects.toThrow(
-    "Jira did not accept the sign-in: check the email and API token",
+    "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN",
   );
 });
 

@@ -1291,4 +1291,8 @@ export const UI_TH: Readonly<Record<string, string>> = {
   "Remove team": "ลบทีม",
   Cap: "หมวกแก๊ป",
   Beanie: "หมวกไหมพรม",
+  "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN":
+    "Jira ไม่รับการลงชื่อเข้าใช้ ตรวจสอบอีเมลและ ATLASSIAN_API_TOKEN",
+  "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
+    "Sentry ไม่รับการลงชื่อเข้าใช้ ตรวจสอบ SENTRY_AUTH_TOKEN",
 };

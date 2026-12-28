@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { networkReason } from "../shared/plain-problem.js";
+import { loggedCode, networkReason } from "../shared/plain-problem.js";
 
 /** An issue a tracker made since the time asked; `createdAt` is the tracker's time, epoch ms. */
 export interface FoundIssue {
@@ -90,7 +90,7 @@ function unreachable(name: string, error: unknown): TrackerProblem {
   if (!hasCode) return new TrackerProblem(`${name} could not be reached`);
   const reason = networkReason(cause.code as string);
   const message = `${name} could not be reached${reason === null ? "" : `: ${reason}`}`;
-  return new TrackerProblem(message, { detail: cause.code as string });
+  return new TrackerProblem(message, { detail: loggedCode(cause.code) });
 }
 
 function parseBody(text: string): unknown {
@@ -170,7 +170,12 @@ async function send(tracker: Tracker, url: string, init: SendInit): Promise<unkn
     throw new TrackerProblem(`${name} answered with a redirect (HTTP ${status})`);
   }
   if (status === 401 || status === 403) {
-    const check = name === "Jira" ? "check the email and API token" : "check the token";
+    // A variable's name is where to look on the host, so it is shown; a saved token has none.
+    const variable = /^[A-Z][A-Z0-9_]*$/.test(tracker.tokenVariable) ? tracker.tokenVariable : null;
+    const check =
+      name === "Jira"
+        ? `check the email and ${variable ?? "API token"}`
+        : `check ${variable ?? "the token"}`;
     throw new TrackerProblem(`${name} did not accept the sign-in: ${check}`, {
       detail: tracker.tokenVariable,
     });

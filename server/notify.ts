@@ -1,4 +1,4 @@
-import { networkReason } from "../shared/plain-problem.js";
+import { loggedCode, networkReason } from "../shared/plain-problem.js";
 import { createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Notice } from "../shared/notify.js";
@@ -38,9 +38,7 @@ function reason(error: unknown): { shown: string; code: string | null } {
   const cause: unknown = error instanceof Error ? error.cause : undefined;
   const code = (cause as { code?: unknown } | undefined)?.code;
   const known = typeof code === "string" ? networkReason(code) : null;
-  return known === null
-    ? { shown: "the request failed", code: null }
-    : { shown: known, code: code as string };
+  return { shown: known ?? "the request failed", code: loggedCode(code) ?? null };
 }
 
 /**

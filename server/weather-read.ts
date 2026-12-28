@@ -1,4 +1,4 @@
-import { networkReason } from "../shared/plain-problem.js";
+import { loggedCode, networkReason } from "../shared/plain-problem.js";
 import { z } from "zod";
 import { cloudFromCode, type WeatherReading } from "../shared/weather.js";
 
@@ -49,9 +49,8 @@ function unreachable(error: unknown, timeoutMs: number): WeatherProblem {
     cause instanceof Error && "code" in cause && typeof cause.code === "string" ? cause.code : null;
   const reason = networkReason(code);
   const message = "The weather service could not be reached";
-  return reason === null
-    ? new WeatherProblem(message)
-    : new WeatherProblem(`${message}: ${reason}`, code ?? undefined);
+  const words = reason === null ? "" : `: ${reason}`;
+  return new WeatherProblem(`${message}${words}`, loggedCode(code));
 }
 
 /** The body as text, or null once it passes `max` bytes (the rest is not read). */

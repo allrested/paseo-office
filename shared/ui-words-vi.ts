@@ -1334,4 +1334,8 @@ export const UI_VI: Readonly<Record<string, string>> = {
   "Remove team": "Xóa đội",
   Cap: "Mũ lưỡi trai",
   Beanie: "Mũ len",
+  "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN":
+    "Jira không chấp nhận đăng nhập: kiểm tra email và ATLASSIAN_API_TOKEN",
+  "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
+    "Sentry không chấp nhận đăng nhập: kiểm tra SENTRY_AUTH_TOKEN",
 };

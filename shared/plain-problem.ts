@@ -27,6 +27,14 @@ export function networkReason(code: string | null | undefined): string | null {
   return REASONS.find(([codes]) => codes.includes(code ?? ""))?.[1] ?? null;
 }
 
+/**
+ * A system code as the log may repeat it: capitals, digits and underscores. An error can carry
+ * anything in its `code`, a token among it.
+ */
+export function loggedCode(code: unknown): string | undefined {
+  return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,59}$/.test(code) ? code : undefined;
+}
+
 /** A message that holds a system code, as a sentence without it; any other as it is. */
 export function plainError(message: string): string {
   const reason = networkReason(CODE.exec(message)?.[1]);

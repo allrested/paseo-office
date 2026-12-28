@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cappedText, TrackerProblem } from "./incidents-http.js";
-import { networkReason } from "../shared/plain-problem.js";
+import { loggedCode, networkReason } from "../shared/plain-problem.js";
 
 /** How long Telegram holds a poll open when nothing comes. */
 export const POLL_SECONDS = 25;
@@ -139,9 +139,9 @@ function unreachable(error: unknown, timeoutMs: number): TelegramProblem {
   const cause: unknown = error instanceof Error ? error.cause : undefined;
   const code = (cause as { code?: unknown } | undefined)?.code;
   const reason = typeof code === "string" ? networkReason(code) : null;
-  if (reason === null) return new TelegramProblem("Telegram could not be reached", "network");
-  const problem = new TelegramProblem(`Telegram could not be reached: ${reason}`, "network");
-  problem.detail = code as string;
+  const words = reason === null ? "" : `: ${reason}`;
+  const problem = new TelegramProblem(`Telegram could not be reached${words}`, "network");
+  problem.detail = loggedCode(code);
   return problem;
 }
 

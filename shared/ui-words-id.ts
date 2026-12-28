@@ -1343,4 +1343,8 @@ export const UI_ID: Readonly<Record<string, string>> = {
   "Remove team": "Hapus tim",
   Cap: "Topi",
   Beanie: "Kupluk",
+  "Jira did not accept the sign-in: check the email and ATLASSIAN_API_TOKEN":
+    "Jira tidak menerima login: periksa email dan ATLASSIAN_API_TOKEN",
+  "Sentry did not accept the sign-in: check SENTRY_AUTH_TOKEN":
+    "Sentry tidak menerima login: periksa SENTRY_AUTH_TOKEN",
 };
