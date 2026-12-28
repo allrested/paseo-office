@@ -2560,6 +2560,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         styles={styles}
         onClose={history.close}
         onOpenAgent={showAgentWorkspace}
+        onOpenSettings={settings.show}
       />
       <AlertCard
         alert={alerts.open}
@@ -2610,6 +2611,7 @@ function OfficeFloorSurface(props: OfficeSurfaceInput & { floors: FloorChoice })
         onOpenAgent={openWriter}
         styles={styles}
         onClose={closeNotes}
+        onOpenSettings={settings.show}
       />
       <ReviewCard
         rows={reviews.rows}

@@ -9,6 +9,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { NotesState } from "../shared/contracts.js";
 import { NotesCard, type NotesMonth } from "./notes-card.js";
+import { takeSection } from "./section-request.js";
 import { useOfficeStyles } from "./styles.js";
 
 vi.mock("@getpaseo/plugin/client/ui", async () => {
@@ -50,8 +51,11 @@ async function read(input: { month?: string }): Promise<NotesMonth> {
 }
 const openAgent = (agentId: string) => void opened.push(agentId);
 const ignore = () => undefined;
+let steps: string[] = [];
+const close = () => void steps.push("close");
+const openSettings = () => void steps.push("settings");
 
-function Harness({ notes }: { notes: NotesState }) {
+function Harness({ notes, settings }: { notes: NotesState; settings?: () => void }) {
   const styles = useOfficeStyles(THEME, false, false);
   return (
     <NotesCard
@@ -62,7 +66,8 @@ function Harness({ notes }: { notes: NotesState }) {
       read={read}
       onOpenAgent={openAgent}
       styles={styles}
-      onClose={ignore}
+      onClose={settings ? close : ignore}
+      onOpenSettings={settings}
     />
   );
 }
@@ -194,4 +199,21 @@ test("a writer that stopped is named, with a way to it", async () => {
   expect(card()?.textContent).toContain("The writer stopped: Rate limited");
   await press("Open the writer");
   expect(opened).toEqual(["w1"]);
+});
+
+test("with no notes folder, the card offers the settings tab that holds it", async () => {
+  steps = [];
+  answer = () => ({ folderSet: false, month: "202611", text: null, previous: null, next: null });
+  await act(async () => root.render(<Harness notes={NOTES} settings={openSettings} />));
+  await settle();
+  await press("Open settings");
+  await settle();
+  expect(steps).toEqual(["close", "settings"]);
+  expect(takeSection()).toBe("Automation");
+});
+
+test("where the host gives no way to its settings, no button offers it", async () => {
+  answer = () => ({ folderSet: false, month: "202611", text: null, previous: null, next: null });
+  await mount();
+  expect(container.querySelector('[aria-label="Open settings"]')).toBeNull();
 });

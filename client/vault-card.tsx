@@ -16,12 +16,20 @@ import {
 import { ActionButton } from "./action-button.js";
 import { OfficeModal as Modal } from "./office-modal.js";
 import { SegmentPill } from "./segment-pill.js";
+import { OpenSettings } from "./open-settings.js";
 import type { OfficeStyles } from "./styles.js";
 
 type Tab = "search" | "report";
 
 const OFF =
   "The history vault is off. With History vault on in the office's settings, the office keeps what is said in each conversation in a file on this host, and it can be searched here.";
+
+interface Offer {
+  /** Closes the card. */
+  close(): void;
+  /** Absent on a host that gives no way to its settings. */
+  open: (() => void) | undefined;
+}
 
 const layout = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -31,6 +39,23 @@ const layout = StyleSheet.create({
   head: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   rule: { gap: 3 },
 });
+
+/** Why nothing is shown, and the way to the switch where the host has one. */
+function VaultOff({ offer, styles }: { offer: Offer; styles: OfficeStyles }) {
+  return (
+    <>
+      <Text style={styles.host.empty}>{OFF}</Text>
+      {offer.open === undefined ? null : (
+        <OpenSettings
+          section="Privacy and safety"
+          close={offer.close}
+          open={offer.open}
+          styles={styles}
+        />
+      )}
+    </>
+  );
+}
 
 function whenText(at: number): string {
   const date = new Date(at);
@@ -231,9 +256,11 @@ function useVaultSearch() {
 
 function Search({
   onOpenAgent,
+  offer,
   styles,
 }: {
   onOpenAgent(agentId: string): void;
+  offer: Offer;
   styles: OfficeStyles;
 }) {
   const { draft, setDraft, found, talk, problem, submit, open, back } = useVaultSearch();
@@ -270,7 +297,7 @@ function Search({
           {problem}
         </Text>
       )}
-      {found !== null && !found.on && <Text style={styles.host.empty}>{OFF}</Text>}
+      {found !== null && !found.on && <VaultOff offer={offer} styles={styles} />}
       {found !== null && found.on && found.hits.length === 0 && (
         <Text style={styles.host.empty}>Nothing in the vault has “{found.query}”.</Text>
       )}
@@ -290,7 +317,7 @@ function Search({
   );
 }
 
-function ReportTab({ styles }: { styles: OfficeStyles }) {
+function ReportTab({ offer, styles }: { offer: Offer; styles: OfficeStyles }) {
   const ask = useRpc(vaultReportRpc);
   // Kept in a ref: the report is read once when the tab shows, whatever the call's identity.
   const asking = useRef(ask);
@@ -319,7 +346,7 @@ function ReportTab({ styles }: { styles: OfficeStyles }) {
       </Text>
     );
   }
-  if (!read.on) return <Text style={styles.host.empty}>{OFF}</Text>;
+  if (!read.on) return <VaultOff offer={offer} styles={styles} />;
   return <Report report={read.report} styles={styles} />;
 }
 
@@ -329,10 +356,11 @@ export interface VaultCardProps {
   onClose(): void;
   /** Opens the agent's own page; the card is already closed when it is called. */
   onOpenAgent(agentId: string): void;
+  onOpenSettings?: () => void;
 }
 
 /** The history vault: a search of what was said, and the week's prompts against the prompt helper's rules. */
-export function VaultCard({ open, styles, onClose, onOpenAgent }: VaultCardProps) {
+export function VaultCard({ open, styles, onClose, onOpenAgent, onOpenSettings }: VaultCardProps) {
   const [tab, setTab] = useState<Tab>("search");
   const change = useCallback(
     (next: boolean) => {
@@ -346,6 +374,10 @@ export function VaultCard({ open, styles, onClose, onOpenAgent }: VaultCardProps
       onOpenAgent(agentId);
     },
     [onClose, onOpenAgent],
+  );
+  const offer = useMemo(
+    () => ({ close: onClose, open: onOpenSettings }),
+    [onClose, onOpenSettings],
   );
   const icon = useMemo(
     () => <Icon name="Archive" size={18} color={String(styles.host.label.color)} />,
@@ -375,9 +407,9 @@ export function VaultCard({ open, styles, onClose, onOpenAgent }: VaultCardProps
               />
             </View>
             {tab === "search" ? (
-              <Search onOpenAgent={openAgent} styles={styles} />
+              <Search onOpenAgent={openAgent} offer={offer} styles={styles} />
             ) : (
-              <ReportTab styles={styles} />
+              <ReportTab offer={offer} styles={styles} />
             )}
           </View>
         )}

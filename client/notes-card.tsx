@@ -14,6 +14,7 @@ import {
   type NotesPiece,
   type NotesSection,
 } from "./notes-text.js";
+import { OpenSettings } from "./open-settings.js";
 import type { OfficeStyles } from "./styles.js";
 
 /** A month of the stand-up notes, as the office's server reads it. */
@@ -242,9 +243,12 @@ interface NotesBodyProps {
   /** Null until the first read of this opening is back. */
   shown: Shown | null;
   styles: OfficeStyles;
+  onClose(): void;
+  /** Absent on a host that gives no way to its settings. */
+  onOpenSettings: (() => void) | undefined;
 }
 
-function NotesBody({ shown, styles }: NotesBodyProps) {
+function NotesBody({ shown, styles, onClose, onOpenSettings }: NotesBodyProps) {
   if (shown === null) return <Text style={styles.muted}>Reading the notes...</Text>;
   if (shown.status === "failed") {
     return (
@@ -254,7 +258,21 @@ function NotesBody({ shown, styles }: NotesBodyProps) {
     );
   }
   const { month } = shown;
-  if (!month.folderSet) return <Text style={styles.muted}>{NO_FOLDER}</Text>;
+  if (!month.folderSet) {
+    return (
+      <>
+        <Text style={styles.muted}>{NO_FOLDER}</Text>
+        {onOpenSettings === undefined ? null : (
+          <OpenSettings
+            section="Automation"
+            close={onClose}
+            open={onOpenSettings}
+            styles={styles}
+          />
+        )}
+      </>
+    );
+  }
   if (month.text === null) {
     return <Text style={styles.muted}>No notes for {monthTitle(month.month)}.</Text>;
   }
@@ -275,6 +293,7 @@ export interface NotesCardProps {
   onOpenAgent: ((agentId: string) => void) | undefined;
   styles: OfficeStyles;
   onClose(): void;
+  onOpenSettings?: () => void;
 }
 
 /**
@@ -290,6 +309,7 @@ export function NotesCard({
   onOpenAgent,
   styles,
   onClose,
+  onOpenSettings,
 }: NotesCardProps) {
   const change = useCallback(
     (next: boolean) => {
@@ -342,7 +362,12 @@ export function NotesCard({
           onOpenAgent={onOpenAgent}
           styles={styles}
         />
-        <NotesBody shown={shown} styles={styles} />
+        <NotesBody
+          shown={shown}
+          styles={styles}
+          onClose={onClose}
+          onOpenSettings={onOpenSettings}
+        />
       </Modal.Content>
     </Modal>
   );

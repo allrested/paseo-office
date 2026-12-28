@@ -6,6 +6,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { requestSection } from "./section-request.js";
 import { SettingsSections } from "./settings-sections.js";
 import { useOfficeStyles } from "./styles.js";
 import { translate, UiLanguage } from "./ui-language.js";
@@ -191,3 +192,23 @@ test.each(["id", "vi", "th"] as const)(
     expect(tab(translate(language, "Settings sections"))).not.toBeNull();
   },
 );
+
+const pressed = () =>
+  [...container.querySelectorAll('[aria-pressed="true"]')].map((tab_) =>
+    tab_.getAttribute("aria-label"),
+  );
+
+test("a section asked for is the one shown, by new settings and by settings already open", async () => {
+  requestSection("Privacy and safety");
+  await mount(true);
+  expect(pressed()).toEqual(["Privacy and safety"]);
+
+  await act(async () => requestSection("Teams"));
+  expect(pressed()).toEqual(["Teams"]);
+
+  // The request is used up: settings opened later start at Appearance.
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await mount(true);
+  expect(pressed()).toEqual(["Appearance"]);
+});
