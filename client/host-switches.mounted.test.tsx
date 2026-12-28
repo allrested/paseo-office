@@ -778,33 +778,39 @@ test("only a saved connection can be removed", async () => {
   ]);
 });
 
-test("a tracker's field set while the host has no sign-in for it says so under it", async () => {
-  stored = { ...stored, jiraProjects: "SHOP", sentryOrg: "acme" };
+const times = (line: string) => (container.textContent ?? "").split(line).length - 1;
+
+test("a tracker set while the host has no sign-in for it says so once, and not as an alert", async () => {
+  stored = { ...stored, jiraProjects: "SHOP", sentryOrg: "acme", sentryProjects: "web" };
   await mount(null, { jiraReady: false, sentryReady: false, scheduleError: null });
-  expect(fieldBlock("Jira projects")).toBe("Jira projects" + JIRA_HINT + JIRA_UNSET);
-  expect(fieldBlock("Sentry organisation")).toContain(SENTRY_UNSET);
-  // An empty field says nothing, nor does the address left at its default.
-  expect(fieldBlock("Sentry projects")).not.toContain(SENTRY_UNSET);
-  expect(fieldBlock("Sentry address")).not.toContain(SENTRY_UNSET);
+  expect(times(JIRA_UNSET)).toBe(1);
+  expect(times(SENTRY_UNSET)).toBe(1);
+  expect(alerts()).toEqual([]);
+  expect(fieldBlock("Jira projects")).toBe("Jira projects" + JIRA_HINT);
 
   await mount(null, { jiraReady: true, sentryReady: false, scheduleError: null });
-  expect(fieldBlock("Jira projects")).toBe("Jira projects" + JIRA_HINT);
+  expect(times(JIRA_UNSET)).toBe(0);
+  expect(times(SENTRY_UNSET)).toBe(1);
   // Before the host has said, nothing is claimed.
   await mount(null, undefined);
-  expect(fieldBlock("Sentry organisation")).not.toContain(SENTRY_UNSET);
+  expect(times(SENTRY_UNSET)).toBe(0);
 });
 
-test("an address other than sentry.io counts as set: it names the Sentry token too", async () => {
+test("the missing sign-in takes the place of the connection's own line", async () => {
+  stored = { ...stored, sentryOrg: "acme" };
+  await mount(null, { ...SAVED_JIRA, jiraReady: true, sentryReady: false });
+  expect(times(SENTRY_UNSET)).toBe(1);
+  expect(times("No Sentry connection on this host")).toBe(0);
+});
+
+test("an empty tracker says nothing of a sign-in, nor does the address left at its default", async () => {
+  await mount(null, { jiraReady: false, sentryReady: false, scheduleError: null });
+  expect(times(JIRA_UNSET)).toBe(0);
+  expect(times(SENTRY_UNSET)).toBe(0);
+  // An address other than sentry.io counts as set.
   stored = { ...stored, sentryUrl: "https://sentry.acme.dev" };
   await mount(null, { jiraReady: true, sentryReady: false, scheduleError: null });
-  expect(fieldBlock("Sentry address")).toBe(
-    "Sentry address" +
-      "Where the Sentry token is sent. https, or http on the host itself." +
-      SENTRY_UNSET,
-  );
-
-  await mount(null, { jiraReady: true, sentryReady: true, scheduleError: null });
-  expect(fieldBlock("Sentry address")).not.toContain(SENTRY_UNSET);
+  expect(times(SENTRY_UNSET)).toBe(1);
 });
 
 test("the incidents schedule's failure shows under the incidents fields", async () => {
