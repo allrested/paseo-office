@@ -418,5 +418,26 @@ test("the first team cannot move up and the last cannot move down", async () => 
     );
   const names = values.teams.map((team) => team.name);
   expect(names.length).toBeGreaterThan(1);
-  expect(off()).toEqual([`Move ${names[0]} up`, `Move ${names.at(-1)} down`]);
+  const teamMoves = names.flatMap((name) => [`Move ${name} up`, `Move ${name} down`]);
+  expect(off().filter((label) => teamMoves.includes(label ?? ""))).toEqual([
+    `Move ${names[0]} up`,
+    `Move ${names.at(-1)} down`,
+  ]);
+});
+
+test("the first teammate cannot move up and the last cannot move down", async () => {
+  await mount();
+  await press("Add team");
+  const team = values.teams[0];
+  await press(`Add teammate to ${team.name}`);
+  await press(`Add teammate to ${team.name}`);
+  const members = values.teams[0].members.map((member) => member.name);
+  expect(members.length).toBeGreaterThan(1);
+  const off = [...document.querySelectorAll('[aria-label^="Move "][aria-disabled="true"]')].map(
+    (button) => button.getAttribute("aria-label"),
+  );
+  expect(off).toContain(`Move ${members[0]} up`);
+  expect(off).toContain(`Move ${members.at(-1)} down`);
+  expect(off).not.toContain(`Move ${members[0]} down`);
+  expect(off).not.toContain(`Move ${members.at(-1)} up`);
 });

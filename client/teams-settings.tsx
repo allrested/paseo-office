@@ -407,11 +407,18 @@ function MemberRow({ team, at, edit, held, styles }: MemberRowProps) {
         onSave={rename}
         styles={styles}
       />
-      <TextButton label={`Move ${member.name} up`} icon="ChevronUp" onPress={up} styles={styles} />
+      <TextButton
+        label={`Move ${member.name} up`}
+        icon="ChevronUp"
+        onPress={up}
+        disabled={at === 0}
+        styles={styles}
+      />
       <TextButton
         label={`Move ${member.name} down`}
         icon="ChevronDown"
         onPress={down}
+        disabled={at === team.members.length - 1}
         styles={styles}
       />
       <TextButton label={`Remove ${member.name}`} icon="Trash2" onPress={remove} styles={styles} />
